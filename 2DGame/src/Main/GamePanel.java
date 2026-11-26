@@ -928,12 +928,12 @@ public class GamePanel extends JPanel implements Runnable{
 	}
 	
 	public void playSE(String fileName) {
-	    if (music != null) {
+	    if (music != null && (mainMenu == null || mainMenu.sfxOn)) {
 	        music.playSE(fileName); 
 	    }
 	}
 	public void playSE(String fileName, float volume) {
-        if (music != null) {
+        if (music != null && (mainMenu == null || mainMenu.sfxOn)) {
             music.playSE(fileName, volume); 
         }
     }
@@ -946,6 +946,11 @@ public class GamePanel extends JPanel implements Runnable{
 	    String track;
 
 	    if (mainMenu != null && mainMenu.isOpening()) {
+	        if (music != null && music.isPlaying()) music.stop();
+	        lastTrack = null;
+	        return;
+	    }
+	    if (mainMenu != null && !mainMenu.musicOn) {
 	        if (music != null && music.isPlaying()) music.stop();
 	        lastTrack = null;
 	        return;
@@ -1230,7 +1235,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    KeyH.tabPressed = false; // Reset agar tidak kedap-kedip
 		}
 		if (KeyH.mPressed) { 
-		    mobIndexUI.visible = !mobIndexUI.visible;
+		    if (miniMap != null) miniMap.toggleExpanded();
 		    KeyH.mPressed = false; // Reset agar tidak kedap-kedip
 		}
 

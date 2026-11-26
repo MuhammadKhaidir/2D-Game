@@ -88,6 +88,14 @@ public class MiniMap {
     private Rectangle expandedViewport;
     private Rectangle closeButton, zoomInButton, zoomOutButton, resetButton;
 
+    // Menu kecil di bawah thumbnail peta.
+    private static final int MENU_BUTTON_HEIGHT = 21;
+    private static final int MENU_ROW_HEIGHT = 23;
+    private boolean menuOpen;
+    private boolean settingsOpen;
+    private Rectangle menuButtonBounds, menuPanelBounds;
+    private Rectangle menuItemOne, menuItemTwo, menuItemThree;
+
     private static final double EXPANDED_ZOOM_MIN = 1.0;
     private static final double EXPANDED_ZOOM_MAX = 6.0;
     private static final double EXPANDED_ZOOM_STEP = 0.25;
@@ -261,6 +269,7 @@ public class MiniMap {
 
         g2.setComposite(oldComposite);
         if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
+        drawQuickMenu(g2, px, py + panelH + 5, panelW);
     }
 
     /** Pohon & batu yang bisa ditebang/dihancurkan: yang sedang hancur tidak ditampilkan. */
@@ -324,6 +333,20 @@ public class MiniMap {
         return expanded;
     }
 
+    /** Buka/tutup peta besar dari tombol M. */
+    public void toggleExpanded() {
+        if (gp.gameState != GamePanel.GameState.OUTSIDE) return;
+        expanded = !expanded;
+        dragging = false;
+        menuOpen = false;
+        settingsOpen = false;
+        if (expanded) {
+            expandedZoom = 1.0;
+            panX = 0;
+            panY = 0;
+        }
+    }
+
     /** Klik minimap kecil untuk membuka peta besar; klik di luar / tombol X untuk menutup. */
     public boolean handleMousePressed(MouseEvent e) {
         if (gp.gameState != GamePanel.GameState.OUTSIDE || e.getButton() != MouseEvent.BUTTON1) return false;
@@ -332,12 +355,34 @@ public class MiniMap {
         int y = e.getY();
 
         if (!expanded) {
+            if (menuButtonBounds != null && menuButtonBounds.contains(x, y)) {
+                menuOpen = !menuOpen;
+                settingsOpen = false;
+                return true;
+            }
+            if (menuOpen && menuPanelBounds != null && menuPanelBounds.contains(x, y)) {
+                if (settingsOpen) {
+                    if (menuItemOne != null && menuItemOne.contains(x, y)) {
+                        gp.mainMenu.musicOn = !gp.mainMenu.musicOn;
+                    } else if (menuItemTwo != null && menuItemTwo.contains(x, y)) {
+                        gp.mainMenu.sfxOn = !gp.mainMenu.sfxOn;
+                    } else if (menuItemThree != null && menuItemThree.contains(x, y)) {
+                        settingsOpen = false;
+                    }
+                } else if (menuItemOne != null && menuItemOne.contains(x, y)) {
+                    settingsOpen = true;
+                } else if (menuItemTwo != null && menuItemTwo.contains(x, y)) {
+                    if (gp.mobIndexUI != null) gp.mobIndexUI.visible = true;
+                    menuOpen = false;
+                }
+                return true;
+            }
+            if (menuOpen) {
+                menuOpen = false;
+                settingsOpen = false;
+            }
             if (previewBounds != null && previewBounds.contains(x, y)) {
-                expanded = true;
-                expandedZoom = 1.0;
-                panX = 0;
-                panY = 0;
-                dragging = false;
+                toggleExpanded();
                 return true;
             }
             return false;
@@ -442,6 +487,63 @@ public class MiniMap {
         double maxPanY = Math.max(0, (mapH * scale - expandedViewport.height) / 2.0);
         panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
         panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+    }
+
+    /** Gambar tombol dropdown dan isi menu di bawah gambar minimap. */
+    private void drawQuickMenu(Graphics2D g2, int x, int y, int width) {
+        menuButtonBounds = new Rectangle(x, y, width, MENU_BUTTON_HEIGHT);
+        g2.setColor(FRAME_DARK);
+        g2.fillRect(x, y, width, MENU_BUTTON_HEIGHT);
+        g2.setColor(BUTTON_BG);
+        g2.fillRect(x + 2, y + 2, width - 4, MENU_BUTTON_HEIGHT - 4);
+        g2.setColor(FRAME);
+        g2.drawRect(x, y, width - 1, MENU_BUTTON_HEIGHT - 1);
+        g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.BOLD, 10));
+        g2.setColor(Color.WHITE);
+        String buttonText = menuOpen ? "MENU  ^" : "MENU  v";
+        java.awt.FontMetrics buttonFm = g2.getFontMetrics();
+        g2.drawString(buttonText, x + (width - buttonFm.stringWidth(buttonText)) / 2,
+                y + (MENU_BUTTON_HEIGHT + buttonFm.getAscent() - buttonFm.getDescent()) / 2);
+
+        if (!menuOpen) {
+            menuPanelBounds = null;
+            menuItemOne = menuItemTwo = menuItemThree = null;
+            return;
+        }
+
+        int rowCount = settingsOpen ? 3 : 2;
+        int panelY = y + MENU_BUTTON_HEIGHT + 3;
+        menuPanelBounds = new Rectangle(x, panelY, width, rowCount * MENU_ROW_HEIGHT + 6);
+        g2.setColor(FRAME_DARK);
+        g2.fillRect(menuPanelBounds.x, menuPanelBounds.y, menuPanelBounds.width, menuPanelBounds.height);
+        g2.setColor(FRAME);
+        g2.drawRect(menuPanelBounds.x, menuPanelBounds.y, menuPanelBounds.width - 1, menuPanelBounds.height - 1);
+
+        menuItemOne = new Rectangle(x + 3, panelY + 3, width - 6, MENU_ROW_HEIGHT);
+        menuItemTwo = new Rectangle(x + 3, panelY + 3 + MENU_ROW_HEIGHT, width - 6, MENU_ROW_HEIGHT);
+        menuItemThree = settingsOpen
+                ? new Rectangle(x + 3, panelY + 3 + MENU_ROW_HEIGHT * 2, width - 6, MENU_ROW_HEIGHT)
+                : null;
+
+        if (settingsOpen) {
+            drawQuickMenuRow(g2, menuItemOne, "MUSIC: " + (gp.mainMenu.musicOn ? "ON" : "OFF"));
+            drawQuickMenuRow(g2, menuItemTwo, "SFX: " + (gp.mainMenu.sfxOn ? "ON" : "OFF"));
+            drawQuickMenuRow(g2, menuItemThree, "BACK");
+        } else {
+            drawQuickMenuRow(g2, menuItemOne, "SETTINGS");
+            drawQuickMenuRow(g2, menuItemTwo, "MOB INDEX");
+        }
+    }
+
+    private void drawQuickMenuRow(Graphics2D g2, Rectangle bounds, String label) {
+        boolean hovered = bounds.contains(gp.mouseX, gp.mouseY);
+        g2.setColor(hovered ? new Color(100, 72, 48) : BUTTON_BG);
+        g2.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+        g2.setColor(hovered ? Color.WHITE : FRAME);
+        g2.drawRect(bounds.x, bounds.y, bounds.width - 1, bounds.height - 1);
+        g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.BOLD, 10));
+        g2.drawString(label, bounds.x + 6,
+                bounds.y + (MENU_ROW_HEIGHT + g2.getFontMetrics().getAscent() - g2.getFontMetrics().getDescent()) / 2);
     }
 
     private void drawExpanded(Graphics2D g2) {

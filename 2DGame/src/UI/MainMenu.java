@@ -22,7 +22,7 @@ public class MainMenu {
     public enum MenuState { MAIN, SETTINGS, CONFIRM_QUIT, LOAD_GAME, CINEMATIC, OPENING, OPENING_FADE }
     public MenuState menuState = MenuState.MAIN;
 
-    private final String[] mainItems = {"New Game", "Load Game", "Settings", "Quit"};
+    private final String[] mainItems = {"New Game", "Load Game", "Quit"};
     private int selectedIndex = 0;
 
     private final String[] settingsItems = {"Music: ON", "SFX: ON", "Back"};
@@ -273,8 +273,8 @@ public class MainMenu {
     
     private void handleMainInput(int keyCode) {
         Main.Log.d("KEY: " + keyCode + " | selectedIndex: " + selectedIndex); // DEBUG
-        if (keyCode == KeyEvent.VK_W || keyCode == KeyEvent.VK_UP) selectedIndex = (selectedIndex - 1 + 4) % 4;
-        if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) selectedIndex = (selectedIndex + 1) % 4;
+        if (keyCode == KeyEvent.VK_W || keyCode == KeyEvent.VK_UP) selectedIndex = (selectedIndex - 1 + mainItems.length) % mainItems.length;
+        if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) selectedIndex = (selectedIndex + 1) % mainItems.length;
         if (keyCode == KeyEvent.VK_ENTER) {
             Main.Log.d("ENTER pressed, selectedIndex: " + selectedIndex); // DEBUG
             if (selectedIndex == 0) startCinematic();
@@ -282,8 +282,7 @@ public class MainMenu {
                 saveSlots = SaveManager.getAllSlots();
                 menuState = MenuState.LOAD_GAME; 
             }
-            if (selectedIndex == 2) menuState = MenuState.SETTINGS;           
-            if (selectedIndex == 3) menuState = MenuState.CONFIRM_QUIT;
+            if (selectedIndex == 2) menuState = MenuState.CONFIRM_QUIT;
         }
     }
 

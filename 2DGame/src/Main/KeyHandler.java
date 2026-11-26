@@ -32,6 +32,7 @@ public class KeyHandler implements KeyListener {
     // buat nahan auto-repeat: nahan angka 1-5 cuma dihitung SEKALI tekan (biar potion gak keabisan)
     private final boolean[] hotbarKeyDown = new boolean[5];
 	public boolean mPressed;
+    private boolean mHeld;
     
     /** VK_1..VK_5 (atau numpad 1..5) → 0..4, selain itu -1. */
     private int hotbarIndexFor(int code) {
@@ -84,7 +85,7 @@ public class KeyHandler implements KeyListener {
             tabPressed = true;
         }
         // skill player, human btw
-        if (code == KeyEvent.VK_M) mPressed = true;
+        if (code == KeyEvent.VK_M && !mHeld) { mPressed = true; mHeld = true; }
         if (code == KeyEvent.VK_Z) zPressed = true;
         if (code == KeyEvent.VK_X) xPressed = true;
         if (code == KeyEvent.VK_C) cPressed = true;
@@ -146,7 +147,7 @@ public class KeyHandler implements KeyListener {
         if (hbRel != -1) hotbarKeyDown[hbRel] = false;
         if (code == KeyEvent.VK_F5) f5Pressed = false;
         if (code == KeyEvent.VK_F6) f6Held = false;
-        if (code == KeyEvent.VK_M) mPressed = false;
+        if (code == KeyEvent.VK_M) mHeld = false;
         if (code == KeyEvent.VK_Z) zPressed = false;
         if (code == KeyEvent.VK_X) xPressed = false;
         if (code == KeyEvent.VK_C) cPressed = false;
