@@ -15,10 +15,11 @@ import javax.sound.sampled.FloatControl;
 public class MainMenu {
 
     private GamePanel gp;
+    private IntroCinematic cinematic;
 
     // ===== STATE (FUNGSI TETAP) =====
     public boolean active = true;
-    public enum MenuState { MAIN, SETTINGS, CONFIRM_QUIT, LOAD_GAME, OPENING, OPENING_FADE }
+    public enum MenuState { MAIN, SETTINGS, CONFIRM_QUIT, LOAD_GAME, CINEMATIC, OPENING, OPENING_FADE }
     public MenuState menuState = MenuState.MAIN;
 
     private final String[] mainItems = {"New Game", "Load Game", "Settings", "Quit"};
@@ -72,11 +73,17 @@ public class MainMenu {
 
     public MainMenu(GamePanel gp) {
         this.gp = gp;
+        this.cinematic = new IntroCinematic(gp);
         for (int i = 0; i < 40; i++) pixels.add(new Pixel(gp.screenWidth, gp.screenHeight, rand));
     }
 
     public void update() {
         if (!active) return;
+        if (menuState == MenuState.CINEMATIC) {
+            cinematic.update();
+            if (cinematic.done) startOpening();
+            return;
+        }
         if (menuState == MenuState.OPENING_FADE) {
             openingFadeAlpha = Math.max(0, openingFadeAlpha - 5);
             if (openingFadeAlpha == 0) {
@@ -130,6 +137,10 @@ public class MainMenu {
 
         // MATIKAN SMOOTHING AGAR PIXEL TAJAM
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        if (menuState == MenuState.CINEMATIC) {
+            cinematic.draw(g2);
+            return;
+        }
         if (menuState == MenuState.OPENING) {
             drawOpening(g2);
             return;
@@ -233,6 +244,7 @@ public class MainMenu {
             case SETTINGS:     handleSettingsInput(keyCode); break;
             case CONFIRM_QUIT: handleQuitInput(keyCode);     break;
             case LOAD_GAME: handleLoadInput(keyCode); break;
+            case CINEMATIC: if (keyCode == KeyEvent.VK_ESCAPE) cinematic.skip(); break;
             case OPENING: handleOpeningInput(keyCode); break;
             case OPENING_FADE: break;
         }
@@ -265,7 +277,7 @@ public class MainMenu {
         if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) selectedIndex = (selectedIndex + 1) % 4;
         if (keyCode == KeyEvent.VK_ENTER) {
             Main.Log.d("ENTER pressed, selectedIndex: " + selectedIndex); // DEBUG
-            if (selectedIndex == 0) startOpening();
+            if (selectedIndex == 0) startCinematic();
             if (selectedIndex == 1) { 
                 saveSlots = SaveManager.getAllSlots();
                 menuState = MenuState.LOAD_GAME; 
@@ -289,6 +301,12 @@ public class MainMenu {
     private void handleQuitInput(int keyCode) {
         if (keyCode == KeyEvent.VK_ENTER) System.exit(0);
         if (keyCode == KeyEvent.VK_ESCAPE) menuState = MenuState.MAIN;
+    }
+
+    private void startCinematic() {
+        gp.music.stop();
+        menuState = MenuState.CINEMATIC;
+        cinematic.start();
     }
 
     private void startOpening() {
@@ -343,7 +361,7 @@ public class MainMenu {
 
     /** True selama narasi berjalan; dipakai GamePanel untuk mematikan BGM. */
     public boolean isOpening() {
-        return menuState == MenuState.OPENING;
+        return menuState == MenuState.OPENING || menuState == MenuState.CINEMATIC;
     }
 
     /** True selama transisi hitam menuju gameplay. */

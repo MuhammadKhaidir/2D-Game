@@ -1,0 +1,238 @@
+diff --git a/src/Main/GamePanel.java b/src/Main/GamePanel.java
+--- a/src/Main/GamePanel.java
++++ b/src/Main/GamePanel.java
+@@ -930,10 +930,10 @@
+ 	public void playSE(String fileName) {
+-	    if (music != null) {
++	    if (music != null && (mainMenu == null || mainMenu.sfxOn)) {
+ 	        music.playSE(fileName); 
+ 	    }
+ 	}
+ 	public void playSE(String fileName, float volume) {
+-        if (music != null) {
++        if (music != null && (mainMenu == null || mainMenu.sfxOn)) {
+             music.playSE(fileName, volume); 
+         }
+     }
+@@ -948,7 +948,12 @@
+ 	    if (mainMenu != null && mainMenu.isOpening()) {
+ 	        if (music != null && music.isPlaying()) music.stop();
+ 	        lastTrack = null;
+ 	        return;
+ 	    }
++	    if (mainMenu != null && !mainMenu.musicOn) {
++	        if (music != null && music.isPlaying()) music.stop();
++	        lastTrack = null;
++	        return;
++	    }
+ 
+ 	    if (mainMenu.active && !mainMenu.isFadingIn()) {
+@@ -1230,7 +1235,7 @@
+ 		    KeyH.tabPressed = false; // Reset agar tidak kedap-kedip
+ 		}
+ 		if (KeyH.mPressed) { 
+-		    mobIndexUI.visible = !mobIndexUI.visible;
++		    if (miniMap != null) miniMap.toggleExpanded();
+ 		    KeyH.mPressed = false; // Reset agar tidak kedap-kedip
+ 		}
+ 
+diff --git a/src/Main/KeyHandler.java b/src/Main/KeyHandler.java
+--- a/src/Main/KeyHandler.java
++++ b/src/Main/KeyHandler.java
+@@ -32,5 +32,6 @@
+     // buat nahan auto-repeat: nahan angka 1-5 cuma dihitung SEKALI tekan (biar potion gak keabisan)
+     private final boolean[] hotbarKeyDown = new boolean[5];
+ 	public boolean mPressed;
++    private boolean mHeld;
+     
+     /** VK_1..VK_5 (atau numpad 1..5) → 0..4, selain itu -1. */
+@@ -84,4 +85,4 @@
+         }
+         // skill player, human btw
+-        if (code == KeyEvent.VK_M) mPressed = true;
++        if (code == KeyEvent.VK_M && !mHeld) { mPressed = true; mHeld = true; }
+         if (code == KeyEvent.VK_Z) zPressed = true;
+@@ -146,4 +147,4 @@
+         if (code == KeyEvent.VK_F5) f5Pressed = false;
+         if (code == KeyEvent.VK_F6) f6Held = false;
+-        if (code == KeyEvent.VK_M) mPressed = false;
++        if (code == KeyEvent.VK_M) { mPressed = false; mHeld = false; }
+         if (code == KeyEvent.VK_Z) zPressed = false;
+diff --git a/src/UI/MainMenu.java b/src/UI/MainMenu.java
+--- a/src/UI/MainMenu.java
++++ b/src/UI/MainMenu.java
+@@ -21,6 +21,6 @@
+     public boolean active = true;
+     public enum MenuState { MAIN, SETTINGS, CONFIRM_QUIT, LOAD_GAME, OPENING, OPENING_FADE }
+     public MenuState menuState = MenuState.MAIN;
+ 
+-    private final String[] mainItems = {"New Game", "Load Game", "Settings", "Quit"};
++    private final String[] mainItems = {"New Game", "Load Game", "Quit"};
+     private int selectedIndex = 0;
+@@ -262,15 +262,14 @@
+     private void handleMainInput(int keyCode) {
+         Main.Log.d("KEY: " + keyCode + " | selectedIndex: " + selectedIndex); // DEBUG
+-        if (keyCode == KeyEvent.VK_W || keyCode == KeyEvent.VK_UP) selectedIndex = (selectedIndex - 1 + 4) % 4;
+-        if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) selectedIndex = (selectedIndex + 1) % 4;
++        if (keyCode == KeyEvent.VK_W || keyCode == KeyEvent.VK_UP) selectedIndex = (selectedIndex - 1 + mainItems.length) % mainItems.length;
++        if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) selectedIndex = (selectedIndex + 1) % mainItems.length;
+         if (keyCode == KeyEvent.VK_ENTER) {
+             Main.Log.d("ENTER pressed, selectedIndex: " + selectedIndex); // DEBUG
+             if (selectedIndex == 0) startOpening();
+             if (selectedIndex == 1) { 
+                 saveSlots = SaveManager.getAllSlots();
+                 menuState = MenuState.LOAD_GAME; 
+             }
+-            if (selectedIndex == 2) menuState = MenuState.SETTINGS;           
+-            if (selectedIndex == 3) menuState = MenuState.CONFIRM_QUIT;
++            if (selectedIndex == 2) menuState = MenuState.CONFIRM_QUIT;
+         }
+     }
+diff --git a/src/UI/MiniMap.java b/src/UI/MiniMap.java
+--- a/src/UI/MiniMap.java
++++ b/src/UI/MiniMap.java
+@@ -86,6 +86,15 @@
+     private Rectangle previewBounds;
+     private Rectangle expandedBounds;
+     private Rectangle expandedViewport;
+     private Rectangle closeButton, zoomInButton, zoomOutButton, resetButton;
++
++    // Menu kecil di bawah thumbnail peta.
++    private static final int MENU_BUTTON_HEIGHT = 21;
++    private static final int MENU_ROW_HEIGHT = 23;
++    private boolean menuOpen;
++    private boolean settingsOpen;
++    private Rectangle menuButtonBounds, menuPanelBounds;
++    private Rectangle menuItemOne, menuItemTwo, menuItemThree;
++
+     private static final double EXPANDED_ZOOM_MIN = 1.0;
+     private static final double EXPANDED_ZOOM_MAX = 6.0;
+@@ -262,3 +270,4 @@
+         g2.setComposite(oldComposite);
+         if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
++        drawQuickMenu(g2, px, py + panelH + 5, panelW);
+     }
+@@ -323,5 +332,19 @@
+     public boolean isExpanded() {
+         return expanded;
+     }
++
++    /** Buka/tutup peta besar dari tombol M. */
++    public void toggleExpanded() {
++        if (gp.gameState != GamePanel.GameState.OUTSIDE) return;
++        expanded = !expanded;
++        dragging = false;
++        menuOpen = false;
++        settingsOpen = false;
++        if (expanded) {
++            expandedZoom = 1.0;
++            panX = 0;
++            panY = 0;
++        }
++    }
+ 
+     /** Klik minimap kecil untuk membuka peta besar; klik di luar / tombol X untuk menutup. */
+@@ -331,13 +354,35 @@
+         int x = e.getX();
+         int y = e.getY();
+ 
+         if (!expanded) {
++            if (menuButtonBounds != null && menuButtonBounds.contains(x, y)) {
++                menuOpen = !menuOpen;
++                settingsOpen = false;
++                return true;
++            }
++            if (menuOpen && menuPanelBounds != null && menuPanelBounds.contains(x, y)) {
++                if (settingsOpen) {
++                    if (menuItemOne != null && menuItemOne.contains(x, y)) {
++                        gp.mainMenu.musicOn = !gp.mainMenu.musicOn;
++                    } else if (menuItemTwo != null && menuItemTwo.contains(x, y)) {
++                        gp.mainMenu.sfxOn = !gp.mainMenu.sfxOn;
++                    } else if (menuItemThree != null && menuItemThree.contains(x, y)) {
++                        settingsOpen = false;
++                    }
++                } else if (menuItemOne != null && menuItemOne.contains(x, y)) {
++                    settingsOpen = true;
++                } else if (menuItemTwo != null && menuItemTwo.contains(x, y)) {
++                    if (gp.mobIndexUI != null) gp.mobIndexUI.visible = true;
++                    menuOpen = false;
++                }
++                return true;
++            }
++            if (menuOpen) {
++                menuOpen = false;
++                settingsOpen = false;
++            }
+             if (previewBounds != null && previewBounds.contains(x, y)) {
+-                expanded = true;
+-                expandedZoom = 1.0;
+-                panX = 0;
+-                panY = 0;
+-                dragging = false;
++                toggleExpanded();
+                 return true;
+             }
+             return false;
+@@ -444,4 +489,61 @@
+         panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+     }
++
++    /** Gambar tombol dropdown dan isi menu di bawah gambar minimap. */
++    private void drawQuickMenu(Graphics2D g2, int x, int y, int width) {
++        menuButtonBounds = new Rectangle(x, y, width, MENU_BUTTON_HEIGHT);
++        g2.setColor(FRAME_DARK);
++        g2.fillRect(x, y, width, MENU_BUTTON_HEIGHT);
++        g2.setColor(BUTTON_BG);
++        g2.fillRect(x + 2, y + 2, width - 4, MENU_BUTTON_HEIGHT - 4);
++        g2.setColor(FRAME);
++        g2.drawRect(x, y, width - 1, MENU_BUTTON_HEIGHT - 1);
++        g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.BOLD, 10));
++        g2.setColor(Color.WHITE);
++        String buttonText = menuOpen ? "MENU  ^" : "MENU  v";
++        java.awt.FontMetrics buttonFm = g2.getFontMetrics();
++        g2.drawString(buttonText, x + (width - buttonFm.stringWidth(buttonText)) / 2,
++                y + (MENU_BUTTON_HEIGHT + buttonFm.getAscent() - buttonFm.getDescent()) / 2);
++
++        if (!menuOpen) {
++            menuPanelBounds = null;
++            menuItemOne = menuItemTwo = menuItemThree = null;
++            return;
++        }
++
++        int rowCount = settingsOpen ? 3 : 2;
++        int panelY = y + MENU_BUTTON_HEIGHT + 3;
++        menuPanelBounds = new Rectangle(x, panelY, width, rowCount * MENU_ROW_HEIGHT + 6);
++        g2.setColor(FRAME_DARK);
++        g2.fillRect(menuPanelBounds.x, menuPanelBounds.y, menuPanelBounds.width, menuPanelBounds.height);
++        g2.setColor(FRAME);
++        g2.drawRect(menuPanelBounds.x, menuPanelBounds.y, menuPanelBounds.width - 1, menuPanelBounds.height - 1);
++
++        menuItemOne = new Rectangle(x + 3, panelY + 3, width - 6, MENU_ROW_HEIGHT);
++        menuItemTwo = new Rectangle(x + 3, panelY + 3 + MENU_ROW_HEIGHT, width - 6, MENU_ROW_HEIGHT);
++        menuItemThree = settingsOpen
++                ? new Rectangle(x + 3, panelY + 3 + MENU_ROW_HEIGHT * 2, width - 6, MENU_ROW_HEIGHT)
++                : null;
++
++        if (settingsOpen) {
++            drawQuickMenuRow(g2, menuItemOne, "MUSIC: " + (gp.mainMenu.musicOn ? "ON" : "OFF"));
++            drawQuickMenuRow(g2, menuItemTwo, "SFX: " + (gp.mainMenu.sfxOn ? "ON" : "OFF"));
++            drawQuickMenuRow(g2, menuItemThree, "BACK");
++        } else {
++            drawQuickMenuRow(g2, menuItemOne, "SETTINGS");
++            drawQuickMenuRow(g2, menuItemTwo, "MOB INDEX");
++        }
++    }
++
++    private void drawQuickMenuRow(Graphics2D g2, Rectangle bounds, String label) {
++        boolean hovered = bounds.contains(gp.mouseX, gp.mouseY);
++        g2.setColor(hovered ? new Color(100, 72, 48) : BUTTON_BG);
++        g2.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
++        g2.setColor(hovered ? Color.WHITE : FRAME);
++        g2.drawRect(bounds.x, bounds.y, bounds.width - 1, bounds.height - 1);
++        g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.BOLD, 10));
++        g2.drawString(label, bounds.x + 6,
++                bounds.y + (MENU_ROW_HEIGHT + g2.getFontMetrics().getAscent() - g2.getFontMetrics().getDescent()) / 2);
++    }
+ 
+     private void drawExpanded(Graphics2D g2) {
+*** End Patch
