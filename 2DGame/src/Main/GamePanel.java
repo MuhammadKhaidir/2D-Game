@@ -945,7 +945,13 @@ public class GamePanel extends JPanel implements Runnable{
 	private void updateMusic() {
 	    String track;
 
-	    if (mainMenu.active) {
+	    if (mainMenu != null && mainMenu.isOpening()) {
+	        if (music != null && music.isPlaying()) music.stop();
+	        lastTrack = null;
+	        return;
+	    }
+
+	    if (mainMenu.active && !mainMenu.isFadingIn()) {
 	        track = MUSIC_MENU;
 	    } else if (gameState == GameState.DOMAIN) {
 	        if ("GolemHide".equals(domainManager.getActiveDomainId())) {
@@ -1107,7 +1113,12 @@ public class GamePanel extends JPanel implements Runnable{
 		if (deathScreenUI != null && player.isDeathAnimDone()) {
 		    deathScreenUI.visible = true;
 		}
-		if (mainMenu.active) { mainMenu.update(); return; }
+		if (mainMenu.active) {
+		    mainMenu.update();
+		    // Selama fade-in, muat chunk awal agar dunia sudah siap terlihat di balik transisi.
+		    if (mainMenu.isFadingIn() && gameState == GameState.OUTSIDE) tileM.chunks.update();
+		    return;
+		}
 
 		updateZoom(); // smooth zoom in/out
 		if (gameState == GameState.OUTSIDE) {
@@ -1586,7 +1597,7 @@ public void exitHouse() {
 public void paintComponent(Graphics g) {
     super.paintComponent(g);
     Graphics2D g2 = (Graphics2D) g;
-    if (mainMenu.active) { mainMenu.draw(g2); g2.dispose(); return; }
+    if (mainMenu.active && !mainMenu.isFadingIn()) { mainMenu.draw(g2); g2.dispose(); return; }
 
     if (gameState == GameState.INSIDE) {
         g2.setColor(Color.BLACK);
@@ -1774,6 +1785,7 @@ public void paintComponent(Graphics g) {
     if (deathScreenUI != null) {
         deathScreenUI.draw(g2);
     }
+    if (mainMenu != null && mainMenu.isFadingIn()) mainMenu.drawFade(g2);
     g2.dispose();
 }
 	/** Minimap disembunyikan selagi panel besar terbuka (panelnya sudah menutupi sisi kanan layar). */

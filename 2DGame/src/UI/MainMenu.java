@@ -7,6 +7,10 @@ import java.util.List;
 import java.util.Random;
 import Main.GamePanel;
 import Main.SaveManager;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.Clip;
+import javax.sound.sampled.FloatControl;
 
 public class MainMenu {
 
@@ -14,7 +18,7 @@ public class MainMenu {
 
     // ===== STATE (FUNGSI TETAP) =====
     public boolean active = true;
-    public enum MenuState { MAIN, SETTINGS, CONFIRM_QUIT, LOAD_GAME }
+    public enum MenuState { MAIN, SETTINGS, CONFIRM_QUIT, LOAD_GAME, OPENING, OPENING_FADE }
     public MenuState menuState = MenuState.MAIN;
 
     private final String[] mainItems = {"New Game", "Load Game", "Settings", "Quit"};
@@ -27,6 +31,23 @@ public class MainMenu {
     
     private Main.SaveData[] saveSlots;
     private int loadSelectedIndex = 0;
+
+    // ===== OPENING STORY =====
+    private static final int OPENING_TYPE_DELAY = 2;
+    private static final String[] OPENING_PAGES = {
+        "There were two of you. You knew every road beyond the village, every quiet shore, and every star above the fields. You believed the world ended where your maps ended.",
+        "Then your friend vanished on a night without moonlight. The room was locked from the inside. The window was sealed. No footprints crossed the dust. By sunrise, the villagers could barely remember their face.",
+        "You searched the village until you found a map hidden beneath the floorboards. It showed islands absent from every sailor's chart, ruins beneath the sea, and coastlines that seemed to move whenever you looked away.",
+        "The farther you travelled, the stranger the answers became. A frozen land held footprints leading out of a blizzard. An ancient kingdom slept beneath the waves. At the edge of the continent, the land itself seemed to forget its own shape.",
+        "You do not know whether your friend is alive, whether they are lost, or whether someone erased them from the world. So you will search every inch of every continent, every island, and every forgotten place. Somewhere beyond the edge of the map, something is waiting."
+    };
+    private int openingPage;
+    private int openingVisibleChars;
+    private int openingTypeTimer;
+    private boolean openingAdvanceKeyDown;
+    private int openingFadeAlpha;
+    private Clip typingClip;
+    private boolean typingSoundUnavailable;
 
     // ===== ANIMASI PIXEL =====
     private int selectorTimer = 0;
@@ -56,6 +77,18 @@ public class MainMenu {
 
     public void update() {
         if (!active) return;
+        if (menuState == MenuState.OPENING_FADE) {
+            openingFadeAlpha = Math.max(0, openingFadeAlpha - 5);
+            if (openingFadeAlpha == 0) {
+                menuState = MenuState.MAIN;
+                active = false;
+            }
+            return;
+        }
+        if (menuState == MenuState.OPENING) {
+            updateOpening();
+            return;
+        }
         for (Pixel p : pixels) p.update(gp.screenHeight);
         selectorTimer++;
         if (selectorTimer > 30) selectorTimer = 0;
@@ -97,6 +130,10 @@ public class MainMenu {
 
         // MATIKAN SMOOTHING AGAR PIXEL TAJAM
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        if (menuState == MenuState.OPENING) {
+            drawOpening(g2);
+            return;
+        }
 
         // 1. BG SOLID RETRO
         g2.setColor(new Color(15, 15, 25));
@@ -196,6 +233,15 @@ public class MainMenu {
             case SETTINGS:     handleSettingsInput(keyCode); break;
             case CONFIRM_QUIT: handleQuitInput(keyCode);     break;
             case LOAD_GAME: handleLoadInput(keyCode); break;
+            case OPENING: handleOpeningInput(keyCode); break;
+            case OPENING_FADE: break;
+        }
+    }
+
+    /** Reset tombol lanjut agar tombol yang ditahan tidak melewati banyak halaman. */
+    public void handleKeyReleased(int keyCode) {
+        if (keyCode == KeyEvent.VK_ENTER || keyCode == KeyEvent.VK_SPACE) {
+            openingAdvanceKeyDown = false;
         }
     }
     private void handleLoadInput(int keyCode) {
@@ -219,7 +265,7 @@ public class MainMenu {
         if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) selectedIndex = (selectedIndex + 1) % 4;
         if (keyCode == KeyEvent.VK_ENTER) {
             Main.Log.d("ENTER pressed, selectedIndex: " + selectedIndex); // DEBUG
-            if (selectedIndex == 0) { gp.setupGame(); active = false; }
+            if (selectedIndex == 0) startOpening();
             if (selectedIndex == 1) { 
                 saveSlots = SaveManager.getAllSlots();
                 menuState = MenuState.LOAD_GAME; 
@@ -243,5 +289,157 @@ public class MainMenu {
     private void handleQuitInput(int keyCode) {
         if (keyCode == KeyEvent.VK_ENTER) System.exit(0);
         if (keyCode == KeyEvent.VK_ESCAPE) menuState = MenuState.MAIN;
+    }
+
+    private void startOpening() {
+        openingPage = 0;
+        openingVisibleChars = 0;
+        openingTypeTimer = 0;
+        openingAdvanceKeyDown = false;
+        openingFadeAlpha = 255;
+        gp.music.stop();
+        menuState = MenuState.OPENING;
+    }
+
+    private void updateOpening() {
+        String page = OPENING_PAGES[openingPage];
+        if (openingVisibleChars < page.length()) {
+            openingTypeTimer++;
+            if (openingTypeTimer >= OPENING_TYPE_DELAY) {
+                openingTypeTimer = 0;
+                char next = page.charAt(openingVisibleChars++);
+                if (!Character.isWhitespace(next)) playTypingTick();
+            }
+        }
+    }
+
+    private void handleOpeningInput(int keyCode) {
+        if (keyCode == KeyEvent.VK_ESCAPE) {
+            finishOpening();
+            return;
+        }
+        if (keyCode != KeyEvent.VK_ENTER && keyCode != KeyEvent.VK_SPACE) return;
+        if (openingAdvanceKeyDown) return;
+        openingAdvanceKeyDown = true;
+
+        if (openingVisibleChars < OPENING_PAGES[openingPage].length()) {
+            openingVisibleChars = OPENING_PAGES[openingPage].length();
+            openingTypeTimer = 0;
+        } else if (openingPage < OPENING_PAGES.length - 1) {
+            openingPage++;
+            openingVisibleChars = 0;
+            openingTypeTimer = 0;
+        } else {
+            finishOpening();
+        }
+    }
+
+    private void finishOpening() {
+        gp.setupGame();
+        openingFadeAlpha = 255;
+        menuState = MenuState.OPENING_FADE;
+        active = true;
+    }
+
+    /** True selama narasi berjalan; dipakai GamePanel untuk mematikan BGM. */
+    public boolean isOpening() {
+        return menuState == MenuState.OPENING;
+    }
+
+    /** True selama transisi hitam menuju gameplay. */
+    public boolean isFadingIn() {
+        return menuState == MenuState.OPENING_FADE;
+    }
+
+    private void drawOpening(Graphics2D g2) {
+        g2.setColor(Color.BLACK);
+        g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
+
+        g2.setFont(new Font("Monospaced", Font.PLAIN, 17));
+        g2.setColor(Color.WHITE);
+        FontMetrics fm = g2.getFontMetrics();
+        String visible = OPENING_PAGES[openingPage].substring(0, openingVisibleChars);
+        List<String> lines = wrapOpeningText(visible, fm, gp.screenWidth - 180);
+        List<String> completeLines = wrapOpeningText(OPENING_PAGES[openingPage], fm, gp.screenWidth - 180);
+        int lineHeight = fm.getHeight() + 12;
+        int firstY = (gp.screenHeight - completeLines.size() * lineHeight) / 2 + fm.getAscent();
+        int textX = 90;
+
+        for (int i = 0; i < lines.size(); i++) {
+            g2.drawString(lines.get(i), textX, firstY + i * lineHeight);
+        }
+    }
+
+    /** Overlay hitam transparan yang perlahan menghilang di atas dunia yang sudah dirender. */
+    public void drawFade(Graphics2D g2) {
+        if (!isFadingIn() || openingFadeAlpha <= 0) return;
+        Composite old = g2.getComposite();
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, openingFadeAlpha / 255f));
+        g2.setColor(Color.BLACK);
+        g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
+        g2.setComposite(old);
+    }
+
+    /** Buat bunyi ketikan pendek secara lokal, jadi tidak memerlukan file audio tambahan. */
+    private void playTypingTick() {
+        if (typingClip == null && !typingSoundUnavailable) createTypingClip();
+        if (typingClip == null) return;
+        try {
+            if (typingClip.isRunning()) typingClip.stop();
+            typingClip.setFramePosition(0);
+            typingClip.start();
+        } catch (IllegalStateException ignored) {
+            // Perangkat audio sedang tidak tersedia; narasi tetap berjalan normal.
+        }
+    }
+
+    private void createTypingClip() {
+        try {
+            final float sampleRate = 22050f;
+            final int sampleCount = 520;
+            AudioFormat format = new AudioFormat(sampleRate, 16, 1, true, false);
+            byte[] audio = new byte[sampleCount * 2];
+            for (int i = 0; i < sampleCount; i++) {
+                double t = i / sampleRate;
+                double envelope = Math.exp(-t / 0.0055);
+                double tone = Math.sin(2.0 * Math.PI * 1750.0 * t);
+                double overtone = 0.35 * Math.sin(2.0 * Math.PI * 3100.0 * t);
+                long noiseState = (i * 1103515245L + 12345L) & 0x7fffffffL;
+                double noise = ((noiseState >>> 16) / 16384.0) - 1.0;
+                double sample = (tone * 0.55 + overtone * 0.20 + noise * 0.25) * envelope * 0.18;
+                short value = (short) Math.max(Short.MIN_VALUE,
+                        Math.min(Short.MAX_VALUE, (int) (sample * 32767.0)));
+                audio[i * 2] = (byte) (value & 0xFF);
+                audio[i * 2 + 1] = (byte) ((value >>> 8) & 0xFF);
+            }
+            Clip clip = AudioSystem.getClip();
+            clip.open(format, audio, 0, audio.length);
+            if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                ((FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN)).setValue(-12f);
+            }
+            typingClip = clip;
+        } catch (Exception e) {
+            typingSoundUnavailable = true;
+            System.err.println("[Opening] Typing sound unavailable: " + e.getMessage());
+        }
+    }
+
+    private List<String> wrapOpeningText(String text, FontMetrics fm, int maxWidth) {
+        List<String> lines = new ArrayList<>();
+        if (text.isEmpty()) return lines;
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String candidate = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && fm.stringWidth(candidate) > maxWidth) {
+                lines.add(line.toString());
+                line.setLength(0);
+                line.append(word);
+            } else {
+                if (line.length() > 0) line.append(' ');
+                line.append(word);
+            }
+        }
+        if (line.length() > 0) lines.add(line.toString());
+        return lines;
     }
 }

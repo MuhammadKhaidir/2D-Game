@@ -140,6 +140,7 @@ public class KeyHandler implements KeyListener {
     @Override
     public void keyReleased(KeyEvent e) {
 
+        if (gp != null && gp.mainMenu != null) gp.mainMenu.handleKeyReleased(e.getKeyCode());
         int code = e.getKeyCode();
         int hbRel = hotbarIndexFor(code);
         if (hbRel != -1) hotbarKeyDown[hbRel] = false;
