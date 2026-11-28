@@ -20,7 +20,7 @@ import bahan.WorldGen;
  *  - laut/pantai: tile dunia asli lewat TileM.drawTileAt -> air beranimasi WaterAnimator + buih pantai, tepat di pesisir barat
  *                 tempat player spawn (kolom 6..8, baris 9..20)
  *  - peta       : siluet dunia asli (WorldGen.isLand / tile inti), pojok barat laut = daerah spawn
- *  - karakter   : sprite badan + baju yang sama dengan player; perahu: rowboat.png ukuran asli; batu: Rock7_water / Rock4_2
+ *  - karakter   : sprite badan + baju yang sama dengan player; perahu: rowboat.png ukuran asli; batu berukir: Rock4_2
  * Layar game 4:3 (768x576), jadi intro di-letterbox 16:9 (768x432). Skala 1 tile = 48 px, sama dengan game.
  */
 public class IntroCinematic {
@@ -30,6 +30,7 @@ public class IntroCinematic {
     private static final String[] DIRS = {"Front", "Back", "Left", "Right"}; // 0 down, 1 up, 2 left, 3 right
     private static final double ROW = 14.5;      // baris pelayaran (pesisir barat, dekat spawn)
     private static final double STONE_C = 10.5, STONE_R = 12.7; // batu berukir (tile)
+    private static final double HERO_BOAT = 100;   // ukuran sprite pemain di atas perahu (menyesuaikan lebar perahu 112 px)
 
     private final GamePanel gp;
     private int frame;
@@ -37,7 +38,6 @@ public class IntroCinematic {
     public boolean done = true;
 
     private BufferedImage boat, rock;
-    private final BufferedImage[] rockW = new BufferedImage[3];
     private final BufferedImage[][] body = new BufferedImage[4][7];
     private final BufferedImage[][] cloth = new BufferedImage[4][7];
     private final BufferedImage[] deadBody = new BufferedImage[3], deadCloth = new BufferedImage[3];
@@ -49,7 +49,6 @@ public class IntroCinematic {
         this.gp = gp;
         boat = img("rowboat");
         rock = img("Rock4_2");
-        for (int i = 0; i < 3; i++) rockW[i] = img("Rock7_water_shadow_dark" + (i + 1));
         for (int d = 0; d < 4; d++) {
             body[d][0] = img(DIRS[d] + "Idle1");
             cloth[d][0] = img("Cloth" + DIRS[d] + "Idle");
@@ -155,6 +154,25 @@ public class IntroCinematic {
         h.dispose();
     }
 
+    /** Perahu + pemain sebagai satu kesatuan (dipakai saat berlayar dan tenggelam). */
+    private void boatAndHero(Graphics2D g, double x, double y, double ang, double sc, double alpha) {
+        Graphics2D h = (Graphics2D) g.create();
+        h.setComposite(AlphaComposite.SrcOver.derive((float) cl(alpha)));
+        boatSprite(h, x, y, ang, sc, 0);
+        double hsz = HERO_BOAT * sc;
+        sprite(h, body[3][0], cloth[3][0], x, y + hsz * .4, hsz, alpha);
+        h.dispose();
+    }
+
+    private void plank(Graphics2D g, double x, double y, double ang, double len, double a) {
+        Graphics2D h = (Graphics2D) g.create();
+        h.setComposite(AlphaComposite.SrcOver.derive((float) cl(a)));
+        h.translate(x, y); h.rotate(ang);
+        h.setColor(new Color(0x4a2e16)); h.fillRect((int) (-len / 2), -5, (int) len, 10);
+        h.setColor(new Color(0x7a5230)); h.fillRect((int) (-len / 2), -3, (int) len, 5);
+        h.dispose();
+    }
+
     private void centered(Graphics2D g, BufferedImage im, double cx, double cy, double w, double h) {
         if (im == null) { disc(g, cx, cy, (int) (w / 2), 0x4a4c5c, 1); return; }
         g.drawImage(im, (int) Math.round(cx - w / 2), (int) Math.round(cy - h / 2), (int) Math.round(w), (int) Math.round(h), null);
@@ -191,8 +209,8 @@ public class IntroCinematic {
         g.clipRect(0, 0, VW, VH);
         Graphics2D w = (Graphics2D) g.create();
         try {
-            if (T < 6) s1(w, T);
-            else if (T < 11) s2(w, T - 6);
+            if (T < 5) s1(w, T);
+            else if (T < 11) s2(w, T - 5);
             else if (T < 17) s3(w, T - 11);
             else if (T < 24) s4(w, T - 17);
             else isle(w, T);
@@ -217,14 +235,13 @@ public class IntroCinematic {
         g.drawString(s, (VW - g.getFontMetrics().stringWidth(s)) / 2, VH / 2);
     }
 
-    // ---------------------------------------------------- SCENE 1 (0-6): rumah kabin asli (Rumah Penyihir, GIF beranimasi)
+    // ---------------------------------------------------- SCENE 1 (0-5): rumah kabin asli (Rumah Penyihir, GIF beranimasi)
     private void s1(Graphics2D g, double t) {
-        int shot = t < 2.4 ? 0 : t < 3.2 ? 1 : t < 4 ? 2 : 3;
+        int shot = t < 2.6 ? 0 : t < 3.8 ? 1 : 2;
         switch (shot) {
-            case 0: zoom(g, 556, 545, 2.5); break;       // papan lantai di ruang tengah
+            case 0: zoom(g, 556, 545, 2.5); break;       // papan lantai di ruang tengah, peta ditemukan
             case 1: zoom(g, 165, 250, 2.0); break;       // kamar tidur teman: kasur rapi, tak ada orang
-            case 2: zoom(g, 790, 330, 2.0); break;       // meja studi: bangku kosong
-            default: zoom(g, 570, 540, 2.5);             // membuka peta
+            default: zoom(g, 790, 330, 2.0);             // meja studi: bangku kosong
         }
         g.setColor(new Color(15, 10, 8));
         g.fillRect(-600, -600, 2400, 2200);
@@ -240,16 +257,11 @@ public class IntroCinematic {
             R(g, 560 + ss(1.2, 1.8, t) * 70, 546 - l, 80, 8, 0x6a4624);        // papan terangkat
             if (t > 1.5) { double u = ss(1.5, 2.2, t) * 22; R(g, 580, 538 - u, 36, 12, 0xd6b97c); R(g, 580, 538 - u, 6, 12, 0x8a6a3a); }
             hero(g, 520, 574, 3, false, TS);
-        } else if (shot == 3) {
-            hero(g, 505, 575, 3, false, TS);
-            double w = 14 + ss(4.2, 5.4, t) * 84;
-            R(g, 531, 520, w, 40, 0xd6b97c); R(g, 531, 520, w, 3, 0x8a6a3a); R(g, 531, 557, w, 3, 0x8a6a3a);
-            if (w > 60) R(g, 555, 532, 9, 9, 0x7a1f1a);
         }
-        fadeAfter(g, Math.max(Math.max(1 - ss(0, .7, t), cl(1 - Math.abs(t - 2.4) / .15)), Math.max(Math.max(cl(1 - Math.abs(t - 3.2) / .12), cl(1 - Math.abs(t - 4) / .15)), ss(5.6, 6, t))));
+        fadeAfter(g, Math.max(Math.max(1 - ss(0, .7, t), cl(1 - Math.abs(t - 2.6) / .15)), Math.max(cl(1 - Math.abs(t - 3.8) / .15), ss(4.6, 5, t))));
     }
 
-    // ---------------------------------------------------- SCENE 2 (6-11): peta dunia asli
+    // ---------------------------------------------------- SCENE 2 (5-11): peta dunia asli (langsung ditampilkan)
     private void ensureMap() {
         if (mapImg != null) return;
         final int S = 4, w = WorldGen.WORLD_COLS / S, h = WorldGen.WORLD_ROWS / S;
@@ -274,7 +286,7 @@ public class IntroCinematic {
 
     private void s2(Graphics2D g, double t) {
         final int PW = 528, PH = 693, K = 3, MX = 24, MY = 24;
-        double e = sm(ss(.3, 2.6, t));
+        double e = sm(ss(.4, 3.4, t));
         zoom(g, 264 + (150 - 264) * e, 477 + (95 - 477) * e, 1 + e);
         R(g, -200, -200, PW + 400, PH + 400, 0x0a0806);
         R(g, 0, 0, PW, PH, 0xc8a868);
@@ -282,7 +294,7 @@ public class IntroCinematic {
         R(g, 0, 0, PW, 9, 0x5a4220); R(g, 0, PH - 9, PW, 9, 0x5a4220); R(g, 0, 0, 9, PH, 0x5a4220); R(g, PW - 9, 0, 9, PH, 0x5a4220);
         if (mapImg != null) g.drawImage(mapImg, MX, MY, mapImg.getWidth() * K, mapImg.getHeight() * K, null);
         double rx = MX + 7 * K, ry = MY + 6 * K;                                    // daerah spawn (pojok barat laut)
-        if (t > 1.6) {
+        if (t > 2.4) {
             double r = 30 + Math.sin(t * 5) * 3;
             R(g, rx - r, ry - r, 2 * r, 3, 0xe04030); R(g, rx - r, ry + r, 2 * r, 3, 0xe04030);
             R(g, rx - r, ry - r, 3, 2 * r, 0xe04030); R(g, rx + r, ry - r, 3, 2 * r, 0xe04030);
@@ -290,14 +302,14 @@ public class IntroCinematic {
         glyph(g, MX + 17 * K, MY + 3 * K, 3, 0x7a1f1a, 1);
         double[][] wp = {{14, 660}, {14, 72}, {30, 56}, {40, 48}};
         double tot = 0; for (int i = 1; i < wp.length; i++) tot += Math.hypot(wp[i][0] - wp[i - 1][0], wp[i][1] - wp[i - 1][1]);
-        double lim = tot * ss(2.8, 4.4, t), acc = 0;
+        double lim = tot * ss(3.6, 5.2, t), acc = 0;
         for (int i = 1; i < wp.length && acc < lim; i++) {
             double L = Math.hypot(wp[i][0] - wp[i - 1][0], wp[i][1] - wp[i - 1][1]);
             for (double d = 0; d < L && acc + d < lim; d += 14) R(g, wp[i - 1][0] + (wp[i][0] - wp[i - 1][0]) * d / L, wp[i - 1][1] + (wp[i][1] - wp[i - 1][1]) * d / L, 6, 6, 0x7a1f1a);
             acc += L;
         }
         R(g, 0, 0, PW, PH, 0x2a1400, .1 + .04 * Math.sin(T * 13));
-        fadeAfter(g, Math.max(1 - ss(0, .5, t), ss(4.5, 5, t)));
+        fadeAfter(g, Math.max(1 - ss(0, .5, t), ss(5.5, 6, t)));
     }
 
     // ---------------------------------------------------- SCENE 3-4: laut asli (WaterAnimator) menuju pesisir barat
@@ -309,8 +321,7 @@ public class IntroCinematic {
         double cc = -14 + 2.0 * t;
         terrain(g, cc, ROW + Math.sin(t * 2.4) * .03, TS);
         wake(g, VW / 2.0, VH / 2.0, 1);
-        boatSprite(g, VW / 2.0, VH / 2.0 + Math.sin(t * 2.4) * 2, -Math.PI / 2, 1, 0);
-        hero(g, VW / 2.0 + 4, VH / 2.0 + 18, 3, false, TS);
+        boatAndHero(g, VW / 2.0, VH / 2.0 + Math.sin(t * 2.4) * 2, -Math.PI / 2, 1, 1);
         R(g, 0, 0, VW, VH, 0x030612, .05 + .4 * t / 6);
         if (t > 3) for (int i = 0; i < 14; i++) R(g, ((hs(i, 9) * VW - t * 260) % VW + VW) % VW, hs(i, 8) * VH, 18 + t * 2, 3, 0xcfe0f0, .35);
         fadeAfter(g, 1 - ss(0, .6, t));
@@ -326,35 +337,43 @@ public class IntroCinematic {
     }
 
     private void s4(Graphics2D g, double t) {
-        double c = t - 4.4;
-        double cc = c < 0 ? -2.0 + 1.2 * t : -2.0 + 1.2 * 4.4;
-        double sh = (c > 0 && c < .5) ? 1 : 0;
+        final double SS = 3.6, SE = 5.9;                       // mulai & selesai tenggelam
+        double cc = -2.0 + 1.0 * Math.min(t, SS);
         terrain(g, cc, ROW + Math.sin(t * 5) * .04, TS);
-        double ox = sh * Math.sin(t * 90) * 5, oy = sh * Math.cos(t * 70) * 4;
-        // batu air asli di dekat pantai (Rock7_water)
-        double[][] rk = {{5.7, 14.3, 2.0, 0}, {4.8, 12.9, 1.5, 1}, {5.2, 16.3, 1.6, 1}, {3.9, 13.4, 1.0, 2}, {4.1, 15.9, 1.0, 2}};
-        for (double[] r : rk) centered(g, rockW[(int) r[3]], wx(r[0], TS) + ox, wy(r[1], TS) + oy, r[2] * TS, r[2] * TS);
-        double bx = VW / 2.0 + ox, by = VH / 2.0 + oy + Math.sin(t * 5) * 3;
-        if (c < 0) {
-            wake(g, bx, by, 1);
-            boatSprite(g, bx, by, -Math.PI / 2 + Math.sin(t * 4) * .07, 1, 0);
-            hero(g, bx + 4, by + 18, 3, false, TS);
-        } else {
-            boatSprite(g, bx - c * 40, by + c * 14, -Math.PI / 2 - c * .25, 1, 1);
-            boatSprite(g, bx + c * 8, by - c * 6, -Math.PI / 2 + c * .15, 1, 2);
-            R(g, bx - 40 - c * 70, by + 40 + c * 30, 60, 8, 0x4a2e16); R(g, bx + 60 + c * 60, by - 50 - c * 20, 44, 8, 0x7a5230);
-            double a = 1 - ss(.8, 1.4, c);
-            double hx = bx + 70 + 40 * c, hy = by - 40 - 90 * c + 110 * c * c;
-            if (a > 0) sprite(g, body[0][0], cloth[0][0], hx, hy, TS, a);
-            for (int k = 0; k < 3; k++) {
-                double r = (c - k * .3) * 90;
-                if (r > 0 && r < 150) { double x = hx - 20, y = by + 20; R(g, x - r, y - r / 2, 2 * r, 3, 0xecf8fd, .4); R(g, x - r, y + r / 2, 2 * r, 3, 0xecf8fd, .4); R(g, x - r, y - r / 2, 3, r, 0xecf8fd, .4); R(g, x + r, y - r / 2, 3, r, 0xecf8fd, .4); }
+        double sk = ss(SS, SE, t);
+        double bx = VW / 2.0, by = VH / 2.0 + Math.sin(t * 5) * 3 * (1 - sk) + sk * 16;
+        if (t < SS) wake(g, bx, by, 1);
+        double roll = (.05 + .10 * ss(1.5, SS, t)) * (1 - sk);
+        double ang = -Math.PI / 2 + Math.sin(t * 4.2) * roll + sk * .5;
+        double alpha = 1 - sm(ss(SS + .5, SE, t));
+        // papan-papan yang terlepas mengambang
+        for (int i = 0; i < 3; i++) {
+            double pa = ss(SS + 1.0, SS + 2.0, t);
+            if (pa > 0) plank(g, bx + (i - 1) * 70 + Math.sin(t * 1.5 + i) * 10 + (t - SS) * 14, by + (i % 2 == 0 ? -40 : 46) + Math.sin(t * 2 + i) * 4, .4 * i - .3 + Math.sin(t * 1.3 + i) * .1, 64 - i * 10, pa);
+        }
+        boatAndHero(g, bx, by, ang, 1 - .3 * sk, alpha);
+        // ombak besar menghantam & percikan
+        if (t > 2.6 && t < 3.9) {
+            double w = ss(2.6, 3.9, t);
+            for (int i = 0; i < 34; i++) R(g, bx - 170 + i * 10 + (hs(i, 4) - .5) * 40 * w, by - 70 - Math.sin(w * Math.PI) * 60 * hs(i, 7) + w * 30, 8, 8, 0xe8f0ff, (1 - w) * .9);
+        }
+        // gelembung & riak saat tenggelam
+        if (t > SS) {
+            double d = t - SS;
+            g.setStroke(new BasicStroke(4));
+            for (int k = 0; k < 4; k++) {
+                double r = (d - k * .55) * 70;
+                if (r > 0 && r < 240) { g.setColor(new Color(236, 248, 253, (int) (140 * (1 - r / 240)))); g.drawOval((int) (bx - r), (int) (by - r * .55), (int) (r * 2), (int) (r * 1.1)); }
             }
-            if (c < 1) for (int i = 0; i < 18; i++) R(g, bx + 110 + (hs(i, 5) - .5) * c * 240, by + (hs(i, 6) - .8) * c * 150 + c * c * 90, 8, 8, 0xe8f0ff, 1 - c);
+            for (int i = 0; i < 18; i++) {
+                double ph = (d * .5 + hs(i, 1)) % 1;
+                R(g, bx + (hs(i, 2) - .5) * 150, by + (hs(i, 3) - .5) * 50 - ph * 60, 5 + hs(i, 5) * 6, 5 + hs(i, 5) * 6, 0xe8f6ff, (1 - ph) * .8 * ss(SS, SS + .6, t) * (1 - ss(SE, SE + .6, t)));
+            }
         }
         for (int j = 0; j < 3; j++) {
             double y = VH + 90 - ((t * 190 + j * 150) % (VH + 180));
-            for (int x = 0; x < VW; x += 12) { double yy = y + Math.sin(x * .02 + j) * 14; R(g, x, yy, 12, 12, 0x1f4a88, .35); R(g, x, yy, 12, 5, 0xdbe9f7, .55); }
+            double ba = .3 + .3 * ss(0, 4, t);
+            for (int x = 0; x < VW; x += 12) { double yy = y + Math.sin(x * .02 + j) * 14; R(g, x, yy, 12, 12, 0x1f4a88, ba); R(g, x, yy, 12, 5, 0xdbe9f7, ba + .2); }
         }
         R(g, 0, 0, VW, VH, 0x02040c, .5);
         for (int i = 0; i < 130; i++) {
@@ -381,14 +400,14 @@ public class IntroCinematic {
         }
         terrain(zg, camC, camR, ts);
         double k = ts / 48.0;
-        // batu & bangkai perahu di air dekat pantai
-        centered(g, rockW[0], wx(4.4, ts), wy(16.2, ts), 96 * k, 96 * k);
-        centered(g, rockW[2], wx(3.4, ts), wy(15.0, ts), 48 * k, 48 * k);
+        // serpihan perahu yang ikut hanyut & terdampar di dekat pantai
         Graphics2D bg = (Graphics2D) g.create();
         bg.translate(wx(4.3, ts), wy(15.3, ts)); bg.rotate(-.9); bg.scale(k, k);
         if (boat != null) { bg.translate(-56, -123); bg.clipRect(0, 20, 112, 120); bg.drawImage(boat, 0, 0, null); }
         bg.dispose();
-        R(g, wx(3.0, ts), wy(15.9, ts), 60 * k, 8 * k, 0x4a2e16);
+        plank(g, wx(3.2, ts), wy(15.9, ts), .3, 64 * k, 1);
+        plank(g, wx(5.0, ts), wy(13.2, ts), -.5, 48 * k, 1);
+        plank(g, wx(2.4, ts), wy(14.0, ts), 1.1, 56 * k, 1);
         // batu berukir simbol peta
         double stx = wx(STONE_C, ts), sty = wy(STONE_R, ts);
         centered(g, rock, stx, sty, 84 * k, 84 * k);
@@ -439,7 +458,7 @@ public class IntroCinematic {
                             + .05 * (Math.sin(2 * Math.PI * 55 * t) + .6 * Math.sin(2 * Math.PI * 82.5 * t)) * env(t, 0, .6, 17, 1, 24, .4, 26, .8, 35, 1)
                             + (t < 6 ? .03 * (n * .6 + lp1 * 2) * (.5 + .5 * Math.sin(t * 13)) : 0); // api unggun berderak
                     for (double x : th) if (t > x && t < x + 2.4) s += lp1 * 14 * Math.exp(-(t - x) * 2.2);
-                    if (t > 21.4 && t < 22.1) s += (n * .5 + lp1 * 4) * Math.exp(-(t - 21.4) * 7);
+                    if (t > 19.6 && t < 21.0) s += (n * .25 + lp1 * 5) * Math.exp(-(t - 19.6) * 2.5);   // ombak besar menelan perahu
                     if (t > 33 && t < 35) s += .18 * Math.sin(2 * Math.PI * 220 * t) * Math.exp(-(t - 33) * 2.2);
                     short v = (short) (Math.max(-1, Math.min(1, s * .8)) * 30000);
                     pcm[2 * i] = (byte) (v & 255); pcm[2 * i + 1] = (byte) (v >> 8);
