@@ -1118,11 +1118,30 @@ public class GamePanel extends JPanel implements Runnable{
 		if (deathScreenUI != null && player.isDeathAnimDone()) {
 		    deathScreenUI.visible = true;
 		}
+		if (rowboat != null) rowboat.updateSummonTimer(); // timer tetap berjalan walau UI/modal sedang terbuka
 		if (mainMenu.active) {
 		    mainMenu.update();
 		    // Selama fade-in, muat chunk awal agar dunia sudah siap terlihat di balik transisi.
 		    if (mainMenu.isFadingIn() && gameState == GameState.OUTSIDE) tileM.chunks.update();
 		    return;
+		}
+
+		// B: panggil kapal. Hanya bisa dari dunia luar dan saat tidak ada panel/dialog aktif.
+		if (KeyH.boatCallPressed) {
+		    if (rowboat != null && gameState == GameState.OUTSIDE && !isWorldFrozen()
+		            && !dialogOn && !inspectOn && !chatMode
+		            && (backpack == null || !backpack.visible)
+		            && (statUI == null || !statUI.visible)
+		            && (mobIndexUI == null || !mobIndexUI.visible)
+		            && (totemUI == null || !totemUI.visible)
+		            && (chestUI == null || !chestUI.visible)
+		            && (bountyUI == null || !bountyUI.visible)
+		            && (potionShop == null || !potionShop.visible)
+		            && (armorShop == null || !armorShop.visible)
+		            && (deathScreenUI == null || !deathScreenUI.visible)) {
+		        rowboat.requestSummon();
+		    }
+		    KeyH.boatCallPressed = false;
 		}
 
 		updateZoom(); // smooth zoom in/out
@@ -1784,6 +1803,7 @@ public void paintComponent(Graphics g) {
         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
         if (armorShop != null) armorShop.draw(g2);
     }
+    if (gameState == GameState.OUTSIDE && rowboat != null) rowboat.drawCallStatus(g2);
     // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
     if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
         miniMap.drawUtilityIcons(g2);

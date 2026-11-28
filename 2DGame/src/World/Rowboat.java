@@ -105,6 +105,8 @@ public final class Rowboat {
     // ===== EFEK DARI SILUET SPRITE =====
     private static final int FX_PAD = 10;
     private static final Color FOAM = new Color(236, 248, 253);
+    private static final long SUMMON_DELAY_MS = 5_000L;
+    private static final long SUMMON_COOLDOWN_MS = 60_000L;
 
     private final GamePanel gp;
     private final List<WakeSample> wake = new ArrayList<>();
@@ -139,6 +141,13 @@ public final class Rowboat {
     private int wakeId;
     /** 0..1: seberapa kuat busa / riak di lambung digambar. Turun ke 0 kalau lambung menyentuh darat. */
     private float hullFoamStrength;
+    private long summonFinishAt;
+    private long cooldownUntil;
+    private long noticeUntil;
+    private float summonTargetX;
+    private float summonTargetY;
+    private float summonTargetHeading;
+    private String summonNotice;
 
     public Rowboat(GamePanel gp) {
         this.gp = gp;
@@ -188,6 +197,98 @@ public final class Rowboat {
     /** Naik-turun lambung (px, + = turun). Dipakai joran biar ikut tangan pemain yang ikut terayun ombak. */
     public float getBobOffset() {
         return mounted ? bobOffset : 0f;
+    }
+
+    /** Mulai proses pemanggilan kapal; posisi kedatangan dicari di air terdekat dari player. */
+    public void requestSummon() {
+        long now = System.currentTimeMillis();
+        if (gp.gameState != GamePanel.GameState.OUTSIDE || gp.player == null || gp.player.isDead) return;
+        if (mounted) {
+            showSummonNotice("YOU ARE ALREADY ON THE BOAT");
+            return;
+        }
+        if (summonFinishAt > now) return;
+        if (cooldownUntil > now) {
+            long seconds = Math.max(1L, (cooldownUntil - now + 999L) / 1000L);
+            showSummonNotice("BOAT READY IN " + seconds + "s");
+            return;
+        }
+        if (isNearBoardingPoint()) {
+            showSummonNotice("BOAT IS ALREADY NEARBY");
+            return;
+        }
+
+        float[] target = findSummonPosition();
+        if (target == null) {
+            showSummonNotice("NO OPEN WATER NEARBY");
+            return;
+        }
+
+        summonTargetX = target[0];
+        summonTargetY = target[1];
+        summonTargetHeading = target[2];
+        summonFinishAt = now + SUMMON_DELAY_MS;
+        summonNotice = null;
+        noticeUntil = 0L;
+    }
+
+    public void updateSummonTimer() {
+        if (summonFinishAt == 0L) return;
+        long now = System.currentTimeMillis();
+        if (now < summonFinishAt) return;
+
+        summonFinishAt = 0L;
+        if (gp.gameState != GamePanel.GameState.OUTSIDE || gp.player == null || gp.player.isDead) {
+            showSummonNotice("BOAT CALL CANCELLED");
+            return;
+        }
+
+        // Kapal tiba di air dengan buritan menghadap ke arah player agar mudah dinaiki.
+        worldX = summonTargetX;
+        worldY = summonTargetY;
+        heading = summonTargetHeading;
+        velocityX = velocityY = 0f;
+        angularVelocity = 0f;
+        turnBlockedTicks = 0;
+        reverseGrace = 0;
+        mounted = false;
+        moving = false;
+        wake.clear();
+        foam.clear();
+        wakeDistance = 0f;
+        wakeId = 0;
+        hullFoamStrength = 0f;
+
+        // Cooldown dimulai setelah kapal benar-benar tiba, bukan saat tombol ditekan.
+        cooldownUntil = now + SUMMON_COOLDOWN_MS;
+        showSummonNotice("BOAT ARRIVED - PRESS E");
+    }
+
+    private void showSummonNotice(String message) {
+        summonNotice = message;
+        noticeUntil = System.currentTimeMillis() + 2_500L;
+    }
+
+    private float[] findSummonPosition() {
+        float playerX = gp.player.x + gp.tileSize / 2f;
+        float playerY = gp.player.y + gp.tileSize / 2f;
+        int minRadius = Math.round(SPRITE_HEIGHT * 0.47f + 18f);
+        int maxRadius = gp.tileSize * 12;
+
+        // Cari dari jarak terdekat ke terjauh. Pemeriksaan memakai bentuk lambung yang sama
+        // dengan sistem tabrakan kapal, jadi kapal tidak akan muncul menembus daratan.
+        for (int radius = minRadius; radius <= maxRadius; radius += 14) {
+            for (int degree = 0; degree < 360; degree += 10) {
+                double angle = Math.toRadians(degree);
+                float candidateX = playerX + (float) Math.cos(angle) * radius;
+                float candidateY = playerY + (float) Math.sin(angle) * radius;
+                float candidateHeading = (float) Math.atan2(candidateX - playerX, candidateY - playerY);
+                if (canFloatAt(candidateX, candidateY, candidateHeading)) {
+                    return new float[] { candidateX, candidateY, candidateHeading };
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -737,6 +838,66 @@ public final class Rowboat {
 
         drawHint(g2, screenX, screenY);
         g2.dispose();
+    }
+
+    /** Status proses pemanggilan dan cooldown, digambar pada koordinat layar (tanpa zoom dunia). */
+    public void drawCallStatus(Graphics2D parent) {
+        long now = System.currentTimeMillis();
+        boolean calling = summonFinishAt > now;
+        boolean hasNotice = summonNotice != null && now < noticeUntil;
+        boolean coolingDown = cooldownUntil > now;
+        if (!calling && !hasNotice && !coolingDown) return;
+
+        String label;
+        float progress = -1f;
+        if (calling) {
+            long remaining = summonFinishAt - now;
+            long seconds = Math.max(1L, (remaining + 999L) / 1000L);
+            label = "CALLING BOAT  " + seconds + "s";
+            progress = 1f - remaining / (float) SUMMON_DELAY_MS;
+        } else if (hasNotice) {
+            label = summonNotice;
+        } else {
+            long remaining = cooldownUntil - now;
+            long seconds = Math.max(1L, (remaining + 999L) / 1000L);
+            label = "BOAT COOLDOWN  " + seconds + "s";
+            progress = remaining / (float) SUMMON_COOLDOWN_MS;
+        }
+
+        int width = 238;
+        int height = 38;
+        int x = (gp.screenWidth - width) / 2;
+        int y = 12;
+        Color oldColor = parent.getColor();
+        java.awt.Font oldFont = parent.getFont();
+        java.awt.Stroke oldStroke = parent.getStroke();
+        Object oldAA = parent.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+
+        parent.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        parent.setColor(new Color(13, 18, 21, 225));
+        parent.fillRoundRect(x, y, width, height, 8, 8);
+        parent.setColor(new Color(220, 190, 150));
+        parent.setStroke(new BasicStroke(1.2f));
+        parent.drawRoundRect(x, y, width, height, 8, 8);
+        parent.setFont(new Font("Monospaced", Font.BOLD, 11));
+        FontMetrics fm = parent.getFontMetrics();
+        parent.setColor(new Color(245, 226, 190));
+        parent.drawString(label, x + (width - fm.stringWidth(label)) / 2, y + 16);
+
+        if (progress >= 0f) {
+            int barX = x + 10;
+            int barY = y + 24;
+            int barW = width - 20;
+            parent.setColor(new Color(55, 47, 39));
+            parent.fillRoundRect(barX, barY, barW, 5, 4, 4);
+            parent.setColor(calling ? new Color(238, 185, 85) : new Color(145, 160, 170));
+            parent.fillRoundRect(barX, barY, Math.max(0, Math.min(barW, Math.round(barW * progress))), 5, 4, 4);
+        }
+
+        parent.setColor(oldColor);
+        parent.setFont(oldFont);
+        parent.setStroke(oldStroke);
+        if (oldAA != null) parent.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
     }
 
     /**
