@@ -1,0 +1,71 @@
+diff --git a/2DGame/src/UI/MiniMap.java b/2DGame/src/UI/MiniMap.java
+--- a/2DGame/src/UI/MiniMap.java
++++ b/2DGame/src/UI/MiniMap.java
+@@ -351,25 +351,29 @@
+     public boolean handleMousePressed(MouseEvent e) {
+-        if (gp.gameState != GamePanel.GameState.OUTSIDE || e.getButton() != MouseEvent.BUTTON1) return false;
++        if (e.getButton() != MouseEvent.BUTTON1) return false;
+ 
+         int x = e.getX();
+         int y = e.getY();
+ 
+         if (!expanded) {
+             if (iconMusicBounds != null && iconMusicBounds.contains(x, y)) {
+                 gp.mainMenu.musicOn = !gp.mainMenu.musicOn;
+                 return true;
+             }
+             if (iconSfxBounds != null && iconSfxBounds.contains(x, y)) {
+                 gp.mainMenu.sfxOn = !gp.mainMenu.sfxOn;
+                 return true;
+             }
+             if (iconIndexBounds != null && iconIndexBounds.contains(x, y)) {
+                 if (gp.mobIndexUI != null) gp.mobIndexUI.visible = true;
+                 return true;
+             }
++        }
++
++        if (gp.gameState != GamePanel.GameState.OUTSIDE) return false;
++        if (!expanded) {
+             if (previewBounds != null && previewBounds.contains(x, y)) {
+                 toggleExpanded();
+                 return true;
+             }
+             return false;
+         }
+@@ -501,8 +505,24 @@
+         g2.setStroke(oldStroke);
+         if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
+     }
+ 
++    /**
++     * Shortcut musik, SFX, dan Mob Index tetap ditampilkan saat minimap disembunyikan
++     * di dalam rumah atau dungeon. Posisi dipertahankan di bawah area minimap.
++     */
++    public void drawUtilityIcons(Graphics2D g2) {
++        int longestSide = Math.max(gp.maxWorldCol, gp.maxWorldRow);
++        int fallbackW = Math.max(1, Math.round(MAP_LONG_SIDE * (float) gp.maxWorldCol / longestSide));
++        int fallbackH = Math.max(1, Math.round(MAP_LONG_SIDE * (float) gp.maxWorldRow / longestSide));
++        int panelW = (previewW > 0 ? previewW : fallbackW) + BORDER * 2;
++        int panelH = (previewH > 0 ? previewH : fallbackH) + BORDER * 2;
++
++        int x = gp.screenWidth - panelW - MARGIN;
++        int y = MARGIN + panelH + ICON_TOP_GAP;
++        drawQuickMenu(g2, x, y, panelW);
++    }
++
+     /** Warna ikon: putih kalau disorot mouse, abu-abu kalau fiturnya mati, krem biasa kalau normal. */
+     private Color iconColor(boolean hovered, boolean on) {
+         return hovered ? ICON_HOVER : (on ? ICON_COLOR : ICON_OFF);
+     }
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1784,4 +1784,8 @@
+         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
+         if (armorShop != null) armorShop.draw(g2);
+     }
++    // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
++    if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
++        miniMap.drawUtilityIcons(g2);
++    }
+     if (hotbar != null) hotbar.drawOverlay(g2); // tooltip + ikon yang lagi diseret, di atas semua UI

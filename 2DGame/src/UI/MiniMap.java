@@ -349,7 +349,7 @@ public class MiniMap {
 
     /** Klik minimap kecil untuk membuka peta besar; klik di luar / tombol X untuk menutup. */
     public boolean handleMousePressed(MouseEvent e) {
-        if (gp.gameState != GamePanel.GameState.OUTSIDE || e.getButton() != MouseEvent.BUTTON1) return false;
+        if (e.getButton() != MouseEvent.BUTTON1) return false;
 
         int x = e.getX();
         int y = e.getY();
@@ -367,6 +367,10 @@ public class MiniMap {
                 if (gp.mobIndexUI != null) gp.mobIndexUI.visible = true;
                 return true;
             }
+        }
+
+        if (gp.gameState != GamePanel.GameState.OUTSIDE) return false;
+        if (!expanded) {
             if (previewBounds != null && previewBounds.contains(x, y)) {
                 toggleExpanded();
                 return true;
@@ -500,6 +504,22 @@ public class MiniMap {
 
         g2.setStroke(oldStroke);
         if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
+    }
+
+    /**
+     * Shortcut musik, SFX, dan Mob Index tetap ditampilkan saat minimap disembunyikan
+     * di dalam rumah atau dungeon. Posisi dipertahankan di bawah area minimap.
+     */
+    public void drawUtilityIcons(Graphics2D g2) {
+        int longestSide = Math.max(gp.maxWorldCol, gp.maxWorldRow);
+        int fallbackW = Math.max(1, Math.round(MAP_LONG_SIDE * (float) gp.maxWorldCol / longestSide));
+        int fallbackH = Math.max(1, Math.round(MAP_LONG_SIDE * (float) gp.maxWorldRow / longestSide));
+        int panelW = (previewW > 0 ? previewW : fallbackW) + BORDER * 2;
+        int panelH = (previewH > 0 ? previewH : fallbackH) + BORDER * 2;
+
+        int x = gp.screenWidth - panelW - MARGIN;
+        int y = MARGIN + panelH + ICON_TOP_GAP;
+        drawQuickMenu(g2, x, y, panelW);
     }
 
     /** Warna ikon: putih kalau disorot mouse, abu-abu kalau fiturnya mati, krem biasa kalau normal. */

@@ -1784,6 +1784,10 @@ public void paintComponent(Graphics g) {
         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
         if (armorShop != null) armorShop.draw(g2);
     }
+    // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
+    if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
+        miniMap.drawUtilityIcons(g2);
+    }
     if (hotbar != null) hotbar.drawOverlay(g2); // tooltip + ikon yang lagi diseret, di atas semua UI
     // Overlay peta digambar paling atas supaya tetap terlihat jelas dan tidak tertutup HUD lain.
     if (miniMap != null && miniMap.isExpanded()) miniMap.draw(g2);
