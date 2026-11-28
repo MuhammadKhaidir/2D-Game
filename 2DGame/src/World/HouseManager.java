@@ -432,4 +432,26 @@ public class HouseManager {
     public boolean isInsideAnyHouse() {
         return insideHouse;
     }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // PREVIEW (dipakai intro sinematik): gambar interior rumah tanpa masuk rumah, tanpa fade / hint / UI.
+    // Koordinat layar = koordinat dunia interior (pojok kiri-atas lantai = 0,0); kamera diatur pemanggil lewat transform.
+    // ─────────────────────────────────────────────────────────────────────
+    private HouseData previewHouse = null;
+
+    /** Versi berdasarkan id rumah (mis. "Rumah Penyihir"), supaya tidak bergantung urutan daftar. */
+    public void drawPreview(Graphics2D g2, String houseId) {
+        for (int i = 0; i < houses.size(); i++) if (houses.get(i).id.equals(houseId)) { drawPreview(g2, i); return; }
+    }
+
+    public void drawPreview(Graphics2D g2, int houseIndex) {
+        if (houseIndex < 0 || houseIndex >= houses.size()) return;
+        HouseData h = houses.get(houseIndex);
+        if (previewHouse != h || floorMap == null) { buildInteriorFor(h); previewHouse = h; }
+        drawFloor(g2, 0, 0, 0, 0, h);
+        if (!useGifBackground) drawWalls(g2, 0, 0, 0, 0, h);
+        drawFurniture(g2, 0, 0, 0, 0, h);
+        drawGifs(g2, 0, 0, 0, 0, h);
+    }
+
 }

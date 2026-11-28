@@ -1,0 +1,61 @@
+diff --git a/2DGame/src/World/HouseManager.java b/2DGame/src/World/HouseManager.java
+index de562d3..dcac06d 100644
+--- a/2DGame/src/World/HouseManager.java
++++ b/2DGame/src/World/HouseManager.java
+@@ -432,4 +432,26 @@ public class HouseManager {
+     public boolean isInsideAnyHouse() {
+         return insideHouse;
+     }
+-}
+\ No newline at end of file
++
++    // ─────────────────────────────────────────────────────────────────────
++    // PREVIEW (dipakai intro sinematik): gambar interior rumah tanpa masuk rumah, tanpa fade / hint / UI.
++    // Koordinat layar = koordinat dunia interior (pojok kiri-atas lantai = 0,0); kamera diatur pemanggil lewat transform.
++    // ─────────────────────────────────────────────────────────────────────
++    private HouseData previewHouse = null;
++
++    /** Versi berdasarkan id rumah (mis. "Rumah Penyihir"), supaya tidak bergantung urutan daftar. */
++    public void drawPreview(Graphics2D g2, String houseId) {
++        for (int i = 0; i < houses.size(); i++) if (houses.get(i).id.equals(houseId)) { drawPreview(g2, i); return; }
++    }
++
++    public void drawPreview(Graphics2D g2, int houseIndex) {
++        if (houseIndex < 0 || houseIndex >= houses.size()) return;
++        HouseData h = houses.get(houseIndex);
++        if (previewHouse != h || floorMap == null) { buildInteriorFor(h); previewHouse = h; }
++        drawFloor(g2, 0, 0, 0, 0, h);
++        if (!useGifBackground) drawWalls(g2, 0, 0, 0, 0, h);
++        drawFurniture(g2, 0, 0, 0, 0, h);
++        drawGifs(g2, 0, 0, 0, 0, h);
++    }
++
++}
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 6574add..900786e 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1734,4 +1734,21 @@ public TileM(GamePanel gp) {
+ 	    g2.drawImage(interiorBg.getImage(), screenX, screenY, roomW, roomH, null);
+ 	}
+ 
+-}
+\ No newline at end of file
++
++    /**
++     * Gambar SATU tile dunia di posisi layar bebas (dipakai intro sinematik).
++     * Tile di luar peta dianggap laut (tile 2). Air tetap lewat WaterAnimator, jadi ombak + buih pantainya sama persis dengan di game.
++     */
++    public void drawTileAt(Graphics2D g2, int col, int row, int sx, int sy, int size) {
++        int tileNum = (col < 0 || row < 0 || col >= mapTileNum.length || row >= mapTileNum[0].length) ? 2 : mapTileNum[col][row];
++        if (tileNum == 55 || tileNum == 40 || tileNum == 41) tileNum = 0; // pohon/batu breakable -> alas rumput (sama dengan draw())
++        if (waterAnim != null && waterAnim.handles(tileNum)) {
++            waterAnim.drawTile(g2, tileNum, col, row, sx, sy, size);
++        } else if (tileAnimImage[tileNum] != null) {
++            g2.drawImage(tileAnimImage[tileNum], sx, sy, size, size, null);
++        } else if (tile[tileNum] != null && tile[tileNum].image != null) {
++            g2.drawImage(tile[tileNum].image, sx, sy, size, size, null);
++        }
++    }
++
++}

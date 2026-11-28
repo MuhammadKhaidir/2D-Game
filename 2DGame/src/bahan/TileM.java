@@ -1734,4 +1734,21 @@ public TileM(GamePanel gp) {
 	    g2.drawImage(interiorBg.getImage(), screenX, screenY, roomW, roomH, null);
 	}
 
+
+    /**
+     * Gambar SATU tile dunia di posisi layar bebas (dipakai intro sinematik).
+     * Tile di luar peta dianggap laut (tile 2). Air tetap lewat WaterAnimator, jadi ombak + buih pantainya sama persis dengan di game.
+     */
+    public void drawTileAt(Graphics2D g2, int col, int row, int sx, int sy, int size) {
+        int tileNum = (col < 0 || row < 0 || col >= mapTileNum.length || row >= mapTileNum[0].length) ? 2 : mapTileNum[col][row];
+        if (tileNum == 55 || tileNum == 40 || tileNum == 41) tileNum = 0; // pohon/batu breakable -> alas rumput (sama dengan draw())
+        if (waterAnim != null && waterAnim.handles(tileNum)) {
+            waterAnim.drawTile(g2, tileNum, col, row, sx, sy, size);
+        } else if (tileAnimImage[tileNum] != null) {
+            g2.drawImage(tileAnimImage[tileNum], sx, sy, size, size, null);
+        } else if (tile[tileNum] != null && tile[tileNum].image != null) {
+            g2.drawImage(tile[tileNum].image, sx, sy, size, size, null);
+        }
+    }
+
 }
