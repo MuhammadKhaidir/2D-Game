@@ -40,7 +40,13 @@ public class PlayerSpeechBubble {
     }
 
     public void show(String text) {
-        bubbles.add(new Bubble(text, LIFETIME_FRAMES));
+        show(text, LIFETIME_FRAMES);
+    }
+
+    /** Tampilkan pesan dengan durasi khusus (dalam frame), tanpa mengubah durasi bubble lain. */
+    public void show(String text, int lifetimeFrames) {
+        if (text == null || text.isEmpty()) return;
+        bubbles.add(new Bubble(text, Math.max(1, lifetimeFrames)));
         while (bubbles.size() > MAX_BUBBLES) {
             bubbles.remove(0); // buang yang paling lama kalau kepenuhan
         }

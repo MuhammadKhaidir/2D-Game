@@ -1803,7 +1803,6 @@ public void paintComponent(Graphics g) {
         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
         if (armorShop != null) armorShop.draw(g2);
     }
-    if (gameState == GameState.OUTSIDE && rowboat != null) rowboat.drawCallStatus(g2);
     // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
     if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
         miniMap.drawUtilityIcons(g2);

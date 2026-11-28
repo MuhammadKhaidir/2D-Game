@@ -143,11 +143,9 @@ public final class Rowboat {
     private float hullFoamStrength;
     private long summonFinishAt;
     private long cooldownUntil;
-    private long noticeUntil;
     private float summonTargetX;
     private float summonTargetY;
     private float summonTargetHeading;
-    private String summonNotice;
 
     public Rowboat(GamePanel gp) {
         this.gp = gp;
@@ -228,8 +226,10 @@ public final class Rowboat {
         summonTargetY = target[1];
         summonTargetHeading = target[2];
         summonFinishAt = now + SUMMON_DELAY_MS;
-        summonNotice = null;
-        noticeUntil = 0L;
+        // Tampilkan seperti pesan normal di atas kepala player, bukan HUD di bagian atas layar.
+        if (gp.speechBubble != null) {
+            gp.speechBubble.show("CALLING BOAT...", 220);
+        }
     }
 
     public void updateSummonTimer() {
@@ -265,8 +265,10 @@ public final class Rowboat {
     }
 
     private void showSummonNotice(String message) {
-        summonNotice = message;
-        noticeUntil = System.currentTimeMillis() + 2_500L;
+        // Pesan gagal / cooldown / kapal tiba memakai bubble chat player juga.
+        if (gp.speechBubble != null) {
+            gp.speechBubble.show(message);
+        }
     }
 
     private float[] findSummonPosition() {
@@ -838,66 +840,6 @@ public final class Rowboat {
 
         drawHint(g2, screenX, screenY);
         g2.dispose();
-    }
-
-    /** Status proses pemanggilan dan cooldown, digambar pada koordinat layar (tanpa zoom dunia). */
-    public void drawCallStatus(Graphics2D parent) {
-        long now = System.currentTimeMillis();
-        boolean calling = summonFinishAt > now;
-        boolean hasNotice = summonNotice != null && now < noticeUntil;
-        boolean coolingDown = cooldownUntil > now;
-        if (!calling && !hasNotice && !coolingDown) return;
-
-        String label;
-        float progress = -1f;
-        if (calling) {
-            long remaining = summonFinishAt - now;
-            long seconds = Math.max(1L, (remaining + 999L) / 1000L);
-            label = "CALLING BOAT  " + seconds + "s";
-            progress = 1f - remaining / (float) SUMMON_DELAY_MS;
-        } else if (hasNotice) {
-            label = summonNotice;
-        } else {
-            long remaining = cooldownUntil - now;
-            long seconds = Math.max(1L, (remaining + 999L) / 1000L);
-            label = "BOAT COOLDOWN  " + seconds + "s";
-            progress = remaining / (float) SUMMON_COOLDOWN_MS;
-        }
-
-        int width = 238;
-        int height = 38;
-        int x = (gp.screenWidth - width) / 2;
-        int y = 12;
-        Color oldColor = parent.getColor();
-        java.awt.Font oldFont = parent.getFont();
-        java.awt.Stroke oldStroke = parent.getStroke();
-        Object oldAA = parent.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
-
-        parent.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        parent.setColor(new Color(13, 18, 21, 225));
-        parent.fillRoundRect(x, y, width, height, 8, 8);
-        parent.setColor(new Color(220, 190, 150));
-        parent.setStroke(new BasicStroke(1.2f));
-        parent.drawRoundRect(x, y, width, height, 8, 8);
-        parent.setFont(new Font("Monospaced", Font.BOLD, 11));
-        FontMetrics fm = parent.getFontMetrics();
-        parent.setColor(new Color(245, 226, 190));
-        parent.drawString(label, x + (width - fm.stringWidth(label)) / 2, y + 16);
-
-        if (progress >= 0f) {
-            int barX = x + 10;
-            int barY = y + 24;
-            int barW = width - 20;
-            parent.setColor(new Color(55, 47, 39));
-            parent.fillRoundRect(barX, barY, barW, 5, 4, 4);
-            parent.setColor(calling ? new Color(238, 185, 85) : new Color(145, 160, 170));
-            parent.fillRoundRect(barX, barY, Math.max(0, Math.min(barW, Math.round(barW * progress))), 5, 4, 4);
-        }
-
-        parent.setColor(oldColor);
-        parent.setFont(oldFont);
-        parent.setStroke(oldStroke);
-        if (oldAA != null) parent.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
     }
 
     /**
