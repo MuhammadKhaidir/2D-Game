@@ -242,7 +242,7 @@ public class MainMenu {
         int winW = main ? 210 : 300;
         int winH = main ? 190 : 250;
         int winX = gp.screenWidth / 2 - winW / 2;
-        int winY = main ? 290 : gp.screenHeight - winH - 16;
+        int winY = main ? Math.max(135, gp.screenHeight / 5) : gp.screenHeight - winH - 16;
         drawPixelWindow(g2, winX, winY, winW, winH);
 
         // 5. ISI MENU SESUAI STATE

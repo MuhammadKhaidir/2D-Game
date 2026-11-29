@@ -181,6 +181,9 @@ public class player extends Entity {
     public boolean isWerewolfTransformed() { return race == Race.WEREWOLF && raceFormActive; }
     /** True kalau pemain lagi berubah ke bentuk rasnya (ras apa pun selain Human). */
     public boolean isRaceFormActive() { return race != Race.HUMAN && raceFormActive; }
+    private boolean isGolemRaceFormActive() {
+        return race == Race.GOLEMITE && golemiteEvolved && raceFormActive;
+    }
     public boolean isSkeletonSecondLifeUsed() { return skeletonSecondLifeUsed; }
     public boolean isGolemiteEvolved() { return golemiteEvolved; }
     public int getGolemsKilled() { return golemsKilled; }
@@ -208,7 +211,7 @@ public class player extends Entity {
             case SKELETON:
                 return "10% DODGE | 2ND LIFE: " + (skeletonSecondLifeUsed ? "USED" : "READY") + " (20% HP) | R: FORM";
             case GOLEMITE:
-                return "DMG -" + (golemiteEvolved ? "35%" : "20%") + " | SPD -5% | ORE "
+                return "DMG -" + (golemiteEvolved ? "35%" : "20%") + " (FORM) | SPD -5% | ORE "
                         + getInventoryAmount("Ore") + "/" + GOLEMITE_REQUIRED_ORE
                         + " | GOLEM " + golemsKilled + "/" + GOLEMITE_REQUIRED_KILLS + " | R: FORM";
             case WEREWOLF:
@@ -295,6 +298,12 @@ public class player extends Entity {
         raceTransformDuration = targetRace == Race.GOLEMITE && golemiteEvolved
                 ? GOLEM_TRANSFORM_TICKS : RACE_TRANSFORM_EFFECT_TICKS;
         raceTransformTimer = raceTransformDuration;
+
+        if (targetRace == Race.GOLEMITE && golemiteEvolved && intoForm) {
+            golemFormAttackActive = false;
+            golemFormAttackFrameIndex = 0;
+            gp.playSE("GolemSpawn.wav");
+        }
     }
 
     private void updateRaceState() {
@@ -594,6 +603,20 @@ public class player extends Entity {
         if (jumpState != JumpState.NONE) return;
         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: input dikunci
 
+        if (isGolemRaceFormActive()) {
+            if (golemFormAttackActive || golemFormAttackCooldown > 0) return;
+            golemFormAttackActive = true;
+            golemFormSmashing = golemFormSmashCooldown == 0;
+            golemFormAttackTimer = 0;
+            golemFormAttackFrameIndex = 0;
+            golemFormHitDone = false;
+            attackFrameIndex = 0;
+            attackType = 1;
+            attackHit = false;
+            attackState = AttackState.NONE;
+            return;
+        }
+
         if (attackState == AttackState.NONE) {
             if (comboWindowTimer > 0) {
                 attackState = AttackState.WINDUP;
@@ -644,7 +667,7 @@ public class player extends Entity {
         int flat = dmg - def - getArmorDefense();
         double reduction = 1.0 - getArmorDamageReduction() / 100.0;
         if (gp.armorEffects != null) reduction *= gp.armorEffects.getIncomingDamageMultiplier(); // Iron Will: HP rendah = damage -15%
-        if (race == Race.GOLEMITE) reduction *= golemiteEvolved ? 0.65 : 0.80;
+        if (race == Race.GOLEMITE && raceFormActive) reduction *= golemiteEvolved ? 0.65 : 0.80;
         int actualDmg = Math.max(1, (int) Math.round(flat * reduction));
         if (skillManager != null) actualDmg = skillManager.skillMaw.reduceDamage(actualDmg); // Maw of the Forgotten: damage -50% selama skill aktif
         life -= actualDmg;
@@ -667,6 +690,8 @@ public class player extends Entity {
     }
     
     private void startDying() {
+        if (isGolemRaceFormActive()) gp.playSE("GolemDead.wav");
+        golemFormAttackActive = false;
         isDead         = true;  // dipake buat nge-root player & block update normal selama animasi mati
         deadFrameIndex = 0;
         deadAnimTimer  = 0;
@@ -679,10 +704,19 @@ public class player extends Entity {
         isMoving    = false;
     }
 
+    private int getDeathFrameCount() {
+        return isGolemRaceFormActive() ? Golem.S_dead.length : DEAD_FRAME_COUNT;
+    }
+
+    private int getDeathFrameDuration() {
+        return isGolemRaceFormActive() ? 8 : DEAD_FRAME_DURATION;
+    }
+
     private void updateDeadAnim() {
-        if (deadFrameIndex >= DEAD_FRAME_COUNT - 1) return; // udah di frame terakhir, nunggu klik respawn
+        int frameCount = getDeathFrameCount();
+        if (deadFrameIndex >= frameCount - 1) return; // tahan frame terakhir sampai respawn
         deadAnimTimer++;
-        if (deadAnimTimer >= DEAD_FRAME_DURATION) {
+        if (deadAnimTimer >= getDeathFrameDuration()) {
             deadAnimTimer = 0;
             deadFrameIndex++;
         }
@@ -701,6 +735,12 @@ public class player extends Entity {
         deadFrameIndex = 0;
         deadAnimTimer  = 0;
         if (race == Race.SKELETON) skeletonSecondLifeUsed = false;
+        golemFormAttackActive = false;
+        golemFormHitDone = false;
+        golemFormAttackTimer = 0;
+        golemFormAttackFrameIndex = 0;
+        golemFormAttackCooldown = 0;
+        golemFormSmashCooldown = 0;
     }
     
     /** Dipanggil dari tombol Respawn (DeathScreenUI) */
@@ -710,7 +750,7 @@ public class player extends Entity {
 
     /** Dicek GamePanel tiap frame buat nentuin kapan munculin tombol respawn */
     public boolean isDeathAnimDone() {
-        return isDead && deadFrameIndex >= DEAD_FRAME_COUNT - 1;
+        return isDead && deadFrameIndex >= getDeathFrameCount() - 1;
     }
 
     public void drawHPBar(Graphics2D g2) {
@@ -789,6 +829,19 @@ public class player extends Entity {
     int walkAnimTimer  = 0;
     int runAnimTimer  = 0;
     boolean isSprinting = false;
+
+    // Golem form follows the same animation cadence and attack pauses as the Golem entity.
+    private static final int GOLEM_FORM_FRAME_TICKS = 7;
+    private static final int GOLEM_FORM_ATTACK_COOLDOWN = 120;
+    private static final int GOLEM_FORM_SMASH_COOLDOWN = 600;
+    private static final int GOLEM_FORM_SMASH_RADIUS = 90;
+    private int golemFormAttackTimer = 0;
+    private int golemFormAttackFrameIndex = 0;
+    private int golemFormAttackCooldown = 0;
+    private int golemFormSmashCooldown = 0;
+    private boolean golemFormAttackActive = false;
+    private boolean golemFormSmashing = false;
+    private boolean golemFormHitDone = false;
 
     public void update() {
         buffs.update();
@@ -902,16 +955,63 @@ public class player extends Entity {
         }
 
         // ===== ATTACK STATE MACHINE =====
+        boolean golemFormHitFrame = false;
+        if (isGolemRaceFormActive()) {
+            if (golemFormAttackCooldown > 0) golemFormAttackCooldown--;
+            if (golemFormSmashCooldown > 0) golemFormSmashCooldown--;
+
+            if (golemFormAttackActive) {
+                golemFormAttackTimer++;
+                if (golemFormAttackTimer >= GOLEM_FORM_FRAME_TICKS) {
+                    golemFormAttackTimer = 0;
+                    golemFormAttackFrameIndex++;
+
+                    int maxFrames = golemFormSmashing ? 5 : (direction.equals("down") ? 5 : 6);
+                    if (golemFormAttackFrameIndex >= maxFrames) {
+                        golemFormAttackActive = false;
+                        golemFormAttackCooldown = GOLEM_FORM_ATTACK_COOLDOWN;
+                        if (golemFormSmashing) golemFormSmashCooldown = GOLEM_FORM_SMASH_COOLDOWN;
+                        golemFormAttackFrameIndex = 0;
+                        attackFrameIndex = 0;
+                        attackState = AttackState.NONE;
+                        return;
+                    }
+
+                    attackFrameIndex = golemFormAttackFrameIndex;
+                    if (golemFormSmashing) {
+                        if (golemFormAttackFrameIndex == 4) gp.playSE("GolemSmash.wav", 1.0f);
+                    } else if (golemFormAttackFrameIndex == maxFrames - 1) {
+                        gp.playSE("GolemPunch.wav");
+                    }
+
+                    if (golemFormAttackFrameIndex == 3 && !golemFormHitDone) {
+                        golemFormHitDone = true;
+                        golemFormHitFrame = true;
+                        attackState = AttackState.HIT;
+                        attackTimer = 4;
+                        attackHit = false;
+                    }
+                }
+
+                if (!golemFormHitFrame) return;
+            }
+        }
+
         if (attackState != AttackState.NONE) {
-            int attackRate = isWerewolfTransformed() ? 2 : 1;
-            attackTimer += attackRate;
-            attackTotalTimer += attackRate;
-            if (buffs.consumeExtraAttackTick()) { // Attack Speed Potion: animasi serangan lebih cepat
+            if (!golemFormHitFrame) {
+                int attackRate = isWerewolfTransformed() ? 2 : 1;
                 attackTimer += attackRate;
                 attackTotalTimer += attackRate;
+                if (buffs.consumeExtraAttackTick()) { // Attack Speed Potion: animasi serangan lebih cepat
+                    attackTimer += attackRate;
+                    attackTotalTimer += attackRate;
+                }
+                attackFrameIndex = attackTotalTimer / 5;
+                if (attackFrameIndex > 3) attackFrameIndex = 3;
+            } else {
+                attackTimer = 4; // trigger the shared hitbox/damage checks on Golem frame 3
+                attackFrameIndex = golemFormAttackFrameIndex;
             }
-            attackFrameIndex = attackTotalTimer / 5;
-            if (attackFrameIndex > 3) attackFrameIndex = 3;
 
             switch (attackState) {
                 case WINDUP:
@@ -943,10 +1043,12 @@ public class player extends Entity {
                                 hitSomething = true;
                                 attackHit = true;
                                 bloodlustEligibleHit = true;
-                                if (currentWeapon != null) {
-                                    currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                                } else {
-                                    sound.playPunch();
+                                if (!isGolemRaceFormActive()) {
+                                    if (currentWeapon != null) {
+                                        currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                    } else {
+                                        sound.playPunch();
+                                    }
                                 }
                                 break;
                             }
@@ -965,8 +1067,10 @@ public class player extends Entity {
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
-                                    if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                                    else sound.playPunch();
+                                    if (!isGolemRaceFormActive()) {
+                                        if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                        else sound.playPunch();
+                                    }
                                     break;
                                 }
                             }
@@ -986,8 +1090,10 @@ public class player extends Entity {
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
-                                    if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                                    else sound.playPunch();
+                                    if (!isGolemRaceFormActive()) {
+                                        if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                        else sound.playPunch();
+                                    }
                                     break;
                                 }
                             }
@@ -1003,8 +1109,10 @@ public class player extends Entity {
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
-                                    if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                                    else sound.playPunch();
+                                    if (!isGolemRaceFormActive()) {
+                                        if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                        else sound.playPunch();
+                                    }
                                     break;
                                 }
                             }
@@ -1022,8 +1130,10 @@ public class player extends Entity {
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
-                                    if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                                    else sound.playPunch();
+                                    if (!isGolemRaceFormActive()) {
+                                        if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                        else sound.playPunch();
+                                    }
                                     break;
                                 }
                             }
@@ -1041,8 +1151,10 @@ public class player extends Entity {
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
-                                    if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                                    else sound.playPunch();
+                                    if (!isGolemRaceFormActive()) {
+                                        if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                        else sound.playPunch();
+                                    }
                                     break;
                                 }
                             }
@@ -1060,8 +1172,10 @@ public class player extends Entity {
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
-                                    if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                                    else sound.playPunch();
+                                    if (!isGolemRaceFormActive()) {
+                                        if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                        else sound.playPunch();
+                                    }
                                 }
                             }
                         }
@@ -1099,10 +1213,12 @@ public class player extends Entity {
                         }
 
                         if (hitSomething) {
-                            if (currentWeapon != null) {
-                                currentWeapon.playAttackSound(attackType, isWeaponEquipped);
-                            } else {
-                                sound.playPunch();
+                            if (!isGolemRaceFormActive()) {
+                                if (currentWeapon != null) {
+                                    currentWeapon.playAttackSound(attackType, isWeaponEquipped);
+                                } else {
+                                    sound.playPunch();
+                                }
                             }
                         }
                         if (bloodlustEligibleHit && isWerewolfTransformed()) {
@@ -1136,6 +1252,10 @@ public class player extends Entity {
                         }
                     }
                     break;
+            }
+            if (golemFormHitFrame) {
+                attackState = AttackState.NONE;
+                attackTimer = 0;
             }
             return;
         } else {
@@ -1269,9 +1389,14 @@ public class player extends Entity {
             } else {
                 // Skeleton tidak punya sprite run: percepat siklus walk saat sprint agar kaki tetap bergerak.
                 walkAnimTimer++;
-                if (walkAnimTimer >= (isWerewolfTransformed() ? 6 : (isSprinting ? 4 : 8))) {
+                int walkFrameDuration = isGolemRaceFormActive() ? 8
+                        : (isWerewolfTransformed() ? 6 : (isSprinting ? 4 : 8));
+                if (walkAnimTimer >= walkFrameDuration) {
                     walkFrameIndex = (walkFrameIndex + 1) % 6;
                     walkAnimTimer = 0;
+                    if (isGolemRaceFormActive() && (walkFrameIndex == 2 || walkFrameIndex == 5)) {
+                        gp.playSE("GolemFootStep.wav");
+                    }
                 }
                 runFrameIndex = 0;
             }
@@ -1283,7 +1408,7 @@ public class player extends Entity {
             runAnimTimer = 0;
             
             idleAnimTimer++;
-            if (idleAnimTimer >= 10) {
+            if (idleAnimTimer >= (isGolemRaceFormActive() ? 30 : 10)) {
                 idleFrameIndex = (idleFrameIndex + 1) % idleFrontFrames.length;
                 idleAnimTimer = 0;
             }
@@ -1292,6 +1417,25 @@ public class player extends Entity {
     }
 
     public Rectangle getAttackArea() {
+        if (isGolemRaceFormActive() && golemFormAttackActive) {
+            int centerX = x + solidArea.x + solidArea.width / 2;
+            int centerY = y + solidArea.y + solidArea.height / 2;
+            if (golemFormSmashing) {
+                return new Rectangle(centerX - GOLEM_FORM_SMASH_RADIUS,
+                        centerY - GOLEM_FORM_SMASH_RADIUS,
+                        GOLEM_FORM_SMASH_RADIUS * 2, GOLEM_FORM_SMASH_RADIUS * 2);
+            }
+
+            int reach = 55;
+            int spread = 28;
+            switch (direction) {
+                case "up":    return new Rectangle(centerX - spread, centerY - solidArea.height / 2 - reach, spread * 2, reach);
+                case "down":  return new Rectangle(centerX - spread, centerY + solidArea.height / 2, spread * 2, reach);
+                case "left":  return new Rectangle(centerX - solidArea.width / 2 - reach, centerY - spread, reach, spread * 2);
+                case "right": return new Rectangle(centerX + solidArea.width / 2, centerY - spread, reach, spread * 2);
+            }
+        }
+
         int reach = 15;
         if (attackType >= 2) {
             switch (direction) {
@@ -1597,12 +1741,22 @@ public class player extends Entity {
         BufferedImage frame = null;
         if (isDead) {
             frame = Golem.S_dead[Math.min(deadFrameIndex, Golem.S_dead.length - 1)];
-        } else if (attackState != AttackState.NONE) {
+        } else if (golemFormAttackActive && golemFormSmashing) {
+            int frameIndex = Math.min(golemFormAttackFrameIndex, 4);
             switch (direction) {
-                case "down": frame = Golem.S_attackFront[Math.min(attackFrameIndex, Golem.S_attackFront.length - 1)]; break;
-                case "up": frame = Golem.S_attackBack[Math.min(attackFrameIndex, Golem.S_attackBack.length - 1)]; break;
-                case "left": frame = Golem.S_attackLeft[Math.min(attackFrameIndex, Golem.S_attackLeft.length - 1)]; break;
-                case "right": frame = Golem.S_attackRight[Math.min(attackFrameIndex, Golem.S_attackRight.length - 1)]; break;
+                case "down": frame = Golem.S_smashFront[frameIndex]; break;
+                case "up": frame = Golem.S_smashBack[frameIndex]; break;
+                case "left": frame = Golem.S_smashLeft[frameIndex]; break;
+                case "right": frame = Golem.S_smashRight[frameIndex]; break;
+            }
+        } else if (golemFormAttackActive) {
+            int maxFrames = direction.equals("down") ? 5 : 6;
+            int frameIndex = Math.min(golemFormAttackFrameIndex, maxFrames - 1);
+            switch (direction) {
+                case "down": frame = Golem.S_attackFront[frameIndex]; break;
+                case "up": frame = Golem.S_attackBack[frameIndex]; break;
+                case "left": frame = Golem.S_attackLeft[frameIndex]; break;
+                case "right": frame = Golem.S_attackRight[frameIndex]; break;
             }
         } else if (isMoving || isSprinting) {
             int index = Math.floorMod(walkFrameIndex, 6);
@@ -1629,7 +1783,14 @@ public class player extends Entity {
         int shadowH = shadowW / 4;
         g2.setColor(new Color(0, 0, 0, 100));
         g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
-        if (frame != null) g2.drawImage(frame, drawX, drawY, drawSize, drawSize, null);
+        if (frame != null) {
+            if (isDead) {
+                // Golem corpse uses the same small grounded offset as the entity.
+                g2.drawImage(frame, drawX - 3, drawY + 3, drawSize, drawSize, null);
+            } else {
+                g2.drawImage(frame, drawX, drawY, drawSize, drawSize, null);
+            }
+        }
         if (!isDead) {
             drawStaminaBar(g2);
             if (skillManager != null) skillManager.draw(g2);
@@ -1997,6 +2158,10 @@ public class player extends Entity {
 
     /** Batalin serangan/combo yang lagi jalan biar skill mulai dari pose bersih. */
     public void cancelAttack() {
+        golemFormAttackActive = false;
+        golemFormHitDone = false;
+        golemFormAttackTimer = 0;
+        golemFormAttackFrameIndex = 0;
         attackState = AttackState.NONE;
         attackTimer = 0;
         attackTotalTimer = 0;
