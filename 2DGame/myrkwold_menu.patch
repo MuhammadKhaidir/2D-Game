@@ -1,0 +1,232 @@
+diff --git a/2DGame/src/UI/MainMenu.java b/2DGame/src/UI/MainMenu.java
+index 68b4828..f7c374c 100644
+--- a/2DGame/src/UI/MainMenu.java
++++ b/2DGame/src/UI/MainMenu.java
+@@ -2,11 +2,13 @@ package UI;
+ 
+ import java.awt.*;
+ import java.awt.event.KeyEvent;
++import java.awt.image.BufferedImage;
+ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Random;
+ import Main.GamePanel;
+ import Main.SaveManager;
++import World.GifFrames;
+ import javax.sound.sampled.AudioFormat;
+ import javax.sound.sampled.AudioSystem;
+ import javax.sound.sampled.Clip;
+@@ -22,7 +24,8 @@ public class MainMenu {
+     public enum MenuState { MAIN, SETTINGS, CONFIRM_QUIT, LOAD_GAME, CINEMATIC, OPENING, OPENING_FADE }
+     public MenuState menuState = MenuState.MAIN;
+ 
+-    private final String[] mainItems = {"New Game", "Load Game", "Quit"};
++    private final String[] mainItems = {"New Game", "Load Game", "Settings", "Quit"};
++    private static final int ITEM_NEW = 0, ITEM_LOAD = 1, ITEM_SETTINGS = 2, ITEM_QUIT = 3;
+     private int selectedIndex = 0;
+ 
+     private final String[] settingsItems = {"Music: ON", "SFX: ON", "Back"};
+@@ -50,6 +53,17 @@ public class MainMenu {
+     private Clip typingClip;
+     private boolean typingSoundUnavailable;
+ 
++    // ===== BACKGROUND GIF =====
++    // Static + di-cache: MainMenu dibuat ulang tiap gp.setupGame(), jangan decode GIF berkali-kali.
++    private static final String BG_PATH = "/latar/myrkwold_menu.gif";
++    /** GIF 16:9 di-crop ke layar 4:3. 0 = buang sisi kanan, 0.5 = tengah, 1 = buang sisi kiri. */
++    private static final float BG_CROP_ANCHOR = 0.25f;
++    private static BufferedImage[] bgFrames;
++    private static int[] bgDelay;
++    private static boolean bgTried;
++    private int bgIndex = 0;
++    private int bgTimer = 0;
++
+     // ===== ANIMASI PIXEL =====
+     private int selectorTimer = 0;
+     private final Random rand = new Random();
+@@ -75,6 +89,35 @@ public class MainMenu {
+         this.gp = gp;
+         this.cinematic = new IntroCinematic(gp);
+         for (int i = 0; i < 40; i++) pixels.add(new Pixel(gp.screenWidth, gp.screenHeight, rand));
++        loadBackground();
++    }
++
++    /** Decode GIF sekali, lalu scale + crop ke ukuran layar biar draw per frame murah. */
++    private void loadBackground() {
++        if (bgTried) return;
++        bgTried = true;
++        GifFrames gif = GifFrames.load(MainMenu.class, BG_PATH, gp.FPS);
++        if (gif == null) return; // fallback ke background solid lama
++
++        int sw = gp.screenWidth, sh = gp.screenHeight;
++        BufferedImage[] out = new BufferedImage[gif.size()];
++        for (int i = 0; i < out.length; i++) {
++            BufferedImage src = gif.frames[i];
++            double scale = Math.max((double) sw / src.getWidth(), (double) sh / src.getHeight());
++            int dw = (int) Math.ceil(src.getWidth() * scale);
++            int dh = (int) Math.ceil(src.getHeight() * scale);
++            int dx = -(int) ((dw - sw) * BG_CROP_ANCHOR);
++            int dy = -(dh - sh) / 2;
++
++            BufferedImage img = new BufferedImage(sw, sh, BufferedImage.TYPE_INT_RGB);
++            Graphics2D g = img.createGraphics();
++            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
++            g.drawImage(src, dx, dy, dw, dh, null);
++            g.dispose();
++            out[i] = img;
++        }
++        bgDelay = gif.delayTicks.clone();
++        bgFrames = out;
+     }
+ 
+     public void update() {
+@@ -96,6 +139,10 @@ public class MainMenu {
+             updateOpening();
+             return;
+         }
++        if (bgFrames != null && ++bgTimer >= bgDelay[bgIndex]) {
++            bgTimer = 0;
++            bgIndex = (bgIndex + 1) % bgFrames.length;
++        }
+         for (Pixel p : pixels) p.update(gp.screenHeight);
+         selectorTimer++;
+         if (selectorTimer > 30) selectorTimer = 0;
+@@ -104,7 +151,7 @@ public class MainMenu {
+     private void drawLoadItems(Graphics2D g2, int x, int y, int w) {
+         g2.setFont(new Font("Monospaced", Font.BOLD, 14));
+         g2.setColor(Color.WHITE);
+-        g2.drawString("LOAD GAME", getCenterX(g2, "LOAD GAME"), y + 35);
++        g2.drawString("LOAD GAME", getCenterX(g2, "LOAD GAME", x, w), y + 35);
+ 
+         if (saveSlots == null) saveSlots = SaveManager.getAllSlots();
+ 
+@@ -146,32 +193,33 @@ public class MainMenu {
+             return;
+         }
+ 
+-        // 1. BG SOLID RETRO
+-        g2.setColor(new Color(15, 15, 25));
+-        g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
++        // 1. BACKGROUND (GIF; fallback solid kalau file gak ketemu)
++        if (bgFrames != null) {
++            g2.drawImage(bgFrames[bgIndex], 0, 0, null);
++        } else {
++            g2.setColor(new Color(15, 15, 25));
++            g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
+ 
+-        // 2. PIXEL PARTICLES
+-        for (Pixel p : pixels) {
+-            g2.setColor(p.color);
+-            g2.fillRect(p.x, p.y, p.size, p.size);
+-        }
++            for (Pixel p : pixels) {
++                g2.setColor(p.color);
++                g2.fillRect(p.x, p.y, p.size, p.size);
++            }
+ 
+-        // 3. TITLE (PIXEL STYLE)
+-        g2.setFont(new Font("Monospaced", Font.BOLD, 52));
+-        String title = "LORD K";
+-        int tx = getCenterX(g2, title);
+-        
+-        // Shadow kaku (Pixel offset)
+-        g2.setColor(new Color(80, 50, 0));
+-        g2.drawString(title, tx + 4, 94);
+-        g2.setColor(new Color(255, 200, 0));
+-        g2.drawString(title, tx, 90);
++            // Judul sudah ada di dalam GIF, jadi cuma digambar di mode fallback
++            g2.setFont(new Font("Monospaced", Font.BOLD, 52));
++            String title = "MYRKWOLD";
++            int tx = getCenterX(g2, title);
++            g2.setColor(new Color(80, 50, 0));
++            g2.drawString(title, tx + 4, 94);
++            g2.setColor(new Color(255, 200, 0));
++            g2.drawString(title, tx, 90);
++        }
+ 
+-        // 4. MENU WINDOW
++        // 2. MENU WINDOW (pojok kanan bawah, di atas danau — judul di GIF tetap kelihatan)
+         int winW = 300;
+-        int winH = 250;
+-        int winX = gp.screenWidth/2 - winW/2;
+-        int winY = 150;
++        int winH = (menuState == MenuState.MAIN) ? 210 : 250;
++        int winX = gp.screenWidth - winW - 24;
++        int winY = gp.screenHeight - winH - 24;
+         drawPixelWindow(g2, winX, winY, winW, winH);
+ 
+         // 5. ISI MENU SESUAI STATE
+@@ -186,15 +234,16 @@ public class MainMenu {
+     private void drawMainItems(Graphics2D g2, int x, int y, int w) {
+         g2.setFont(new Font("Monospaced", Font.BOLD, 18));
+         for (int i = 0; i < mainItems.length; i++) {
+-            int ty = y + 60 + (i * 45);
++            int ty = y + 55 + (i * 40);
++            String text;
+             if (i == selectedIndex) {
+                 g2.setColor(Color.WHITE);
+-                if (selectorTimer < 15) g2.drawString("> " + mainItems[i] + " <", getCenterX(g2, mainItems[i]) - 15, ty);
+-                else g2.drawString("  " + mainItems[i] + "  ", getCenterX(g2, mainItems[i]) - 15, ty);
++                text = (selectorTimer < 15) ? "> " + mainItems[i] + " <" : "  " + mainItems[i] + "  ";
+             } else {
+                 g2.setColor(Color.GRAY);
+-                g2.drawString(mainItems[i], getCenterX(g2, mainItems[i]), ty);
++                text = mainItems[i];
+             }
++            g2.drawString(text, getCenterX(g2, text, x, w), ty);
+         }
+     }
+ 
+@@ -216,7 +265,7 @@ public class MainMenu {
+         g2.setFont(new Font("Monospaced", Font.BOLD, 16));
+         g2.setColor(Color.WHITE);
+         String msg = "QUIT GAME?";
+-        g2.drawString(msg, getCenterX(g2, msg), y + 80);
++        g2.drawString(msg, getCenterX(g2, msg, x, w), y + 80);
+         
+         g2.setColor(Color.RED);
+         g2.drawString("[ENTER] YES", x + 40, y + 150);
+@@ -225,7 +274,7 @@ public class MainMenu {
+     }
+ 
+     private void drawPixelWindow(Graphics2D g2, int x, int y, int w, int h) {
+-        g2.setColor(Color.BLACK);
++        g2.setColor(new Color(0, 0, 0, 200)); // agak transparan biar GIF tetep kelihatan
+         g2.fillRect(x, y, w, h);
+         g2.setColor(Color.WHITE);
+         g2.setStroke(new BasicStroke(2));
+@@ -237,6 +286,12 @@ public class MainMenu {
+         return gp.screenWidth / 2 - length / 2;
+     }
+ 
++    /** Rata tengah di dalam window (x, w), bukan di tengah layar. */
++    private int getCenterX(Graphics2D g2, String text, int x, int w) {
++        int length = (int)g2.getFontMetrics().getStringBounds(text, g2).getWidth();
++        return x + (w - length) / 2;
++    }
++
+     // ===== INPUT (SEMUA FUNGSI LAMA DIKEMBALIKAN) =====
+     public void handleInput(int keyCode) {
+         switch (menuState) {
+@@ -277,12 +332,18 @@ public class MainMenu {
+         if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) selectedIndex = (selectedIndex + 1) % mainItems.length;
+         if (keyCode == KeyEvent.VK_ENTER) {
+             Main.Log.d("ENTER pressed, selectedIndex: " + selectedIndex); // DEBUG
+-            if (selectedIndex == 0) startCinematic();
+-            if (selectedIndex == 1) { 
++            if (selectedIndex == ITEM_NEW) startCinematic();
++            if (selectedIndex == ITEM_LOAD) { 
+                 saveSlots = SaveManager.getAllSlots();
+                 menuState = MenuState.LOAD_GAME; 
+             }
+-            if (selectedIndex == 2) menuState = MenuState.CONFIRM_QUIT;
++            if (selectedIndex == ITEM_SETTINGS) {
++                settingsIndex = 0;
++                settingsItems[0] = "Music: " + (musicOn ? "ON" : "OFF");
++                settingsItems[1] = "SFX: " + (sfxOn ? "ON" : "OFF");
++                menuState = MenuState.SETTINGS;
++            }
++            if (selectedIndex == ITEM_QUIT) menuState = MenuState.CONFIRM_QUIT;
+         }
+     }
+ 
