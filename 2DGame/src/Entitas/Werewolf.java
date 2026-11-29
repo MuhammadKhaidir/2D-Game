@@ -767,13 +767,13 @@ public class Werewolf extends Entity {
             int sw = (int) Math.round(sprite.scale * 30), sh = (int) Math.round(sprite.scale * 9);
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (enraged ? 0.42f : 0.30f) * a));
             g2.setColor(enraged ? new Color(120, 0, 0) : Color.BLACK);
-            g2.fillOval(sx + solidArea.x + solidArea.width / 2 - sw / 2, sy + footLocalY - sh / 2 - 1, sw, sh);
+            Gfx.Fx.oval(g2, sx + solidArea.x + solidArea.width / 2 - sw / 2, sy + footLocalY - sh / 2 - 1, sw, sh);
         }
 
         BufferedImage img = currentFrame();
         if (whiteFlashTimer > 0) img = HitFlash.whiteVersion(img);
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
-        g2.drawImage(img, ix, iy, null);
+        Gfx.Fx.sprite(g2, img, ix, iy);
         g2.setComposite(old);
 
         // HP bar + nama (cuma pas hidup & sudah muncul penuh)

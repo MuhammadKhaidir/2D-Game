@@ -563,12 +563,12 @@ public class Skeleton extends Entity {
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
             g2.setColor(Color.BLACK);
             int shadowW = drawSize / 3, shadowH = shadowW / 3;
-            g2.fillOval(sx + drawSize/2 - shadowW/2, sy + drawSize - shadowH - 24, shadowW, shadowH);
+            Gfx.Fx.oval(g2, sx + drawSize/2 - shadowW/2, sy + drawSize - shadowH - 24, shadowW, shadowH);
             g2.setComposite(oldComp);
         }
 
         boolean flash = whiteFlashTimer > 0;
-        if (charImg != null)   g2.drawImage(flash ? whiteVersion(charImg)   : charImg,   sx, sy, drawSize, drawSize, null);
+        if (charImg != null)   Gfx.Fx.sprite(g2, flash ? whiteVersion(charImg) : charImg, sx, sy, drawSize, drawSize);
         if (weaponImg != null) g2.drawImage(flash ? whiteVersion(weaponImg) : weaponImg, sx, sy, drawSize, drawSize, null);
 
     } 

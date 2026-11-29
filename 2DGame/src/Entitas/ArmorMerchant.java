@@ -146,7 +146,7 @@ public class ArmorMerchant extends Entity {
 
         BufferedImage frame = idleFrames[frameIndex];
         if (frame != null) {
-            g2.drawImage(frame, b.x, b.y, b.width, b.height, null);
+            Gfx.Fx.sprite(g2, frame, b.x, b.y, b.width, b.height);
         } else {
             // fallback kalau sprite gak ketemu: kotak abu
             g2.setColor(new Color(170, 180, 190, 200));

@@ -710,12 +710,12 @@ public class SkeletonKing extends Entity {
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
             g2.setColor(Color.BLACK);
             int shadowW = drawSize / 3, shadowH = shadowW / 3;
-            g2.fillOval(sx + drawSize / 2 - shadowW / 2, sy + drawSize - shadowH - 55, shadowW, shadowH);
+            Gfx.Fx.oval(g2, sx + drawSize / 2 - shadowW / 2, sy + drawSize - shadowH - 55, shadowW, shadowH);
             g2.setComposite(oldComp);
         }
 
         if (img != null) {
-            g2.drawImage(img, sx, sy, drawSize, drawSize, null);
+            Gfx.Fx.sprite(g2, img, sx, sy, drawSize, drawSize);
             if (isHit && state != KingState.DEATH) {
                 Composite oldComp = g2.getComposite();
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));

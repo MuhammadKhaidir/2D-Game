@@ -790,7 +790,7 @@ public class Golem extends Entity {
         g2.setColor(Color.BLACK);
         int shadowW = (int)(drawSize * 0.55);
         int shadowH = shadowW / 4;
-        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
+        Gfx.Fx.oval(g2, drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
         g2.setComposite(oldComp);
 
         // ── Telegraph AOE smash (opsional, hapus blok ini kalau ga mau ada lingkaran radiusnya) ──
@@ -854,7 +854,7 @@ public class Golem extends Entity {
                 int deadDrawY = drawY - (deadDrawSize - drawSize) / 2 + DEAD_OFFSET_Y;
                 g2.drawImage(shown, deadDrawX, deadDrawY, deadDrawSize, deadDrawSize, null);
             } else {
-                g2.drawImage(shown, drawX, drawY, drawSize, drawSize, null);
+                Gfx.Fx.sprite(g2, shown, drawX, drawY, drawSize, drawSize);
             }
         } else {
             g2.setColor(new Color(100, 100, 100, 200));

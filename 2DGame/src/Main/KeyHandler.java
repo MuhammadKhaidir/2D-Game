@@ -99,6 +99,7 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_I) {
             inspectPressed = true;
         }
+        if (code == KeyEvent.VK_F8 && gp != null) gp.gfx.cycleQuality();   // grafis ULTRA / HEMAT / MATI
         if (code == KeyEvent.VK_F5) f5Pressed = true;
         if(code == KeyEvent.VK_W) upPressed = true;
         if(code == KeyEvent.VK_S) downPressed = true;

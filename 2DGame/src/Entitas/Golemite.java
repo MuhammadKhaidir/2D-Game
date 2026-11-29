@@ -651,7 +651,7 @@ public class Golemite extends Entity {
         g2.setColor(Color.BLACK);
         int shadowW = (int) (drawSize * 0.55);
         int shadowH = shadowW / 4;
-        g2.fillOval(drawX + drawSize / 2 - shadowW / 2,
+        Gfx.Fx.oval(g2, drawX + drawSize / 2 - shadowW / 2,
                     drawY + drawSize - shadowH - drawSize / 7,
                     shadowW, shadowH);
 
@@ -668,7 +668,7 @@ public class Golemite extends Entity {
 
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fade));
         if (img != null) {
-            g2.drawImage(whiteFlashTimer > 0 ? HitFlash.whiteVersion(img) : img, drawX, spriteY, drawSize, drawSize, null);   // <- spriteY
+            Gfx.Fx.sprite(g2, whiteFlashTimer > 0 ? HitFlash.whiteVersion(img) : img, drawX, spriteY, drawSize, drawSize);   // <- spriteY
         } else {
             g2.setColor(new Color(100, 100, 100, 200));
             g2.fillRect(drawX, spriteY, drawSize, drawSize);               // <- spriteY

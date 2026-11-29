@@ -383,7 +383,7 @@ public final class WaterDomainMap {
             if (kind == KELP) { drawKelp(g2, sx, sy); return; }
             int dx = sx - spr.footX, dy = sy - spr.footY;
             if (dx > g.viewMaxX() || dx + spr.w < g.viewMinX() || dy > g.viewMaxY() || dy + spr.h < g.viewMinY()) return;
-            g2.drawImage(spr.img, dx, dy, null);
+            Gfx.Fx.sprite(g2, spr.img, dx, dy);
             if (glow != null) {
                 double t = System.nanoTime() / 1e9;
                 double pulse = 0.5 + 0.5 * Math.sin(t * glowRate + phase);

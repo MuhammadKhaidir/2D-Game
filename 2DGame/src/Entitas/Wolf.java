@@ -581,13 +581,13 @@ public class Wolf extends Entity {
             int sw = drawW * 11 / 20, sh = (int) Math.round(sprite.scale * 8);
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.30f * a));
             g2.setColor(Color.BLACK);
-            g2.fillOval(sx + (drawW - sw) / 2, sy + (int) Math.round(30 * sprite.scale) - sh / 2, sw, sh);
+            Gfx.Fx.oval(g2, sx + (drawW - sw) / 2, sy + (int) Math.round(30 * sprite.scale) - sh / 2, sw, sh);
         }
 
         BufferedImage img = currentFrame();
         if (whiteFlashTimer > 0) img = HitFlash.whiteVersion(img);
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
-        g2.drawImage(img, sx, sy, null);
+        Gfx.Fx.sprite(g2, img, sx, sy);
         g2.setComposite(old);
 
         // HP bar + nama (cuma pas hidup & sudah muncul penuh)

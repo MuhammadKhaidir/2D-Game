@@ -605,7 +605,7 @@ public class Entity {
 	    int shadowY = screenY + gp.tileSize - shadowHeight / 2;
 
 	    g2.setColor(new Color(0, 0, 0, 100));
-	    g2.fillOval(shadowX, shadowY, shadowWidth, shadowHeight);
+	    Gfx.Fx.oval(g2, shadowX, shadowY, shadowWidth, shadowHeight);
 	}
 
 	public void drawOverhead(Graphics2D g2) {
@@ -653,7 +653,7 @@ public class Entity {
 	            case "right2": image = punchRight2;break;
 	        }
 	        drawShadow(g2);
-	        g2.drawImage(image, screenX, screenY, gp.tileSize, gp.tileSize, null);
+	        Gfx.Fx.sprite(g2, image, screenX, screenY, gp.tileSize, gp.tileSize);
 	        return;
 	    }
 	 // Golem punya draw() sendiri — langsung delegasikan
@@ -670,7 +670,7 @@ public class Entity {
 	            case "right": image = (imgNum==1)?mright1:(imgNum==2)?mright2:mstand; break;
 	        }
 	        drawShadow(g2);
-	        g2.drawImage(image, screenX, screenY, gp.tileSize, gp.tileSize, null);
+	        Gfx.Fx.sprite(g2, image, screenX, screenY, gp.tileSize, gp.tileSize);
 	        return;
 	    }
 
@@ -701,7 +701,7 @@ public class Entity {
 	        int scale = 2;
 	        int drawX = screenX;
 	        int drawY = screenY - gp.tileSize * (scale - 1);
-	        g2.drawImage(image, drawX, drawY, gp.tileSize * scale, gp.tileSize * scale, null);
+	        Gfx.Fx.sprite(g2, image, drawX, drawY, gp.tileSize * scale, gp.tileSize * scale);
 	        return;
 	    }
 
@@ -728,7 +728,7 @@ public class Entity {
 	        }
 
 	        drawShadow(g2);
-	        g2.drawImage(image, screenX, screenY, gp.tileSize, gp.tileSize, null);
+	        Gfx.Fx.sprite(g2, image, screenX, screenY, gp.tileSize, gp.tileSize);
 	    }
 	}
 }

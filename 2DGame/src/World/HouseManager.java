@@ -267,6 +267,11 @@ public class HouseManager {
         drawFurniture(g2, camX, camY, psx, psy, activeHouse);
         drawGifs(g2, camX, camY, psx, psy, activeHouse);
         g2.setTransform(baseTx);
+    }
+
+    /** Hint + fade rumah: digambar setelah pencahayaan (layar normal). */
+    public void drawUI(Graphics2D g2) {
+        if (activeHouse == null) return;
 
         // ── BAGIAN UI (layar normal, gak ke-zoom) ──
         drawHint(g2, activeHouse);

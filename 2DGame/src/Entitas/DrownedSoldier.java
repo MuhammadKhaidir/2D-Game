@@ -708,7 +708,7 @@ public class DrownedSoldier extends Entity {
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
             g2.setColor(Color.BLACK);
             int shadowW = 28, shadowH = 12;        // ukuran bayangan player
-            g2.fillOval(sx + DRAW / 2 - shadowW / 2, sy + FEET_PX - shadowH / 2, shadowW, shadowH);
+            Gfx.Fx.oval(g2, sx + DRAW / 2 - shadowW / 2, sy + FEET_PX - shadowH / 2, shadowW, shadowH);
             g2.setComposite(old);
         }
 
@@ -731,7 +731,7 @@ public class DrownedSoldier extends Entity {
 
         BufferedImage img = currentFrame();
         if (img != null) {
-            g2.drawImage(whiteFlashTimer > 0 ? HitFlash.whiteVersion(img) : img, sx, sy, DRAW, DRAW, null);
+            Gfx.Fx.sprite(g2, whiteFlashTimer > 0 ? HitFlash.whiteVersion(img) : img, sx, sy, DRAW, DRAW);
         }
         g2.setComposite(old);
     }

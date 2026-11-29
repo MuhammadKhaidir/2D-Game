@@ -422,6 +422,7 @@ public final class ChunkManager {
                 if (old == null) old = g2.getComposite();
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, pulse));
                 g2.drawImage(d.img[i], sx, sy, d.w[i], d.h[i], null);
+                Gfx.Fx.crystal(d.x[i] + d.w[i] / 2, d.y[i] + d.h[i] / 2, d.kind[i] == WorldGen.K_CGLOW);
             }
         }
         if (old != null) g2.setComposite(old);
@@ -459,7 +460,9 @@ public final class ChunkManager {
         }
         int sx = d.x[i] - camX + gp.player.screenX, sy = d.y[i] - camY + gp.player.screenY;
         if (sx + d.w[i] < gp.viewMinX() || sx > gp.viewMaxX() || sy + d.h[i] < gp.viewMinY() || sy > gp.viewMaxY()) return;
-        g2.drawImage(d.img[i], sx, sy, d.w[i], d.h[i], null);
+        Gfx.Fx.flat(kind == WorldGen.K_DRIFT || kind == WorldGen.K_BONES);
+        Gfx.Fx.prop(g2, d.img[i], sx, sy, d.w[i], d.h[i]);
+        Gfx.Fx.flat(false);
     }
 
     // ================================================================== tes / debug

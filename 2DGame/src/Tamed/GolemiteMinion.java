@@ -459,7 +459,7 @@ public class GolemiteMinion extends GolemMinion {
         g2.setColor(Color.BLACK);
         int shadowW = (int) (drawSize * 0.55);
         int shadowH = shadowW / 4;
-        g2.fillOval(sx + drawSize / 2 - shadowW / 2,
+        Gfx.Fx.oval(g2, sx + drawSize / 2 - shadowW / 2,
                     sy + drawSize - shadowH - drawSize / 7,
                     shadowW, shadowH);
 
@@ -471,7 +471,7 @@ public class GolemiteMinion extends GolemMinion {
 
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fade));
         if (img != null) {
-            g2.drawImage(img, sx, spriteY, drawSize, drawSize, null);
+            Gfx.Fx.sprite(g2, img, sx, spriteY, drawSize, drawSize);
         }
         g2.setComposite(old);
 

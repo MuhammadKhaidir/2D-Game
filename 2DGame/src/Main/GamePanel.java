@@ -138,6 +138,9 @@ public class GamePanel extends JPanel implements Runnable{
 	// banner "NOW ENTERING ..." di bawah layar tiap pindah area (dataran / laut / es / domain); juga penentu musik area
 	public UI.AreaBanner areaBanner;
 
+	// mesin grafis 2.5D: pencahayaan, bayangan, air, cuaca (F8 ganti mode)
+	public final Gfx.Renderer gfx = new Gfx.Renderer(this);
+
 	// Atmosper
 	public boolean darkMode = true;
 	public int darknessAlpha = 80; // 0–255 (semakin gede = makin gelap)
@@ -1631,6 +1634,31 @@ public void exitHouse() {
     player.y = 900;
 }
 
+/** Lapisan di atas entity dunia luar: efek, angka damage, nama, pancingan, balon bicara. */
+private void drawOutsideOverlays(Graphics2D g2) {
+    if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (dunia luar)
+    if (damagePopups != null) damagePopups.draw(g2);   // angka damage (dunia luar)
+    for (Entity n : npc) {
+        if (n != null) n.drawOverhead(g2);
+    }
+    Graphics2D passengerOverlay = (Graphics2D) g2.create();
+    if (rowboat != null && rowboat.isMounted()) {
+        rowboat.applyPassengerMotion(passengerOverlay);
+    }
+    player.drawOverhead(passengerOverlay);
+    passengerOverlay.dispose();
+    if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
+    if (fishing != null) fishing.draw(g2); // joran + pelampung + tanda "!" pas ikan nyambar
+    if (speechBubble != null) speechBubble.draw(g2);
+}
+
+private void drawDomainOverlays(Graphics2D g2) {
+    if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (domain)
+    if (damagePopups != null) damagePopups.draw(g2);   // angka damage (domain)
+    if (speechBubble != null) speechBubble.draw(g2);
+    if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
+}
+
 public void paintComponent(Graphics g) {
     super.paintComponent(g);
     Graphics2D g2 = (Graphics2D) g;
@@ -1639,11 +1667,23 @@ public void paintComponent(Graphics g) {
     if (gameState == GameState.INSIDE) {
         g2.setColor(Color.BLACK);
         g2.fillRect(0, 0, screenWidth, screenHeight);
+        Graphics2D screen = g2;
+        g2 = gfx.begin(screen);
         houseManager.draw(g2);   // zoom dunia rumah di-handle di dalam HouseManager.draw
         AffineTransform insideTx = applyWorldZoom(g2);
+        gfx.shadows(g2);
         player.draw(g2);
-        if (speechBubble != null) speechBubble.draw(g2);
+        if (!gfx.enabled() && speechBubble != null) speechBubble.draw(g2);
         g2.setTransform(insideTx);
+        if (gfx.enabled()) {
+            gfx.end();
+            g2 = screen;
+            insideTx = applyWorldZoom(g2);
+            gfx.overlay(g2);
+            if (speechBubble != null) speechBubble.draw(g2);
+            g2.setTransform(insideTx);
+        }
+        houseManager.drawUI(g2);
         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
         
 
@@ -1661,6 +1701,8 @@ public void paintComponent(Graphics g) {
         g2.setColor(Color.BLACK);
         g2.fillRect(0, 0, screenWidth, screenHeight);
 
+        Graphics2D screen = g2;
+        g2 = gfx.begin(screen);
         domainManager.drawBackground(g2);   // zoom background domain di-handle di dalam DomainManager
 
         // Y-sort semua entity
@@ -1699,16 +1741,23 @@ public void paintComponent(Graphics g) {
 
         sortList.sort((a, b) -> a.getSortY() - b.getSortY());
         AffineTransform domainTx = applyWorldZoom(g2);
+        gfx.shadows(g2);
         for (Entity e : sortList) {
             e.draw(g2);
         }
         if (dreadGuardian != null) dreadGuardian.draw(g2); // bayangan Dread Guardian (domain)
-        if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (domain)
-        if (damagePopups != null) damagePopups.draw(g2);   // angka damage (domain)
-        if (speechBubble != null) speechBubble.draw(g2);
-        if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
+        if (!gfx.enabled()) drawDomainOverlays(g2);
         g2.setTransform(domainTx);
         domainManager.drawWaterScreenFx(g2);                    // cahaya dari atas + partikel pendar + vinyet (Water Domain)
+        if (gfx.enabled()) {
+            gfx.end();
+            g2 = screen;
+            domainTx = applyWorldZoom(g2);
+            gfx.overlay(g2);
+            drawDomainOverlays(g2);
+            g2.setTransform(domainTx);
+        }
+        domainManager.drawBackgroundUI(g2);
         if (waterPortal != null) waterPortal.drawFade(g2);      // layar gelap transisi portal
         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
         if (player.skillManager != null) player.skillManager.drawOverlay(g2); // atmosfer SkillV (di bawah UI)
@@ -1736,15 +1785,18 @@ public void paintComponent(Graphics g) {
     } else if (gameState == GameState.OUTSIDE) {
         // Semua yang "dunia" (tile, objek, entity) digambar di dalam transform zoom.
         // Hujan, overlay gelap/sunset, dan semua UI digambar di luar transform (layar normal).
+        Graphics2D screen = g2;
+        g2 = gfx.begin(screen);
         AffineTransform baseTx = g2.getTransform();
 
         applyWorldZoom(g2);
         tileM.draw(g2);
+        gfx.water(g2);       // tebing tepi air, kilau, pantulan
         if (rowboat != null) rowboat.draw(g2);
         if (waterPortal != null) waterPortal.drawOutsidePool(g2);   // kolam portal Water Domain (rata di tanah, di bawah objek & pemain)
         g2.setTransform(baseTx);
         
-        if (world.isRaining && snow.intensity() < 0.5f) { // di tengah biome es hujan diganti badai salju
+        if (!gfx.enabled() && world.isRaining && snow.intensity() < 0.5f) { // di tengah biome es hujan diganti badai salju
             for (RainDrop r : rain) r.draw(g2);
         }
 
@@ -1754,33 +1806,26 @@ public void paintComponent(Graphics g) {
         }
         tileM.drawYSorted(g2, player, npc, monsters);
         if (dreadGuardian != null) dreadGuardian.draw(g2); // bayangan Dread Guardian (dunia luar)
-        if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (dunia luar)
-        if (damagePopups != null) damagePopups.draw(g2);   // angka damage (dunia luar)
-        
-        if (deathTotemManager != null) {
-
-        }
-        
-        for (Entity n : npc) {
-            if (n != null) n.drawOverhead(g2);
-        }
-        
-        Graphics2D passengerOverlay = (Graphics2D) g2.create();
-        if (rowboat != null && rowboat.isMounted()) {
-            rowboat.applyPassengerMotion(passengerOverlay);
-        }
-        player.drawOverhead(passengerOverlay);
-        passengerOverlay.dispose();
-        if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
-        if (fishing != null) fishing.draw(g2); // joran + pelampung + tanda "!" pas ikan nyambar
-        if (speechBubble != null) speechBubble.draw(g2);
+        if (!gfx.enabled()) drawOutsideOverlays(g2);
         g2.setTransform(baseTx);
 
-        if (totemUI != null && totemUI.visible) totemUI.draw(g2);
+        if (!gfx.enabled() && totemUI != null && totemUI.visible) totemUI.draw(g2);
         snow.draw(g2);
         curse.draw(g2);
-        drawDarkOverlay(g2);
-        drawSunsetOverlay(g2);
+        if (gfx.enabled()) {
+            gfx.end();                      // pencahayaan + bloom + blur kedalaman + warna
+            g2 = screen;
+            baseTx = g2.getTransform();
+            applyWorldZoom(g2);
+            gfx.overlay(g2);                // kunang-kunang, daun, bara (tetap menyala)
+            drawOutsideOverlays(g2);        // nama, angka damage, dll tetap terbaca di malam hari
+            g2.setTransform(baseTx);
+            gfx.weather(g2);
+            if (totemUI != null && totemUI.visible) totemUI.draw(g2);
+        } else {
+            drawDarkOverlay(g2);
+            drawSunsetOverlay(g2);
+        }
         if (waterPortal != null) waterPortal.drawFade(g2);   // layar gelap transisi portal
         if (player.skillManager != null) player.skillManager.drawOverlay(g2); // atmosfer SkillV (di bawah UI)
 
@@ -1826,6 +1871,7 @@ public void paintComponent(Graphics g) {
     if (deathScreenUI != null) {
         deathScreenUI.draw(g2);
     }
+    gfx.toast(g2);
     if (mainMenu != null && mainMenu.isFadingIn()) mainMenu.drawFade(g2);
     g2.dispose();
 }

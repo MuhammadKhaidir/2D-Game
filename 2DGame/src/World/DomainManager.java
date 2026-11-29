@@ -729,6 +729,7 @@ public class DomainManager {
 
     public void draw(Graphics2D g2) {
         drawBackground(g2);
+        drawBackgroundUI(g2);
     }
 
     public void drawBackground(Graphics2D g2) {
@@ -754,6 +755,11 @@ public class DomainManager {
             drawCollisionDebug(g2);
         }
         g2.setTransform(baseTx);
+    }
+
+    /** Hint, dialog konfirmasi, dan fade domain: digambar setelah entity + pencahayaan (layar normal). */
+    public void drawBackgroundUI(Graphics2D g2) {
+        if (activeDomain == null || isWaterDomain()) return;
 
         // ── BAGIAN UI (layar normal, gak ke-zoom): hint, dialog konfirmasi, fade ──
         if (activeRoom != null) {

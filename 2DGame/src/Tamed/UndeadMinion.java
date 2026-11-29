@@ -333,12 +333,12 @@ public class UndeadMinion extends Entity {
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.3f));
             g2.setColor(Color.BLACK);
             int sw = drawSize / 3, sh = sw / 3;
-            g2.fillOval(sx + drawSize/2 - sw/2, sy + drawSize - sh - 24, sw, sh);
+            Gfx.Fx.oval(g2, sx + drawSize/2 - sw/2, sy + drawSize - sh - 24, sw, sh);
             g2.setComposite(old);
         }
 
         // Sprite karakter
-        if (charImg != null) g2.drawImage(charImg, sx, sy, drawSize, drawSize, null);
+        if (charImg != null) Gfx.Fx.sprite(g2, charImg, sx, sy, drawSize, drawSize);
         if (wpImg   != null) g2.drawImage(wpImg,   sx, sy, drawSize, drawSize, null);
 
         // Tint hijau agar beda dari skeleton musuh

@@ -240,23 +240,23 @@ public class breakable {
             if (fadingOut) {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fallAlpha));
             }
-            g2.drawImage(downFrames[currentDownFrameIndex], screenX, screenY, width, height, null);
+            Gfx.Fx.prop(g2, downFrames[currentDownFrameIndex], screenX, screenY, width, height);
             g2.setComposite(oldComposite);
             return; // Keluar agar tidak menggambar layer lain
         }
 
         // ── KONDISI 2: ANIMASI HIT (SEDANG DIPUKUL) ──
         if (isPlayingHitAnim && hitFrames != null && currentHitFrameIndex < hitFrames.length && hitFrames[currentHitFrameIndex] != null) {
-            g2.drawImage(hitFrames[currentHitFrameIndex], screenX, screenY, width, height, null);
+            Gfx.Fx.prop(g2, hitFrames[currentHitFrameIndex], screenX, screenY, width, height);
             return; // Keluar agar frame Idle tidak menimpa state Hit
         }
 
         // ── KONDISI 3: ANIMASI IDLE ATAU GAMBAR DEFAULT (NORMAL) ──
         if (!destroyed) {
             if (idleFrames != null && idleSpriteNum < idleFrames.length && idleFrames[idleSpriteNum] != null) {
-                g2.drawImage(idleFrames[idleSpriteNum], screenX, screenY, width, height, null);
+                Gfx.Fx.prop(g2, idleFrames[idleSpriteNum], screenX, screenY, width, height);
             } else {
-                g2.drawImage(image, screenX, screenY, width, height, null); 
+                Gfx.Fx.prop(g2, image, screenX, screenY, width, height);
             }
         }
     }

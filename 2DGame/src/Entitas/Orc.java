@@ -439,7 +439,7 @@ public class Orc extends Entity {
         int oy = sy + spriteHeight - sh + 4;
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.3f));
         g2.setColor(Color.BLACK);
-        g2.fillOval(ox, oy, sw, sh);
+        Gfx.Fx.oval(g2, ox, oy, sw, sh);
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f));
     }
 
@@ -462,7 +462,7 @@ public class Orc extends Entity {
                 java.awt.AlphaComposite ac = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f);
                 g2.setComposite(ac);
             }
-            g2.drawImage(img, screenX, screenY, spriteWidth, spriteHeight, null);
+            Gfx.Fx.sprite(g2, img, screenX, screenY, spriteWidth, spriteHeight);
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f));
         }
 

@@ -529,7 +529,7 @@ public class GolemMinion extends Entity {
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
             g2.setColor(Color.BLACK);
             int sw = (int)(drawSize*0.5), sh = sw/4;
-            g2.fillOval(sx+drawSize/2-sw/2, sy+drawSize-sh-20, sw, sh);
+            Gfx.Fx.oval(g2, sx+drawSize/2-sw/2, sy+drawSize-sh-20, sw, sh);
             g2.setComposite(old);
         }
 
@@ -546,7 +546,7 @@ public class GolemMinion extends Entity {
 
         BufferedImage charImg = getFrame();
         if (charImg != null) {
-            g2.drawImage(charImg, sx, sy, drawSize, drawSize, null);
+            Gfx.Fx.sprite(g2, charImg, sx, sy, drawSize, drawSize);
         }
 
        // // Tint ungu

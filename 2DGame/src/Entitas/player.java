@@ -1489,7 +1489,7 @@ public class player extends Entity {
             drawShadow(g2);
 
             if (image != null) {
-                g2.drawImage(image, drawX, drawY, drawSize, drawSize, null);
+                Gfx.Fx.sprite(g2, image, drawX, drawY, drawSize, drawSize);
             }
 
             if (currentArmor != null) {
@@ -1557,7 +1557,7 @@ public class player extends Entity {
             drawShadow(g2);
  
             if (image != null) {
-                g2.drawImage(image, attackDrawX, attackDrawY, attackDrawSize, attackDrawSize, null);
+                Gfx.Fx.sprite(g2, image, attackDrawX, attackDrawY, attackDrawSize, attackDrawSize);
             }
  
             if (currentArmor != null) {
@@ -1649,7 +1649,7 @@ public class player extends Entity {
                 g2.clipRect(-20000, -20000, 40000, 20000 + screenY + scriptWaterLine);
             }
 
-            g2.drawImage(image, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize, null);
+            Gfx.Fx.sprite(g2, image, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize);
 
             if (currentArmor != null) {
                 // sprite armor disimpan per index frame jump BODY (beda sama baju dasar yang indexnya kebalik)
@@ -1705,9 +1705,9 @@ public class player extends Entity {
         int shadowY = (screenY + gp.tileSize) - (shadowHeight / 2);
 
         g2.setColor(new Color(0, 0, 0, 100));
-        g2.fillOval(shadowX, shadowY, shadowWidth, shadowHeight);
+        Gfx.Fx.oval(g2, shadowX, shadowY, shadowWidth, shadowHeight);
 
-        g2.drawImage(image, drawX, drawY, drawSize, drawSize, null);
+        Gfx.Fx.sprite(g2, image, drawX, drawY, drawSize, drawSize);
 
         if (currentArmor != null) {
             String armorState = isSprinting ? "run" : (isMoving ? "walk" : "idle");
@@ -1782,13 +1782,13 @@ public class player extends Entity {
         int shadowW = (int) (drawSize * 0.55);
         int shadowH = shadowW / 4;
         g2.setColor(new Color(0, 0, 0, 100));
-        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
+        Gfx.Fx.oval(g2, drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
         if (frame != null) {
             if (isDead) {
                 // Golem corpse uses the same small grounded offset as the entity.
                 g2.drawImage(frame, drawX - 3, drawY + 3, drawSize, drawSize, null);
             } else {
-                g2.drawImage(frame, drawX, drawY, drawSize, drawSize, null);
+                Gfx.Fx.sprite(g2, frame, drawX, drawY, drawSize, drawSize);
             }
         }
         if (!isDead) {
@@ -1841,7 +1841,7 @@ public class player extends Entity {
         int drawX = screenX - gp.tileSize / 2;
         int drawY = screenY - (gp.tileSize / 3);
         drawShadow(g2);
-        if (body != null)   g2.drawImage(body, drawX, drawY, drawSize, drawSize, null);
+        if (body != null)   Gfx.Fx.sprite(g2, body, drawX, drawY, drawSize, drawSize);
         if (weapon != null) g2.drawImage(weapon, drawX, drawY, drawSize, drawSize, null);
         if (!isDead) {
             drawStaminaBar(g2);
@@ -1874,8 +1874,8 @@ public class player extends Entity {
         int shadowW = (int) (drawSize * 0.55);
         int shadowH = shadowW / 4;
         g2.setColor(new Color(0, 0, 0, 100));
-        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - drawSize / 7, shadowW, shadowH);
-        if (frame != null) g2.drawImage(frame, drawX, spriteY, drawSize, drawSize, null);
+        Gfx.Fx.oval(g2, drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - drawSize / 7, shadowW, shadowH);
+        if (frame != null) Gfx.Fx.sprite(g2, frame, drawX, spriteY, drawSize, drawSize);
         drawStaminaBar(g2);
         if (skillManager != null) skillManager.draw(g2);
     }
@@ -1908,7 +1908,7 @@ public class player extends Entity {
         drawShadow(g2);
         int drawX = screenX + gp.tileSize / 2 - sprite.centerX;
         int drawY = screenY + gp.tileSize - 2 - sprite.footY;
-        if (frame != null) g2.drawImage(frame, drawX, drawY, null);
+        if (frame != null) Gfx.Fx.sprite(g2, frame, drawX, drawY);
         if (!isDead) {
             drawStaminaBar(g2);
             if (skillManager != null) skillManager.draw(g2);
@@ -1933,10 +1933,10 @@ public class player extends Entity {
         int shadowW = (int) (drawSize * 0.55);
         int shadowH = shadowW / 4;
         g2.setColor(new Color(0, 0, 0, 100));
-        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
+        Gfx.Fx.oval(g2, drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
 
         BufferedImage frame = Golem.S_spawn[frameIndex];
-        if (frame != null) g2.drawImage(frame, drawX, drawY, drawSize, drawSize, null);
+        if (frame != null) Gfx.Fx.sprite(g2, frame, drawX, drawY, drawSize, drawSize);
         if (!isDead) {
             drawStaminaBar(g2);
             if (skillManager != null) skillManager.draw(g2);

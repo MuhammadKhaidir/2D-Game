@@ -400,7 +400,7 @@ public class DarkMerchant extends Entity {
 
         g2.setColor(Color.BLACK);
 
-        g2.fillOval(
+        Gfx.Fx.oval(g2,
             shadowX,
             shadowY,
             shadowW,
@@ -428,14 +428,7 @@ public class DarkMerchant extends Entity {
 
         } else {
 
-            g2.drawImage(
-                img,
-                screenX,
-                screenY,
-                drawW,
-                drawH,
-                null
-            );
+            Gfx.Fx.sprite(g2, img, screenX, screenY, drawW, drawH);
         }
 
         drawOverhead(g2);

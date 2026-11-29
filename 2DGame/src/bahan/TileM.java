@@ -572,6 +572,7 @@ public TileM(GamePanel gp) {
 
 	    if (screenX + width > gp.viewMinX() && screenX < gp.viewMaxX() &&
 	        screenY + height > gp.viewMinY() && screenY < gp.viewMaxY()) {
+	        Gfx.Fx.building(tileIndex, screenX, screenY, width, height);
 
 	        // Gambar bayangan dulu sebelum objeknya
 	        if (shadow == 1) {
@@ -584,7 +585,7 @@ public TileM(GamePanel gp) {
 	            int shadowScaleH  = (int)(height * 0.30f); // tinggi bayangan = 25% tinggi objek
 
 	            // Bayangan = oval gepeng di bawah kaki objek
-	            g2.fillOval(
+	            Gfx.Fx.oval(g2,
 	                screenX + shadowOffsetX,
 	                screenY + height - (shadowScaleH / 2) + shadowOffsetY,
 	                (int)(width * 0.90f),
@@ -598,8 +599,8 @@ public TileM(GamePanel gp) {
 	            g2.drawImage(tileAnimImage[tileIndex],
 	                         screenX, screenY, width, height, null);
 	        } else {
-	            g2.drawImage(tile[tileIndex].image,
-	                         screenX, screenY, width, height, null);
+	            Gfx.Fx.prop(g2, tile[tileIndex].image,
+	                         screenX, screenY, width, height);
 	        }
 	    }
 	}
@@ -960,6 +961,7 @@ public TileM(GamePanel gp) {
                     if (waterAnim != null && waterAnim.handles(tileNum)) {
                         // air: gelombang animasi + buih pantai
                         waterAnim.drawTile(g2, tileNum, worldCol, worldRow, screenX, screenY, gp.tileSize);
+                        Gfx.Fx.water(g2, screenX, screenY, gp.tileSize);
                     } else if (tileAnimImage[tileNum] != null) {
                         // tile GIF animasi -> ambil frame yang lagi "hidup" sekarang dari Toolkit
                         g2.drawImage(tileAnimImage[tileNum], screenX, screenY,
@@ -998,17 +1000,22 @@ public TileM(GamePanel gp) {
 			            gp.viewMaxX(), gp.viewMaxY());
 			
 			// ── PASS 1: Gambar semua flat objects dulu (tidak ikut sort) ──
+			Gfx.Fx.flat(true);
 			for (int[] obj : worldObjects) {
 			if (obj[5] == 1) { // isFlat
 				// BARU — ambil flag shadow dari index 6
 				drawObject(g2, obj[0], obj[1], obj[2], obj[3], obj[4], fCamX, fCamY, obj[6]);}
 			}
 			
+			Gfx.Fx.flat(false);
+
 			// ── Ikan kuning loncat: di atas air, di bawah objek berdiri / player ──
 			if (fishManager != null) {
 			    fishManager.draw(g2, fCamX, fCamY, gp.player.screenX, gp.player.screenY,
 			                     gp.viewMinX(), gp.viewMinY(), gp.viewMaxX(), gp.viewMaxY());
 			}
+
+			gp.gfx.shadows(g2);   // bayangan matahari / lampu: di atas tanah, di bawah benda berdiri
 
 			// ── PASS 2: Kumpulkan semua standing objects ke drawList ──
 			java.util.List<int[]> drawList = new java.util.ArrayList<>();
@@ -1121,7 +1128,7 @@ public TileM(GamePanel gp) {
 			            int shadowOffsetX = 20;
 			            int shadowScaleH  = (int)(b.height * 0.25f);
 
-			            g2.fillOval(
+			            Gfx.Fx.oval(g2,
 			                sx + shadowOffsetX,
 			                sy + b.height - (shadowScaleH / 2) - 10,
 			                (int)(b.width * 0.75f),

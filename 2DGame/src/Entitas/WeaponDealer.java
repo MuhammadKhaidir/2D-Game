@@ -108,7 +108,7 @@ public class WeaponDealer extends Entity {
 
         BufferedImage frame = idleFrames[idleFrameIndex];
         if (frame != null) {
-            g2.drawImage(frame, drawX, drawY, drawW, drawH, null);
+            Gfx.Fx.sprite(g2, frame, drawX, drawY, drawW, drawH);
         } else {
             // Fallback kotak kuning
             g2.setColor(new Color(255, 200, 50, 200));

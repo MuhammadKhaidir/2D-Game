@@ -753,7 +753,7 @@ public class monster extends Entity {
         java.awt.Composite oldComposite = g2.getComposite();
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
         g2.setColor(Color.BLACK);
-        g2.fillOval(shadowX, shadowY, shadowWidth, shadowHeight);
+        Gfx.Fx.oval(g2, shadowX, shadowY, shadowWidth, shadowHeight);
         g2.setComposite(oldComposite);
     }
 
@@ -812,7 +812,7 @@ public class monster extends Entity {
         int drawX = screenX - (drawW - spriteWidth) / 2;
         int drawY = screenY + spriteOffsetY - (drawH - spriteHeight) / 2;
 
-        g2.drawImage(image, drawX, drawY, drawW, drawH, null);
+        Gfx.Fx.sprite(g2, image, drawX, drawY, drawW, drawH);
 
         if (state != MonsterState.DEAD) {
             drawHPBar(g2, screenX, screenY);
