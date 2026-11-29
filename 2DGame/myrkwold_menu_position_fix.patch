@@ -1,0 +1,11 @@
+diff --git a/2DGame/src/UI/MainMenu.java b/2DGame/src/UI/MainMenu.java
+--- a/2DGame/src/UI/MainMenu.java
++++ b/2DGame/src/UI/MainMenu.java
+@@ -241,6 +241,6 @@
+         boolean main = (menuState == MenuState.MAIN);
+         int winW = main ? 210 : 300;
+         int winH = main ? 190 : 250;
+         int winX = gp.screenWidth / 2 - winW / 2;
+-        int winY = main ? Math.max(135, gp.screenHeight / 5) : gp.screenHeight - winH - 16;
++        int winY = main ? (gp.screenHeight * 39 / 100) : gp.screenHeight - winH - 16;
+         drawPixelWindow(g2, winX, winY, winW, winH);
