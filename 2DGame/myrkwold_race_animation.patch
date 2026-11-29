@@ -1,0 +1,169 @@
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -25,6 +25,12 @@ public class player extends Entity {
+     private static final int GOLEMITE_REQUIRED_ORE = 50;
+     private static final int GOLEMITE_REQUIRED_KILLS = 5;
+     private Race race = Race.HUMAN;
++    private static final int RACE_TRANSFORM_EFFECT_TICKS = 30;
++    private static final int GOLEM_TRANSFORM_TICKS = 40; // 5 frame x 8 tick, sama seperti animasi spawn Golem
++    private int raceTransformTimer = 0;
++    private int raceTransformDuration = 0;
++    private Race raceTransformRace = Race.HUMAN;
++    private boolean raceTransformIntoForm = false;
+     /** True kalau pemain lagi dalam bentuk rasnya (Skeleton / Golemite / Werewolf). False = bentuk manusia. */
+     private boolean raceFormActive = false;
+     private boolean skeletonSecondLifeUsed = false;
+@@ -278,14 +284,24 @@ public class player extends Entity {
+         }
+         if (isDead || jumpState != JumpState.NONE || scripted) return;
+         raceFormActive = !raceFormActive;
++        startRaceTransformAnimation(race, raceFormActive);
+         cancelAttack();
+         sayRace(raceFormActive ? getRaceDisplayName() + " FORM ACTIVATED" : "HUMAN FORM RESTORED");
+     }
++
++    private void startRaceTransformAnimation(Race targetRace, boolean intoForm) {
++        raceTransformRace = targetRace;
++        raceTransformIntoForm = intoForm;
++        raceTransformDuration = targetRace == Race.GOLEMITE && golemiteEvolved
++                ? GOLEM_TRANSFORM_TICKS : RACE_TRANSFORM_EFFECT_TICKS;
++        raceTransformTimer = raceTransformDuration;
++    }
+ 
+     private void updateRaceState() {
+         if (race == Race.HUMAN) raceFormActive = false;
+         if (race == Race.WEREWOLF && raceFormActive && !isNight()) {
+             raceFormActive = false;
++            startRaceTransformAnimation(Race.WEREWOLF, false);
+             sayRace("SUNRISE: HUMAN FORM RESTORED");
+         }
+         if (race == Race.GOLEMITE) updateGolemiteEvolution();
+@@ -777,6 +793,12 @@ public class player extends Entity {
+     public void update() {
+         buffs.update();
+         updateRaceState();
++        if (raceTransformTimer > 0) raceTransformTimer--;
++        if (isGolemRaceTransformPlaying()) {
++            isMoving = false;
++            isSprinting = false;
++            return; // animasi perubahan Golem memakai pose transformasi, jadi player ditahan sementara
++        }
+         this.attack = getTotalDamage();
+         gp.initInspectButtons();
+         if (scripted) { isMoving = false; return; } // WaterPortal yang menggerakkan player selama lompat portal
+@@ -858,8 +880,10 @@ public class player extends Entity {
+         // ===== SPRINT + STAMINA =====
+         double currentBaseSpeed = buffs.scaleSpeed(isWerewolfTransformed() ? 3.5 : baseSpeed); // kecepatan kejar Werewolf liar
+         if (gp.armorEffects != null) currentBaseSpeed *= gp.armorEffects.getSpeedMultiplier(); // Umbral: Ember penuh = +speed
+         if (race == Race.GOLEMITE) currentBaseSpeed *= 0.95;
+-        if (KeyH.shiftPressed && stamina > 0 && canSprint && (KeyH.upPressed || KeyH.downPressed || KeyH.leftPressed || KeyH.rightPressed)) {
++        // Bentuk Golemite/Golem berat: boleh berjalan, tetapi tidak boleh sprint.
++        boolean sprintAllowedForRace = !(isRaceFormActive() && race == Race.GOLEMITE);
++        if (sprintAllowedForRace && KeyH.shiftPressed && stamina > 0 && canSprint && (KeyH.upPressed || KeyH.downPressed || KeyH.leftPressed || KeyH.rightPressed)) {
+             speed = currentBaseSpeed * sprintMultiplier;
+             stamina -= staminaDrain;
+             showStaminaBar = true;
+@@ -1231,9 +1255,10 @@ public class player extends Entity {
+         isMoving = moving;
+ 
+         // ===== ANIMASI WALK / RUN =====
+-        isSprinting = KeyH.shiftPressed && moving && stamina > 0 && canSprint;
++        isSprinting = sprintAllowedForRace && KeyH.shiftPressed && moving && stamina > 0 && canSprint;
++        boolean skeletonUsesWalkForSprint = isRaceFormActive() && race == Race.SKELETON;
+         if (moving) {
+-            if (isSprinting) {
++            if (isSprinting && !skeletonUsesWalkForSprint) {
+                 runAnimTimer++;
+                 if (runAnimTimer >= 6) {
+                     runAnimCycle = (runAnimCycle + 1) % RUN_ANIM_ORDER.length;
+@@ -1243,8 +1268,9 @@ public class player extends Entity {
+                 }
+                 walkFrameIndex = 0;
+             } else {
++                // Skeleton tidak punya sprite run: percepat siklus walk saat sprint agar kaki tetap bergerak.
+                 walkAnimTimer++;
+-                if (walkAnimTimer >= (isWerewolfTransformed() ? 6 : 8)) {
++                if (walkAnimTimer >= (isWerewolfTransformed() ? 6 : (isSprinting ? 4 : 8))) {
+                     walkFrameIndex = (walkFrameIndex + 1) % 6;
+                     walkAnimTimer = 0;
+                 }
+@@ -1288,6 +1314,8 @@ public class player extends Entity {
+     public void draw(Graphics2D g2) {
+         BufferedImage image = null;
+         drawHPBar(g2);
++        if (isGolemRaceTransformPlaying()) { drawGolemRaceTransform(g2); return; }
++        drawRaceTransformEffect(g2);
+ 
+         if (isRaceFormActive()) {
+             switch (race) {
+@@ -1725,5 +1753,69 @@ public class player extends Entity {
+             if (skillManager != null) skillManager.draw(g2);
+         }
+     }
++
++    /** True selama sprite Golem sedang dipakai sebagai animasi masuk/keluar bentuk GOLEMITE+. */
++    private boolean isGolemRaceTransformPlaying() {
++        return raceTransformTimer > 0 && raceTransformRace == Race.GOLEMITE && golemiteEvolved;
++    }
++
++    /** Pakai animasi spawn Golem yang sudah ada; saat kembali ke manusia, putar urutannya terbalik. */
++    private void drawGolemRaceTransform(Graphics2D g2) {
++        Golem.preloadImages();
++        int elapsed = raceTransformDuration - raceTransformTimer;
++        int frameIndex = Math.min(Golem.S_spawn.length - 1, Math.max(0, elapsed / 8));
++        if (!raceTransformIntoForm) frameIndex = Golem.S_spawn.length - 1 - frameIndex;
++
++        int drawSize = gp.tileSize * 3;
++        int drawX = screenX - gp.tileSize;
++        int drawY = screenY - gp.tileSize;
++        int shadowW = (int) (drawSize * 0.55);
++        int shadowH = shadowW / 4;
++        g2.setColor(new Color(0, 0, 0, 100));
++        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
++
++        BufferedImage frame = Golem.S_spawn[frameIndex];
++        if (frame != null) g2.drawImage(frame, drawX, drawY, drawSize, drawSize, null);
++        if (!isDead) {
++            drawStaminaBar(g2);
++            if (skillManager != null) skillManager.draw(g2);
++        }
++    }
++
++    /** Efek aura merah/partikel khusus saat Werewolf berubah bentuk. */
++    private void drawRaceTransformEffect(Graphics2D g2) {
++        if (raceTransformTimer <= 0 || raceTransformRace != Race.WEREWOLF) return;
++
++        float progress = 1f - raceTransformTimer / (float) raceTransformDuration;
++        float envelope = (float) Math.sin(Math.PI * progress);
++        if (envelope <= 0.01f) return;
++
++        int centerX = screenX;
++        int centerY = screenY + gp.tileSize / 2;
++        Color effectColor = new Color(174, 65, 91);
++        java.awt.Composite oldComposite = g2.getComposite();
++
++        for (int i = 0; i < 2; i++) {
++            float ringProgress = (progress + i * 0.38f) % 1f;
++            int radius = 12 + (int) (ringProgress * 32);
++            float alpha = envelope * (i == 0 ? 0.65f : 0.42f);
++            g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, alpha));
++            g2.setColor(effectColor);
++            g2.drawOval(centerX - radius, centerY - radius / 2, radius * 2, radius);
++        }
++
++        g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, envelope));
++        g2.setColor(effectColor.brighter());
++        for (int i = 0; i < 8; i++) {
++            double orbitDirection = raceTransformIntoForm ? 1.0 : -1.0;
++            double angle = Math.PI * 2 * i / 8.0 + progress * Math.PI * 2 * orbitDirection;
++            int radius = 15 + (int) (progress * 24);
++            int px = centerX + (int) (Math.cos(angle) * radius);
++            int py = centerY + (int) (Math.sin(angle) * radius * 0.55);
++            g2.fillRect(px - 2, py - 2, 4, 4);
++        }
++        g2.setComposite(oldComposite);
++    }
++
+     /**
+      * Geser player sebesar (dx, dy) sambil mengecek collision per sumbu (wall sliding).

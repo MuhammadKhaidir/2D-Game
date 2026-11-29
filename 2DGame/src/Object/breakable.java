@@ -17,7 +17,7 @@ public class breakable {
     public Rectangle solidArea;
     public boolean collisionOn = true;
     public boolean destroyed = false;
-    public int dropAmount = 1;
+    public int dropAmount = 50;
     public boolean hasShadow = true; // true = ada bayangan (default), false = gak ada bayangan
     
     // 🔥 KECEPATAN ANIMASI (1 FPS = 60 Ticks pada Game Loop 60 FPS)
