@@ -18,6 +18,7 @@ public class PlayerStatUI {
 
     private Rectangle btnHP, btnStamina, btnDamage, btnSpeed, btnDodge, btnDef;
     private Rectangle btnReset;
+    private Rectangle btnReroll;
     private Rectangle btnClose;
 
     // Stat awal player, diambil sekali waktu UI dibuat (sebelum save di-load).
@@ -103,8 +104,27 @@ public class PlayerStatUI {
 
         g2.setFont(new Font("Monospaced", Font.BOLD, 15));
 
-        // RACE tidak bisa di-upgrade
-        drawStatRow(g2, "RACE",    "HUMAN",                                             sx, sy,       winW, winX, false, null);
+        // RACE + tombol reroll berbayar Coin.
+        g2.setFont(new Font("Monospaced", Font.BOLD, 13));
+        g2.setColor(new Color(160, 160, 160));
+        g2.drawString("RACE :", sx, sy);
+        g2.setFont(new Font("Monospaced", Font.BOLD, 11));
+        g2.setColor(Color.WHITE);
+        g2.drawString(player.getRaceDisplayName() + " [" + player.getRaceRarity() + "]", winX + 105, sy);
+
+        btnReroll = new Rectangle(winX + 252, sy - 22, 78, 30);
+        g2.setColor(new Color(55, 65, 35));
+        g2.fillRoundRect(btnReroll.x, btnReroll.y, btnReroll.width, btnReroll.height, 6, 6);
+        g2.setColor(new Color(190, 210, 130));
+        g2.drawRoundRect(btnReroll.x, btnReroll.y, btnReroll.width, btnReroll.height, 6, 6);
+        g2.setFont(new Font("Monospaced", Font.BOLD, 9));
+        g2.drawString("REROLL", btnReroll.x + 15, btnReroll.y + 12);
+        g2.setFont(new Font("Monospaced", Font.PLAIN, 7));
+        g2.drawString(Entitas.player.RACE_REROLL_COST + " COIN", btnReroll.x + 11, btnReroll.y + 23);
+
+        g2.setFont(new Font("Monospaced", Font.PLAIN, 8));
+        g2.setColor(new Color(175, 175, 175));
+        g2.drawString(player.getRaceTraitLine(), sx, sy + 18);
         // HP tampilkan life/maxLife supaya terlihat nilai sekarang
         btnHP      = drawStatRow(g2, "HP",      player.life + " / " + player.maxLife,   sx, sy+gap,   winW, winX, true,  btnHP);
         btnDef     = drawStatRow(g2, "DEF",     player.def + (player.getArmorDefense() > 0 ? " (+" + player.getArmorDefense() + ")" : ""),                         sx, sy+gap*2, winW, winX, true,  btnDef);
@@ -175,6 +195,11 @@ public class PlayerStatUI {
         // Reset dicek duluan, karena harus tetap bisa diklik walau poin sudah 0
         if (btnReset != null && btnReset.contains(mx, my)) {
             resetStats();
+            return;
+        }
+
+        if (btnReroll != null && btnReroll.contains(mx, my)) {
+            player.rerollRace();
             return;
         }
 

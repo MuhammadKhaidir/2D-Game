@@ -38,6 +38,11 @@ public class SaveManager {
         data.baseSpeed        = gp.player.baseSpeed;
         data.dodge            = gp.player.dodge;
         data.playerMaxStamina = gp.player.maxStamina;
+        data.playerRace = gp.player.getRace().name();
+        data.werewolfTransformed = gp.player.isWerewolfTransformed();
+        data.skeletonSecondLifeUsed = gp.player.isSkeletonSecondLifeUsed();
+        data.golemiteEvolved = gp.player.isGolemiteEvolved();
+        data.golemsKilled = gp.player.getGolemsKilled();
 
         // State
         data.gameState = gp.gameState.name();
@@ -154,6 +159,8 @@ public class SaveManager {
         gp.player.baseSpeed     = data.baseSpeed;
         gp.player.dodge         = data.dodge;
         gp.player.maxStamina    = data.playerMaxStamina;
+        gp.player.loadRaceState(data.playerRace, data.werewolfTransformed,
+                data.skeletonSecondLifeUsed, data.golemsKilled, data.golemiteEvolved);
 
         if (gp.waterPortal != null) gp.waterPortal.reset(); // batalkan lompat portal yang lagi jalan (kalau ada)
         switch (data.gameState) {

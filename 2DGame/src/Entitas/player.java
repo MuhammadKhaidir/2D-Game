@@ -15,9 +15,20 @@ import Main.GamePanel;
 import Object.PlayerCloth;
 
 public class player extends Entity {
+    public enum Race { HUMAN, SKELETON, GOLEMITE, WEREWOLF }
+
     KeyHandler KeyH;
     private SoundManager sound;
     public boolean isWeaponEquipped = false;
+
+    public static final int RACE_REROLL_COST = 100;
+    private static final int GOLEMITE_REQUIRED_ORE = 50;
+    private static final int GOLEMITE_REQUIRED_KILLS = 5;
+    private Race race = Race.HUMAN;
+    private boolean werewolfTransformed = false;
+    private boolean skeletonSecondLifeUsed = false;
+    private boolean golemiteEvolved = false;
+    private int golemsKilled = 0;
 
     public int maxLife = 100;
     public int life = maxLife;
@@ -158,6 +169,145 @@ public class player extends Entity {
     public int getBaseMaxLife() {
         return maxLife - buffs.getMaxHpBonus();
     }
+
+    public Race getRace() { return race; }
+    public boolean isWerewolfTransformed() { return race == Race.WEREWOLF && werewolfTransformed; }
+    public boolean isSkeletonSecondLifeUsed() { return skeletonSecondLifeUsed; }
+    public boolean isGolemiteEvolved() { return golemiteEvolved; }
+    public int getGolemsKilled() { return golemsKilled; }
+
+    public String getRaceDisplayName() {
+        switch (race) {
+            case SKELETON: return "SKELETON";
+            case GOLEMITE: return golemiteEvolved ? "GOLEMITE+" : "GOLEMITE";
+            case WEREWOLF: return "WEREWOLF";
+            default: return "HUMAN";
+        }
+    }
+
+    public String getRaceRarity() {
+        switch (race) {
+            case SKELETON: return "RARE";
+            case GOLEMITE:
+            case WEREWOLF: return "EPIC";
+            default: return "COMMON";
+        }
+    }
+
+    public String getRaceTraitLine() {
+        switch (race) {
+            case SKELETON:
+                return "10% DODGE | 2ND LIFE: " + (skeletonSecondLifeUsed ? "USED" : "READY") + " (20% HP)";
+            case GOLEMITE:
+                return "DMG -" + (golemiteEvolved ? "35%" : "20%") + " | SPD -5% | ORE "
+                        + getInventoryAmount("Ore") + "/" + GOLEMITE_REQUIRED_ORE
+                        + " | GOLEM " + golemsKilled + "/" + GOLEMITE_REQUIRED_KILLS;
+            case WEREWOLF:
+                return "BLOODLUST | " + (werewolfTransformed ? "WEREWOLF FORM" : "R: TRANSFORM AT NIGHT");
+            default:
+                return "NO RACIAL TRAIT";
+        }
+    }
+
+    /** Reroll hanya memilih tiga ras khusus; Skeleton 50%, masing-masing Epic 25%. */
+    public boolean rerollRace() {
+        if (getInventoryAmount("Coin") < RACE_REROLL_COST) {
+            sayRace("NEED " + RACE_REROLL_COST + " COINS TO REROLL");
+            return false;
+        }
+        if (!consumeInventoryAmount("Coin", RACE_REROLL_COST)) return false;
+
+        double roll = Math.random();
+        if (roll < 0.50) race = Race.SKELETON;
+        else if (roll < 0.75) race = Race.GOLEMITE;
+        else race = Race.WEREWOLF;
+
+        werewolfTransformed = false;
+        skeletonSecondLifeUsed = false;
+        golemiteEvolved = false;
+        golemsKilled = 0;
+        sayRace("NEW RACE: " + getRaceDisplayName() + " [" + getRaceRarity() + "]");
+        return true;
+    }
+
+    private int getInventoryAmount(String itemName) {
+        int amount = 0;
+        for (Item.ItemStack stack : Item.ItemManager.inventory) {
+            if (stack != null && stack.item != null && itemName.equalsIgnoreCase(stack.item.name)) {
+                amount += Math.max(0, stack.amount);
+            }
+        }
+        return amount;
+    }
+
+    private boolean consumeInventoryAmount(String itemName, int amount) {
+        if (amount <= 0 || getInventoryAmount(itemName) < amount) return false;
+        int remaining = amount;
+        java.util.Iterator<Item.ItemStack> iterator = Item.ItemManager.inventory.iterator();
+        while (iterator.hasNext() && remaining > 0) {
+            Item.ItemStack stack = iterator.next();
+            if (stack == null || stack.item == null || !itemName.equalsIgnoreCase(stack.item.name)) continue;
+            int used = Math.min(remaining, stack.amount);
+            stack.amount -= used;
+            remaining -= used;
+            if (stack.amount <= 0) iterator.remove();
+        }
+        return remaining == 0;
+    }
+
+    private void sayRace(String message) {
+        if (gp != null && gp.speechBubble != null) gp.speechBubble.show(message);
+    }
+
+    private boolean isNight() {
+        return gp != null && gp.world != null && (gp.world.hour >= 18 || gp.world.hour < 6);
+    }
+
+    private void toggleWerewolfForm() {
+        if (race != Race.WEREWOLF) return;
+        if (!isNight()) {
+            sayRace("WEREWOLF FORM IS ONLY AVAILABLE AT NIGHT");
+            return;
+        }
+        if (isDead || jumpState != JumpState.NONE || scripted) return;
+        werewolfTransformed = !werewolfTransformed;
+        cancelAttack();
+        sayRace(werewolfTransformed ? "WEREWOLF FORM ACTIVATED" : "HUMAN FORM RESTORED");
+    }
+
+    private void updateRaceState() {
+        if (race != Race.WEREWOLF) werewolfTransformed = false;
+        if (werewolfTransformed && !isNight()) {
+            werewolfTransformed = false;
+            sayRace("SUNRISE: HUMAN FORM RESTORED");
+        }
+        if (race == Race.GOLEMITE) updateGolemiteEvolution();
+    }
+
+    private void updateGolemiteEvolution() {
+        if (race != Race.GOLEMITE || golemiteEvolved) return;
+        if (golemsKilled >= GOLEMITE_REQUIRED_KILLS
+                && getInventoryAmount("Ore") >= GOLEMITE_REQUIRED_ORE
+                && consumeInventoryAmount("Ore", GOLEMITE_REQUIRED_ORE)) {
+            golemiteEvolved = true;
+            sayRace("GOLEMITE EVOLVED! DAMAGE REDUCTION 35%");
+        }
+    }
+
+    /** Restore state ras dari save; save lama yang belum punya race otomatis jadi Human. */
+    public void loadRaceState(String savedRace, boolean transformed, boolean secondLifeUsed,
+                              int savedGolemKills, boolean evolved) {
+        try {
+            race = savedRace == null ? Race.HUMAN : Race.valueOf(savedRace);
+        } catch (IllegalArgumentException ex) {
+            race = Race.HUMAN;
+        }
+        werewolfTransformed = transformed && race == Race.WEREWOLF && isNight();
+        skeletonSecondLifeUsed = secondLifeUsed && race == Race.SKELETON;
+        golemsKilled = Math.max(0, savedGolemKills);
+        golemiteEvolved = evolved && race == Race.GOLEMITE;
+    }
+
     
     public final int screenX;
     public final int screenY;
@@ -166,6 +316,8 @@ public class player extends Entity {
     int jumpCooldown = 0;
     final int JUMP_COOLDOWN_TIME = 40;
     public double baseSpeed = 2.0;
+    private double raceMoveRemainderX = 0.0;
+    private double raceMoveRemainderY = 0.0;
     double sprintMultiplier = 2.0;
     
     // Stamina
@@ -460,6 +612,7 @@ public class player extends Entity {
         if (isDead) return;
         if (scripted) return; // lagi lompat masuk / keluar portal air: kebal sebentar
         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: player kebal selama skill
+        if (race == Race.SKELETON && Math.random() < 0.10) return; // 10% dodge penuh, sebelum defense/armor
         if (dodge > 0) {
             int chance = Math.min(dodge, 50);
             if ((int)(Math.random() * 100) < chance) return;
@@ -468,6 +621,7 @@ public class player extends Entity {
         int flat = dmg - def - getArmorDefense();
         double reduction = 1.0 - getArmorDamageReduction() / 100.0;
         if (gp.armorEffects != null) reduction *= gp.armorEffects.getIncomingDamageMultiplier(); // Iron Will: HP rendah = damage -15%
+        if (race == Race.GOLEMITE) reduction *= golemiteEvolved ? 0.65 : 0.80;
         int actualDmg = Math.max(1, (int) Math.round(flat * reduction));
         if (skillManager != null) actualDmg = skillManager.skillMaw.reduceDamage(actualDmg); // Maw of the Forgotten: damage -50% selama skill aktif
         life -= actualDmg;
@@ -476,6 +630,12 @@ public class player extends Entity {
         hitFlashTimer = 10;
         noDamageTimer = 0; // reset regen delay tiap kali kena damage
         if (life <= 0) {
+            if (race == Race.SKELETON && !skeletonSecondLifeUsed) {
+                skeletonSecondLifeUsed = true;
+                life = Math.max(1, (int) Math.ceil(maxLife * 0.20));
+                sayRace("SECOND LIFE! " + life + " HP REMAINING");
+                return;
+            }
             life = 0;
             startDying();
         } else if (getArmorSet() == Item.ArmorSet.DREAD && gp.dreadGuardian != null) {
@@ -517,6 +677,7 @@ public class player extends Entity {
         isDead         = false;
         deadFrameIndex = 0;
         deadAnimTimer  = 0;
+        if (race == Race.SKELETON) skeletonSecondLifeUsed = false;
     }
     
     /** Dipanggil dari tombol Respawn (DeathScreenUI) */
@@ -584,6 +745,10 @@ public class player extends Entity {
     }
 
     public void killMonster(Entity target) {
+        if (race == Race.GOLEMITE && target instanceof Golem && !golemiteEvolved) {
+            golemsKilled++;
+            updateGolemiteEvolution();
+        }
         this.exp += target.getExpValue;
         checkLevelUp();
         giveCoinReward(target);
@@ -604,6 +769,7 @@ public class player extends Entity {
 
     public void update() {
         buffs.update();
+        updateRaceState();
         this.attack = getTotalDamage();
         gp.initInspectButtons();
         if (scripted) { isMoving = false; return; } // WaterPortal yang menggerakkan player selama lompat portal
@@ -657,7 +823,8 @@ public class player extends Entity {
             KeyH.cPressed = false;
         }
         if (KeyH.rPressed) {
-            skillManager.activateMaw();
+            if (race == Race.WEREWOLF) toggleWerewolfForm();
+            else skillManager.activateMaw();
             KeyH.rPressed = false;
         }
 
@@ -682,8 +849,9 @@ public class player extends Entity {
         }
 
         // ===== SPRINT + STAMINA =====
-        double currentBaseSpeed = buffs.scaleSpeed(baseSpeed); // sudah termasuk boost dari Speed Potion
+        double currentBaseSpeed = buffs.scaleSpeed(isWerewolfTransformed() ? 3.5 : baseSpeed); // kecepatan kejar Werewolf liar
         if (gp.armorEffects != null) currentBaseSpeed *= gp.armorEffects.getSpeedMultiplier(); // Umbral: Ember penuh = +speed
+        if (race == Race.GOLEMITE) currentBaseSpeed *= 0.95;
         if (KeyH.shiftPressed && stamina > 0 && canSprint && (KeyH.upPressed || KeyH.downPressed || KeyH.leftPressed || KeyH.rightPressed)) {
             speed = currentBaseSpeed * sprintMultiplier;
             stamina -= staminaDrain;
@@ -704,11 +872,12 @@ public class player extends Entity {
 
         // ===== ATTACK STATE MACHINE =====
         if (attackState != AttackState.NONE) {
-            attackTimer++;
-            attackTotalTimer++;
+            int attackRate = isWerewolfTransformed() ? 2 : 1;
+            attackTimer += attackRate;
+            attackTotalTimer += attackRate;
             if (buffs.consumeExtraAttackTick()) { // Attack Speed Potion: animasi serangan lebih cepat
-                attackTimer++;
-                attackTotalTimer++;
+                attackTimer += attackRate;
+                attackTotalTimer += attackRate;
             }
             attackFrameIndex = attackTotalTimer / 5;
             if (attackFrameIndex > 3) attackFrameIndex = 3;
@@ -728,6 +897,7 @@ public class player extends Entity {
                     if (!attackHit && attackTimer >= 4) {
                         Rectangle attackBox = getAttackArea();
                         boolean hitSomething = false;
+                        boolean bloodlustEligibleHit = false;
 
                         // HIT MONSTER
                         // (monsters[] itu isi dunia luar; outsideMonsters() kosong kalau lagi di rumah / domain)
@@ -741,6 +911,7 @@ public class player extends Entity {
                                 if (m instanceof Entitas.Golemite) ((Entitas.Golemite) m).knockbackFrom(this);
                                 hitSomething = true;
                                 attackHit = true;
+                                bloodlustEligibleHit = true;
                                 if (currentWeapon != null) {
                                     currentWeapon.playAttackSound(attackType, isWeaponEquipped);
                                 } else {
@@ -762,6 +933,7 @@ public class player extends Entity {
                                     sk.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = true;
                                     if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
                                     else sound.playPunch();
                                     break;
@@ -782,6 +954,7 @@ public class player extends Entity {
                                     gl.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = true;
                                     if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
                                     else sound.playPunch();
                                     break;
@@ -798,6 +971,7 @@ public class player extends Entity {
                                     gl.takeDamage(damageDealt);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = true;
                                     if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
                                     else sound.playPunch();
                                     break;
@@ -816,6 +990,7 @@ public class player extends Entity {
                                     ds.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = true;
                                     if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
                                     else sound.playPunch();
                                     break;
@@ -834,6 +1009,7 @@ public class player extends Entity {
                                     sk.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = true;
                                     if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
                                     else sound.playPunch();
                                     break;
@@ -852,6 +1028,7 @@ public class player extends Entity {
                                     king.takeDamage(damageDealt);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = true;
                                     if (currentWeapon != null) currentWeapon.playAttackSound(attackType, isWeaponEquipped);
                                     else sound.playPunch();
                                 }
@@ -870,6 +1047,7 @@ public class player extends Entity {
                                     npc.applyKnockback(direction);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = true;
                                     break;
                                 }
                             }
@@ -883,6 +1061,7 @@ public class player extends Entity {
                                     b.takeDamage(getTotalDamage(), gp);
                                     hitSomething = true;
                                     attackHit = true;
+                                    bloodlustEligibleHit = false; // memukul breakable bukan hit untuk Bloodlust
                                     break;
                                 }
                             }
@@ -894,6 +1073,10 @@ public class player extends Entity {
                             } else {
                                 sound.playPunch();
                             }
+                        }
+                        if (bloodlustEligibleHit && isWerewolfTransformed()) {
+                            int heal = Math.max(1, (int) Math.round(getTotalDamage() * 0.10));
+                            life = Math.min(maxLife, life + heal);
                         }
                     }
 
@@ -1012,10 +1195,19 @@ public class player extends Entity {
      // ===== MOVEMENT =====
         int dx = 0, dy = 0;
         boolean moving = false;
-        if (KeyH.upPressed)    { dy -= speed; direction = "up";   moving = true; }
-        if (KeyH.downPressed)  { dy += speed; direction = "down";  moving = true; }
-        if (KeyH.leftPressed)  { dx -= speed; direction = "left";  moving = true; }
-        if (KeyH.rightPressed) { dx += speed; direction = "right"; moving = true; }
+        double desiredDX = 0.0, desiredDY = 0.0;
+        if (KeyH.upPressed)    { desiredDY -= speed; direction = "up";   moving = true; }
+        if (KeyH.downPressed)  { desiredDY += speed; direction = "down";  moving = true; }
+        if (KeyH.leftPressed)  { desiredDX -= speed; direction = "left";  moving = true; }
+        if (KeyH.rightPressed) { desiredDX += speed; direction = "right"; moving = true; }
+        if (desiredDX == 0.0 || Math.signum(desiredDX) != Math.signum(raceMoveRemainderX)) raceMoveRemainderX = 0.0;
+        if (desiredDY == 0.0 || Math.signum(desiredDY) != Math.signum(raceMoveRemainderY)) raceMoveRemainderY = 0.0;
+        double accumulatedDX = desiredDX + raceMoveRemainderX;
+        double accumulatedDY = desiredDY + raceMoveRemainderY;
+        dx = (int) accumulatedDX;
+        dy = (int) accumulatedDY;
+        raceMoveRemainderX = accumulatedDX - dx;
+        raceMoveRemainderY = accumulatedDY - dy;
 
         if (debugNoClip) {
             collisionOn = false; 
@@ -1044,7 +1236,7 @@ public class player extends Entity {
                 walkFrameIndex = 0;
             } else {
                 walkAnimTimer++;
-                if (walkAnimTimer >= 8) {
+                if (walkAnimTimer >= (isWerewolfTransformed() ? 6 : 8)) {
                     walkFrameIndex = (walkFrameIndex + 1) % 6;
                     walkAnimTimer = 0;
                 }
@@ -1089,6 +1281,15 @@ public class player extends Entity {
     public void draw(Graphics2D g2) {
         BufferedImage image = null;
         drawHPBar(g2);
+
+        if (race == Race.GOLEMITE && golemiteEvolved) {
+            drawGolemRaceForm(g2);
+            return;
+        }
+        if (isWerewolfTransformed()) {
+            drawWerewolfForm(g2);
+            return;
+        }
 
         if (isDead) {
             int safeIdx = Math.min(deadFrameIndex, DEAD_FRAME_COUNT - 1);
@@ -1352,6 +1553,85 @@ public class player extends Entity {
         }
     }
 
+    /** Golemite yang berevolusi memakai animasi Golem; HP/damage tetap milik player. */
+    private void drawGolemRaceForm(Graphics2D g2) {
+        Golem.preloadImages();
+        BufferedImage frame = null;
+        if (isDead) {
+            frame = Golem.S_dead[Math.min(deadFrameIndex, Golem.S_dead.length - 1)];
+        } else if (attackState != AttackState.NONE) {
+            switch (direction) {
+                case "down": frame = Golem.S_attackFront[Math.min(attackFrameIndex, Golem.S_attackFront.length - 1)]; break;
+                case "up": frame = Golem.S_attackBack[Math.min(attackFrameIndex, Golem.S_attackBack.length - 1)]; break;
+                case "left": frame = Golem.S_attackLeft[Math.min(attackFrameIndex, Golem.S_attackLeft.length - 1)]; break;
+                case "right": frame = Golem.S_attackRight[Math.min(attackFrameIndex, Golem.S_attackRight.length - 1)]; break;
+            }
+        } else if (isMoving || isSprinting) {
+            int index = Math.floorMod(walkFrameIndex, 6);
+            switch (direction) {
+                case "down": frame = Golem.S_walkFront[index]; break;
+                case "up": frame = Golem.S_walkBack[index]; break;
+                case "left": frame = Golem.S_walkLeft[index]; break;
+                case "right": frame = Golem.S_walkRight[index]; break;
+            }
+        } else {
+            int index = Math.floorMod(idleFrameIndex, 2);
+            switch (direction) {
+                case "down": frame = Golem.S_idleFront[index]; break;
+                case "up": frame = Golem.S_idleBack[index]; break;
+                case "left": frame = Golem.S_idleLeft[index]; break;
+                case "right": frame = Golem.S_idleRight[index]; break;
+            }
+        }
+
+        int drawSize = gp.tileSize * 3;
+        int drawX = screenX - gp.tileSize;
+        int drawY = screenY - gp.tileSize;
+        int shadowW = (int) (drawSize * 0.55);
+        int shadowH = shadowW / 4;
+        g2.setColor(new Color(0, 0, 0, 100));
+        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - 20, shadowW, shadowH);
+        if (frame != null) g2.drawImage(frame, drawX, drawY, drawSize, drawSize, null);
+        if (!isDead) {
+            drawStaminaBar(g2);
+            if (skillManager != null) skillManager.draw(g2);
+        }
+    }
+
+    /** Menggambar sprite pemain menggunakan sheet Werewolf liar; HP/damage tetap milik player. */
+    private void drawWerewolfForm(Graphics2D g2) {
+        WerewolfSprite sprite = WerewolfSprite.get(gp.tileSize / 40.0);
+        int dirIndex;
+        switch (direction) {
+            case "right": dirIndex = WerewolfSprite.RIGHT; break;
+            case "left":  dirIndex = WerewolfSprite.LEFT;  break;
+            case "up":    dirIndex = WerewolfSprite.UP;    break;
+            default:       dirIndex = WerewolfSprite.DOWN;  break;
+        }
+
+        BufferedImage frame;
+        if (isDead) {
+            frame = sprite.dead[dirIndex][Math.min(deadFrameIndex, WerewolfSprite.DEAD_FRAMES - 1)];
+        } else if (attackState != AttackState.NONE) {
+            BufferedImage[][] attackFrames = (attackType % 2 == 0) ? sprite.attack4 : sprite.attack3;
+            frame = attackFrames[dirIndex][Math.min(3, Math.max(0, attackFrameIndex))];
+        } else if (isSprinting) {
+            frame = sprite.run[dirIndex][Math.min(runFrameIndex, WerewolfSprite.RUN_FRAMES - 1)];
+        } else if (isMoving) {
+            frame = sprite.walk[dirIndex][Math.min(walkFrameIndex, WerewolfSprite.WALK_FRAMES - 1)];
+        } else {
+            frame = sprite.idle[dirIndex][Math.min(idleFrameIndex, WerewolfSprite.IDLE_FRAMES - 1)];
+        }
+
+        drawShadow(g2);
+        int drawX = screenX + gp.tileSize / 2 - sprite.centerX;
+        int drawY = screenY + gp.tileSize - 2 - sprite.footY;
+        if (frame != null) g2.drawImage(frame, drawX, drawY, null);
+        if (!isDead) {
+            drawStaminaBar(g2);
+            if (skillManager != null) skillManager.draw(g2);
+        }
+    }
     /**
      * Geser player sebesar (dx, dy) sambil mengecek collision per sumbu (wall sliding).
      *

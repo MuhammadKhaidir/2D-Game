@@ -29,6 +29,7 @@ public class KeyHandler implements KeyListener {
     GamePanel gp;
     public boolean f5Pressed;
     private boolean f6Held; // anti auto-repeat toggle noclip
+    private boolean rHeld;
     // buat nahan auto-repeat: nahan angka 1-5 cuma dihitung SEKALI tekan (biar potion gak keabisan)
     private final boolean[] hotbarKeyDown = new boolean[5];
 	public boolean mPressed;
@@ -93,7 +94,7 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_X) xPressed = true;
         if (code == KeyEvent.VK_C) cPressed = true;
         if (code == KeyEvent.VK_V) vPressed = true;
-        if (code == KeyEvent.VK_R) rPressed = true;
+        if (code == KeyEvent.VK_R && !rHeld) { rPressed = true; rHeld = true; }
         
         if (code == KeyEvent.VK_I) {
             inspectPressed = true;
@@ -156,7 +157,7 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_X) xPressed = false;
         if (code == KeyEvent.VK_C) cPressed = false;
         if (code == KeyEvent.VK_V) vPressed = false;
-        if (code == KeyEvent.VK_R) rPressed = false;
+        if (code == KeyEvent.VK_R) { rPressed = false; rHeld = false; }
         
         if(code == KeyEvent.VK_W) upPressed = false;
         if(code == KeyEvent.VK_S) downPressed = false;

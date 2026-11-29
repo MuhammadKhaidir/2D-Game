@@ -20,6 +20,12 @@ public class SaveData implements Serializable {
     public double baseSpeed; // samakan tipe datanya dengan yang ada di kelas player
     public int dodge;
     public int def;
+    // Player race state; fields absent from older saves default safely to Human.
+    public String playerRace;
+    public boolean werewolfTransformed;
+    public boolean skeletonSecondLifeUsed;
+    public boolean golemiteEvolved;
+    public int golemsKilled;
  // ── DeathTotem state ──
  // ── DeathTotem state (multi-slot) ──
     public int totemCapacity = 1;
