@@ -1,0 +1,474 @@
+diff --git a/2DGame/src/Entitas/Golemite.java b/2DGame/src/Entitas/Golemite.java
+index 975168b..f00f173 100644
+--- a/2DGame/src/Entitas/Golemite.java
++++ b/2DGame/src/Entitas/Golemite.java
+@@ -118,6 +118,18 @@ public class Golemite extends Entity {
+     /** Dipanggil GolemiteMinion supaya sprite pasti sudah ke-load. */
+     public static void preloadImages() { loadImages(); }
+ 
++    /** Frame jalan Golemite (arah: 0 depan, 1 belakang, 2 kiri, 3 kanan). Dipakai bentuk Golemite milik player. */
++    public static BufferedImage walkFrame(int dir, int index) {
++        loadImages();
++        return WALK[dir][Math.floorMod(index, WALK_FRAMES)];
++    }
++
++    /** Frame pukul Golemite (arah sama seperti walkFrame). */
++    public static BufferedImage punchFrame(int dir, int index) {
++        loadImages();
++        return PUNCH[dir][Math.min(Math.max(0, index), ATTACK_FRAMES - 1)];
++    }
++
+     /** dirIdx: 0 = down/front, 1 = up/back, 2 = left, 3 = right */
+     public static BufferedImage getWalkFrame(int dirIdx, int frame) {
+         loadImages();
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index 923f3b9..3935ee3 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -25,7 +25,8 @@ public class player extends Entity {
+     private static final int GOLEMITE_REQUIRED_ORE = 50;
+     private static final int GOLEMITE_REQUIRED_KILLS = 5;
+     private Race race = Race.HUMAN;
+-    private boolean werewolfTransformed = false;
++    /** True kalau pemain lagi dalam bentuk rasnya (Skeleton / Golemite / Werewolf). False = bentuk manusia. */
++    private boolean raceFormActive = false;
+     private boolean skeletonSecondLifeUsed = false;
+     private boolean golemiteEvolved = false;
+     private int golemsKilled = 0;
+@@ -171,7 +172,9 @@ public class player extends Entity {
+     }
+ 
+     public Race getRace() { return race; }
+-    public boolean isWerewolfTransformed() { return race == Race.WEREWOLF && werewolfTransformed; }
++    public boolean isWerewolfTransformed() { return race == Race.WEREWOLF && raceFormActive; }
++    /** True kalau pemain lagi berubah ke bentuk rasnya (ras apa pun selain Human). */
++    public boolean isRaceFormActive() { return race != Race.HUMAN && raceFormActive; }
+     public boolean isSkeletonSecondLifeUsed() { return skeletonSecondLifeUsed; }
+     public boolean isGolemiteEvolved() { return golemiteEvolved; }
+     public int getGolemsKilled() { return golemsKilled; }
+@@ -197,19 +200,22 @@ public class player extends Entity {
+     public String getRaceTraitLine() {
+         switch (race) {
+             case SKELETON:
+-                return "10% DODGE | 2ND LIFE: " + (skeletonSecondLifeUsed ? "USED" : "READY") + " (20% HP)";
++                return "10% DODGE | 2ND LIFE: " + (skeletonSecondLifeUsed ? "USED" : "READY") + " (20% HP) | R: FORM";
+             case GOLEMITE:
+                 return "DMG -" + (golemiteEvolved ? "35%" : "20%") + " | SPD -5% | ORE "
+                         + getInventoryAmount("Ore") + "/" + GOLEMITE_REQUIRED_ORE
+-                        + " | GOLEM " + golemsKilled + "/" + GOLEMITE_REQUIRED_KILLS;
++                        + " | GOLEM " + golemsKilled + "/" + GOLEMITE_REQUIRED_KILLS + " | R: FORM";
+             case WEREWOLF:
+-                return "BLOODLUST | " + (werewolfTransformed ? "WEREWOLF FORM" : "R: TRANSFORM AT NIGHT");
++                return "BLOODLUST | " + (raceFormActive ? "WEREWOLF FORM" : "R: TRANSFORM AT NIGHT");
+             default:
+                 return "NO RACIAL TRAIT";
+         }
+     }
+ 
+     /** Reroll hanya memilih tiga ras khusus; Skeleton 50%, masing-masing Epic 25%. */
++    /** Cukup Coin buat reroll? (dipakai altar ras sebelum minta konfirmasi) */
++    public boolean canAffordRaceReroll() { return getInventoryAmount("Coin") >= RACE_REROLL_COST; }
++
+     public boolean rerollRace() {
+         if (getInventoryAmount("Coin") < RACE_REROLL_COST) {
+             sayRace("NEED " + RACE_REROLL_COST + " COINS TO REROLL");
+@@ -222,7 +228,7 @@ public class player extends Entity {
+         else if (roll < 0.75) race = Race.GOLEMITE;
+         else race = Race.WEREWOLF;
+ 
+-        werewolfTransformed = false;
++        raceFormActive = false;
+         skeletonSecondLifeUsed = false;
+         golemiteEvolved = false;
+         golemsKilled = 0;
+@@ -263,22 +269,23 @@ public class player extends Entity {
+         return gp != null && gp.world != null && (gp.world.hour >= 18 || gp.world.hour < 6);
+     }
+ 
+-    private void toggleWerewolfForm() {
+-        if (race != Race.WEREWOLF) return;
+-        if (!isNight()) {
++    /** R: bolak-balik antara bentuk manusia dan bentuk ras. Werewolf cuma bisa berubah malam hari. */
++    private void toggleRaceForm() {
++        if (race == Race.HUMAN) return;
++        if (race == Race.WEREWOLF && !isNight() && !raceFormActive) {
+             sayRace("WEREWOLF FORM IS ONLY AVAILABLE AT NIGHT");
+             return;
+         }
+         if (isDead || jumpState != JumpState.NONE || scripted) return;
+-        werewolfTransformed = !werewolfTransformed;
++        raceFormActive = !raceFormActive;
+         cancelAttack();
+-        sayRace(werewolfTransformed ? "WEREWOLF FORM ACTIVATED" : "HUMAN FORM RESTORED");
++        sayRace(raceFormActive ? getRaceDisplayName() + " FORM ACTIVATED" : "HUMAN FORM RESTORED");
+     }
+ 
+     private void updateRaceState() {
+-        if (race != Race.WEREWOLF) werewolfTransformed = false;
+-        if (werewolfTransformed && !isNight()) {
+-            werewolfTransformed = false;
++        if (race == Race.HUMAN) raceFormActive = false;
++        if (race == Race.WEREWOLF && raceFormActive && !isNight()) {
++            raceFormActive = false;
+             sayRace("SUNRISE: HUMAN FORM RESTORED");
+         }
+         if (race == Race.GOLEMITE) updateGolemiteEvolution();
+@@ -302,7 +309,7 @@ public class player extends Entity {
+         } catch (IllegalArgumentException ex) {
+             race = Race.HUMAN;
+         }
+-        werewolfTransformed = transformed && race == Race.WEREWOLF && isNight();
++        raceFormActive = transformed && race != Race.HUMAN && (race != Race.WEREWOLF || isNight());
+         skeletonSecondLifeUsed = secondLifeUsed && race == Race.SKELETON;
+         golemsKilled = Math.max(0, savedGolemKills);
+         golemiteEvolved = evolved && race == Race.GOLEMITE;
+@@ -823,7 +830,7 @@ public class player extends Entity {
+             KeyH.cPressed = false;
+         }
+         if (KeyH.rPressed) {
+-            if (race == Race.WEREWOLF) toggleWerewolfForm();
++            if (race != Race.HUMAN) toggleRaceForm();
+             else skillManager.activateMaw();
+             KeyH.rPressed = false;
+         }
+@@ -1282,13 +1289,16 @@ public class player extends Entity {
+         BufferedImage image = null;
+         drawHPBar(g2);
+ 
+-        if (race == Race.GOLEMITE && golemiteEvolved) {
+-            drawGolemRaceForm(g2);
+-            return;
+-        }
+-        if (isWerewolfTransformed()) {
+-            drawWerewolfForm(g2);
+-            return;
++        if (isRaceFormActive()) {
++            switch (race) {
++                case WEREWOLF: drawWerewolfForm(g2); return;
++                case SKELETON: drawSkeletonForm(g2); return;
++                case GOLEMITE:
++                    if (golemiteEvolved) { drawGolemRaceForm(g2); return; }
++                    if (!isDead) { drawGolemiteForm(g2); return; } // Golemite gak punya animasi mati -> pakai sprite manusia
++                    break;
++                default: break;
++            }
+         }
+ 
+         if (isDead) {
+@@ -1598,6 +1608,89 @@ public class player extends Entity {
+         }
+     }
+ 
++    private static BufferedImage[] byDirection(String dir, BufferedImage[] front, BufferedImage[] back,
++                                               BufferedImage[] left, BufferedImage[] right) {
++        switch (dir) {
++            case "up":    return back;
++            case "left":  return left;
++            case "right": return right;
++            default:      return front;
++        }
++    }
++
++    /** Bentuk Skeleton: pakai sprite Skeleton liar; HP/damage tetap milik player. */
++    private void drawSkeletonForm(Graphics2D g2) {
++        Skeleton.preloadImages();
++        BufferedImage body = null, weapon = null;
++        if (isDead) {
++            BufferedImage[] arr = byDirection(direction, Skeleton.S_deathFront, Skeleton.S_deathBack,
++                                              Skeleton.S_deathLeft, Skeleton.S_deathRight);
++            body = arr[Math.min(Math.max(0, deadFrameIndex), arr.length - 1)];
++        } else if (attackState != AttackState.NONE) {
++            int f = Math.min(3, Math.max(0, attackFrameIndex));
++            boolean second = (attackType % 2 == 0);
++            BufferedImage[] swing = second
++                ? byDirection(direction, Skeleton.S_swing2Front, Skeleton.S_swing2Back, Skeleton.S_swing2Left, Skeleton.S_swing2Right)
++                : byDirection(direction, Skeleton.S_swing1Front, Skeleton.S_swing1Back, Skeleton.S_swing1Left, Skeleton.S_swing1Right);
++            BufferedImage[] wp = second
++                ? byDirection(direction, Skeleton.S_wp2Front, Skeleton.S_wp2Back, Skeleton.S_wp2Left, Skeleton.S_wp2Right)
++                : byDirection(direction, Skeleton.S_wp1Front, Skeleton.S_wp1Back, Skeleton.S_wp1Left, Skeleton.S_wp1Right);
++            body = swing[f];
++            weapon = wp[f];
++        } else if (isMoving || isSprinting) {
++            BufferedImage[] arr = byDirection(direction, Skeleton.S_walkFront, Skeleton.S_walkBack,
++                                              Skeleton.S_walkLeft, Skeleton.S_walkRight);
++            body = arr[Math.floorMod(walkFrameIndex, arr.length)];
++        } else {
++            BufferedImage[] arr = byDirection(direction, Skeleton.S_idleFront, Skeleton.S_idleBack,
++                                              Skeleton.S_idleLeft, Skeleton.S_idleRight);
++            body = arr[Math.floorMod(idleFrameIndex, arr.length)];
++        }
++
++        // ukuran & posisi sama persis dengan Skeleton.draw() dan sprite mati player
++        int drawSize = gp.tileSize * 2;
++        int drawX = screenX - gp.tileSize / 2;
++        int drawY = screenY - (gp.tileSize / 3);
++        drawShadow(g2);
++        if (body != null)   g2.drawImage(body, drawX, drawY, drawSize, drawSize, null);
++        if (weapon != null) g2.drawImage(weapon, drawX, drawY, drawSize, drawSize, null);
++        if (!isDead) {
++            drawStaminaBar(g2);
++            if (skillManager != null) skillManager.draw(g2);
++        }
++    }
++
++    /** Bentuk Golemite (sebelum evolve): pakai sprite Golemite liar; HP/damage tetap milik player. */
++    private void drawGolemiteForm(Graphics2D g2) {
++        Golemite.preloadImages();
++        int d;
++        switch (direction) {
++            case "up":    d = 1; break;
++            case "left":  d = 2; break;
++            case "right": d = 3; break;
++            default:      d = 0; break;
++        }
++        BufferedImage frame;
++        if (attackState != AttackState.NONE) {
++            frame = Golemite.punchFrame(d, Math.min(3, Math.max(0, attackFrameIndex)));
++        } else {
++            frame = Golemite.walkFrame(d, (isMoving || isSprinting) ? Math.floorMod(walkFrameIndex, 6) : 0);
++        }
++
++        // ukuran & posisi sama dengan Golemite.draw()
++        int drawSize = gp.tileSize * 3;
++        int drawX = screenX - gp.tileSize;
++        int drawY = screenY - gp.tileSize;
++        int spriteY = drawY + (int) (drawSize * 0.11);
++        int shadowW = (int) (drawSize * 0.55);
++        int shadowH = shadowW / 4;
++        g2.setColor(new Color(0, 0, 0, 100));
++        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - drawSize / 7, shadowW, shadowH);
++        if (frame != null) g2.drawImage(frame, drawX, spriteY, drawSize, drawSize, null);
++        drawStaminaBar(g2);
++        if (skillManager != null) skillManager.draw(g2);
++    }
++
+     /** Menggambar sprite pemain menggunakan sheet Werewolf liar; HP/damage tetap milik player. */
+     private void drawWerewolfForm(Graphics2D g2) {
+         WerewolfSprite sprite = WerewolfSprite.get(gp.tileSize / 40.0);
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 846df35..324421b 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -95,6 +95,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public UI.ChestUI chestUI;
+ 	public QuestManager quests;           // Quest & Bounty Board: misi aktif + progress (disimpan lewat SaveManager)
+ 	public World.BountyBoard bountyBoard; // papan bounty di dunia luar (dekat peti)
++	public World.RaceAltar raceAltar;     // altar reroll ras di ruin dekat spawn
+ 	public UI.BountyBoardUI bountyUI;
+ 	public UI.BuffBar buffBar;
+ 	
+@@ -264,6 +265,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 		chestUI = new UI.ChestUI(this, chest);
+ 		quests = new QuestManager();
+ 		bountyBoard = new World.BountyBoard(this);
++		raceAltar = new World.RaceAltar(this);
+ 		bountyUI = new UI.BountyBoardUI(this);
+ 		buffBar = new UI.BuffBar(this);
+ 
+@@ -1473,6 +1475,17 @@ public class GamePanel extends JPanel implements Runnable{
+ 		    }
+ 	    }
+ 
++	    //
++	    // 2d. ALTAR RAS: interaksi [E]
++	    //
++	    if (gameState == GameState.OUTSIDE && raceAltar != null) {
++		    if (KeyH.interactPressed && !player.isDead
++		            && !backpack.visible && !statUI.visible && !mobIndexUI.visible
++		            && raceAltar.tryActivate(player)) {
++		        KeyH.interactPressed = false;
++		    }
++	    }
++
+ 	    //
+ 	    // 3. INTERAKSI NPC
+ 	    //
+diff --git a/2DGame/src/World/RaceAltar.java b/2DGame/src/World/RaceAltar.java
+new file mode 100644
+index 0000000..8b88f62
+--- /dev/null
++++ b/2DGame/src/World/RaceAltar.java
+@@ -0,0 +1,156 @@
++package World;
++
++import java.awt.AlphaComposite;
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.FontMetrics;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++
++import Entitas.player;
++import Main.GamePanel;
++
++/**
++ * Altar Ras di dekat reruntuhan tempat spawn.
++ *
++ * Alur: player dekat altar + tekan [E] -> muncul konfirmasi, tekan [E] lagi (dalam 3 detik) -> bayar
++ * {@link player#RACE_REROLL_COST} Coin dan ras diacak (Skeleton 50% / Golemite 25% / Werewolf 25%).
++ * Tombol REROLL di layar stat tetap ada, altar ini cuma jalur kedua.
++ * Gambarnya dibikin pakai Graphics2D, jadi gak butuh file gambar. Posisi bisa diubah lewat WORLD_X / WORLD_Y.
++ */
++public class RaceAltar {
++
++    /** Koordinat dunia (pojok kiri-atas altar). Ruin dekat spawn ada di (510, 680) - (710, 880). */
++    public static final int WORLD_X = 650;
++    public static final int WORLD_Y = 866;
++
++    public static final int DRAW_W = 72;
++    public static final int DRAW_H = 64;
++
++    private static final long CONFIRM_MS = 3000;
++
++    private final GamePanel gp;
++    private long confirmUntil = 0;
++
++    public RaceAltar(GamePanel gp) {
++        this.gp = gp;
++        // Altar padat: bagian bawah (alas batu) jadi penghalang.
++        gp.objCol.add(WORLD_X + 6, WORLD_Y + DRAW_H / 2, DRAW_W - 12, DRAW_H / 2);
++    }
++
++    public Rectangle getInteractArea() {
++        return new Rectangle(WORLD_X - 12, WORLD_Y - 12, DRAW_W + 24, DRAW_H + 24);
++    }
++
++    /** Dipakai buat Y-sort (urutan gambar terhadap player/NPC/monster). */
++    public int getSortY() {
++        return WORLD_Y + DRAW_H;
++    }
++
++    public boolean isPlayerNear(player p) {
++        return p != null && p.getInteractArea().intersects(getInteractArea());
++    }
++
++    private boolean isConfirming() {
++        return System.currentTimeMillis() < confirmUntil;
++    }
++
++    /** Player menekan [E]. Return true kalau altar memakai tombol E. */
++    public boolean tryActivate(player p) {
++        if (!isPlayerNear(p)) return false;
++
++        if (!p.canAffordRaceReroll()) {
++            confirmUntil = 0;
++            p.rerollRace(); // sudah memunculkan pesan "NEED 100 COINS TO REROLL"
++            return true;
++        }
++        if (!isConfirming()) {
++            confirmUntil = System.currentTimeMillis() + CONFIRM_MS;
++            if (gp.speechBubble != null) {
++                gp.speechBubble.show("REROLL RACE FOR " + player.RACE_REROLL_COST + " COINS? PRESS E AGAIN");
++            }
++            return true;
++        }
++        confirmUntil = 0;
++        p.rerollRace();
++        return true;
++    }
++
++    /** Gambar altar. Dipanggil dari TileM.drawYSorted (di dalam transform zoom dunia). */
++    public void draw(Graphics2D g2, int camX, int camY) {
++        int sx = WORLD_X - camX + gp.player.screenX;
++        int sy = WORLD_Y - camY + gp.player.screenY;
++
++        if (sx + DRAW_W < gp.viewMinX() || sx > gp.viewMaxX()) return;
++        if (sy + DRAW_H < gp.viewMinY() || sy > gp.viewMaxY()) return;
++
++        // bayangan di dasar altar
++        java.awt.Composite oc = g2.getComposite();
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
++        g2.setColor(Color.BLACK);
++        g2.fillOval(sx + 2, sy + DRAW_H - 10, DRAW_W - 4, 18);
++        g2.setComposite(oc);
++
++        Color stone = new Color(112, 116, 128);
++        Color stoneLight = new Color(150, 154, 168);
++        Color stoneDark = new Color(62, 64, 76);
++
++        // alas bertingkat
++        g2.setColor(stoneDark);
++        g2.fillRect(sx, sy + 44, DRAW_W, 18);
++        g2.setColor(stone);
++        g2.fillRect(sx + 3, sy + 41, DRAW_W - 6, 17);
++        g2.setColor(stoneLight);
++        g2.fillRect(sx + 3, sy + 41, DRAW_W - 6, 3);
++
++        // tugu tengah
++        g2.setColor(stoneDark);
++        g2.fillRect(sx + 18, sy + 8, DRAW_W - 36, 36);
++        g2.setColor(stone);
++        g2.fillRect(sx + 20, sy + 10, DRAW_W - 40, 34);
++        g2.setColor(stoneLight);
++        g2.fillRect(sx + 20, sy + 10, 4, 34);
++
++        // rune bercahaya (berdenyut pelan)
++        float pulse = 0.55f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 380.0);
++        int cx = sx + DRAW_W / 2, cy = sy + 26;
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, pulse * 0.45f));
++        g2.setColor(new Color(150, 90, 255));
++        g2.fillOval(cx - 14, cy - 14, 28, 28);
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1f, pulse + 0.2f)));
++        g2.setColor(new Color(215, 185, 255));
++        g2.drawOval(cx - 8, cy - 8, 16, 16);
++        g2.drawLine(cx, cy - 8, cx, cy + 8);
++        g2.drawLine(cx - 6, cy - 3, cx + 6, cy + 3);
++        g2.drawLine(cx + 6, cy - 3, cx - 6, cy + 3);
++        g2.setComposite(oc);
++
++        if (isPlayerNear(gp.player)) {
++            drawPrompt(g2, sx + DRAW_W / 2, sy - 6);
++        }
++    }
++
++    private void drawPrompt(Graphics2D g2, int centerX, int bottomY) {
++        Font old = g2.getFont();
++        g2.setFont(new Font("Monospaced", Font.BOLD, 11));
++        FontMetrics fm = g2.getFontMetrics();
++        String text = isConfirming()
++                ? "[E] Press again: reroll"
++                : "[E] Race Altar (" + player.RACE_REROLL_COST + " Coin)";
++        int w = fm.stringWidth(text) + 12;
++        int h = fm.getHeight() + 2;
++        int x = centerX - w / 2;
++        int y = bottomY - h;
++
++        java.awt.Composite oc = g2.getComposite();
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.85f));
++        g2.setColor(new Color(30, 22, 40));
++        g2.fillRoundRect(x, y, w, h, 8, 8);
++        g2.setComposite(oc);
++        g2.setColor(new Color(190, 160, 230));
++        g2.drawRoundRect(x, y, w, h, 8, 8);
++        g2.setColor(new Color(240, 225, 255));
++        g2.drawString(text, x + 6, y + h - 5);
++        g2.setFont(old);
++    }
++}
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 900786e..d89b026 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1082,6 +1082,11 @@ public TileM(GamePanel gp) {
+ 			    drawList.add(new int[]{gp.bountyBoard.getSortY(), 8, 0});
+ 			}
+ 
++			// Altar ras (ruin dekat spawn)
++			if (gp.raceAltar != null) {
++			    drawList.add(new int[]{gp.raceAltar.getSortY(), 9, 0});
++			}
++
+ 			// Player
+ 			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
+ 			
+@@ -1158,6 +1163,10 @@ public TileM(GamePanel gp) {
+ 			    gp.bountyBoard.draw(g2, fCamX, fCamY);
+ 			    break;
+ 			}
++			case 9: { // altar ras
++			    gp.raceAltar.draw(g2, fCamX, fCamY);
++			    break;
++			}
+ 			case 7: { // hiasan chunk (semak hutan / semak salju)
+ 			    chunks.drawDecor(g2, index, fCamX, fCamY);
+ 			    break;

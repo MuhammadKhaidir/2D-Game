@@ -25,7 +25,8 @@ public class player extends Entity {
     private static final int GOLEMITE_REQUIRED_ORE = 50;
     private static final int GOLEMITE_REQUIRED_KILLS = 5;
     private Race race = Race.HUMAN;
-    private boolean werewolfTransformed = false;
+    /** True kalau pemain lagi dalam bentuk rasnya (Skeleton / Golemite / Werewolf). False = bentuk manusia. */
+    private boolean raceFormActive = false;
     private boolean skeletonSecondLifeUsed = false;
     private boolean golemiteEvolved = false;
     private int golemsKilled = 0;
@@ -171,7 +172,9 @@ public class player extends Entity {
     }
 
     public Race getRace() { return race; }
-    public boolean isWerewolfTransformed() { return race == Race.WEREWOLF && werewolfTransformed; }
+    public boolean isWerewolfTransformed() { return race == Race.WEREWOLF && raceFormActive; }
+    /** True kalau pemain lagi berubah ke bentuk rasnya (ras apa pun selain Human). */
+    public boolean isRaceFormActive() { return race != Race.HUMAN && raceFormActive; }
     public boolean isSkeletonSecondLifeUsed() { return skeletonSecondLifeUsed; }
     public boolean isGolemiteEvolved() { return golemiteEvolved; }
     public int getGolemsKilled() { return golemsKilled; }
@@ -197,19 +200,22 @@ public class player extends Entity {
     public String getRaceTraitLine() {
         switch (race) {
             case SKELETON:
-                return "10% DODGE | 2ND LIFE: " + (skeletonSecondLifeUsed ? "USED" : "READY") + " (20% HP)";
+                return "10% DODGE | 2ND LIFE: " + (skeletonSecondLifeUsed ? "USED" : "READY") + " (20% HP) | R: FORM";
             case GOLEMITE:
                 return "DMG -" + (golemiteEvolved ? "35%" : "20%") + " | SPD -5% | ORE "
                         + getInventoryAmount("Ore") + "/" + GOLEMITE_REQUIRED_ORE
-                        + " | GOLEM " + golemsKilled + "/" + GOLEMITE_REQUIRED_KILLS;
+                        + " | GOLEM " + golemsKilled + "/" + GOLEMITE_REQUIRED_KILLS + " | R: FORM";
             case WEREWOLF:
-                return "BLOODLUST | " + (werewolfTransformed ? "WEREWOLF FORM" : "R: TRANSFORM AT NIGHT");
+                return "BLOODLUST | " + (raceFormActive ? "WEREWOLF FORM" : "R: TRANSFORM AT NIGHT");
             default:
                 return "NO RACIAL TRAIT";
         }
     }
 
     /** Reroll hanya memilih tiga ras khusus; Skeleton 50%, masing-masing Epic 25%. */
+    /** Cukup Coin buat reroll? (dipakai altar ras sebelum minta konfirmasi) */
+    public boolean canAffordRaceReroll() { return getInventoryAmount("Coin") >= RACE_REROLL_COST; }
+
     public boolean rerollRace() {
         if (getInventoryAmount("Coin") < RACE_REROLL_COST) {
             sayRace("NEED " + RACE_REROLL_COST + " COINS TO REROLL");
@@ -222,7 +228,7 @@ public class player extends Entity {
         else if (roll < 0.75) race = Race.GOLEMITE;
         else race = Race.WEREWOLF;
 
-        werewolfTransformed = false;
+        raceFormActive = false;
         skeletonSecondLifeUsed = false;
         golemiteEvolved = false;
         golemsKilled = 0;
@@ -263,22 +269,23 @@ public class player extends Entity {
         return gp != null && gp.world != null && (gp.world.hour >= 18 || gp.world.hour < 6);
     }
 
-    private void toggleWerewolfForm() {
-        if (race != Race.WEREWOLF) return;
-        if (!isNight()) {
+    /** R: bolak-balik antara bentuk manusia dan bentuk ras. Werewolf cuma bisa berubah malam hari. */
+    private void toggleRaceForm() {
+        if (race == Race.HUMAN) return;
+        if (race == Race.WEREWOLF && !isNight() && !raceFormActive) {
             sayRace("WEREWOLF FORM IS ONLY AVAILABLE AT NIGHT");
             return;
         }
         if (isDead || jumpState != JumpState.NONE || scripted) return;
-        werewolfTransformed = !werewolfTransformed;
+        raceFormActive = !raceFormActive;
         cancelAttack();
-        sayRace(werewolfTransformed ? "WEREWOLF FORM ACTIVATED" : "HUMAN FORM RESTORED");
+        sayRace(raceFormActive ? getRaceDisplayName() + " FORM ACTIVATED" : "HUMAN FORM RESTORED");
     }
 
     private void updateRaceState() {
-        if (race != Race.WEREWOLF) werewolfTransformed = false;
-        if (werewolfTransformed && !isNight()) {
-            werewolfTransformed = false;
+        if (race == Race.HUMAN) raceFormActive = false;
+        if (race == Race.WEREWOLF && raceFormActive && !isNight()) {
+            raceFormActive = false;
             sayRace("SUNRISE: HUMAN FORM RESTORED");
         }
         if (race == Race.GOLEMITE) updateGolemiteEvolution();
@@ -302,7 +309,7 @@ public class player extends Entity {
         } catch (IllegalArgumentException ex) {
             race = Race.HUMAN;
         }
-        werewolfTransformed = transformed && race == Race.WEREWOLF && isNight();
+        raceFormActive = transformed && race != Race.HUMAN && (race != Race.WEREWOLF || isNight());
         skeletonSecondLifeUsed = secondLifeUsed && race == Race.SKELETON;
         golemsKilled = Math.max(0, savedGolemKills);
         golemiteEvolved = evolved && race == Race.GOLEMITE;
@@ -823,7 +830,7 @@ public class player extends Entity {
             KeyH.cPressed = false;
         }
         if (KeyH.rPressed) {
-            if (race == Race.WEREWOLF) toggleWerewolfForm();
+            if (race != Race.HUMAN) toggleRaceForm();
             else skillManager.activateMaw();
             KeyH.rPressed = false;
         }
@@ -1282,13 +1289,16 @@ public class player extends Entity {
         BufferedImage image = null;
         drawHPBar(g2);
 
-        if (race == Race.GOLEMITE && golemiteEvolved) {
-            drawGolemRaceForm(g2);
-            return;
-        }
-        if (isWerewolfTransformed()) {
-            drawWerewolfForm(g2);
-            return;
+        if (isRaceFormActive()) {
+            switch (race) {
+                case WEREWOLF: drawWerewolfForm(g2); return;
+                case SKELETON: drawSkeletonForm(g2); return;
+                case GOLEMITE:
+                    if (golemiteEvolved) { drawGolemRaceForm(g2); return; }
+                    if (!isDead) { drawGolemiteForm(g2); return; } // Golemite gak punya animasi mati -> pakai sprite manusia
+                    break;
+                default: break;
+            }
         }
 
         if (isDead) {
@@ -1596,6 +1606,89 @@ public class player extends Entity {
             drawStaminaBar(g2);
             if (skillManager != null) skillManager.draw(g2);
         }
+    }
+
+    private static BufferedImage[] byDirection(String dir, BufferedImage[] front, BufferedImage[] back,
+                                               BufferedImage[] left, BufferedImage[] right) {
+        switch (dir) {
+            case "up":    return back;
+            case "left":  return left;
+            case "right": return right;
+            default:      return front;
+        }
+    }
+
+    /** Bentuk Skeleton: pakai sprite Skeleton liar; HP/damage tetap milik player. */
+    private void drawSkeletonForm(Graphics2D g2) {
+        Skeleton.preloadImages();
+        BufferedImage body = null, weapon = null;
+        if (isDead) {
+            BufferedImage[] arr = byDirection(direction, Skeleton.S_deathFront, Skeleton.S_deathBack,
+                                              Skeleton.S_deathLeft, Skeleton.S_deathRight);
+            body = arr[Math.min(Math.max(0, deadFrameIndex), arr.length - 1)];
+        } else if (attackState != AttackState.NONE) {
+            int f = Math.min(3, Math.max(0, attackFrameIndex));
+            boolean second = (attackType % 2 == 0);
+            BufferedImage[] swing = second
+                ? byDirection(direction, Skeleton.S_swing2Front, Skeleton.S_swing2Back, Skeleton.S_swing2Left, Skeleton.S_swing2Right)
+                : byDirection(direction, Skeleton.S_swing1Front, Skeleton.S_swing1Back, Skeleton.S_swing1Left, Skeleton.S_swing1Right);
+            BufferedImage[] wp = second
+                ? byDirection(direction, Skeleton.S_wp2Front, Skeleton.S_wp2Back, Skeleton.S_wp2Left, Skeleton.S_wp2Right)
+                : byDirection(direction, Skeleton.S_wp1Front, Skeleton.S_wp1Back, Skeleton.S_wp1Left, Skeleton.S_wp1Right);
+            body = swing[f];
+            weapon = wp[f];
+        } else if (isMoving || isSprinting) {
+            BufferedImage[] arr = byDirection(direction, Skeleton.S_walkFront, Skeleton.S_walkBack,
+                                              Skeleton.S_walkLeft, Skeleton.S_walkRight);
+            body = arr[Math.floorMod(walkFrameIndex, arr.length)];
+        } else {
+            BufferedImage[] arr = byDirection(direction, Skeleton.S_idleFront, Skeleton.S_idleBack,
+                                              Skeleton.S_idleLeft, Skeleton.S_idleRight);
+            body = arr[Math.floorMod(idleFrameIndex, arr.length)];
+        }
+
+        // ukuran & posisi sama persis dengan Skeleton.draw() dan sprite mati player
+        int drawSize = gp.tileSize * 2;
+        int drawX = screenX - gp.tileSize / 2;
+        int drawY = screenY - (gp.tileSize / 3);
+        drawShadow(g2);
+        if (body != null)   g2.drawImage(body, drawX, drawY, drawSize, drawSize, null);
+        if (weapon != null) g2.drawImage(weapon, drawX, drawY, drawSize, drawSize, null);
+        if (!isDead) {
+            drawStaminaBar(g2);
+            if (skillManager != null) skillManager.draw(g2);
+        }
+    }
+
+    /** Bentuk Golemite (sebelum evolve): pakai sprite Golemite liar; HP/damage tetap milik player. */
+    private void drawGolemiteForm(Graphics2D g2) {
+        Golemite.preloadImages();
+        int d;
+        switch (direction) {
+            case "up":    d = 1; break;
+            case "left":  d = 2; break;
+            case "right": d = 3; break;
+            default:      d = 0; break;
+        }
+        BufferedImage frame;
+        if (attackState != AttackState.NONE) {
+            frame = Golemite.punchFrame(d, Math.min(3, Math.max(0, attackFrameIndex)));
+        } else {
+            frame = Golemite.walkFrame(d, (isMoving || isSprinting) ? Math.floorMod(walkFrameIndex, 6) : 0);
+        }
+
+        // ukuran & posisi sama dengan Golemite.draw()
+        int drawSize = gp.tileSize * 3;
+        int drawX = screenX - gp.tileSize;
+        int drawY = screenY - gp.tileSize;
+        int spriteY = drawY + (int) (drawSize * 0.11);
+        int shadowW = (int) (drawSize * 0.55);
+        int shadowH = shadowW / 4;
+        g2.setColor(new Color(0, 0, 0, 100));
+        g2.fillOval(drawX + drawSize / 2 - shadowW / 2, drawY + drawSize - shadowH - drawSize / 7, shadowW, shadowH);
+        if (frame != null) g2.drawImage(frame, drawX, spriteY, drawSize, drawSize, null);
+        drawStaminaBar(g2);
+        if (skillManager != null) skillManager.draw(g2);
     }
 
     /** Menggambar sprite pemain menggunakan sheet Werewolf liar; HP/damage tetap milik player. */

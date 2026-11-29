@@ -118,6 +118,18 @@ public class Golemite extends Entity {
     /** Dipanggil GolemiteMinion supaya sprite pasti sudah ke-load. */
     public static void preloadImages() { loadImages(); }
 
+    /** Frame jalan Golemite (arah: 0 depan, 1 belakang, 2 kiri, 3 kanan). Dipakai bentuk Golemite milik player. */
+    public static BufferedImage walkFrame(int dir, int index) {
+        loadImages();
+        return WALK[dir][Math.floorMod(index, WALK_FRAMES)];
+    }
+
+    /** Frame pukul Golemite (arah sama seperti walkFrame). */
+    public static BufferedImage punchFrame(int dir, int index) {
+        loadImages();
+        return PUNCH[dir][Math.min(Math.max(0, index), ATTACK_FRAMES - 1)];
+    }
+
     /** dirIdx: 0 = down/front, 1 = up/back, 2 = left, 3 = right */
     public static BufferedImage getWalkFrame(int dirIdx, int frame) {
         loadImages();

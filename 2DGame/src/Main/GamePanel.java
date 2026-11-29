@@ -95,6 +95,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public UI.ChestUI chestUI;
 	public QuestManager quests;           // Quest & Bounty Board: misi aktif + progress (disimpan lewat SaveManager)
 	public World.BountyBoard bountyBoard; // papan bounty di dunia luar (dekat peti)
+	public World.RaceAltar raceAltar;     // altar reroll ras di ruin dekat spawn
 	public UI.BountyBoardUI bountyUI;
 	public UI.BuffBar buffBar;
 	
@@ -264,6 +265,7 @@ public class GamePanel extends JPanel implements Runnable{
 		chestUI = new UI.ChestUI(this, chest);
 		quests = new QuestManager();
 		bountyBoard = new World.BountyBoard(this);
+		raceAltar = new World.RaceAltar(this);
 		bountyUI = new UI.BountyBoardUI(this);
 		buffBar = new UI.BuffBar(this);
 
@@ -1469,6 +1471,17 @@ public class GamePanel extends JPanel implements Runnable{
 		    if (KeyH.interactPressed && !player.isDead
 		            && !backpack.visible && !statUI.visible && !mobIndexUI.visible
 		            && bountyBoard.tryOpen(player)) {
+		        KeyH.interactPressed = false;
+		    }
+	    }
+
+	    //
+	    // 2d. ALTAR RAS: interaksi [E]
+	    //
+	    if (gameState == GameState.OUTSIDE && raceAltar != null) {
+		    if (KeyH.interactPressed && !player.isDead
+		            && !backpack.visible && !statUI.visible && !mobIndexUI.visible
+		            && raceAltar.tryActivate(player)) {
 		        KeyH.interactPressed = false;
 		    }
 	    }
