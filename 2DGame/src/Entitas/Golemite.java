@@ -192,11 +192,24 @@ public class Golemite extends Entity {
         return Math.sqrt(dx * dx + dy * dy);
     }
 
+    // ───────────────────────── Suara ─────────────────────────
+
+    private SFX.Sfx.Mood soundMood() {
+        if (!active) return SFX.Sfx.Mood.GONE;
+        switch (state) {
+            case DYING: case DEAD: return SFX.Sfx.Mood.DYING;
+            case CHASE: return SFX.Sfx.Mood.HUNT;
+            case ATTACK: return SFX.Sfx.Mood.ATTACK;
+            default: return SFX.Sfx.Mood.CALM;
+        }
+    }
+
     // ────────────────────────────────────────────────────────────
     //  UPDATE
     // ────────────────────────────────────────────────────────────
     @Override
     public void update() {
+        SFX.Sfx.watch(gp, this, "golemite", soundMood());
         if (!isSpawnSet) { spawnX = x; spawnY = y; isSpawnSet = true; }
 
         if (whiteFlashTimer > 0) whiteFlashTimer--;
@@ -522,6 +535,7 @@ public class Golemite extends Entity {
     public void takeDamage(int dmg) {
         if (!active || state == GolemiteState.DYING || state == GolemiteState.DEAD) return;
         life -= dmg;
+        SFX.Sfx.hit(gp, this, "golemite", life <= 0);
         whiteFlashTimer = HIT_FLASH_FRAMES;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
         // Kalau lagi mukul, jangan diinterupsi — biarin animasinya selesai.

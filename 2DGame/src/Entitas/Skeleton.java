@@ -174,8 +174,19 @@ public class Skeleton extends Entity {
         return this.y + solidArea.y + solidArea.height;
     }
 
+    // ───────────────────────── Suara ─────────────────────────
+
+    private SFX.Sfx.Mood soundMood() {
+        if (skState == SkeletonState.DEATH) return alive ? SFX.Sfx.Mood.CALM : SFX.Sfx.Mood.DYING;
+        if (!alive) return SFX.Sfx.Mood.GONE;
+        if (skState == SkeletonState.ATTACK1 || skState == SkeletonState.ATTACK2) return SFX.Sfx.Mood.ATTACK;
+        boolean sees = Math.hypot(x - gp.player.x, y - gp.player.y) <= detectionRange;
+        return skState == SkeletonState.HURT || sees ? SFX.Sfx.Mood.HUNT : SFX.Sfx.Mood.CALM;
+    }
+
     @Override
     public void update() {
+        SFX.Sfx.watch(gp, this, "skeleton", soundMood());
         if (!isSpawnPointSet) { spawnX = x; spawnY = y; isSpawnPointSet = true; }
 
         if (whiteFlashTimer > 0) whiteFlashTimer--;
@@ -579,6 +590,7 @@ public class Skeleton extends Entity {
         if (!alive) return;
         if (skState == SkeletonState.DEATH) return;
         life -= dmg; isHit = true; hitFlashTimer = 8;
+        SFX.Sfx.hit(gp, this, "skeleton", life <= 0);
         whiteFlashTimer = HIT_FLASH_FRAMES;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
         if (life > 0) {

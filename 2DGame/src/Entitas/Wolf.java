@@ -145,10 +145,23 @@ public class Wolf extends Entity {
         return h >= NIGHT_START_HOUR || h < NIGHT_END_HOUR;
     }
 
+    // ───────────────────────── Suara ─────────────────────────
+
+    private SFX.Sfx.Mood soundMood() {
+        switch (state) {
+            case ABSENT: return SFX.Sfx.Mood.GONE;
+            case DYING: return SFX.Sfx.Mood.DYING;
+            case CHASE: return SFX.Sfx.Mood.HUNT;
+            case ATTACK: return SFX.Sfx.Mood.ATTACK;
+            default: return SFX.Sfx.Mood.CALM;
+        }
+    }
+
     // ───────────────────────── Update utama ─────────────────────────
 
     @Override
     public void update() {
+        SFX.Sfx.watch(gp, this, "wolf", soundMood());
 
         // ── Siang <-> malam ──
         boolean night = isNight();
@@ -497,6 +510,7 @@ public class Wolf extends Entity {
         if (!isAlive()) return;     // lagi muncul/hilang/mati: gak bisa dipukul
 
         life -= dmg;
+        SFX.Sfx.hit(gp, this, "wolf", life <= 0);
         whiteFlashTimer = HIT_FLASH_FRAMES;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
 

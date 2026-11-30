@@ -302,7 +302,6 @@ public class player extends Entity {
         if (targetRace == Race.GOLEMITE && golemiteEvolved && intoForm) {
             golemFormAttackActive = false;
             golemFormAttackFrameIndex = 0;
-            gp.playSE("GolemSpawn.wav");
         }
     }
 
@@ -1478,6 +1477,13 @@ public class player extends Entity {
 
     public void draw(Graphics2D g2) {
         drawHPBar(g2);
+        if (transformFx.isGolemEffect()) {   // Golem+: efek di tanah -> badan -> batu & debu di depan badan
+            transformFx.drawBack(g2);
+            if (isGolemRaceTransformPlaying()) drawGolemRaceTransform(g2);
+            else drawBody(g2);
+            transformFx.drawFront(g2);
+            return;
+        }
         if (isGolemRaceTransformPlaying()) { drawGolemRaceTransform(g2); return; }
         if (!transformFx.isRaceEffect()) { drawBody(g2); return; }
 

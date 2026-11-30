@@ -20,7 +20,7 @@ import Main.GamePanel;
  * Werewolf  : sinar bulan, aura merah menyedot ke badan, mata merah, kilatan, cakaran, bulu & sobekan baju, lolongan.
  * Skeleton  : lingkaran arwah, api hijau, tulang beterbangan menyatu, badan berkedip jadi tulang, arwah keluar.
  * Golemite  : tanah retak, batu melayang lalu menempel, ledakan debu & kerikil, percikan ore, getar ringan.
- * Golem (Golemite yang sudah evolve): animasi bawaan + getar ringan saja.
+ * Golem (Golemite yang sudah evolve): animasi bawaan + efek kebangkitan di {@link GolemAwakenFx}.
  *
  * Lapisan gambar: drawBack (di tanah, belakang badan), drawFront (benda padat di depan badan),
  * drawGlow (cahaya; digambar sesudah pencahayaan supaya tetap terang di malam hari).
@@ -37,6 +37,7 @@ public final class TransformFx {
     private int t, duration, swapTick;
     private boolean playing;
     private String message;   // teks ras, ditahan sampai efek selesai supaya tidak menutupi efeknya
+    private int anchorX, anchorY;   // posisi dunia player saat transformasi dimulai
 
     public TransformFx(player p, GamePanel gp) {
         this.p = p;
@@ -53,12 +54,17 @@ public final class TransformFx {
         this.race = race;
         this.into = intoForm;
         this.golem = golemForm;
-        this.duration = Math.max(1, ticks);
+        // efek Golem lebih panjang dari animasi sprite-nya (player cuma ditahan selama "ticks")
+        this.duration = golemForm ? (intoForm ? GolemAwakenFx.INTO_TICKS : GolemAwakenFx.OUT_TICKS) : Math.max(1, ticks);
         this.swapTick = Math.round(duration * (intoForm ? 0.5f : 0.4f));
+        this.anchorX = p.x;
+        this.anchorY = p.y;
         this.t = 0;
         this.playing = true;
         this.message = null;
-        if (!golemForm && intoForm && race == player.Race.SKELETON) gp.playSE("SkeletonSpawningSkill.wav");
+        // mis. "werewolf_in", "skeleton_out", "golem_in"
+        String sound = golemForm ? "golem" : race.name().toLowerCase(java.util.Locale.ROOT);
+        SFX.Sfx.transform(gp, sound + (intoForm ? "_in" : "_out"));
     }
 
     void sayWhenDone(String text) {
@@ -68,16 +74,15 @@ public final class TransformFx {
     void tick() {
         if (!playing) return;
         t++;
-        if (p.isDead || p.getRace() != race) {
+        // mati, ganti ras, atau (efek Golem) player sudah dipindah jauh, mis. masuk portal
+        if (p.isDead || p.getRace() != race || (golem && Math.abs(p.x - anchorX) + Math.abs(p.y - anchorY) > 480)) {
             playing = false;
             return;
         }
         if (t >= duration) {
             playing = false;
             if (message != null && gp.speechBubble != null) gp.speechBubble.show(message);
-            return;
         }
-        if (!golem && race == player.Race.GOLEMITE && into && t == swapTick) gp.playSE("GolemSmash.wav");
     }
 
     public boolean isPlaying() {
@@ -87,6 +92,11 @@ public final class TransformFx {
     /** Efek per ras sedang jalan (bukan animasi Golem yang punya sprite sendiri). */
     boolean isRaceEffect() {
         return playing && !golem && p.getRace() == race;
+    }
+
+    /** Efek kebangkitan / keruntuhan Golem sedang jalan. */
+    boolean isGolemEffect() {
+        return playing && golem && p.getRace() == race;
     }
 
     /** Badan yang digambar sekarang wujud ras (true) atau manusia (false). Wujud baru muncul di puncak efek. */
@@ -103,10 +113,7 @@ public final class TransformFx {
     /** Kekuatan getar layar (pixel). 0 = tidak getar. */
     public float shake() {
         if (!playing) return 0;
-        if (golem) {   // hentakan tiap ganti frame animasi Golem, lalu mereda
-            float thump = 1.0f + 2.0f * (float) Math.exp(-(t % 8) / 2.2);
-            return thump * clamp((duration - t) / 8f);
-        }
+        if (golem) return GolemAwakenFx.shake(into, t);
         int since = t - swapTick;
         if (race == player.Race.WEREWOLF && into) {
             if (since >= 0) return since < 12 ? 3.0f * (1 - since / 12f) : 0;
@@ -119,25 +126,32 @@ public final class TransformFx {
         return 0;
     }
 
+    /** Zoom sentakan layar (0.05 = 5%), cuma dipakai kebangkitan Golem. */
+    public float punch() {
+        return playing && golem ? GolemAwakenFx.punch(into, t) : 0;
+    }
+
     public int shakeX() { return Math.round((float) Math.sin(t * 2.9) * shake()); }
     public int shakeY() { return Math.round((float) Math.cos(t * 4.3) * shake() * 0.8f); }
 
     // ============================================================== cahaya
 
     public int lightColor() {
+        if (golem) return GolemAwakenFx.lightColor(into, t);
         if (race == player.Race.WEREWOLF) return (into && t < swapTick) ? 0xA8C0FF : (into ? 0xFF4A58 : 0xFFD8B0);
         if (race == player.Race.SKELETON) return 0x50FFB0;
         return 0xFFA848;
     }
 
     public float lightPower() {
+        if (isGolemEffect()) return GolemAwakenFx.lightPower(into, t);
         if (!isRaceEffect()) return 0;
         float flash = t >= swapTick ? clamp(1 - (t - swapTick) / 10f) : 0;
         return 0.75f * envelope() + 0.7f * flash;
     }
 
     public float lightRadius() {
-        return 220;
+        return golem ? 340 : 220;
     }
 
     // ============================================================== gambar
@@ -145,12 +159,22 @@ public final class TransformFx {
     private int cx() { return p.screenX + gp.tileSize / 2; }
     private int gy() { return p.screenY + 50; }   // garis tanah di kaki
 
+    // titik tanah Golem: tetap di tempat transformasi walau player sudah jalan lagi
+    private int golemX() { return cx() - 3 + anchorX - p.x; }
+    private int golemY() { return p.screenY + 64 + anchorY - p.y; }
+
     private float charge() { return clamp(t / (float) swapTick); }
     private float after() { return clamp((t - swapTick) / (float) Math.max(1, duration - swapTick)); }
     /** 0 -> 1 -> 0 : naik sampai puncak lalu memudar. */
     private float envelope() { return t < swapTick ? charge() : 1 - after(); }
 
     void drawBack(Graphics2D g) {
+        if (isGolemEffect()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            GolemAwakenFx.back(g2, golemX(), golemY(), into, t, p.screenX, p.screenY);
+            g2.dispose();
+            return;
+        }
         if (!isRaceEffect()) return;
         Graphics2D g2 = (Graphics2D) g.create();
         if (race == player.Race.WEREWOLF) {
@@ -175,6 +199,12 @@ public final class TransformFx {
     }
 
     void drawFront(Graphics2D g) {
+        if (isGolemEffect()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            GolemAwakenFx.front(g2, golemX(), golemY(), into, t);
+            g2.dispose();
+            return;
+        }
         if (!isRaceEffect()) return;
         Graphics2D g2 = (Graphics2D) g.create();
         if (race == player.Race.WEREWOLF) fur(g2);
@@ -184,6 +214,12 @@ public final class TransformFx {
     }
 
     public void drawGlow(Graphics2D g) {
+        if (isGolemEffect()) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            GolemAwakenFx.glow(g2, golemX(), golemY(), into, t, p.screenX, p.screenY, p.direction);
+            g2.dispose();
+            return;
+        }
         if (!isRaceEffect()) return;
         Graphics2D g2 = (Graphics2D) g.create();
         if (race == player.Race.WEREWOLF) werewolfGlow(g2);
@@ -566,7 +602,7 @@ public final class TransformFx {
         }
     }
 
-    private void rock(Graphics2D g, float x, float y, float r, int seed, float a) {
+    static void rock(Graphics2D g, float x, float y, float r, int seed, float a) {
         Polygon edge = new Polygon(), body = new Polygon(), lit = new Polygon();
         for (int i = 0; i < 7; i++) {
             double ang = i * Math.PI * 2 / 7 + seed;
@@ -653,7 +689,7 @@ public final class TransformFx {
         }
     }
 
-    private static void flash(Graphics2D g, int x, int y, int radius, int rgb, float a) {
+    static void flash(Graphics2D g, int x, int y, int radius, int rgb, float a) {
         if (a <= 0.01f || radius < 1) return;
         Color c = new Color(rgb);
         alpha(g, a);
@@ -664,7 +700,7 @@ public final class TransformFx {
         g.fillOval(x - radius, y - radius, radius * 2, radius * 2);
     }
 
-    private static void glowOval(Graphics2D g, int x, int y, int rx, int ry, int rgb, float a) {
+    static void glowOval(Graphics2D g, int x, int y, int rx, int ry, int rgb, float a) {
         if (a <= 0.01f) return;
         Graphics2D o = (Graphics2D) g.create();
         o.translate(x, y);
@@ -673,15 +709,15 @@ public final class TransformFx {
         o.dispose();
     }
 
-    private static void alpha(Graphics2D g, float a) {
+    static void alpha(Graphics2D g, float a) {
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, clamp(a)));
     }
 
-    private static float clamp(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
-    private static float frac(float v) { return v - (float) Math.floor(v); }
+    static float clamp(float v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+    static float frac(float v) { return v - (float) Math.floor(v); }
 
     /** Angka acak tetap per (indeks, jenis), 0..1. */
-    private static float rnd(int i, int salt) {
+    static float rnd(int i, int salt) {
         int h = i * 374761393 + salt * 668265263;
         h = (h ^ (h >>> 13)) * 1274126177;
         h ^= h >>> 16;

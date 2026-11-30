@@ -298,6 +298,7 @@ public class Orc extends Entity {
     public void takeDamage(int dmg, player attacker) {
         if (state == OrcState.DEAD) return;
         life -= dmg;
+        SFX.Sfx.hit(gp, this, "orc", life <= 0);
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
         regenTimer = 0;
 
@@ -333,11 +334,23 @@ public class Orc extends Entity {
         Main.Log.d("Orc mati!");
     }
 
+    // ───────────────────────── Suara ─────────────────────────
+
+    private SFX.Sfx.Mood soundMood() {
+        switch (state) {
+            case DEAD: return SFX.Sfx.Mood.DYING;
+            case CHASE: case HIT: return SFX.Sfx.Mood.HUNT;
+            case ATTACKING: return SFX.Sfx.Mood.ATTACK;
+            default: return SFX.Sfx.Mood.CALM;
+        }
+    }
+
     // =====================
     // UPDATE UTAMA (AI)
     // =====================
     @Override
     public void update() {
+        SFX.Sfx.watch(gp, this, "orc", soundMood());
 
         // ── DEAD STATE ──────────────────────────────────
         if (state == OrcState.DEAD) {

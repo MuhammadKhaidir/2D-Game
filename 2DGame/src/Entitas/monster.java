@@ -549,6 +549,7 @@ public class monster extends Entity {
         if (state == MonsterState.DEAD) return;
 
         life -= dmg;
+        SFX.Sfx.hit(gp, this, "slime", life <= 0);
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
         regenTimer = 0;
 
@@ -595,12 +596,24 @@ public class monster extends Entity {
         Main.Log.d("Slime mati");
     }
 
+    // ───────────────────────── Suara ─────────────────────────
+
+    private SFX.Sfx.Mood soundMood() {
+        if (state == MonsterState.DEAD) return deathDone ? SFX.Sfx.Mood.GONE : SFX.Sfx.Mood.DYING;
+        switch (state) {
+            case CHASE: case HIT: return SFX.Sfx.Mood.HUNT;
+            case ATTACK: return SFX.Sfx.Mood.ATTACK;
+            default: return SFX.Sfx.Mood.CALM;
+        }
+    }
+
     // =====================
     // AI UPDATE
     // =====================
 
     @Override
     public void update() {
+        SFX.Sfx.watch(gp, this, "slime", soundMood());
         // Tangkap posisi aktual sekali, karena spawner bisa mengatur x/y
         // setelah constructor monster dipanggil.
         if (!spawnPositionInitialized) {

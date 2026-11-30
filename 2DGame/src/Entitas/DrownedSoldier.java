@@ -324,9 +324,22 @@ public class DrownedSoldier extends Entity {
         return moved;
     }
 
+    // ───────────────────────── Suara ─────────────────────────
+
+    private SFX.Sfx.Mood soundMood() {
+        if (!active) return SFX.Sfx.Mood.GONE;
+        switch (state) {
+            case DYING: return SFX.Sfx.Mood.DYING;
+            case CHASE: case HURT: return SFX.Sfx.Mood.HUNT;
+            case ATTACK: return SFX.Sfx.Mood.ATTACK;
+            default: return SFX.Sfx.Mood.CALM;
+        }
+    }
+
     // ═══════════ UPDATE ═══════════
     @Override
     public void update() {
+        SFX.Sfx.watch(gp, this, "drowned", soundMood());
         if (!spawnSet) { spawnX = x; spawnY = y; spawnSet = true; }
         movedThisTick = false;
         if (whiteFlashTimer > 0) whiteFlashTimer--;
@@ -516,6 +529,7 @@ public class DrownedSoldier extends Entity {
         if (!isAlive()) return;
         noDamageTimer = 0;
         life -= dmg;
+        SFX.Sfx.hit(gp, this, "drowned", life <= 0);
         whiteFlashTimer = HIT_FLASH_FRAMES;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
         if (life <= 0) { startDying(); return; }

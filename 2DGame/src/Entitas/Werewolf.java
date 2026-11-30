@@ -214,10 +214,23 @@ public class Werewolf extends Entity {
         return here < TERRITORY_ICE && there >= here;   // lagi nyasar di luar: boleh asal makin masuk ke salju
     }
 
+    // ───────────────────────── Suara ─────────────────────────
+
+    private SFX.Sfx.Mood soundMood() {
+        switch (state) {
+            case ABSENT: return SFX.Sfx.Mood.GONE;
+            case DYING: return SFX.Sfx.Mood.DYING;
+            case CHASE: case LUNGE: return SFX.Sfx.Mood.HUNT;
+            case ATTACK: return SFX.Sfx.Mood.ATTACK;
+            default: return SFX.Sfx.Mood.CALM;
+        }
+    }
+
     // ───────────────────────── Update utama ─────────────────────────
 
     @Override
     public void update() {
+        SFX.Sfx.watch(gp, this, "werewolf", soundMood());
 
         if (whiteFlashTimer > 0) whiteFlashTimer--;
 
@@ -656,6 +669,7 @@ public class Werewolf extends Entity {
         if (!isAlive()) return;     // lagi muncul/hilang/mati: gak bisa dipukul
 
         life -= dmg;
+        SFX.Sfx.hit(gp, this, "werewolf", life <= 0);
         whiteFlashTimer = HIT_FLASH_FRAMES;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
 
