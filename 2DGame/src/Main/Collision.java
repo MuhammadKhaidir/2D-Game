@@ -104,6 +104,14 @@ public class Collision {
      * gak ikut dicek di sini. Dipakai buat skill gerak cepat kayak dash Z.
      */
     public boolean isBlockedByWorld(Entity e, int worldX, int worldY) {
+        if (e == gp.player && gp.gameState != GamePanel.GameState.INSIDE && gp.gameState != GamePanel.GameState.DOMAIN) {
+            // player bisa berenang: tile air tidak menghalangi
+            Rectangle box = new Rectangle(worldX + e.solidArea.x, worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+            for (Rectangle obj : gp.objCol.objects) {
+                if (box.intersects(obj) && !gp.player.swim.passes(obj)) return true;
+            }
+            return false;
+        }
         return isBlockedByWorld(e.solidArea, worldX, worldY);
     }
 
@@ -142,7 +150,7 @@ public class Collision {
         );
 
         for (Rectangle obj : gp.objCol.objects) {
-            if (futureArea.intersects(obj)) {
+            if (futureArea.intersects(obj) && !(e == gp.player && gp.player.swim.passes(obj))) {
                 e.collisionOn = true;
                 return;
             }

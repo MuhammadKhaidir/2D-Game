@@ -205,6 +205,10 @@ public class FishingManager {
             say("I can't fish in here.");
             return;
         }
+        if (p.isSwimming()) {
+            say("I can\'t fish while swimming.");
+            return;
+        }
         if (!p.isNotPunching()) return;
 
         evaluateAim(mx, my);

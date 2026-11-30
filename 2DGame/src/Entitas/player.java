@@ -420,6 +420,10 @@ public class player extends Entity {
         jumpCooldown = 0;
     }
 
+    /** Berenang: aktif otomatis saat player masuk air (lihat Swimming.java). */
+    public Swimming swim;
+    public boolean isSwimming() { return swim != null && swim.isActive(); }
+
     public player(GamePanel gp, KeyHandler KeyH) {
         super(gp);
         this.KeyH = KeyH;
@@ -427,6 +431,7 @@ public class player extends Entity {
         screenX = gp.screenWidth/2 - (gp.tileSize / 2);
         screenY = gp.screenHeight/2 - (gp.tileSize / 2);
         solidArea = new Rectangle(8, 16, 32, 32);
+        swim = new Swimming(this, gp);
         solidAreaDefaultX = solidArea.x;
         solidAreaDefaultY = solidArea.y;
         
@@ -600,7 +605,7 @@ public class player extends Entity {
         }
     }
     public void startPunch() {
-        if (jumpState != JumpState.NONE) return;
+        if (jumpState != JumpState.NONE || isSwimming()) return;
         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: input dikunci
 
         if (isGolemRaceFormActive()) {
@@ -877,6 +882,15 @@ public class player extends Entity {
         }
 
         skillManager.update();
+        swim.tick();
+        swim.refresh();
+        if (swim.isActive()) {   // sambil berenang tidak bisa pakai skill
+            KeyH.vPressed = false;
+            KeyH.zPressed = false;
+            KeyH.xPressed = false;
+            if (!skillManager.skillC.auraOn) KeyH.cPressed = false;   // aura yang nyala masih bisa dimatikan
+            KeyH.rPressed = false;
+        }
         if (KeyH.vPressed) {
             skillManager.activateV();
             KeyH.vPressed = false;
@@ -920,7 +934,7 @@ public class player extends Entity {
 
         // ===== JUMP INPUT =====
         int jumpStaminaCost = 120;
-        if (KeyH.spacePressed && jumpState == JumpState.NONE && stamina >= jumpStaminaCost && jumpCooldown == 0) {
+        if (KeyH.spacePressed && !swim.isActive() && jumpState == JumpState.NONE && stamina >= jumpStaminaCost && jumpCooldown == 0) {
             staminaLocked = true;
             showStaminaBar = true;
             stamina -= jumpStaminaCost;
@@ -953,6 +967,8 @@ public class player extends Entity {
                 if (!staminaLocked) showStaminaBar = false;
             }
         }
+
+        if (swim.isActive()) speed *= 0.62;   // air menahan gerak
 
         // ===== ATTACK STATE MACHINE =====
         boolean golemFormHitFrame = false;
@@ -1373,6 +1389,7 @@ public class player extends Entity {
 
         wasMoving = moving;
         isMoving = moving;
+        swim.animate(moving, isSprinting || (KeyH.shiftPressed && moving && canSprint && stamina > 0));
 
         // ===== ANIMASI WALK / RUN =====
         isSprinting = sprintAllowedForRace && KeyH.shiftPressed && moving && stamina > 0 && canSprint;
@@ -1461,17 +1478,29 @@ public class player extends Entity {
         if (isGolemRaceTransformPlaying()) { drawGolemRaceTransform(g2); return; }
         drawRaceTransformEffect(g2);
 
-        if (isRaceFormActive()) {
-            switch (race) {
-                case WEREWOLF: drawWerewolfForm(g2); return;
-                case SKELETON: drawSkeletonForm(g2); return;
-                case GOLEMITE:
-                    if (golemiteEvolved) { drawGolemRaceForm(g2); return; }
-                    if (!isDead) { drawGolemiteForm(g2); return; } // Golemite gak punya animasi mati -> pakai sprite manusia
-                    break;
-                default: break;
+        if (swim.isActive()) {
+            skillManager.draw(g2);
+            swim.drawBack(g2);
+            if (isRaceFormActive()) {   // wujud ras: sprite aslinya diturunkan lalu dipotong di garis air
+                java.awt.Shape beforeClip = g2.getClip();
+                g2.clipRect(-20000, -20000, 40000, 20000 + screenY + Swimming.SURFACE);
+                Graphics2D sunk = (Graphics2D) g2.create();
+                sunk.translate(0, 3);
+                Gfx.Fx.unrecorded(true);
+                drawRaceForm(sunk);
+                Gfx.Fx.unrecorded(false);
+                sunk.dispose();
+                g2.setClip(beforeClip);
+            } else {
+                swim.drawSwimmer(g2);
             }
+            swim.drawFront(g2);
+            drawStaminaBar(g2);
+            return;
         }
+        swim.drawLeftovers(g2);
+
+        if (isRaceFormActive() && drawRaceForm(g2)) return;
 
         if (isDead) {
             int safeIdx = Math.min(deadFrameIndex, DEAD_FRAME_COUNT - 1);
@@ -1732,6 +1761,19 @@ public class player extends Entity {
             int armorFrame = isSprinting ? runFrameIndex : (isMoving ? walkFrameIndex : 0);
             BufferedImage armorHead = currentArmor.getHead(armorState, armorFrame, direction);
             if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, drawSize, drawSize, null);
+        }
+    }
+
+    /** Gambar wujud ras yang aktif; false = pakai sprite manusia. */
+    private boolean drawRaceForm(Graphics2D g2) {
+        switch (race) {
+            case WEREWOLF: drawWerewolfForm(g2); return true;
+            case SKELETON: drawSkeletonForm(g2); return true;
+            case GOLEMITE:
+                if (golemiteEvolved) { drawGolemRaceForm(g2); return true; }
+                if (!isDead) { drawGolemiteForm(g2); return true; } // Golemite gak punya animasi mati -> pakai sprite manusia
+                return false;
+            default: return false;
         }
     }
 
@@ -2153,7 +2195,7 @@ public class player extends Entity {
 
     /** SkillV cuma boleh mulai kalau player hidup & lagi gak lompat. */
     public boolean canUseSkill() {
-        return !isDead && jumpState == JumpState.NONE;
+        return !isDead && jumpState == JumpState.NONE && !isSwimming();
     }
 
     /** Batalin serangan/combo yang lagi jalan biar skill mulai dari pose bersih. */

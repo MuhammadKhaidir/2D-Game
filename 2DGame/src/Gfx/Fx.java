@@ -18,10 +18,20 @@ public final class Fx {
     /** renderer yang sedang merekam frame dunia; null = efek mati */
     static Renderer active;
     private static boolean flat = false;
+    private static boolean unrecorded = false;
+
+    /** true = sprite digambar tanpa bayangan / pantulan (mis. badan yang separuh tenggelam). */
+    public static void unrecorded(boolean on) { unrecorded = on; }
 
     /** Sprite makhluk hidup: digambar apa adanya, lalu dicatat supaya punya bayangan + pantulan. */
     public static void sprite(Graphics2D g, Image img, int x, int y, int w, int h) {
-        if (active != null) active.record(g, img, x, y, w, h, false);
+        if (active != null && !unrecorded) active.record(g, img, x, y, w, h, false);
+        g.drawImage(img, x, y, w, h, null);
+    }
+
+    /** Sprite yang mengapung di air: tetap dipantulkan, tapi tidak melempar bayangan siluet. */
+    public static void floating(Graphics2D g, BufferedImage img, int x, int y, int w, int h) {
+        if (active != null) active.recordFloating(g, img, x, y, w, h);
         g.drawImage(img, x, y, w, h, null);
     }
 

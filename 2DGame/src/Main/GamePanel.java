@@ -182,6 +182,9 @@ public class GamePanel extends JPanel implements Runnable{
 	
 	public final int FPS = 40;
 	public WorldObject objCol = new WorldObject();
+	/** kotak collision yang asalnya dari tile air: tetap menahan monster / NPC, tapi bisa direnangi player */
+	public final java.util.Set<java.awt.Rectangle> waterBoxes =
+	        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 	public KeyHandler KeyH = new KeyHandler();
 
 	TerrainMusic.land land = new TerrainMusic.land();

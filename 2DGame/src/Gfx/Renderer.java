@@ -58,7 +58,7 @@ public final class Renderer {
     private static final class Caster {
         BufferedImage img;
         float x, y, w, h, alpha;
-        boolean prop;
+        boolean prop, floating;
     }
 
     private List<Caster> casters = new ArrayList<>(), lastCasters = new ArrayList<>();
@@ -185,6 +185,12 @@ public final class Renderer {
     }
 
     // ============================================================ pencatatan
+
+    void recordFloating(Graphics2D g, Image img, int x, int y, int w, int h) {
+        int before = casters.size();
+        record(g, img, x, y, w, h, false);
+        if (casters.size() > before) casters.get(before).floating = true;
+    }
 
     void record(Graphics2D g, Image img, int x, int y, int w, int h, boolean prop) {
         if (!(img instanceof BufferedImage) || w == 0 || h == 0) return;
@@ -420,7 +426,7 @@ public final class Renderer {
         Point2D.Float foot = new Point2D.Float();
         for (Caster c : lastCasters) {
             SpriteCache.Shape sh = SpriteCache.shape(c.img);
-            if (sh.silhouette == null) continue;
+            if (sh.silhouette == null || c.floating) continue;
             float sx = c.w / c.img.getWidth(), sy = c.h / c.img.getHeight();
             float fwx = c.x + sh.footX * sx, fwy = c.y + sh.footY * sy;
             foot.setLocation(fwx - offX, fwy - offY);

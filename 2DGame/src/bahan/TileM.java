@@ -1555,6 +1555,7 @@ public TileM(GamePanel gp) {
 	    bridgeDecks.addAll(deckJembatan);   // dipakai FishingManager: boleh mancing dari atas jembatan
 	    for (Rectangle r : WaterCollision.build(mapTileNum, loadedCols, loadedRows, gp.tileSize, deckJembatan)) {
 	        gp.objCol.add(r.x, r.y, r.width, r.height);
+	        gp.waterBoxes.add(gp.objCol.objects.get(gp.objCol.objects.size() - 1));
 	    }
 	}
 
