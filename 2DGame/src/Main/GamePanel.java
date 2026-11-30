@@ -1639,6 +1639,7 @@ public void exitHouse() {
 
 /** Lapisan di atas entity dunia luar: efek, angka damage, nama, pancingan, balon bicara. */
 private void drawOutsideOverlays(Graphics2D g2) {
+    player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (dunia luar)
     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (dunia luar)
     for (Entity n : npc) {
@@ -1656,10 +1657,24 @@ private void drawOutsideOverlays(Graphics2D g2) {
 }
 
 private void drawDomainOverlays(Graphics2D g2) {
+    player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (domain)
     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (domain)
     if (speechBubble != null) speechBubble.draw(g2);
     if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
+}
+
+/** Getaran layar saat berubah wujud. Mengembalikan transform lama untuk dipasang lagi sebelum menggambar UI. */
+private AffineTransform applyShake(Graphics2D g2) {
+    AffineTransform before = g2.getTransform();
+    float amp = player.transformFx.shake();
+    if (amp > 0.3f) {
+        double grow = 1 + 2.0 * (amp + 1) / Math.min(screenWidth, screenHeight);   // diperbesar sedikit supaya pinggir tidak bolong
+        g2.translate(screenWidth / 2.0 + player.transformFx.shakeX(), screenHeight / 2.0 + player.transformFx.shakeY());
+        g2.scale(grow, grow);
+        g2.translate(-screenWidth / 2.0, -screenHeight / 2.0);
+    }
+    return before;
 }
 
 public void paintComponent(Graphics g) {
@@ -1670,12 +1685,14 @@ public void paintComponent(Graphics g) {
     if (gameState == GameState.INSIDE) {
         g2.setColor(Color.BLACK);
         g2.fillRect(0, 0, screenWidth, screenHeight);
+        AffineTransform noShake = applyShake(g2);
         Graphics2D screen = g2;
         g2 = gfx.begin(screen);
         houseManager.draw(g2);   // zoom dunia rumah di-handle di dalam HouseManager.draw
         AffineTransform insideTx = applyWorldZoom(g2);
         gfx.shadows(g2);
         player.draw(g2);
+        if (!gfx.enabled()) player.transformFx.drawGlow(g2);
         if (!gfx.enabled() && speechBubble != null) speechBubble.draw(g2);
         g2.setTransform(insideTx);
         if (gfx.enabled()) {
@@ -1683,9 +1700,11 @@ public void paintComponent(Graphics g) {
             g2 = screen;
             insideTx = applyWorldZoom(g2);
             gfx.overlay(g2);
+            player.transformFx.drawGlow(g2);
             if (speechBubble != null) speechBubble.draw(g2);
             g2.setTransform(insideTx);
         }
+        g2.setTransform(noShake);
         houseManager.drawUI(g2);
         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
         
@@ -1704,6 +1723,7 @@ public void paintComponent(Graphics g) {
         g2.setColor(Color.BLACK);
         g2.fillRect(0, 0, screenWidth, screenHeight);
 
+        AffineTransform noShake = applyShake(g2);
         Graphics2D screen = g2;
         g2 = gfx.begin(screen);
         domainManager.drawBackground(g2);   // zoom background domain di-handle di dalam DomainManager
@@ -1760,6 +1780,7 @@ public void paintComponent(Graphics g) {
             drawDomainOverlays(g2);
             g2.setTransform(domainTx);
         }
+        g2.setTransform(noShake);
         domainManager.drawBackgroundUI(g2);
         if (waterPortal != null) waterPortal.drawFade(g2);      // layar gelap transisi portal
         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
@@ -1788,6 +1809,7 @@ public void paintComponent(Graphics g) {
     } else if (gameState == GameState.OUTSIDE) {
         // Semua yang "dunia" (tile, objek, entity) digambar di dalam transform zoom.
         // Hujan, overlay gelap/sunset, dan semua UI digambar di luar transform (layar normal).
+        AffineTransform noShake = applyShake(g2);
         Graphics2D screen = g2;
         g2 = gfx.begin(screen);
         AffineTransform baseTx = g2.getTransform();
@@ -1829,6 +1851,7 @@ public void paintComponent(Graphics g) {
             drawDarkOverlay(g2);
             drawSunsetOverlay(g2);
         }
+        g2.setTransform(noShake);
         if (waterPortal != null) waterPortal.drawFade(g2);   // layar gelap transisi portal
         if (player.skillManager != null) player.skillManager.drawOverlay(g2); // atmosfer SkillV (di bawah UI)
 

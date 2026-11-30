@@ -536,6 +536,9 @@ public final class Renderer {
         float px = gp.player.x + ts / 2f, py = gp.player.y + ts * 0.7f;
         add(px, py, 270, 1.05f * n * flicker(1), 0xFFC078, 0.22f, true, false);
 
+        Entitas.TransformFx morph = gp.player.transformFx;
+        if (morph.isPlaying()) add(px, py, morph.lightRadius(), morph.lightPower(), morph.lightColor(), 0.35f, false, false);
+
         if (gp.player.skillManager != null) {
             if (gp.player.skillManager.skillZ.isActive) add(px, py, 320, 0.9f, 0x70C8FF, 0.5f, true, false);
             if (gp.player.skillManager.skillX.isActive) add(px, py, 320, 0.9f, 0xFFA040, 0.5f, true, true);

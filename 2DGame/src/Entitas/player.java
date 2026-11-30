@@ -25,7 +25,6 @@ public class player extends Entity {
     private static final int GOLEMITE_REQUIRED_ORE = 50;
     private static final int GOLEMITE_REQUIRED_KILLS = 5;
     private Race race = Race.HUMAN;
-    private static final int RACE_TRANSFORM_EFFECT_TICKS = 30;
     private static final int GOLEM_TRANSFORM_TICKS = 40; // 5 frame x 8 tick, sama seperti animasi spawn Golem
     private int raceTransformTimer = 0;
     private int raceTransformDuration = 0;
@@ -289,15 +288,16 @@ public class player extends Entity {
         raceFormActive = !raceFormActive;
         startRaceTransformAnimation(race, raceFormActive);
         cancelAttack();
-        sayRace(raceFormActive ? getRaceDisplayName() + " FORM ACTIVATED" : "HUMAN FORM RESTORED");
+        transformFx.sayWhenDone(raceFormActive ? getRaceDisplayName() + " FORM ACTIVATED" : "HUMAN FORM RESTORED");
     }
 
     private void startRaceTransformAnimation(Race targetRace, boolean intoForm) {
         raceTransformRace = targetRace;
         raceTransformIntoForm = intoForm;
-        raceTransformDuration = targetRace == Race.GOLEMITE && golemiteEvolved
-                ? GOLEM_TRANSFORM_TICKS : RACE_TRANSFORM_EFFECT_TICKS;
+        boolean golemForm = targetRace == Race.GOLEMITE && golemiteEvolved;
+        raceTransformDuration = golemForm ? GOLEM_TRANSFORM_TICKS : transformFx.durationFor(intoForm);
         raceTransformTimer = raceTransformDuration;
+        transformFx.start(targetRace, intoForm, golemForm, raceTransformDuration);
 
         if (targetRace == Race.GOLEMITE && golemiteEvolved && intoForm) {
             golemFormAttackActive = false;
@@ -311,7 +311,7 @@ public class player extends Entity {
         if (race == Race.WEREWOLF && raceFormActive && !isNight()) {
             raceFormActive = false;
             startRaceTransformAnimation(Race.WEREWOLF, false);
-            sayRace("SUNRISE: HUMAN FORM RESTORED");
+            transformFx.sayWhenDone("SUNRISE: HUMAN FORM RESTORED");
         }
         if (race == Race.GOLEMITE) updateGolemiteEvolution();
     }
@@ -422,6 +422,8 @@ public class player extends Entity {
 
     /** Berenang: aktif otomatis saat player masuk air (lihat Swimming.java). */
     public Swimming swim;
+    /** Efek visual saat berubah wujud ras (lihat TransformFx.java). */
+    public TransformFx transformFx;
     public boolean isSwimming() { return swim != null && swim.isActive(); }
 
     public player(GamePanel gp, KeyHandler KeyH) {
@@ -432,6 +434,7 @@ public class player extends Entity {
         screenY = gp.screenHeight/2 - (gp.tileSize / 2);
         solidArea = new Rectangle(8, 16, 32, 32);
         swim = new Swimming(this, gp);
+        transformFx = new TransformFx(this, gp);
         solidAreaDefaultX = solidArea.x;
         solidAreaDefaultY = solidArea.y;
         
@@ -852,6 +855,7 @@ public class player extends Entity {
         buffs.update();
         updateRaceState();
         if (raceTransformTimer > 0) raceTransformTimer--;
+        transformFx.tick();
         if (isGolemRaceTransformPlaying()) {
             isMoving = false;
             isSprinting = false;
@@ -1473,10 +1477,27 @@ public class player extends Entity {
     }
 
     public void draw(Graphics2D g2) {
-        BufferedImage image = null;
         drawHPBar(g2);
         if (isGolemRaceTransformPlaying()) { drawGolemRaceTransform(g2); return; }
-        drawRaceTransformEffect(g2);
+        if (!transformFx.isRaceEffect()) { drawBody(g2); return; }
+
+        // transformasi: efek di tanah -> badan (masih wujud lama sampai puncak efek) -> serpihan di depan badan
+        transformFx.drawBack(g2);
+        boolean actualForm = raceFormActive;
+        raceFormActive = transformFx.displaysForm();   // cuma buat gambar; langsung dikembalikan
+        Graphics2D body = transformFx.bodyGraphics(g2);
+        try {
+            drawBody(body);
+        } finally {
+            body.dispose();
+            raceFormActive = actualForm;
+        }
+        transformFx.drawFront(g2);
+    }
+
+    /** Badan player sesuai keadaan sekarang (berenang / wujud ras / manusia). */
+    private void drawBody(Graphics2D g2) {
+        BufferedImage image = null;
 
         if (swim.isActive()) {
             skillManager.draw(g2);
@@ -1983,41 +2004,6 @@ public class player extends Entity {
             drawStaminaBar(g2);
             if (skillManager != null) skillManager.draw(g2);
         }
-    }
-
-    /** Efek aura merah/partikel khusus saat Werewolf berubah bentuk. */
-    private void drawRaceTransformEffect(Graphics2D g2) {
-        if (raceTransformTimer <= 0 || raceTransformRace != Race.WEREWOLF) return;
-
-        float progress = 1f - raceTransformTimer / (float) raceTransformDuration;
-        float envelope = (float) Math.sin(Math.PI * progress);
-        if (envelope <= 0.01f) return;
-
-        int centerX = screenX;
-        int centerY = screenY + gp.tileSize / 2;
-        Color effectColor = new Color(174, 65, 91);
-        java.awt.Composite oldComposite = g2.getComposite();
-
-        for (int i = 0; i < 2; i++) {
-            float ringProgress = (progress + i * 0.38f) % 1f;
-            int radius = 12 + (int) (ringProgress * 32);
-            float alpha = envelope * (i == 0 ? 0.65f : 0.42f);
-            g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, alpha));
-            g2.setColor(effectColor);
-            g2.drawOval(centerX - radius, centerY - radius / 2, radius * 2, radius);
-        }
-
-        g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, envelope));
-        g2.setColor(effectColor.brighter());
-        for (int i = 0; i < 8; i++) {
-            double orbitDirection = raceTransformIntoForm ? 1.0 : -1.0;
-            double angle = Math.PI * 2 * i / 8.0 + progress * Math.PI * 2 * orbitDirection;
-            int radius = 15 + (int) (progress * 24);
-            int px = centerX + (int) (Math.cos(angle) * radius);
-            int py = centerY + (int) (Math.sin(angle) * radius * 0.55);
-            g2.fillRect(px - 2, py - 2, 4, 4);
-        }
-        g2.setComposite(oldComposite);
     }
 
     /**
