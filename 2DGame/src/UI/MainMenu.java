@@ -28,7 +28,7 @@ public class MainMenu {
     private static final int ITEM_NEW = 0, ITEM_LOAD = 1, ITEM_SETTINGS = 2, ITEM_QUIT = 3;
     private int selectedIndex = 0;
 
-    private final String[] settingsItems = {"Music: ON", "SFX: ON", "Back"};
+    private final String[] settingsItems = {"Music: ON", "SFX: ON", "Grafik", "Back"};
     private int settingsIndex = 0;
     public boolean musicOn = true;
     public boolean sfxOn   = true;
@@ -272,6 +272,7 @@ public class MainMenu {
 
     private void drawSettingsItems(Graphics2D g2, int x, int y, int w) {
         g2.setFont(new Font("Monospaced", Font.BOLD, 18));
+        settingsItems[2] = "Grafik: " + Gfx.Renderer.qualityName(gp.gfx.quality());
         for (int i = 0; i < settingsItems.length; i++) {
             int ty = y + 60 + (i * 45);
             if (i == settingsIndex) {
@@ -371,12 +372,13 @@ public class MainMenu {
     }
 
     private void handleSettingsInput(int keyCode) {
-        if (keyCode == KeyEvent.VK_W || keyCode == KeyEvent.VK_UP) settingsIndex = (settingsIndex - 1 + 3) % 3;
-        if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) settingsIndex = (settingsIndex + 1) % 3;
+        if (keyCode == KeyEvent.VK_W || keyCode == KeyEvent.VK_UP) settingsIndex = (settingsIndex - 1 + settingsItems.length) % settingsItems.length;
+        if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) settingsIndex = (settingsIndex + 1) % settingsItems.length;
         if (keyCode == KeyEvent.VK_ENTER) {
             if (settingsIndex == 0) { musicOn = !musicOn; settingsItems[0] = "Music: " + (musicOn ? "ON" : "OFF"); }
             if (settingsIndex == 1) { sfxOn = !sfxOn; settingsItems[1] = "SFX: " + (sfxOn ? "ON" : "OFF"); }
-            if (settingsIndex == 2) menuState = MenuState.MAIN;
+            if (settingsIndex == 2) gp.settingsUI.open();
+            if (settingsIndex == 3) menuState = MenuState.MAIN;
         }
         if (keyCode == KeyEvent.VK_ESCAPE) menuState = MenuState.MAIN;
     }

@@ -17,6 +17,7 @@ import java.util.stream.IntStream;
 
 import Entitas.Entity;
 import Main.GamePanel;
+import Main.GameSettings;
 
 /**
  * Mesin grafis "2.5D". Urutan satu frame:
@@ -28,13 +29,14 @@ import Main.GamePanel;
  */
 public final class Renderer {
 
-    public static final int ULTRA = 0, HEMAT = 1, MATI = 2;
-    private static final String[] NAMES = {"ULTRA", "HEMAT (tanpa blur & pantulan)", "MATI (asli)"};
+    /** Level grafik, dari paling ringan. LOW = tampilan asli tanpa mesin cahaya. */
+    public static final int LOW = 0, MEDIUM = 1, HIGH = 2, ULTRA = 3;
+    private static final String[] NAMES = {"LOW", "MEDIUM", "HIGH", "ULTRA"};
 
     private static final int CELL = 4;   // 1 sel peta cahaya = 4x4 piksel buffer
 
     private final GamePanel gp;
-    private int quality = ULTRA;
+    private int quality = GameSettings.loadGraphics(NAMES, ULTRA);
     private long toastUntil = 0;
 
     // buffer utama
@@ -78,19 +80,25 @@ public final class Renderer {
 
     public Renderer(GamePanel gp) { this.gp = gp; }
 
-    public boolean enabled() { return quality != MATI; }
+    public boolean enabled() { return quality != LOW; }
 
-    /** F8: ULTRA -> HEMAT -> MATI -> ULTRA */
+    public int quality() { return quality; }
+
+    public static String qualityName(int q) { return NAMES[q]; }
+
+    /** F8: ULTRA -> HIGH -> MEDIUM -> LOW -> ULTRA */
     public void cycleQuality() {
-        setQuality((quality + 1) % 3);
+        setQuality((quality + NAMES.length - 1) % NAMES.length);
         toastUntil = System.currentTimeMillis() + 2200;
     }
 
+    /** Ganti level grafik (LOW..ULTRA) dan simpan pilihannya. */
     public void setQuality(int q) {
-        quality = q;
+        quality = Math.max(LOW, Math.min(ULTRA, q));
         lastCasters.clear();
         lastLights.clear();
         particles.clear();
+        GameSettings.saveGraphics(NAMES[quality]);
     }
 
     // ================================================================ frame
@@ -278,7 +286,7 @@ public final class Renderer {
             }
         }
         if (minX >= maxX) return;
-        boolean reflect = quality == ULTRA && drawReflections();
+        boolean reflect = quality >= HIGH && drawReflections();
         shadeWater(minX, minY, maxX, maxY, k, tx, ty, reflect);
     }
 
@@ -656,7 +664,7 @@ public final class Renderer {
         float s = (float) worldTx.getScaleX();
         float tx = (float) worldTx.getTranslateX(), ty = (float) worldTx.getTranslateY();
         float cloudAmt = outside ? 0.30f * sky.sun * (1f - wet) + 0.22f * wet : 0f;
-        float rays = outside && quality == ULTRA ? sky.golden : 0f;
+        float rays = outside && quality >= HIGH ? sky.golden : 0f;
         float vig = 0.22f + 0.26f * sky.night;
         float flashR = flash * 0.75f, flashB = flash * 0.95f;
 

@@ -60,6 +60,10 @@ public class KeyHandler implements KeyListener {
 
         int code = e.getKeyCode();
         
+        if (gp != null && gp.settingsUI.visible) {   // panel pengaturan terbuka: tombol cuma buat panel
+            gp.settingsUI.handleKey(code);
+            return;
+        }
         if (gp != null && gp.mainMenu != null && gp.mainMenu.active) {
             gp.mainMenu.handleInput(e.getKeyCode());
             return;

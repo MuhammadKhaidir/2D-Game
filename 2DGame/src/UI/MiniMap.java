@@ -90,13 +90,13 @@ public class MiniMap {
 
     // Deretan ikon kecil di bawah thumbnail peta (tanpa dropdown, tanpa tulisan).
     private static final int ICON_SIZE = 26;      // sisi kotak area klik tiap ikon (px)
-    private static final int ICON_GAP = 10;       // jarak antar ikon (px)
+    private static final int ICON_GAP = 4;        // jarak antar ikon (px)
     private static final int ICON_TOP_GAP = 6;    // jarak ikon dari bingkai peta (px)
     private static final Color ICON_COLOR   = FRAME;                    // ikon normal
     private static final Color ICON_HOVER   = Color.WHITE;              // ikon disorot mouse
     private static final Color ICON_OFF     = new Color(140, 135, 130);  // ikon dimatikan (musik / sfx off)
     private static final Color ICON_SLASH   = new Color(230, 70, 60);    // garis coret saat off
-    private Rectangle iconMusicBounds, iconSfxBounds, iconIndexBounds;
+    private Rectangle iconMusicBounds, iconSfxBounds, iconIndexBounds, iconSettingsBounds;
 
     private static final double EXPANDED_ZOOM_MIN = 1.0;
     private static final double EXPANDED_ZOOM_MAX = 6.0;
@@ -367,6 +367,10 @@ public class MiniMap {
                 if (gp.mobIndexUI != null) gp.mobIndexUI.visible = true;
                 return true;
             }
+            if (iconSettingsBounds != null && iconSettingsBounds.contains(x, y)) {
+                gp.settingsUI.open();
+                return true;
+            }
         }
 
         if (gp.gameState != GamePanel.GameState.OUTSIDE) return false;
@@ -480,12 +484,12 @@ public class MiniMap {
     }
 
     /**
-     * Gambar deretan ikon di bawah minimap: musik, sfx, mob index.
+     * Gambar deretan ikon di bawah minimap: musik, sfx, mob index, pengaturan.
      * Selalu terlihat (bukan dropdown), tanpa kotak dan tanpa tulisan. Ikon digambar dengan kode (Java2D),
      * jadi tidak butuh file gambar. Kalau musik / sfx mati, ikonnya abu-abu dan dicoret merah.
      */
     private void drawQuickMenu(Graphics2D g2, int x, int y, int width) {
-        int count = 3;
+        int count = 4;
         int totalW = count * ICON_SIZE + (count - 1) * ICON_GAP;
         int startX = x + (width - totalW) / 2;
         int step = ICON_SIZE + ICON_GAP;
@@ -493,6 +497,7 @@ public class MiniMap {
         iconMusicBounds = new Rectangle(startX, y, ICON_SIZE, ICON_SIZE);
         iconSfxBounds   = new Rectangle(startX + step, y, ICON_SIZE, ICON_SIZE);
         iconIndexBounds = new Rectangle(startX + step * 2, y, ICON_SIZE, ICON_SIZE);
+        iconSettingsBounds = new Rectangle(startX + step * 3, y, ICON_SIZE, ICON_SIZE);
 
         Object oldAA = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
         java.awt.Stroke oldStroke = g2.getStroke();
@@ -501,6 +506,8 @@ public class MiniMap {
         drawMusicIcon(g2, iconMusicBounds, gp.mainMenu.musicOn);
         drawSpeakerIcon(g2, iconSfxBounds, gp.mainMenu.sfxOn);
         drawBookIcon(g2, iconIndexBounds);
+        SettingsUI.paintGear(g2, iconSettingsBounds,
+                iconColor(iconSettingsBounds.contains(gp.mouseX, gp.mouseY), true), FRAME_DARK);
 
         g2.setStroke(oldStroke);
         if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);

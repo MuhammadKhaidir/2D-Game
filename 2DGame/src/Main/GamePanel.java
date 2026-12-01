@@ -208,6 +208,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public bahan.CurseAtmosphere curse = new bahan.CurseAtmosphere(this); // kabut ungu + abu melayang di biome terkutuk (tepi dunia)
 	
 	public MobIndexUI mobIndexUI = new MobIndexUI(this);
+	public final UI.SettingsUI settingsUI = new UI.SettingsUI(this);   // panel pengaturan (ikon gerigi)
 	
 	
 	UICommandButton btnStay;
@@ -325,6 +326,9 @@ public class GamePanel extends JPanel implements Runnable{
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
+
+                // ── PENGATURAN ── (panel terbuka menangkap semua klik; di menu utama: ikon gerigi)
+                if (settingsUI.handleMousePressed(e)) return;
  
                 // ── DEATH SCREEN ──
                 // Harus paling atas supaya klik Respawn benar-benar diterima
@@ -521,6 +525,7 @@ public class GamePanel extends JPanel implements Runnable{
 	/** Zoom boleh dipakai cuma pas lagi main di luar & gak ada UI/dialog yang kebuka. */
 	public boolean canZoom() {
 	    if (mainMenu != null && mainMenu.active) return false;
+	    if (settingsUI.visible) return false;
 	    if (isSkillVActive()) return false; // zoom lagi dikendalikan skill
 	    if (chatMode || dialogOn || inspectOn) return false;
 	    if (backpack != null && backpack.visible) return false;
@@ -1133,6 +1138,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    if (mainMenu.isFadingIn() && gameState == GameState.OUTSIDE) tileM.chunks.update();
 		    return;
 		}
+		if (settingsUI.visible) return; // panel pengaturan terbuka: dunia dijeda
 
 		// B: panggil kapal. Hanya bisa dari dunia luar dan saat tidak ada panel/dialog aktif.
 		if (KeyH.boatCallPressed) {
@@ -1746,7 +1752,7 @@ protected void processMouseWheelEvent(java.awt.event.MouseWheelEvent e) {
 private void renderGame(Graphics g) {
     super.paintComponent(g);
     Graphics2D g2 = (Graphics2D) g;
-    if (mainMenu.active && !mainMenu.isFadingIn()) { mainMenu.draw(g2); g2.dispose(); return; }
+    if (mainMenu.active && !mainMenu.isFadingIn()) { mainMenu.draw(g2); settingsUI.draw(g2); g2.dispose(); return; }
 
     if (gameState == GameState.INSIDE) {
         g2.setColor(Color.BLACK);
@@ -1963,6 +1969,7 @@ private void renderGame(Graphics g) {
     if (deathScreenUI != null) {
         deathScreenUI.draw(g2);
     }
+    settingsUI.draw(g2);
     gfx.toast(g2);
     if (mainMenu != null && mainMenu.isFadingIn()) mainMenu.drawFade(g2);
     g2.dispose();
