@@ -115,7 +115,8 @@ public class WaterPortal {
                 double pr = Math.min(1.0, tick / (double) airN);
                 setFeet(sFx + (tFx - sFx) * pr, sFy + (tFy - sFy) * pr);
                 p.scriptLift = (int) Math.round(peak * 4 * pr * (1 - pr));
-                p.scriptAir = pr > 0.10 && pr < 0.90;
+                // menyelam (AIR): tetap pose melayang sampai kena air. Lompat ke darat (HOP): ada pose mendarat.
+                p.scriptAir = pr > 0.10 && (st == St.AIR || pr < 0.90);
                 p.scriptShadow = true;
                 if (tick >= airN) {
                     if (st == St.AIR) onImpact(); else { st = St.LAND; tick = 0; p.scriptLift = 0; p.scriptAir = false; }

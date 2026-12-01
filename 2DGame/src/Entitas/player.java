@@ -1348,7 +1348,15 @@ public class player extends Entity {
                     }
 
                     if (!collisionOn) { x += jdx; y += jdy; }
-                    if (jumpTimer > 15) { jumpTimer = 0; jumpState = JumpState.LAND; }
+                    if (jumpTimer > 15) {
+                        jumpTimer = 0;
+                        if (swim.plunge()) {   // jatuhnya di air: langsung kecebur, tanpa pose mendarat
+                            jumpState = JumpState.NONE;
+                            staminaLocked = false;
+                        } else {
+                            jumpState = JumpState.LAND;
+                        }
+                    }
                     break;
                 case LAND:
                     jumpTimer++;
@@ -1501,6 +1509,31 @@ public class player extends Entity {
         transformFx.drawFront(g2);
     }
 
+    /** Sprite lompat (badan + baju / armor). frameIndex: 0 = jongkok (tolak / mendarat), 1 = melayang. */
+    private void drawJumpSprite(Graphics2D g2, String dir, int frameIndex, int drawY) {
+        BufferedImage image = null;
+        switch (dir) {
+            case "up":    image = jumpUpFrames[frameIndex];    break;
+            case "down":  image = jumpDownFrames[frameIndex];  break;
+            case "left":  image = jumpLeftFrames[frameIndex];  break;
+            case "right": image = jumpRightFrames[frameIndex]; break;
+        }
+        int size = gp.tileSize * 2;
+        int drawX = screenX - gp.tileSize / 2;
+        Gfx.Fx.sprite(g2, image, drawX, drawY, size, size);
+
+        if (currentArmor != null) {
+            // sprite armor disimpan per index frame jump BODY (beda sama baju dasar yang indexnya kebalik)
+            BufferedImage armorBody = currentArmor.getBody("jump", frameIndex, dir);
+            if (armorBody != null) g2.drawImage(armorBody, drawX, drawY, size, size, null);
+            BufferedImage armorHead = currentArmor.getHead("jump", frameIndex, dir);
+            if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, size, size, null);
+        } else if (currentCloth != null) {
+            BufferedImage clothJump = currentCloth.getJumpFrame((frameIndex == 0) ? 1 : 0, dir);
+            if (clothJump != null) g2.drawImage(clothJump, drawX, drawY, size, size, null);
+        }
+    }
+
     /** Badan player sesuai keadaan sekarang (berenang / wujud ras / manusia). */
     private void drawBody(Graphics2D g2) {
         BufferedImage image = null;
@@ -1512,11 +1545,19 @@ public class player extends Entity {
                 java.awt.Shape beforeClip = g2.getClip();
                 g2.clipRect(-20000, -20000, 40000, 20000 + screenY + Swimming.SURFACE);
                 Graphics2D sunk = (Graphics2D) g2.create();
-                sunk.translate(0, 3);
+                sunk.translate(0, 3 + swim.plungeDepth());
                 Gfx.Fx.unrecorded(true);
                 drawRaceForm(sunk);
                 Gfx.Fx.unrecorded(false);
                 sunk.dispose();
+                g2.setClip(beforeClip);
+            } else if (swim.isPlungeFalling()) {
+                // pose melayang diteruskan jatuh menembus permukaan air
+                java.awt.Shape beforeClip = g2.getClip();
+                g2.clipRect(-20000, -20000, 40000, 20000 + screenY + Swimming.SURFACE + 1);
+                Gfx.Fx.unrecorded(true);   // jangan lempar bayangan dari badan yang sudah di air
+                drawJumpSprite(g2, jumpDirection, 1, screenY - (gp.tileSize / 3) + swim.plungeDepth());
+                Gfx.Fx.unrecorded(false);
                 g2.setClip(beforeClip);
             } else {
                 swim.drawSwimmer(g2);
@@ -1684,17 +1725,9 @@ public class player extends Entity {
             boolean airPose = scripted ? scriptAir : (jumpState == JumpState.AIR);
             String jumpDir = scripted ? scriptDir : jumpDirection;
             int jumpFrameIndex = airPose ? 1 : 0;
-            switch (jumpDir) {
-                case "up":    image = jumpUpFrames[jumpFrameIndex];    break;
-                case "down":  image = jumpDownFrames[jumpFrameIndex];  break;
-                case "left":  image = jumpLeftFrames[jumpFrameIndex];  break;
-                case "right": image = jumpRightFrames[jumpFrameIndex]; break;
-            }
             if (!scripted) drawStaminaBar(g2);
             if (!scripted || scriptShadow) drawShadow(g2);
 
-            int jumpDrawSize = gp.tileSize * 2;
-            int jumpDrawX = screenX - gp.tileSize / 2;
             int jumpDrawY = screenY - (gp.tileSize / 3);
             if (!scripted && airPose) jumpDrawY -= 16;
             if (scripted) jumpDrawY += scriptSink - scriptLift;
@@ -1705,21 +1738,7 @@ public class player extends Entity {
                 g2.clipRect(-20000, -20000, 40000, 20000 + screenY + scriptWaterLine);
             }
 
-            Gfx.Fx.sprite(g2, image, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize);
-
-            if (currentArmor != null) {
-                // sprite armor disimpan per index frame jump BODY (beda sama baju dasar yang indexnya kebalik)
-                BufferedImage armorBody = currentArmor.getBody("jump", jumpFrameIndex, jumpDir);
-                if (armorBody != null) g2.drawImage(armorBody, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize, null);
-                BufferedImage armorHead = currentArmor.getHead("jump", jumpFrameIndex, jumpDir);
-                if (armorHead != null) g2.drawImage(armorHead, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize, null);
-            } else if (currentCloth != null) {
-                int clothJumpFrameIndex = (jumpFrameIndex == 0) ? 1 : 0;
-                BufferedImage clothJump = currentCloth.getJumpFrame(clothJumpFrameIndex, jumpDir);
-                if (clothJump != null) {
-                    g2.drawImage(clothJump, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize, null);
-                }
-            }
+            drawJumpSprite(g2, jumpDir, jumpFrameIndex, jumpDrawY);
             g2.setClip(oldClip);
             return;
         }

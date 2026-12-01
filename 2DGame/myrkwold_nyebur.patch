@@ -1,0 +1,256 @@
+diff --git a/2DGame/src/Entitas/Swimming.java b/2DGame/src/Entitas/Swimming.java
+index e758681..d44dc36 100644
+--- a/2DGame/src/Entitas/Swimming.java
++++ b/2DGame/src/Entitas/Swimming.java
+@@ -39,6 +39,8 @@ public final class Swimming {
+     static final int SURFACE = 42;
+     private static final int FEET_Y = 44;       // titik pijak untuk cek "ada di air"
+     private static final int ENTER_TICKS = 16;
++    private static final int FALL_TICKS = 7;      // kecebur dari lompatan: badan masih jatuh menembus air
++    private static final int PLUNGE_TICKS = 26;   // total sampai badan muncul lagi
+ 
+     private final player p;
+     private final GamePanel gp;
+@@ -49,6 +51,7 @@ public final class Swimming {
+     private float phase = 0f;
+     private int tick = 0;
+     private int enterTimer = 0;
++    private int plungeTick = -1;   // >= 0 selama animasi kecebur dari lompatan
+ 
+     private static final int DROP = 0, RIPPLE = 1, FOAM = 2, BUBBLE = 3;
+ 
+@@ -80,7 +83,11 @@ public final class Swimming {
+     }
+ 
+     private boolean canSwimNow() {
+-        return gp.gameState == GamePanel.GameState.OUTSIDE && !p.isDead && !p.isJumping() && !p.scripted
++        return canBeInWater() && !p.isJumping();
++    }
++
++    private boolean canBeInWater() {
++        return gp.gameState == GamePanel.GameState.OUTSIDE && !p.isDead && !p.scripted
+                 && !(gp.rowboat != null && gp.rowboat.isMounted());
+     }
+ 
+@@ -119,16 +126,11 @@ public final class Swimming {
+     void refresh() {
+         boolean now = canSwimNow() && overWater();
+         if (now && !inWater) {
+-            inWater = true;
++            enter();
+             enterTimer = ENTER_TICKS;
+-            phase = 0f;
+-            p.cancelAttack();
+-            burst(22, 0, 0, 2.4f);
+-            ripple(0, 0, 40);
+-            ripple(0, 0, 28);
+-            gp.playSE("fishing/splash.wav");
+         } else if (!now && inWater) {
+             inWater = false;
++            plungeTick = -1;
+             if (canSwimNow()) {          // naik ke darat: air menetes dari badan
+                 for (int i = 0; i < 12; i++) {
+                     Bit b = bit(DROP, rnd.nextFloat() * 20 - 10, 2, 12 + rnd.nextInt(12));
+@@ -142,9 +144,60 @@ public final class Swimming {
+         }
+     }
+ 
++    private void enter() {
++        inWater = true;
++        phase = 0f;
++        plungeTick = -1;
++        p.cancelAttack();
++        burst(22, 0, 0, 2.4f);
++        ripple(0, 0, 40);
++        ripple(0, 0, 28);
++        gp.playSE("fishing/splash.wav");
++    }
++
++    /**
++     * Dipanggil saat fase melayang lompatan selesai. Kalau jatuhnya di air, player langsung kecebur
++     * (tanpa pose mendarat di atas air) dan hasilnya true.
++     */
++    boolean plunge() {
++        if (!canBeInWater() || !overWater()) return false;
++        enter();
++        enterTimer = 0;
++        plungeTick = 0;
++        burst(24, 0, 0, 4.2f);   // cipratan lebih besar daripada masuk air sambil jalan
++        ripple(0, 0, 52);
++        return true;
++    }
++
++    /** True selama badan masih jatuh menembus permukaan (digambar dengan pose melayang). */
++    boolean isPlungeFalling() {
++        return plungeTick >= 0 && plungeTick <= FALL_TICKS;
++    }
++
++    /** Geser vertikal badan selama kecebur, piksel layar. Positif = lebih dalam, negatif = masih di atas. */
++    int plungeDepth() {
++        if (plungeTick < 0) return 0;
++        if (plungeTick <= FALL_TICKS) {                 // jatuh, makin cepat: dari tinggi lompat sampai tenggelam
++            float k = plungeTick / (float) FALL_TICKS;
++            return Math.round(-16 + 68 * k * k);
++        }
++        float u = (plungeTick - FALL_TICKS) / (float) (PLUNGE_TICKS - FALL_TICKS);
++        if (u < 0.25f) return 42;                       // sebentar di bawah air
++        float v = (u - 0.25f) / 0.75f;                  // muncul lagi, mantul sedikit di permukaan
++        return (int) Math.round(42 * (1 - v) * (1 - v) - 6 * Math.sin(Math.PI * v));
++    }
++
+     /** Dipanggil tiap update (juga di darat, supaya cipratan yang tersisa selesai). */
+     void tick() {
+         tick++;
++        if (plungeTick >= 0) {
++            plungeTick++;
++            if (plungeTick == 4) { burst(26, 0, 0, 3.2f); ripple(0, 0, 36); }   // air menutup di atas badan
++            if (plungeTick > FALL_TICKS && plungeTick < 16 && plungeTick % 2 == 0)
++                bit(BUBBLE, rnd.nextFloat() * 24 - 12, rnd.nextFloat() * 6 - 2, 16).vy = -0.3f;
++            if (plungeTick == 16) { burst(12, 0, 0, 2.0f); ripple(0, 0, 40); }  // kepala nongol
++            if (plungeTick >= PLUNGE_TICKS) plungeTick = -1;
++        }
+         for (Iterator<Bit> it = bits.iterator(); it.hasNext();) {
+             Bit b = it.next();
+             if (++b.age >= b.life) { it.remove(); continue; }
+@@ -248,9 +301,9 @@ public final class Swimming {
+         int x = p.screenX + gp.tileSize / 2 - size / 2;
+         int y = p.screenY + SURFACE - Math.round(WATERLINE * SCALE);
+         Shape old = g2.getClip();
+-        g2.drawImage(f.under, x, y + bob(), size, size, null);
+         // baru nyebur: badan tenggelam sebentar lalu muncul lagi
+-        int dip = enterTimer > 0 ? (int) Math.round(Math.sin(Math.PI * enterTimer / ENTER_TICKS) * 22) : 0;
++        int dip = enterTimer > 0 ? (int) Math.round(Math.sin(Math.PI * enterTimer / ENTER_TICKS) * 22) : plungeDepth();
++        g2.drawImage(f.under, x, y + bob() + Math.max(0, plungeDepth()) / 4, size, size, null);
+         g2.clipRect(-20000, -20000, 40000, 20000 + p.screenY + SURFACE + 1);
+         Gfx.Fx.floating(g2, f.above, x, y + bob() + dip, size, size);
+         g2.setClip(old);
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index fa173ba..d81dc2d 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -1348,7 +1348,15 @@ public class player extends Entity {
+                     }
+ 
+                     if (!collisionOn) { x += jdx; y += jdy; }
+-                    if (jumpTimer > 15) { jumpTimer = 0; jumpState = JumpState.LAND; }
++                    if (jumpTimer > 15) {
++                        jumpTimer = 0;
++                        if (swim.plunge()) {   // jatuhnya di air: langsung kecebur, tanpa pose mendarat
++                            jumpState = JumpState.NONE;
++                            staminaLocked = false;
++                        } else {
++                            jumpState = JumpState.LAND;
++                        }
++                    }
+                     break;
+                 case LAND:
+                     jumpTimer++;
+@@ -1501,6 +1509,31 @@ public class player extends Entity {
+         transformFx.drawFront(g2);
+     }
+ 
++    /** Sprite lompat (badan + baju / armor). frameIndex: 0 = jongkok (tolak / mendarat), 1 = melayang. */
++    private void drawJumpSprite(Graphics2D g2, String dir, int frameIndex, int drawY) {
++        BufferedImage image = null;
++        switch (dir) {
++            case "up":    image = jumpUpFrames[frameIndex];    break;
++            case "down":  image = jumpDownFrames[frameIndex];  break;
++            case "left":  image = jumpLeftFrames[frameIndex];  break;
++            case "right": image = jumpRightFrames[frameIndex]; break;
++        }
++        int size = gp.tileSize * 2;
++        int drawX = screenX - gp.tileSize / 2;
++        Gfx.Fx.sprite(g2, image, drawX, drawY, size, size);
++
++        if (currentArmor != null) {
++            // sprite armor disimpan per index frame jump BODY (beda sama baju dasar yang indexnya kebalik)
++            BufferedImage armorBody = currentArmor.getBody("jump", frameIndex, dir);
++            if (armorBody != null) g2.drawImage(armorBody, drawX, drawY, size, size, null);
++            BufferedImage armorHead = currentArmor.getHead("jump", frameIndex, dir);
++            if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, size, size, null);
++        } else if (currentCloth != null) {
++            BufferedImage clothJump = currentCloth.getJumpFrame((frameIndex == 0) ? 1 : 0, dir);
++            if (clothJump != null) g2.drawImage(clothJump, drawX, drawY, size, size, null);
++        }
++    }
++
+     /** Badan player sesuai keadaan sekarang (berenang / wujud ras / manusia). */
+     private void drawBody(Graphics2D g2) {
+         BufferedImage image = null;
+@@ -1512,12 +1545,20 @@ public class player extends Entity {
+                 java.awt.Shape beforeClip = g2.getClip();
+                 g2.clipRect(-20000, -20000, 40000, 20000 + screenY + Swimming.SURFACE);
+                 Graphics2D sunk = (Graphics2D) g2.create();
+-                sunk.translate(0, 3);
++                sunk.translate(0, 3 + swim.plungeDepth());
+                 Gfx.Fx.unrecorded(true);
+                 drawRaceForm(sunk);
+                 Gfx.Fx.unrecorded(false);
+                 sunk.dispose();
+                 g2.setClip(beforeClip);
++            } else if (swim.isPlungeFalling()) {
++                // pose melayang diteruskan jatuh menembus permukaan air
++                java.awt.Shape beforeClip = g2.getClip();
++                g2.clipRect(-20000, -20000, 40000, 20000 + screenY + Swimming.SURFACE + 1);
++                Gfx.Fx.unrecorded(true);   // jangan lempar bayangan dari badan yang sudah di air
++                drawJumpSprite(g2, jumpDirection, 1, screenY - (gp.tileSize / 3) + swim.plungeDepth());
++                Gfx.Fx.unrecorded(false);
++                g2.setClip(beforeClip);
+             } else {
+                 swim.drawSwimmer(g2);
+             }
+@@ -1684,17 +1725,9 @@ public class player extends Entity {
+             boolean airPose = scripted ? scriptAir : (jumpState == JumpState.AIR);
+             String jumpDir = scripted ? scriptDir : jumpDirection;
+             int jumpFrameIndex = airPose ? 1 : 0;
+-            switch (jumpDir) {
+-                case "up":    image = jumpUpFrames[jumpFrameIndex];    break;
+-                case "down":  image = jumpDownFrames[jumpFrameIndex];  break;
+-                case "left":  image = jumpLeftFrames[jumpFrameIndex];  break;
+-                case "right": image = jumpRightFrames[jumpFrameIndex]; break;
+-            }
+             if (!scripted) drawStaminaBar(g2);
+             if (!scripted || scriptShadow) drawShadow(g2);
+ 
+-            int jumpDrawSize = gp.tileSize * 2;
+-            int jumpDrawX = screenX - gp.tileSize / 2;
+             int jumpDrawY = screenY - (gp.tileSize / 3);
+             if (!scripted && airPose) jumpDrawY -= 16;
+             if (scripted) jumpDrawY += scriptSink - scriptLift;
+@@ -1705,21 +1738,7 @@ public class player extends Entity {
+                 g2.clipRect(-20000, -20000, 40000, 20000 + screenY + scriptWaterLine);
+             }
+ 
+-            Gfx.Fx.sprite(g2, image, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize);
+-
+-            if (currentArmor != null) {
+-                // sprite armor disimpan per index frame jump BODY (beda sama baju dasar yang indexnya kebalik)
+-                BufferedImage armorBody = currentArmor.getBody("jump", jumpFrameIndex, jumpDir);
+-                if (armorBody != null) g2.drawImage(armorBody, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize, null);
+-                BufferedImage armorHead = currentArmor.getHead("jump", jumpFrameIndex, jumpDir);
+-                if (armorHead != null) g2.drawImage(armorHead, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize, null);
+-            } else if (currentCloth != null) {
+-                int clothJumpFrameIndex = (jumpFrameIndex == 0) ? 1 : 0;
+-                BufferedImage clothJump = currentCloth.getJumpFrame(clothJumpFrameIndex, jumpDir);
+-                if (clothJump != null) {
+-                    g2.drawImage(clothJump, jumpDrawX, jumpDrawY, jumpDrawSize, jumpDrawSize, null);
+-                }
+-            }
++            drawJumpSprite(g2, jumpDir, jumpFrameIndex, jumpDrawY);
+             g2.setClip(oldClip);
+             return;
+         }
+diff --git a/2DGame/src/World/WaterPortal.java b/2DGame/src/World/WaterPortal.java
+index f4d8097..0dbed70 100644
+--- a/2DGame/src/World/WaterPortal.java
++++ b/2DGame/src/World/WaterPortal.java
+@@ -115,7 +115,8 @@ public class WaterPortal {
+                 double pr = Math.min(1.0, tick / (double) airN);
+                 setFeet(sFx + (tFx - sFx) * pr, sFy + (tFy - sFy) * pr);
+                 p.scriptLift = (int) Math.round(peak * 4 * pr * (1 - pr));
+-                p.scriptAir = pr > 0.10 && pr < 0.90;
++                // menyelam (AIR): tetap pose melayang sampai kena air. Lompat ke darat (HOP): ada pose mendarat.
++                p.scriptAir = pr > 0.10 && (st == St.AIR || pr < 0.90);
+                 p.scriptShadow = true;
+                 if (tick >= airN) {
+                     if (st == St.AIR) onImpact(); else { st = St.LAND; tick = 0; p.scriptLift = 0; p.scriptAir = false; }

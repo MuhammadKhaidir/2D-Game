@@ -39,6 +39,8 @@ public final class Swimming {
     static final int SURFACE = 42;
     private static final int FEET_Y = 44;       // titik pijak untuk cek "ada di air"
     private static final int ENTER_TICKS = 16;
+    private static final int FALL_TICKS = 7;      // kecebur dari lompatan: badan masih jatuh menembus air
+    private static final int PLUNGE_TICKS = 26;   // total sampai badan muncul lagi
 
     private final player p;
     private final GamePanel gp;
@@ -49,6 +51,7 @@ public final class Swimming {
     private float phase = 0f;
     private int tick = 0;
     private int enterTimer = 0;
+    private int plungeTick = -1;   // >= 0 selama animasi kecebur dari lompatan
 
     private static final int DROP = 0, RIPPLE = 1, FOAM = 2, BUBBLE = 3;
 
@@ -80,7 +83,11 @@ public final class Swimming {
     }
 
     private boolean canSwimNow() {
-        return gp.gameState == GamePanel.GameState.OUTSIDE && !p.isDead && !p.isJumping() && !p.scripted
+        return canBeInWater() && !p.isJumping();
+    }
+
+    private boolean canBeInWater() {
+        return gp.gameState == GamePanel.GameState.OUTSIDE && !p.isDead && !p.scripted
                 && !(gp.rowboat != null && gp.rowboat.isMounted());
     }
 
@@ -119,16 +126,11 @@ public final class Swimming {
     void refresh() {
         boolean now = canSwimNow() && overWater();
         if (now && !inWater) {
-            inWater = true;
+            enter();
             enterTimer = ENTER_TICKS;
-            phase = 0f;
-            p.cancelAttack();
-            burst(22, 0, 0, 2.4f);
-            ripple(0, 0, 40);
-            ripple(0, 0, 28);
-            gp.playSE("fishing/splash.wav");
         } else if (!now && inWater) {
             inWater = false;
+            plungeTick = -1;
             if (canSwimNow()) {          // naik ke darat: air menetes dari badan
                 for (int i = 0; i < 12; i++) {
                     Bit b = bit(DROP, rnd.nextFloat() * 20 - 10, 2, 12 + rnd.nextInt(12));
@@ -142,9 +144,60 @@ public final class Swimming {
         }
     }
 
+    private void enter() {
+        inWater = true;
+        phase = 0f;
+        plungeTick = -1;
+        p.cancelAttack();
+        burst(22, 0, 0, 2.4f);
+        ripple(0, 0, 40);
+        ripple(0, 0, 28);
+        gp.playSE("fishing/splash.wav");
+    }
+
+    /**
+     * Dipanggil saat fase melayang lompatan selesai. Kalau jatuhnya di air, player langsung kecebur
+     * (tanpa pose mendarat di atas air) dan hasilnya true.
+     */
+    boolean plunge() {
+        if (!canBeInWater() || !overWater()) return false;
+        enter();
+        enterTimer = 0;
+        plungeTick = 0;
+        burst(24, 0, 0, 4.2f);   // cipratan lebih besar daripada masuk air sambil jalan
+        ripple(0, 0, 52);
+        return true;
+    }
+
+    /** True selama badan masih jatuh menembus permukaan (digambar dengan pose melayang). */
+    boolean isPlungeFalling() {
+        return plungeTick >= 0 && plungeTick <= FALL_TICKS;
+    }
+
+    /** Geser vertikal badan selama kecebur, piksel layar. Positif = lebih dalam, negatif = masih di atas. */
+    int plungeDepth() {
+        if (plungeTick < 0) return 0;
+        if (plungeTick <= FALL_TICKS) {                 // jatuh, makin cepat: dari tinggi lompat sampai tenggelam
+            float k = plungeTick / (float) FALL_TICKS;
+            return Math.round(-16 + 68 * k * k);
+        }
+        float u = (plungeTick - FALL_TICKS) / (float) (PLUNGE_TICKS - FALL_TICKS);
+        if (u < 0.25f) return 42;                       // sebentar di bawah air
+        float v = (u - 0.25f) / 0.75f;                  // muncul lagi, mantul sedikit di permukaan
+        return (int) Math.round(42 * (1 - v) * (1 - v) - 6 * Math.sin(Math.PI * v));
+    }
+
     /** Dipanggil tiap update (juga di darat, supaya cipratan yang tersisa selesai). */
     void tick() {
         tick++;
+        if (plungeTick >= 0) {
+            plungeTick++;
+            if (plungeTick == 4) { burst(26, 0, 0, 3.2f); ripple(0, 0, 36); }   // air menutup di atas badan
+            if (plungeTick > FALL_TICKS && plungeTick < 16 && plungeTick % 2 == 0)
+                bit(BUBBLE, rnd.nextFloat() * 24 - 12, rnd.nextFloat() * 6 - 2, 16).vy = -0.3f;
+            if (plungeTick == 16) { burst(12, 0, 0, 2.0f); ripple(0, 0, 40); }  // kepala nongol
+            if (plungeTick >= PLUNGE_TICKS) plungeTick = -1;
+        }
         for (Iterator<Bit> it = bits.iterator(); it.hasNext();) {
             Bit b = it.next();
             if (++b.age >= b.life) { it.remove(); continue; }
@@ -248,9 +301,9 @@ public final class Swimming {
         int x = p.screenX + gp.tileSize / 2 - size / 2;
         int y = p.screenY + SURFACE - Math.round(WATERLINE * SCALE);
         Shape old = g2.getClip();
-        g2.drawImage(f.under, x, y + bob(), size, size, null);
         // baru nyebur: badan tenggelam sebentar lalu muncul lagi
-        int dip = enterTimer > 0 ? (int) Math.round(Math.sin(Math.PI * enterTimer / ENTER_TICKS) * 22) : 0;
+        int dip = enterTimer > 0 ? (int) Math.round(Math.sin(Math.PI * enterTimer / ENTER_TICKS) * 22) : plungeDepth();
+        g2.drawImage(f.under, x, y + bob() + Math.max(0, plungeDepth()) / 4, size, size, null);
         g2.clipRect(-20000, -20000, 40000, 20000 + p.screenY + SURFACE + 1);
         Gfx.Fx.floating(g2, f.above, x, y + bob() + dip, size, size);
         g2.setClip(old);
