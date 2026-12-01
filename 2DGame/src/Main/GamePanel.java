@@ -1678,7 +1678,72 @@ private AffineTransform applyShake(Graphics2D g2) {
     return before;
 }
 
+// ===== Layar bisa di-resize / full screen =====
+// Game tetap digambar di resolusi logis (screenWidth x screenHeight), lalu di-skala sesuai ukuran window
+// dan dipusatkan (pinggir hitam kalau rasio beda). Event mouse diterjemahkan balik ke koordinat logis.
+private double viewScale = 1.0;
+private int viewX = 0, viewY = 0;
+
+@Override
 public void paintComponent(Graphics g) {
+    int w = getWidth(), h = getHeight();
+    viewScale = Math.max(0.1, Math.min(w / (double) screenWidth, h / (double) screenHeight));
+    viewX = (int) Math.round((w - screenWidth * viewScale) / 2.0);
+    viewY = (int) Math.round((h - screenHeight * viewScale) / 2.0);
+    Graphics2D view = (Graphics2D) g.create();
+    try {
+        view.setColor(Color.BLACK);
+        view.fillRect(0, 0, w, h);
+        view.translate(viewX, viewY);
+        view.scale(viewScale, viewScale);
+        view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        view.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+        view.clipRect(0, 0, screenWidth, screenHeight);
+        renderGame(view);
+    } finally {
+        view.dispose();
+    }
+    // pinggir hitam di luar area game (kalau ada kode yang mengganti clip, bagian ini tetap tertutup)
+    int dw = (int) Math.round(screenWidth * viewScale), dh = (int) Math.round(screenHeight * viewScale);
+    Graphics2D bars = (Graphics2D) g.create();
+    bars.setColor(Color.BLACK);
+    bars.fillRect(0, 0, w, Math.max(0, viewY));
+    bars.fillRect(0, viewY + dh, w, Math.max(0, h - (viewY + dh)));
+    bars.fillRect(0, 0, Math.max(0, viewX), h);
+    bars.fillRect(viewX + dw, 0, Math.max(0, w - (viewX + dw)), h);
+    bars.dispose();
+}
+
+private java.awt.event.MouseEvent toLogical(java.awt.event.MouseEvent e) {
+    if (viewScale == 1.0 && viewX == 0 && viewY == 0) return e;
+    int lx = (int) Math.round((e.getX() - viewX) / viewScale);
+    int ly = (int) Math.round((e.getY() - viewY) / viewScale);
+    if (e instanceof java.awt.event.MouseWheelEvent) {
+        java.awt.event.MouseWheelEvent we = (java.awt.event.MouseWheelEvent) e;
+        return new java.awt.event.MouseWheelEvent(we.getComponent(), we.getID(), we.getWhen(), we.getModifiersEx(),
+                lx, ly, we.getXOnScreen(), we.getYOnScreen(), we.getClickCount(), we.isPopupTrigger(),
+                we.getScrollType(), we.getScrollAmount(), we.getWheelRotation(), we.getPreciseWheelRotation());
+    }
+    return new java.awt.event.MouseEvent(e.getComponent(), e.getID(), e.getWhen(), e.getModifiersEx(),
+            lx, ly, e.getXOnScreen(), e.getYOnScreen(), e.getClickCount(), e.isPopupTrigger(), e.getButton());
+}
+
+@Override
+protected void processMouseEvent(java.awt.event.MouseEvent e) {
+    super.processMouseEvent(toLogical(e));
+}
+
+@Override
+protected void processMouseMotionEvent(java.awt.event.MouseEvent e) {
+    super.processMouseMotionEvent(toLogical(e));
+}
+
+@Override
+protected void processMouseWheelEvent(java.awt.event.MouseWheelEvent e) {
+    super.processMouseWheelEvent((java.awt.event.MouseWheelEvent) toLogical(e));
+}
+
+private void renderGame(Graphics g) {
     super.paintComponent(g);
     Graphics2D g2 = (Graphics2D) g;
     if (mainMenu.active && !mainMenu.isFadingIn()) { mainMenu.draw(g2); g2.dispose(); return; }
