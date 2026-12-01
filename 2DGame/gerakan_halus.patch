@@ -1,0 +1,356 @@
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index d81dc2d..97129b9 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -833,8 +833,10 @@ public class player extends Entity {
+     int runFrameIndex  = 0;
+     final int[] RUN_ANIM_ORDER = {0, 1, 2, 1};
+     int runAnimCycle = 0;
+-    int walkAnimTimer  = 0;
+-    int runAnimTimer  = 0;
++    double walkAnimTimer = 0;
++    double runAnimTimer = 0;
++    boolean animWasMoving = false;            // dipakai animasi jalan: apakah tick sebelumnya sedang bergerak
++    static final int RUN_FRAME_TICKS = 6;     // lama satu frame lari (tick) pada kecepatan sprint normal
+     boolean isSprinting = false;
+ 
+     // Golem form follows the same animation cadence and attack pauses as the Golem entity.
+@@ -1406,22 +1408,32 @@ public class player extends Entity {
+         isSprinting = sprintAllowedForRace && KeyH.shiftPressed && moving && stamina > 0 && canSprint;
+         boolean skeletonUsesWalkForSprint = isRaceFormActive() && race == Race.SKELETON;
+         if (moving) {
++            // Kecepatan animasi mengikuti kecepatan jalan sebenarnya (buff, armor, air), jadi kaki tidak "meluncur".
++            // Bentuk Werewolf / Golem sudah punya ritme sendiri di bawah, jadi tidak ikut diskalakan.
++            double animRate = 1.0;
++            if (!isWerewolfTransformed() && !isGolemRaceFormActive()) {
++                double refSpeed = baseSpeed * (isSprinting ? sprintMultiplier : 1.0);
++                if (refSpeed > 0.0) animRate = Math.max(0.55, Math.min(1.6, speed / refSpeed));
++            }
++            boolean animStart = !animWasMoving;   // langkah pertama langsung terasa, tidak diam dulu satu frame penuh
+             if (isSprinting && !skeletonUsesWalkForSprint) {
+-                runAnimTimer++;
+-                if (runAnimTimer >= 6) {
++                if (animStart) runAnimTimer = RUN_FRAME_TICKS * 0.5;
++                runAnimTimer += animRate;
++                if (runAnimTimer >= RUN_FRAME_TICKS) {
+                     runAnimCycle = (runAnimCycle + 1) % RUN_ANIM_ORDER.length;
+                     runFrameIndex = RUN_ANIM_ORDER[runAnimCycle];
+-                    runAnimTimer = 0;
++                    runAnimTimer -= RUN_FRAME_TICKS;   // sisa dibawa, ritme frame rata
+                 }
+                 walkFrameIndex = 0;
+             } else {
+                 // Skeleton tidak punya sprite run: percepat siklus walk saat sprint agar kaki tetap bergerak.
+-                walkAnimTimer++;
+                 int walkFrameDuration = isGolemRaceFormActive() ? 8
+                         : (isWerewolfTransformed() ? 6 : (isSprinting ? 4 : 8));
++                if (animStart) walkAnimTimer = walkFrameDuration * 0.5;
++                walkAnimTimer += animRate;
+                 if (walkAnimTimer >= walkFrameDuration) {
+                     walkFrameIndex = (walkFrameIndex + 1) % 6;
+-                    walkAnimTimer = 0;
++                    walkAnimTimer -= walkFrameDuration;
+                     if (isGolemRaceFormActive() && (walkFrameIndex == 2 || walkFrameIndex == 5)) {
+                         gp.playSE("GolemFootStep.wav");
+                     }
+@@ -1434,13 +1446,14 @@ public class player extends Entity {
+             runFrameIndex = 0;
+             walkAnimTimer = 0;
+             runAnimTimer = 0;
+-            
++
+             idleAnimTimer++;
+             if (idleAnimTimer >= (isGolemRaceFormActive() ? 30 : 10)) {
+                 idleFrameIndex = (idleFrameIndex + 1) % idleFrontFrames.length;
+                 idleAnimTimer = 0;
+             }
+         }
++        animWasMoving = moving;
+         wasMoving = moving;
+     }
+ 
+@@ -1484,6 +1497,23 @@ public class player extends Entity {
+     }
+ 
+     public void draw(Graphics2D g2) {
++        // Dunia digeser halus antar-tick (GamePanel.applyWorldZoom), jadi player digeser berlawanan supaya tetap
++        // di tempatnya di layar. Fx.shiftX/Y ikut menggeser catatan bayangan / pantulan dari sprite player.
++        java.awt.geom.AffineTransform oldTx = g2.getTransform();
++        float shiftX = (float) gp.smoothPlayerShiftX(), shiftY = (float) gp.smoothPlayerShiftY();
++        if (shiftX != 0f || shiftY != 0f) g2.translate(shiftX, shiftY);
++        Gfx.Fx.shiftX = shiftX;
++        Gfx.Fx.shiftY = shiftY;
++        try {
++            drawInternal(g2);
++        } finally {
++            Gfx.Fx.shiftX = 0f;
++            Gfx.Fx.shiftY = 0f;
++            g2.setTransform(oldTx);
++        }
++    }
++
++    private void drawInternal(Graphics2D g2) {
+         drawHPBar(g2);
+         if (transformFx.isGolemEffect()) {   // Golem+: efek di tanah -> badan -> batu & debu di depan badan
+             transformFx.drawBack(g2);
+diff --git a/2DGame/src/Gfx/Fx.java b/2DGame/src/Gfx/Fx.java
+index ddaac10..449dc57 100644
+--- a/2DGame/src/Gfx/Fx.java
++++ b/2DGame/src/Gfx/Fx.java
+@@ -20,6 +20,9 @@ public final class Fx {
+     private static boolean flat = false;
+     private static boolean unrecorded = false;
+ 
++    /** Geseran (px) yang ditambahkan ke posisi sprite yang dicatat; dipakai player.draw() saat kamera diinterpolasi. */
++    public static float shiftX = 0f, shiftY = 0f;
++
+     /** true = sprite digambar tanpa bayangan / pantulan (mis. badan yang separuh tenggelam). */
+     public static void unrecorded(boolean on) { unrecorded = on; }
+ 
+diff --git a/2DGame/src/Gfx/Renderer.java b/2DGame/src/Gfx/Renderer.java
+index 5b3fbd8..8d988b1 100644
+--- a/2DGame/src/Gfx/Renderer.java
++++ b/2DGame/src/Gfx/Renderer.java
+@@ -207,7 +207,7 @@ public final class Renderer {
+         if (a < 0.05f) return;
+         Caster k = new Caster();
+         k.img = (BufferedImage) img;
+-        k.x = x + offX; k.y = y + offY; k.w = w; k.h = h;
++        k.x = x + offX + Fx.shiftX; k.y = y + offY + Fx.shiftY; k.w = w; k.h = h;
+         k.alpha = a;
+         k.prop = prop;
+         casters.add(k);
+@@ -541,7 +541,8 @@ public final class Renderer {
+     private void gatherLights() {
+         float n = sky.night;
+         int ts = gp.tileSize;
+-        float px = gp.player.x + ts / 2f, py = gp.player.y + ts * 0.7f;
++        float px = gp.player.x + (float) gp.smoothPlayerShiftX() + ts / 2f;
++        float py = gp.player.y + (float) gp.smoothPlayerShiftY() + ts * 0.7f;
+         add(px, py, 270, 1.05f * n * flicker(1), 0xFFC078, 0.22f, true, false);
+ 
+         Entitas.TransformFx morph = gp.player.transformFx;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 9c26894..c2e4974 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -610,10 +610,10 @@ public class GamePanel extends JPanel implements Runnable{
+ 	private int rawViewMaxY() {
+ 	    return Math.max(screenHeight, (int) Math.ceil(screenHeight / 2.0 + screenHeight / (2.0 * renderZoom())));
+ 	}
+-	public int viewMinX() { return rawViewMinX() - camOffsetX(); }
+-	public int viewMaxX() { return rawViewMaxX() - camOffsetX(); }
+-	public int viewMinY() { return rawViewMinY() - camOffsetY(); }
+-	public int viewMaxY() { return rawViewMaxY() - camOffsetY(); }
++	public int viewMinX() { return rawViewMinX() - camOffsetX() - SMOOTH_MARGIN; }
++	public int viewMaxX() { return rawViewMaxX() - camOffsetX() + SMOOTH_MARGIN; }
++	public int viewMinY() { return rawViewMinY() - camOffsetY() - SMOOTH_MARGIN; }
++	public int viewMaxY() { return rawViewMaxY() - camOffsetY() + SMOOTH_MARGIN; }
+ 
+ 	/**
+ 	 * Titik dunia (px) yang ada di posisi player.screenX di layar (dunia luar). Biasanya sama dengan player.x, tapi
+@@ -664,6 +664,8 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    }
+ 	    int ox = camOffsetX(), oy = camOffsetY();
+ 	    if (ox != 0 || oy != 0) g2.translate(ox, oy);
++	    double sx = smoothWorldShiftX(), sy = smoothWorldShiftY();
++	    if (sx != 0.0 || sy != 0.0) g2.translate(sx, sy);
+ 	    return previous;
+ 	}
+ 
+@@ -874,22 +876,39 @@ public class GamePanel extends JPanel implements Runnable{
+ 	// Dipakai untuk mencegah log error yang sama tercetak 40x per detik
+ 	private String lastErrorKey = null;
+ 
++	// ===================================================================
++	//  LOOP GAME: logika tetap 40 tick/detik (semua timer game dihitung dalam tick), tapi gambar
++	//  sampai RENDER_FPS dengan interpolasi kamera antar-tick, supaya gerakan tidak patah-patah.
++	// ===================================================================
++	public static final int RENDER_FPS = 60;
++	/** false = kembali ke gerakan per-tick seperti dulu (gambar ikut 40 FPS, tanpa interpolasi). */
++	public static final boolean SMOOTH_RENDER = true;
++	private static final int MAX_CATCHUP_TICKS = 5;
++	/** Cadangan piksel di batas culling supaya tidak ada celah hitam di tepi layar saat dunia digeser halus. */
++	private static final int SMOOTH_MARGIN = 24;
++
++	/** Posisi frame yang sedang digambar di antara tick sebelumnya (0.0) dan tick terbaru (1.0). */
++	public volatile double renderAlpha = 1.0;
++
+ 	@Override
+ 	public void run() {
+-		double drawInterval = 1000000000.0 / FPS;
++		final double tickNs = 1000000000.0 / FPS;
++		final long renderNs = 1000000000L / (SMOOTH_RENDER ? RENDER_FPS : FPS);
+ 		double delta = 0;
+ 		long lastTime = System.nanoTime();
++		long nextRender = lastTime;
+ 
+ 		while (gameThread != null) {
+-			long currentTime = System.nanoTime();
+-			delta += (currentTime - lastTime) / drawInterval;
+-			lastTime = currentTime;
++			long now = System.nanoTime();
++			delta += (now - lastTime) / tickNs;
++			lastTime = now;
+ 
+-			if (delta >= 1) {
++			int ticks = 0;
++			while (delta >= 1 && ticks < MAX_CATCHUP_TICKS) {
+ 				try {
+ 					// update() dijalankan di thread UI (EDT) supaya tidak balapan dengan
+ 					// paintComponent() dan event keyboard/mouse yang juga jalan di EDT.
+-					SwingUtilities.invokeAndWait(this::update);
++					SwingUtilities.invokeAndWait(() -> { update(); captureSmoothing(); });
+ 				} catch (InterruptedException e) {
+ 					Thread.currentThread().interrupt();
+ 					return;
+@@ -901,22 +920,95 @@ public class GamePanel extends JPanel implements Runnable{
+ 						t.printStackTrace();
+ 					}
+ 				}
+-				repaint();
+ 				delta--;
+-				// kalau sempat ketinggalan jauh (mis. layar freeze), jangan dikejar sekaligus
+-				if (delta > 5) delta = 0;
+-			} else {
+-				// tidur sebentar supaya tidak makan 100% satu core CPU
+-				try {
+-					Thread.sleep(1);
+-				} catch (InterruptedException e) {
+-					Thread.currentThread().interrupt();
+-					return;
+-				}
++				ticks++;
+ 			}
++			// kalau sempat ketinggalan jauh (mis. layar freeze), jangan dikejar sekaligus
++			if (delta >= 1) delta = 0;
++
++			now = System.nanoTime();
++			if (now >= nextRender) {
++				renderAlpha = SMOOTH_RENDER ? Math.min(1.0, Math.max(0.0, delta)) : 1.0;
++				repaint();
++				nextRender += renderNs;
++				if (now - nextRender > renderNs) nextRender = now + renderNs; // terlalu telat: jangan dikejar
++			}
++
++			// tidur sampai tick / gambar berikutnya (bukan sleep(1) buta, supaya ritme frame stabil)
++			long waitNs = Math.min((long) ((1.0 - delta) * tickNs), nextRender - System.nanoTime());
++			try {
++				if (waitNs > 1500000L) Thread.sleep(1);
++				else Thread.yield();
++			} catch (InterruptedException e) {
++				Thread.currentThread().interrupt();
++				return;
++			}
++		}
++	}
++
++	// ---------- Interpolasi kamera antar-tick (hanya dunia luar) ----------
++	// Dunia digambar relatif ke player.x/y yang integer dan cuma berubah 40x per detik. Supaya halus, dunia digeser
++	// sebesar selisih kamera tick terbaru dan kamera interpolasi (dibulatkan ke piksel utuh, supaya tile tetap tajam
++	// dan tidak ada celah antar tile), sedangkan player ditahan di titik interpolasinya lewat smoothPlayerShift*().
++	private int smPrevCamX, smCurCamX, smPrevCamY, smCurCamY;
++	private int smPrevPX, smCurPX, smPrevPY, smCurPY;
++	private GameState smLastState = null;
++
++	/** Dipanggil di thread UI tepat setelah tiap update(): simpan posisi kamera & player tick ini dan tick sebelumnya. */
++	private void captureSmoothing() {
++		if (player == null) return;
++		boolean outside = gameState == GameState.OUTSIDE;
++		smPrevCamX = smCurCamX; smPrevCamY = smCurCamY;
++		smPrevPX = smCurPX;     smPrevPY = smCurPY;
++		smCurCamX = outside ? camX() : player.x;
++		smCurCamY = outside ? camY() : player.y;
++		smCurPX = player.x;
++		smCurPY = player.y;
++		int lim = tileSize;
++		boolean jump = gameState != smLastState
++				|| Math.abs(smCurPX - smPrevPX) > lim || Math.abs(smCurPY - smPrevPY) > lim
++				|| Math.abs(smCurCamX - smPrevCamX) > lim || Math.abs(smCurCamY - smPrevCamY) > lim;
++		smLastState = gameState;
++		if (jump) {   // pindah area / teleport / respawn: langsung loncat, jangan disapu pelan-pelan
++			smPrevCamX = smCurCamX; smPrevCamY = smCurCamY;
++			smPrevPX = smCurPX;     smPrevPY = smCurPY;
+ 		}
+ 	}
+ 
++	private boolean smoothActive() {
++		return SMOOTH_RENDER && player != null && gameState == GameState.OUTSIDE
++				&& player.x == smCurPX && player.y == smCurPY;
++	}
++
++	private double rawCamShiftX() { return (1.0 - renderAlpha) * (smCurCamX - smPrevCamX); }
++	private double rawCamShiftY() { return (1.0 - renderAlpha) * (smCurCamY - smPrevCamY); }
++	private double rawPlayerShiftX() { return -(1.0 - renderAlpha) * (smCurPX - smPrevPX); }
++	private double rawPlayerShiftY() { return -(1.0 - renderAlpha) * (smCurPY - smPrevPY); }
++
++	/** Geseran dunia (px dunia, sebelum zoom) = kamera tick terbaru - kamera interpolasi. Dipasang di applyWorldZoom(). */
++	public double smoothWorldShiftX() { return smoothActive() ? Math.round(rawCamShiftX()) : 0.0; }
++	public double smoothWorldShiftY() { return smoothActive() ? Math.round(rawCamShiftY()) : 0.0; }
++
++	/**
++	 * Geseran tambahan untuk semua yang menempel di player (sprite, bar, bayangan, balon bicara, cahaya), di atas
++	 * geseran dunia. Di dunia biasa hasilnya persis kebalikan geseran dunia (player tetap di tengah layar); di ujung
++	 * dunia, saat kamera berhenti, player yang bergerak halus di layar.
++	 */
++	public double smoothPlayerShiftX() {
++		return smoothActive() ? Math.round(rawCamShiftX() + rawPlayerShiftX()) - Math.round(rawCamShiftX()) : 0.0;
++	}
++	public double smoothPlayerShiftY() {
++		return smoothActive() ? Math.round(rawCamShiftY() + rawPlayerShiftY()) - Math.round(rawCamShiftY()) : 0.0;
++	}
++
++	/** Geser g2 mengikuti player yang halus. Balikin transform lama dengan g2.setTransform(hasilnya) setelah menggambar. */
++	public AffineTransform shiftForPlayer(Graphics2D g2) {
++		AffineTransform old = g2.getTransform();
++		double dx = smoothPlayerShiftX(), dy = smoothPlayerShiftY();
++		if (dx != 0.0 || dy != 0.0) g2.translate(dx, dy);
++		return old;
++	}
++
+ 	/** Nyala/matikan tampilan koordinat player (tombol F3). */
+ 	public void toggleDebug() {
+ 		showDebug = !showDebug;
+@@ -1645,8 +1737,10 @@ public void exitHouse() {
+ 
+ /** Lapisan di atas entity dunia luar: efek, angka damage, nama, pancingan, balon bicara. */
+ private void drawOutsideOverlays(Graphics2D g2) {
++    AffineTransform pTx = shiftForPlayer(g2);
+     player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
+     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (dunia luar)
++    g2.setTransform(pTx);
+     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (dunia luar)
+     for (Entity n : npc) {
+         if (n != null) n.drawOverhead(g2);
+@@ -1655,11 +1749,17 @@ private void drawOutsideOverlays(Graphics2D g2) {
+     if (rowboat != null && rowboat.isMounted()) {
+         rowboat.applyPassengerMotion(passengerOverlay);
+     }
++    AffineTransform pTx2 = shiftForPlayer(passengerOverlay);
+     player.drawOverhead(passengerOverlay);
++    passengerOverlay.setTransform(pTx2);
+     passengerOverlay.dispose();
+     if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
+     if (fishing != null) fishing.draw(g2); // joran + pelampung + tanda "!" pas ikan nyambar
+-    if (speechBubble != null) speechBubble.draw(g2);
++    if (speechBubble != null) {
++        AffineTransform pTx3 = shiftForPlayer(g2);
++        speechBubble.draw(g2);
++        g2.setTransform(pTx3);
++    }
+ }
+ 
+ private void drawDomainOverlays(Graphics2D g2) {
+@@ -1889,7 +1989,11 @@ private void renderGame(Graphics g) {
+         applyWorldZoom(g2);
+         tileM.draw(g2);
+         gfx.water(g2);       // tebing tepi air, kilau, pantulan
+-        if (rowboat != null) rowboat.draw(g2);
++        if (rowboat != null) {
++            AffineTransform rowboatShiftTx = rowboat.isMounted() ? shiftForPlayer(g2) : null;
++            rowboat.draw(g2);
++            if (rowboatShiftTx != null) g2.setTransform(rowboatShiftTx);
++        }
+         if (waterPortal != null) waterPortal.drawOutsidePool(g2);   // kolam portal Water Domain (rata di tanah, di bawah objek & pemain)
+         g2.setTransform(baseTx);
+         
