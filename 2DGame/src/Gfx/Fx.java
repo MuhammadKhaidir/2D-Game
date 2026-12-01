@@ -20,9 +20,6 @@ public final class Fx {
     private static boolean flat = false;
     private static boolean unrecorded = false;
 
-    /** Geseran (px) yang ditambahkan ke posisi sprite yang dicatat; dipakai player.draw() saat kamera diinterpolasi. */
-    public static float shiftX = 0f, shiftY = 0f;
-
     /** true = sprite digambar tanpa bayangan / pantulan (mis. badan yang separuh tenggelam). */
     public static void unrecorded(boolean on) { unrecorded = on; }
 

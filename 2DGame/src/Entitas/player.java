@@ -833,10 +833,8 @@ public class player extends Entity {
     int runFrameIndex  = 0;
     final int[] RUN_ANIM_ORDER = {0, 1, 2, 1};
     int runAnimCycle = 0;
-    double walkAnimTimer = 0;
-    double runAnimTimer = 0;
-    boolean animWasMoving = false;            // dipakai animasi jalan: apakah tick sebelumnya sedang bergerak
-    static final int RUN_FRAME_TICKS = 6;     // lama satu frame lari (tick) pada kecepatan sprint normal
+    int walkAnimTimer  = 0;
+    int runAnimTimer  = 0;
     boolean isSprinting = false;
 
     // Golem form follows the same animation cadence and attack pauses as the Golem entity.
@@ -1408,32 +1406,22 @@ public class player extends Entity {
         isSprinting = sprintAllowedForRace && KeyH.shiftPressed && moving && stamina > 0 && canSprint;
         boolean skeletonUsesWalkForSprint = isRaceFormActive() && race == Race.SKELETON;
         if (moving) {
-            // Kecepatan animasi mengikuti kecepatan jalan sebenarnya (buff, armor, air), jadi kaki tidak "meluncur".
-            // Bentuk Werewolf / Golem sudah punya ritme sendiri di bawah, jadi tidak ikut diskalakan.
-            double animRate = 1.0;
-            if (!isWerewolfTransformed() && !isGolemRaceFormActive()) {
-                double refSpeed = baseSpeed * (isSprinting ? sprintMultiplier : 1.0);
-                if (refSpeed > 0.0) animRate = Math.max(0.55, Math.min(1.6, speed / refSpeed));
-            }
-            boolean animStart = !animWasMoving;   // langkah pertama langsung terasa, tidak diam dulu satu frame penuh
             if (isSprinting && !skeletonUsesWalkForSprint) {
-                if (animStart) runAnimTimer = RUN_FRAME_TICKS * 0.5;
-                runAnimTimer += animRate;
-                if (runAnimTimer >= RUN_FRAME_TICKS) {
+                runAnimTimer++;
+                if (runAnimTimer >= 6) {
                     runAnimCycle = (runAnimCycle + 1) % RUN_ANIM_ORDER.length;
                     runFrameIndex = RUN_ANIM_ORDER[runAnimCycle];
-                    runAnimTimer -= RUN_FRAME_TICKS;   // sisa dibawa, ritme frame rata
+                    runAnimTimer = 0;
                 }
                 walkFrameIndex = 0;
             } else {
                 // Skeleton tidak punya sprite run: percepat siklus walk saat sprint agar kaki tetap bergerak.
+                walkAnimTimer++;
                 int walkFrameDuration = isGolemRaceFormActive() ? 8
                         : (isWerewolfTransformed() ? 6 : (isSprinting ? 4 : 8));
-                if (animStart) walkAnimTimer = walkFrameDuration * 0.5;
-                walkAnimTimer += animRate;
                 if (walkAnimTimer >= walkFrameDuration) {
                     walkFrameIndex = (walkFrameIndex + 1) % 6;
-                    walkAnimTimer -= walkFrameDuration;
+                    walkAnimTimer = 0;
                     if (isGolemRaceFormActive() && (walkFrameIndex == 2 || walkFrameIndex == 5)) {
                         gp.playSE("GolemFootStep.wav");
                     }
@@ -1446,14 +1434,13 @@ public class player extends Entity {
             runFrameIndex = 0;
             walkAnimTimer = 0;
             runAnimTimer = 0;
-
+            
             idleAnimTimer++;
             if (idleAnimTimer >= (isGolemRaceFormActive() ? 30 : 10)) {
                 idleFrameIndex = (idleFrameIndex + 1) % idleFrontFrames.length;
                 idleAnimTimer = 0;
             }
         }
-        animWasMoving = moving;
         wasMoving = moving;
     }
 
@@ -1497,23 +1484,6 @@ public class player extends Entity {
     }
 
     public void draw(Graphics2D g2) {
-        // Dunia digeser halus antar-tick (GamePanel.applyWorldZoom), jadi player digeser berlawanan supaya tetap
-        // di tempatnya di layar. Fx.shiftX/Y ikut menggeser catatan bayangan / pantulan dari sprite player.
-        java.awt.geom.AffineTransform oldTx = g2.getTransform();
-        float shiftX = (float) gp.smoothPlayerShiftX(), shiftY = (float) gp.smoothPlayerShiftY();
-        if (shiftX != 0f || shiftY != 0f) g2.translate(shiftX, shiftY);
-        Gfx.Fx.shiftX = shiftX;
-        Gfx.Fx.shiftY = shiftY;
-        try {
-            drawInternal(g2);
-        } finally {
-            Gfx.Fx.shiftX = 0f;
-            Gfx.Fx.shiftY = 0f;
-            g2.setTransform(oldTx);
-        }
-    }
-
-    private void drawInternal(Graphics2D g2) {
         drawHPBar(g2);
         if (transformFx.isGolemEffect()) {   // Golem+: efek di tanah -> badan -> batu & debu di depan badan
             transformFx.drawBack(g2);

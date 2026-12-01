@@ -207,7 +207,7 @@ public final class Renderer {
         if (a < 0.05f) return;
         Caster k = new Caster();
         k.img = (BufferedImage) img;
-        k.x = x + offX + Fx.shiftX; k.y = y + offY + Fx.shiftY; k.w = w; k.h = h;
+        k.x = x + offX; k.y = y + offY; k.w = w; k.h = h;
         k.alpha = a;
         k.prop = prop;
         casters.add(k);
@@ -541,8 +541,7 @@ public final class Renderer {
     private void gatherLights() {
         float n = sky.night;
         int ts = gp.tileSize;
-        float px = gp.player.x + (float) gp.smoothPlayerShiftX() + ts / 2f;
-        float py = gp.player.y + (float) gp.smoothPlayerShiftY() + ts * 0.7f;
+        float px = gp.player.x + ts / 2f, py = gp.player.y + ts * 0.7f;
         add(px, py, 270, 1.05f * n * flicker(1), 0xFFC078, 0.22f, true, false);
 
         Entitas.TransformFx morph = gp.player.transformFx;
