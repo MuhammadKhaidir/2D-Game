@@ -140,6 +140,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	// mesin grafis 2.5D: pencahayaan, bayangan, air, cuaca (F8 ganti mode)
 	public final Gfx.Renderer gfx = new Gfx.Renderer(this);
+	public final Gfx.Puddles puddles = new Gfx.Puddles(this);   // genangan air + cipratan saat hujan
 
 	// Atmosper
 	public boolean darkMode = true;
@@ -1251,6 +1252,9 @@ public class GamePanel extends JPanel implements Runnable{
 		}
 
  
+		// GENANGAN HUJAN: muncul pas hujan, mengering pas cerah, nyiprat kalau diinjek player / monster
+		if (gameState == GameState.OUTSIDE) puddles.update(world.isRaining && snow.intensity() < 0.5f);
+
 		int targetAlpha = world.getTargetDarkness();
 
 		if (KeyH.yPressed) {
@@ -1890,6 +1894,7 @@ private void renderGame(Graphics g) {
         tileM.draw(g2);
         gfx.water(g2);       // tebing tepi air, kilau, pantulan
         if (rowboat != null) rowboat.draw(g2);
+        puddles.drawGround(g2);   // genangan hujan + riak (rata di tanah)
         if (waterPortal != null) waterPortal.drawOutsidePool(g2);   // kolam portal Water Domain (rata di tanah, di bawah objek & pemain)
         g2.setTransform(baseTx);
         
@@ -1902,6 +1907,7 @@ private void renderGame(Graphics g) {
             if (obj[i] != null) obj[i].draw(g2, this);
         }
         tileM.drawYSorted(g2, player, npc, monsters);
+        puddles.drawSplash(g2);   // tetesan cipratan di atas entity
         if (dreadGuardian != null) dreadGuardian.draw(g2); // bayangan Dread Guardian (dunia luar)
         if (!gfx.enabled()) drawOutsideOverlays(g2);
         g2.setTransform(baseTx);

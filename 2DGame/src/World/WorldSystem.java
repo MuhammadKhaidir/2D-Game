@@ -14,7 +14,6 @@ public class WorldSystem {
     private final int RAIN_DURATION = 1000; // 30 menit game
 
     public int getTargetDarkness() {
-
         // SIANG TERANG
         if (hour >= 6 && hour < 17) {
             return 0;
@@ -37,7 +36,7 @@ public class WorldSystem {
     public void update() {
 
         // TIME
-        secondCounter+=1;
+        secondCounter+=100;
         if (secondCounter >= 60) {
             secondCounter = 0;
             minute++;
