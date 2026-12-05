@@ -7,6 +7,8 @@ import java.awt.event.MouseEvent;
 public class KeyHandler implements KeyListener {
 
     public boolean upPressed, downPressed, leftPressed, rightPressed;
+    /** tombol panah: menggeser peta besar (M) saat terbuka */
+    public boolean mapUp, mapDown, mapLeft, mapRight;
     public boolean emoteHi, speedUp;
     public boolean interactPressed = false;
     public boolean escPressed = false;
@@ -105,6 +107,10 @@ public class KeyHandler implements KeyListener {
         }
         if (code == KeyEvent.VK_F8 && gp != null) gp.gfx.cycleQuality();   // grafis ULTRA / HEMAT / MATI
         if (code == KeyEvent.VK_F5) f5Pressed = true;
+        if(code == KeyEvent.VK_UP) mapUp = true;
+        if(code == KeyEvent.VK_DOWN) mapDown = true;
+        if(code == KeyEvent.VK_LEFT) mapLeft = true;
+        if(code == KeyEvent.VK_RIGHT) mapRight = true;
         if(code == KeyEvent.VK_W) upPressed = true;
         if(code == KeyEvent.VK_S) downPressed = true;
         if(code == KeyEvent.VK_A) leftPressed = true;
@@ -164,6 +170,10 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_V) vPressed = false;
         if (code == KeyEvent.VK_R) { rPressed = false; rHeld = false; }
         
+        if(code == KeyEvent.VK_UP) mapUp = false;
+        if(code == KeyEvent.VK_DOWN) mapDown = false;
+        if(code == KeyEvent.VK_LEFT) mapLeft = false;
+        if(code == KeyEvent.VK_RIGHT) mapRight = false;
         if(code == KeyEvent.VK_W) upPressed = false;
         if(code == KeyEvent.VK_S) downPressed = false;
         if(code == KeyEvent.VK_A) leftPressed = false;

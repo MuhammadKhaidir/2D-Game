@@ -30,6 +30,9 @@ import Object.breakable;
 import World.AnimatedObjectManager;
 
 public class TileM {
+    // Gunakan ulang list render agar tidak membuat ArrayList baru setiap frame.
+    private final java.util.List<int[]> ySortEntries = new java.util.ArrayList<>();
+    private final java.util.List<Entitas.Entity> minionEntries = new java.util.ArrayList<>();
 GamePanel gp;
 public Tile []tile;
 public int mapTileNum[][];
@@ -333,6 +336,9 @@ public TileM(GamePanel gp) {
 		tile[WorldGen.TILE_VOID] = new Tile();
 		tile[WorldGen.TILE_VOID].image = IceSprites.flat(0x0A0612);
 		tile[WorldGen.TILE_VOID].collision = true;
+		// biome gurun: 162 = pasir (polos; cuma dipakai minimap)
+		tile[WorldGen.TILE_SAND] = new Tile();
+		tile[WorldGen.TILE_SAND].image = IceSprites.flat(0xE0C07A);
 		for (int i = 0; i < WorldGen.SHORE_BASE.length; i++) {
 			Tile base = tile[WorldGen.SHORE_BASE[i]];
 			Tile t = new Tile();
@@ -1018,7 +1024,8 @@ public TileM(GamePanel gp) {
 			gp.gfx.shadows(g2);   // bayangan matahari / lampu: di atas tanah, di bawah benda berdiri
 
 			// ── PASS 2: Kumpulkan semua standing objects ke drawList ──
-			java.util.List<int[]> drawList = new java.util.ArrayList<>();
+			java.util.List<int[]> drawList = ySortEntries;
+			drawList.clear();
 			
 			// WorldObjects yang standing (isFlat == 0)
 			for (int i = 0; i < worldObjects.length; i++) {
@@ -1034,14 +1041,12 @@ public TileM(GamePanel gp) {
 			    for (int i = 0; i < breakables.length; i++) {
 			        breakable bk = breakables[i];   // satu kali baca: slot kolam bisa dikosongkan thread game kapan saja
 			        if (bk == null) continue;
-			        
-			        // UPDATE selalu dipanggil, termasuk saat destroyed (biar timer respawn jalan)
+			        boolean visible = nearView(bk.worldX, bk.worldY, bk.width, bk.height, fCamX, fCamY);
+			        // Animasi idle objek jauh tidak perlu diproses. Hit/jatuh/respawn tetap berjalan.
+			        if (!visible && !bk.destroyed && !bk.isFalling && !bk.isPlayingHitAnim && !bk.isHit) continue;
 			        bk.update();
-			        
-			        // Tapi hanya masuk drawList kalau belum destroyed
-			        if (bk.destroyed) continue;
-			        // pohon sekarang lebih banyak: yang jauh di luar layar tidak usah ikut di-sort
-			        if (!nearView(bk.worldX, bk.worldY, bk.width, bk.height, fCamX, fCamY)) continue;
+			        // Hanya objek terlihat dan belum hancur yang masuk daftar gambar.
+			        if (!visible || bk.destroyed) continue;
 			        
 			        int sortY = bk.worldY + bk.height - 10;
 			        drawList.add(new int[]{sortY, 1, i});
@@ -1068,7 +1073,8 @@ public TileM(GamePanel gp) {
 			}
 			
 			// Golem
-			java.util.List<Entitas.Entity> minionList = new java.util.ArrayList<>();
+			java.util.List<Entitas.Entity> minionList = minionEntries;
+			minionList.clear();
 			if (gp.deathTotemManager != null) {
 			    for (Entitas.Entity m : gp.deathTotemManager.getMinions()) {
 			        if (m != null) minionList.add(m);

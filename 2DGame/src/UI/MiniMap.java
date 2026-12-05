@@ -82,6 +82,7 @@ public class MiniMap {
     private double expandedZoom = 1.0;
     private double panX, panY;
     private boolean dragging;
+    private boolean centerPending;       // peta baru dibuka: pusatkan ke player begitu ukuran viewport diketahui
     private int lastDragX, lastDragY;
     private Rectangle previewBounds;
     private Rectangle expandedBounds;
@@ -99,7 +100,11 @@ public class MiniMap {
     private Rectangle iconMusicBounds, iconSfxBounds, iconIndexBounds, iconSettingsBounds;
 
     private static final double EXPANDED_ZOOM_MIN = 1.0;
-    private static final double EXPANDED_ZOOM_MAX = 6.0;
+    private static final double EXPANDED_ZOOM_MAX = 12.0;       // dunia sudah sangat luas: boleh dizoom lebih dalam
+    /** Peta besar dibuka dengan zoom ini, di tengah-tengah player; tombol RESET menampilkan seluruh dunia. */
+    private static final double EXPANDED_OPEN_ZOOM = 2.5;
+    /** Kecepatan geser peta pakai tombol panah (piksel layar per frame). */
+    private static final double KEY_PAN_SPEED = 14.0;
     private static final double EXPANDED_ZOOM_STEP = 0.25;
 
     public MiniMap(GamePanel gp) {
@@ -117,6 +122,7 @@ public class MiniMap {
     public void update() {
         if (gp.gameState != GamePanel.GameState.OUTSIDE) return; // di dalam rumah/domain koordinatnya beda dunia
         ensureBaked();
+        panByKeys();
         int tx = (int) Math.floor((gp.player.x + gp.tileSize / 2.0) * baseScaleX);
         int ty = (int) Math.floor((gp.player.y + gp.tileSize / 2.0) * baseScaleY);
         if (tx == lastRevealX && ty == lastRevealY) return;  // belum pindah tile
@@ -188,11 +194,22 @@ public class MiniMap {
 
     private boolean applyExplored(byte[] data) {
         java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(data);
-        if (bb.getInt() != mapW || bb.getInt() != mapH) return false;   // ukuran dunia berubah sejak save dibuat
+        int oldW = bb.getInt(), oldH = bb.getInt();
+        if (oldW <= 0 || oldH <= 0) return false;
         byte[] bits = new byte[bb.remaining()];
         bb.get(bits);
         java.util.BitSet bs = java.util.BitSet.valueOf(bits);
-        for (int i = bs.nextSetBit(0); i >= 0 && i < explored.length; i = bs.nextSetBit(i + 1)) explored[i] = true;
+        if (oldW == mapW && oldH == mapH) {
+            for (int i = bs.nextSetBit(0); i >= 0 && i < explored.length; i = bs.nextSetBit(i + 1)) explored[i] = true;
+            return true;
+        }
+        // Ukuran dunia berubah sejak save dibuat (dunia diperluas ke timur & selatan, pojok kiri-atas tetap):
+        // pindahkan tiap sel yang sudah dijelajahi ke koordinat tile yang sama di peta baru.
+        for (int i = bs.nextSetBit(0); i >= 0; i = bs.nextSetBit(i + 1)) {
+            int c = i % oldW, r = i / oldW;
+            if (r >= oldH) break;
+            if (c < mapW && r < mapH) explored[r * mapW + c] = true;
+        }
         return true;
     }
 
@@ -341,10 +358,34 @@ public class MiniMap {
         expanded = !expanded;
         dragging = false;
         if (expanded) {
-            expandedZoom = 1.0;
+            expandedZoom = EXPANDED_OPEN_ZOOM;   // dunia luas: buka dekat player, lalu geser (drag / panah) buat jalan-jalan di peta
             panX = 0;
             panY = 0;
+            centerPending = true;
         }
+    }
+
+    /** Geser peta besar pakai tombol panah (bisa ditahan). */
+    private void panByKeys() {
+        if (!expanded || gp.KeyH == null) return;
+        int dx = (gp.KeyH.mapLeft ? 1 : 0) - (gp.KeyH.mapRight ? 1 : 0);
+        int dy = (gp.KeyH.mapUp ? 1 : 0) - (gp.KeyH.mapDown ? 1 : 0);
+        if (dx == 0 && dy == 0) return;
+        panX += dx * KEY_PAN_SPEED;
+        panY += dy * KEY_PAN_SPEED;
+        clampPan();
+    }
+
+    /** Taruh player di tengah viewport peta besar (dipanggil sekali setelah peta dibuka). */
+    private void centerOnPlayer() {
+        centerPending = false;
+        if (expandedViewport == null || mapW <= 0 || mapH <= 0) return;
+        double scale = fitScale() * expandedZoom;
+        double px = (gp.player.x + gp.tileSize / 2.0) * baseScaleX;
+        double py = (gp.player.y + gp.tileSize / 2.0) * baseScaleY;
+        panX = (mapW / 2.0 - px) * scale;
+        panY = (mapH / 2.0 - py) * scale;
+        clampPan();
     }
 
     /** Klik minimap kecil untuk membuka peta besar; klik di luar / tombol X untuk menutup. */
@@ -643,6 +684,7 @@ public class MiniMap {
         int panelH = gp.screenHeight - 28;
         expandedBounds = new Rectangle(panelX, panelY, panelW, panelH);
         expandedViewport = new Rectangle(panelX + 12, panelY + 44, panelW - 24, panelH - 76);
+        if (centerPending) centerOnPlayer();
         clampPan();
 
         Composite oldComposite = g2.getComposite();
@@ -666,6 +708,9 @@ public class MiniMap {
         g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.BOLD, 15));
         g2.setColor(new Color(255, 225, 175));
         g2.drawString("WORLD MAP", panelX + 16, panelY + 27);
+        g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 11));
+        g2.setColor(new Color(200, 175, 135));
+        g2.drawString("Drag / arrow keys: pan   Wheel: zoom   RESET: whole world", panelX + 130, panelY + 27);
 
         int controlY = panelY + 9;
         closeButton = new Rectangle(panelX + panelW - 38, controlY, 28, 24);

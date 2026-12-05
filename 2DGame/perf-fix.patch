@@ -1,0 +1,220 @@
+diff --git a/2DGame/saves/pengaturan.properties b/2DGame/saves/pengaturan.properties
+index b46cc20..7b72e1b 100644
+--- a/2DGame/saves/pengaturan.properties
++++ b/2DGame/saves/pengaturan.properties
+@@ -1,3 +1,3 @@
+ #Pengaturan Myrkwold
+ #Thu Dec 03 08:29:34 ICT 2026
+-grafik=ULTRA
++grafik=HIGH
+diff --git a/2DGame/src/Gfx/Renderer.java b/2DGame/src/Gfx/Renderer.java
+index 4861c1f..1b7f41a 100644
+--- a/2DGame/src/Gfx/Renderer.java
++++ b/2DGame/src/Gfx/Renderer.java
+@@ -36,5 +36,5 @@
+ 
+ 
+     private final GamePanel gp;
+-    private int quality = GameSettings.loadGraphics(NAMES, ULTRA);
++    private int quality = GameSettings.loadGraphics(NAMES, HIGH);
+     private long toastUntil = 0;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 4fcad2f..88d47fd 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1706,7 +1706,8 @@ public void paintComponent(Graphics g) {
+         view.fillRect(0, 0, w, h);
+         view.translate(viewX, viewY);
+         view.scale(viewScale, viewScale);
+-        view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
++        // Pixel-art memakai sampling nearest-neighbor agar tepi tile tidak bercampur saat zoom pecahan.
++        view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+         view.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+         view.clipRect(0, 0, screenWidth, screenHeight);
+         renderGame(view);
+diff --git a/2DGame/src/bahan/ChunkManager.java b/2DGame/src/bahan/ChunkManager.java
+index 4682f62..63cffff 100644
+--- a/2DGame/src/bahan/ChunkManager.java
++++ b/2DGame/src/bahan/ChunkManager.java
+@@ -33,6 +33,11 @@
+ 
+ public final class ChunkManager {
+ 
++    @FunctionalInterface
++    public interface DrawEntrySink {
++        void add(int sortY, int type, int packedIndex);
++    }
++
+     public static final int CH = 32;
+ 
+ 
+@@ -429,7 +434,7 @@ public final class ChunkManager {
+ 
+ 
+     /** Tambahkan hiasan berdiri (semak) yang terlihat ke daftar urut-Y. Format entri: {sortY, 7, chunkIndex * 4096 + nomor}. */
+-    public void collectDecor(List<int[]> drawList, int camX, int camY, int margin) {
++    public void collectDecor(DrawEntrySink drawList, int camX, int camY, int margin) {
+         int sxOff = gp.player.screenX - camX, syOff = gp.player.screenY - camY;
+         int vx0 = gp.viewMinX() - margin, vx1 = gp.viewMaxX() + margin, vy0 = gp.viewMinY() - margin, vy1 = gp.viewMaxY() + margin;
+         for (Chunk c : view) {
+@@ -442,7 +447,7 @@ public final class ChunkManager {
+                 int k = d.kind[i];
+                 int sortY = (k == WorldGen.K_BUSH || k == WorldGen.K_BUSH_SNOW) ? d.y[i] + d.h[i] - 40
+                           : ((k == WorldGen.K_DRIFT || k == WorldGen.K_BONES) ? d.y[i] + d.h[i] - 400 : d.y[i] + d.h[i]);   // gundukan salju & tulang selalu di bawah objek berdiri
+-                drawList.add(new int[] {sortY, 7, ci * 4096 + i});
++                drawList.add(sortY, 7, ci * 4096 + i);
+             }
+         }
+     }
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 842361f..9842297 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -30,6 +30,29 @@
+ 
+ 
+ public class TileM {
++    /** Entry Y-sort yang digunakan ulang agar frame tidak membuat banyak int[] baru. */
++    private static final class DrawEntry {
++        int sortY;
++        int type;
++        int index;
++    }
++
++    private DrawEntry[] drawList = new DrawEntry[64];
++    private int drawListSize;
++    private final ChunkManager.DrawEntrySink decorSink = this::addDrawEntry;
++
++    private void addDrawEntry(int sortY, int type, int index) {
++        if (drawListSize == drawList.length) {
++            drawList = java.util.Arrays.copyOf(drawList, drawList.length * 2);
++        }
++        DrawEntry entry = drawList[drawListSize];
++        if (entry == null) drawList[drawListSize] = entry = new DrawEntry();
++        entry.sortY = sortY;
++        entry.type = type;
++        entry.index = index;
++        drawListSize++;
++    }
++
+ GamePanel gp;
+ 
+ 
+@@ -1018,14 +1041,14 @@ GamePanel gp;
+ 			gp.gfx.shadows(g2);   // bayangan matahari / lampu: di atas tanah, di bawah benda berdiri
+ 			
+ 			// PASS 2: Kumpulkan semua standing objects ke drawList
+-			java.util.List<int[]> drawList = new java.util.ArrayList<>();
++			drawListSize = 0;
+ 			
+ 			// WorldObjects yang standing (isFlat == 0)
+ 			for (int i = 0; i < worldObjects.length; i++) {
+ 			if (worldObjects[i][5] == 0
+ 			        && nearView(worldObjects[i][0], worldObjects[i][1], worldObjects[i][2], worldObjects[i][3], fCamX, fCamY)) {
+ 			int sortY = worldObjects[i][1] + worldObjects[i][3] - 40; // worldY + height = kaki objek
+-			drawList.add(new int[]{sortY, 0, i});
++			addDrawEntry(sortY, 0, i);
+ 			}
+ 			}
+ 			
+@@ -1034,28 +1057,27 @@ GamePanel gp;
+ 			    for (int i = 0; i < breakables.length; i++) {
+ 			        breakable bk = breakables[i];   // satu kali baca: slot kolam bisa dikosongkan thread game kapan saja
+ 			        if (bk == null) continue;
+-			        
+-			        // UPDATE selalu dipanggil, termasuk saat destroyed (biar timer respawn jalan)
++			        boolean visible = nearView(bk.worldX, bk.worldY, bk.width, bk.height, fCamX, fCamY);
++			        // Objek utuh yang jauh tidak perlu menggerakkan animasi idle setiap frame.
++			        // Animasi hit/jatuh dan timer respawn tetap berjalan walau objek di luar layar.
++			        if (!visible && !bk.destroyed && !bk.isFalling && !bk.isPlayingHitAnim && !bk.isHit) continue;
+ 			        bk.update();
+-			        
+-			        // Tapi hanya masuk drawList kalau belum destroyed
+-			        if (bk.destroyed) continue;
+-			        // pohon sekarang lebih banyak: yang jauh di luar layar tidak usah ikut di-sort
+-			        if (!nearView(bk.worldX, bk.worldY, bk.width, bk.height, fCamX, fCamY)) continue;
++			        // Hanya objek terlihat yang belum hancur yang masuk daftar gambar.
++			        if (!visible || bk.destroyed) continue;
+ 			        
+ 			        int sortY = bk.worldY + bk.height - 10;
+-			        drawList.add(new int[]{sortY, 1, i});
++			        addDrawEntry(sortY, 1, i);
+ 			    }
+ 			}
+ 			
+ 			
+ 			// Hiasan hasil generator (semak dll) di chunk yang aktif
+-			if (chunks != null) chunks.collectDecor(drawList, fCamX, fCamY, 150);
++			if (chunks != null) chunks.collectDecor(decorSink, fCamX, fCamY, 150);
+ 			
+ 			// NPC
+ 			for (int i = 0; i < npcs.length; i++) {
+ 			if (npcs[i] != null && !npcs[i].isDead) {
+-			drawList.add(new int[]{npcs[i].y + gp.tileSize, 2, i});
++			addDrawEntry(npcs[i].y + gp.tileSize, 2, i);
+ 			}
+ 			}
+ 			
+@@ -1063,7 +1085,7 @@ GamePanel gp;
+ 			for (int i = 0; i < monsters.length; i++) {
+ 			if (monsters[i] != null && (!monsters[i].isDead
+ 			        || (monsters[i] instanceof Entitas.monster && ((Entitas.monster) monsters[i]).isDeathAnimPlaying()))) {
+-			drawList.add(new int[]{monsters[i].y + gp.tileSize, 3, i});
++			addDrawEntry(monsters[i].y + gp.tileSize, 3, i);
+ 			}
+ 			}
+ 			
+@@ -1074,34 +1096,44 @@ GamePanel gp;
+ 			        if (m != null) minionList.add(m);
+ 			    }
+ 			    for (int i = 0; i < minionList.size(); i++) {
+-			        drawList.add(new int[]{minionList.get(i).getSortY(), 5, i});   // ← INI YANG HILANG
++			        addDrawEntry(minionList.get(i).getSortY(), 5, i);   // ← INI YANG HILANG
+ 			    }
+ 			}
+ 			
+ 			
+ 			// Peti penyimpanan
+ 			if (gp.chest != null) {
+-			    drawList.add(new int[]{gp.chest.getSortY(), 6, 0});
++			    addDrawEntry(gp.chest.getSortY(), 6, 0);
+ 			}
+ 			
+ 			// Papan bounty
+ 			if (gp.bountyBoard != null) {
+-			    drawList.add(new int[]{gp.bountyBoard.getSortY(), 8, 0});
++			    addDrawEntry(gp.bountyBoard.getSortY(), 8, 0);
+ 			}
+ 			
+ 			// Altar ras (ruin dekat spawn)
+ 			if (gp.raceAltar != null) {
+-			    drawList.add(new int[]{gp.raceAltar.getSortY(), 9, 0});
++			    addDrawEntry(gp.raceAltar.getSortY(), 9, 0);
+ 			}
+ 			
+ 			// Player
+-			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
++			addDrawEntry(p.y + gp.tileSize, 4, 0);
+ 			
+ 			// Sort by Y ascending
+-			drawList.sort((a, b) -> Integer.compare(a[0], b[0]));
++			// Insertion sort stabil; daftar kecil dan hampir terurut, tanpa buffer / comparator baru.
++			for (int i = 1; i < drawListSize; i++) {
++			    DrawEntry value = drawList[i];
++			    int j = i - 1;
++			    while (j >= 0 && drawList[j].sortY > value.sortY) {
++			        drawList[j + 1] = drawList[j];
++			        j--;
++			    }
++			    drawList[j + 1] = value;
++			}
+ 			
+ 			// PASS 3: Draw sesuai urutan Y
+-			for (int[] entry : drawList) {
+-			int type  = entry[1];
+-			int index = entry[2];
++			for (int entryIndex = 0; entryIndex < drawListSize; entryIndex++) {
++			DrawEntry entry = drawList[entryIndex];
++			int type  = entry.type;
++			int index = entry.index;
+ 			

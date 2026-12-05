@@ -30,13 +30,15 @@ import World.DomainManager;
 public class AreaBanner {
 
     /** Area di dunia luar. Dipakai juga buat memilih musik. */
-    public enum Area { PLAINS, SEA, ICE, CURSED }
+    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT }
 
     // ── Deteksi ──
     private static final int   CHECK_EVERY   = 10;      // game jalan 40 FPS -> cek posisi 4x per detik
     private static final int   SETTLE_CHECKS = 4;       // calon area harus bertahan segini kali cek berturut-turut
     private static final float ICE_ENTER     = 0.50f;   // sama dengan batas "bersalju" di WorldGen.surfaceTile / minimap
     private static final float ICE_LEAVE     = 0.35f;
+    private static final float DESERT_ENTER  = 0.55f;   // WorldGen.desert(): sudah masuk gurun pasir (oasis di dalamnya tetap gurun)
+    private static final float DESERT_LEAVE  = 0.35f;
     private static final float CURSE_ENTER   = 0.55f;   // WorldGen.curse(): sudah masuk dalam biome terkutuk (pohon layu mulai dari 0.10)
     private static final float CURSE_LEAVE   = 0.40f;
     private static final float SEA_ENTER     = 0.70f;   // porsi air di jendela sekitar player buat dianggap laut lepas
@@ -132,6 +134,7 @@ public class AreaBanner {
             case "SEA":              return new Object[] { "OPEN SEA",     new Color(90, 190, 240) };
             case "ICE":              return new Object[] { "ICE LAND",     new Color(200, 238, 255) };
             case "CURSED":           return new Object[] { "CURSED LAND",  new Color(190, 90, 255) };
+            case "DESERT":           return new Object[] { "SAND DESERT",  new Color(238, 202, 122) };
             case "DOMAIN:Tomb":      return new Object[] { "THE TOMB",     new Color(190, 130, 255) };
             case "DOMAIN:GolemHide": return new Object[] { "GOLEM HIDE",   new Color(235, 170, 80) };
             default:
@@ -160,6 +163,9 @@ public class AreaBanner {
             float need = (outdoor == Area.SEA) ? SEA_LEAVE : SEA_ENTER;
             if (waterFraction(g, col, row) >= need) return Area.SEA;
         }
+        float desertLimit = (outdoor == Area.DESERT) ? DESERT_LEAVE : DESERT_ENTER;
+        if (g.desert(tx, ty) >= desertLimit) return Area.DESERT;
+
         float limit = (outdoor == Area.ICE) ? ICE_LEAVE : ICE_ENTER;
         return g.ice(tx, ty) >= limit ? Area.ICE : Area.PLAINS;
     }

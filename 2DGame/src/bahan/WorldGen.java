@@ -18,11 +18,12 @@ public final class WorldGen {
 
     // ------------------------------------------------------------------ ukuran dunia (tile)
     /**
-     * Ukuran dunia setelah diperluas lagi: 640 x 860 tile (sekitar 3,5x luas versi 340 x 460 sebelumnya).
-     * Peta lama (243 x 321) tetap ada di pojok kiri-atas, persis seperti aslinya.
+     * Ukuran dunia setelah diperluas lagi: 980 x 1180 tile (sekitar 2,1x luas versi 640 x 860 sebelumnya, tambahan
+     * lahan di timur & selatan; biome gurun ada di sana). Peta lama (243 x 321) tetap ada di pojok kiri-atas.
+     * Pita biome terkutuk + jurang selalu mengikuti tepi dunia, jadi ikut bergeser ke tepi yang baru.
      */
-    public static final int WORLD_COLS = 640;
-    public static final int WORLD_ROWS = 860;
+    public static final int WORLD_COLS = 980;
+    public static final int WORLD_ROWS = 1180;
     /** Mulai baris ini, pantai selatan peta lama dibentuk ulang menjadi teluk dan pulau. */
     private static final int COAST_RESHAPE_START = 164;
     /** Baris pertama daratan di area utara-baru (timur peta lama). Sambung dengan garis pantai peta lama. */
@@ -46,6 +47,8 @@ public final class WorldGen {
     /** Tile "permukaan" biome terkutuk (khusus minimap) dan tile jurang di ujung dunia (collision). */
     public static final int TILE_CURSED = 160;
     public static final int TILE_VOID = 161;
+    /** Tile "permukaan" biome gurun (khusus minimap). */
+    public static final int TILE_SAND = 162;
 
     // ------------------------------------------------------------------ jenis objek hasil populate()
     public static final int K_OAK = 0;          // pohon biasa (pohon tebang, rangka animasi yang sama dengan peta lama)
@@ -71,6 +74,13 @@ public final class WorldGen {
     public static final int K_THORN = 19;       // semak duri hitam (hiasan)
     public static final int K_BONES = 20;       // tumpukan tulang (hiasan datar)
     public static final int K_WITHER = 21;      // pohon biasa yang layu terkena kutukan (pohon tebang)
+    // ---- biome gurun
+    public static final int K_CACTUS = 22;      // kaktus (bisa dihancurkan)
+    public static final int K_SANDROCK = 23;    // batu pasir (bisa dihancurkan)
+    public static final int K_PALM = 24;        // pohon palem di oasis (pohon tebang)
+    public static final int K_DBUSH = 25;       // semak / gulma kering (hiasan)
+    public static final int K_DUNE = 26;        // gundukan pasir (hiasan datar)
+    public static final int K_SKULL = 27;       // tengkorak / tulang rusuk (hiasan datar)
 
     /** Satu objek hasil populate(): posisi kiri-atas dalam piksel dunia. */
     public static final class Spawn {
@@ -111,6 +121,16 @@ public final class WorldGen {
     /** Tepi utara terkutuk mulai dari kolom ini ke timur; tepi barat terkutuk mulai dari baris ini ke selatan. */
     private static final int NORTH_CURSE_COL = 343;
     private static final int WEST_CURSE_ROW = 470;
+    // ------------------------------------------------------------------ parameter biome gurun
+    /** Lebar pinggiran pasir yang memudar ke hutan (tile). */
+    private static final float DESERT_FADE = 18f;
+    /** Pusat & jari-jari gurun (tile). Di tenggara, jauh dari pita terkutuk di tepi dunia dan dari biome es. */
+    private static final float DESERT_CX = 715f, DESERT_CY = 800f, DESERT_RX = 165f, DESERT_RY = 195f;
+    /** Pasir dianggap "milik gurun" (semua objek memakai jenis gurun) kalau desert() di atas ini. */
+    public static final float DESERT_OWN = 0.50f;
+    /** Peluang tiap kotak 4x4 tile di dalam gurun diisi masing-masing objek (kaktus bergerombol di area "grove" tinggi). */
+    private static final float CACTUS_BASE = 0.050f, CACTUS_GROVE = 0.100f;
+    private static final float SANDROCK_P = 0.035f;
     /** Tembok barat lama (di bawah peta lama) berhenti di baris ini; lebih ke selatan itu tepi barat yang terkutuk. */
     public static final int WEST_WALL_END_ROW = WEST_CURSE_ROW - 40;
 
@@ -228,6 +248,28 @@ public final class WorldGen {
 
     public float depth(float tx, float ty) {
         return depth(tx, ty, ice(tx, ty));
+    }
+
+    // ================================================================== biome gurun
+
+    /**
+     * Seberapa gurun titik (tx, ty): 0 = hutan biasa, 1 = tengah gurun pasir. Bentuknya blob organik (bukan elips kaku),
+     * tepinya memudar halus. Murni fungsi koordinat, tidak tergantung daratan/laut.
+     */
+    public float desert(float tx, float ty) {
+        if (tx < 500f || tx > 960f || ty < 560f || ty > 1050f) return 0f;     // jauh dari gurun: hemat noise
+        float d = organicEllipseDistance(tx, ty, DESERT_CX, DESERT_CY, DESERT_RX, DESERT_RY, S + 151, 14f);
+        return smooth((DESERT_FADE - d) / DESERT_FADE);
+    }
+
+    /** true kalau ada sel bukan-daratan (air) dalam jarak catur r tile dari (c, r): dipakai menaruh palem di tepi oasis. */
+    private boolean waterWithin(int c, int r, int rad) {
+        for (int dy = -rad; dy <= rad; dy += 2) {
+            for (int dx = -rad; dx <= rad; dx += 2) {
+                if (!isLand(c + dx, r + dy)) return true;
+            }
+        }
+        return false;
     }
 
     // ================================================================== daratan / laut
@@ -354,6 +396,10 @@ public final class WorldGen {
         {204f, 738f, 26f, 13f, 4f, 117f},
         {420f, 690f, 30f, 20f, 4f, 118f},
         {528f, 640f, 16f, 14f, 3f, 119f},
+        // oasis di dalam gurun
+        {690f, 770f, 24f, 15f, 4f, 121f},
+        {800f, 880f, 18f, 12f, 3f, 122f},
+        {635f, 890f, 14f, 10f, 3f, 123f},
     };
 
     private boolean inLake(float x, float y) {
@@ -514,6 +560,7 @@ public final class WorldGen {
         boolean grassLike = isGrassLike(base);
         if (!grassLike) return base;
         if (curse(c + 0.5f, r + 0.5f) > 0.5f) return TILE_CURSED;
+        if (desert(c + 0.5f, r + 0.5f) > 0.5f) return TILE_SAND;
         float i = ice(c + 0.5f, r + 0.5f);
         if (i > 0.5f) return depth(c + 0.5f, r + 0.5f, i) > 0f && i > 0.82f ? TILE_ICE : TILE_SNOW;
         return (base == 67 || base == 68) ? GRASS[(h2(c, r, 7) >>> 4) % 3] : base;
@@ -587,6 +634,13 @@ public final class WorldGen {
             return;
         }
 
+        // ---- biome gurun: kaktus, batu pasir, semak kering, bukit pasir, tengkorak; palem di tepi oasis
+        float ds = desert(fx, fy);
+        if (ds > DESERT_OWN) {
+            placeDesert(out, sx, sy, c, r, px, py, roll, roll2, roll3, grove);
+            return;
+        }
+
         // ---- kristal: bergerombol di "ladang kristal" (cuma di tengah biome es)
         if (ice > 0.9f) {
             float cf = fbm(fx * 0.035f + 55f, fy * 0.035f + 55f, S + 32, 3);
@@ -618,6 +672,7 @@ public final class WorldGen {
         float forestP = 0.15f + 0.50f * smoothstep(0.40f, 0.64f, grove);
         float iceP = 0.13f + 0.50f * smoothstep(0.46f, 0.68f, grove);
         float treeP = forestP + (iceP - forestP) * smooth((ice - 0.25f) / 0.5f);
+        treeP *= 1f - 0.85f * smooth(ds / DESERT_OWN);       // pinggiran gurun: hutan menjarang
         if (roll < rockP + treeP) {
             int w = 170 + (int) (roll2 * 30);
             int hp = roll3 < 0.2f ? 800 : 500;
@@ -646,7 +701,7 @@ public final class WorldGen {
         }
 
         // ---- semak (hiasan, tanpa collision)
-        float bushP = 0.10f + 0.12f * smooth((ice - 0.4f) / 0.4f);
+        float bushP = (0.10f + 0.12f * smooth((ice - 0.4f) / 0.4f)) * (1f - smooth(ds / DESERT_OWN));
         if (roll < rockP + treeP + bushP) {
             int w = 82 + (int) (roll2 * 26);
             // pinggiran biome terkutuk: tempat yang tadinya semak duri sekarang dikosongkan
@@ -666,6 +721,56 @@ public final class WorldGen {
                 else if (pick < 0.80f) { int w = 44 + (int) (roll2 * 26); out.add(new Spawn(K_SHARD, px - w / 2, py - (int) (w * 1.22f) + 12, w, (int) (w * 1.22f), 0, v)); }
                 else { int w = 48 + (int) (roll2 * 24); out.add(new Spawn(K_TUFT, px - w / 2, py - (int) (w * 0.94f) + 10, w, (int) (w * 0.94f), 0, v)); }
             }
+        }
+    }
+
+    /** Isi satu kotak 4x4 tile di dalam gurun. */
+    private void placeDesert(List<Spawn> out, int sx, int sy, int c, int r, int px, int py,
+                             float roll, float roll2, float roll3, float grove) {
+        int v = (int) (roll3 * 3f);
+        // tepi oasis: palem (pohon tebang) dan rumput hijau yang dibiarkan oleh DesertGround
+        if (waterWithin(c, r, 7)) {
+            if (roll < 0.34f) {
+                int w = 150 + (int) (roll2 * 40);
+                int h = (int) (w * 1.273f);
+                out.add(new Spawn(K_PALM, px - w / 2, py - h + 34, w, h, 600, v & 1));
+            } else if (roll < 0.52f) {
+                int w = 82 + (int) (roll2 * 26);
+                out.add(new Spawn(K_BUSH, px - w / 2, py - w / 2, w, w, 0, 0));
+            }
+            return;
+        }
+        float cactusP = CACTUS_BASE + CACTUS_GROVE * smoothstep(0.52f, 0.70f, grove);
+        if (roll < cactusP) {
+            int w = 84 + (int) (roll2 * 22);
+            int h = (int) (w * (v == 2 ? 1.05f : 1.43f));
+            out.add(new Spawn(K_CACTUS, px - w / 2, py - h + 22, w, h, 400, v));
+            return;
+        }
+        float p = cactusP;
+        float rockP = SANDROCK_P + 0.035f * smoothstep(0.55f, 0.72f, fbm(c * 0.05f + 9f, r * 0.05f + 9f, S + 36, 2));
+        if (roll < p + rockP) {
+            int w = 92 + (int) (roll2 * 46);
+            out.add(new Spawn(K_SANDROCK, px - w / 2, py - (int) (w * 0.85f) / 2, w, (int) (w * 0.875f), 900, v));
+            return;
+        }
+        p += rockP;
+        if (roll < p + 0.10f) {
+            int w = 64 + (int) (roll2 * 30);
+            out.add(new Spawn(K_DBUSH, px - w / 2, py - (int) (w * 0.75f) + 14, w, (int) (w * 0.75f), 0, v & 1));
+            return;
+        }
+        p += 0.10f;
+        if (roll < p + 0.02f) {
+            int w = 54 + (int) (roll2 * 18);
+            out.add(new Spawn(K_SKULL, px - w / 2, py - (int) (w * 0.55f) / 2, w, (int) (w * 0.55f), 0, v & 1));
+            return;
+        }
+        p += 0.02f;
+        float dRoll = rnd(sx, sy, S + 38);
+        if (dRoll < 0.34f) {
+            int w = 130 + (int) (roll2 * 70);
+            out.add(new Spawn(K_DUNE, px - w / 2, py - w / 8, w, (int) (w * 0.35f), 0, v & 1));
         }
     }
 

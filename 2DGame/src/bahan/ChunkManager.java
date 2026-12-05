@@ -46,6 +46,7 @@ public final class ChunkManager {
     private final WorldGen gen;
     private final IceSprites spr;
     private final CursedSprites csp;
+    private final DesertSprites dsp;
     private final int ts;
     private final int ncx, ncy;
     private final Chunk[] chunks;
@@ -87,10 +88,12 @@ public final class ChunkManager {
      * Thread gambar (EDT) cuma MEMBACA: daftar chunk lewat 'view', gambar lewat 'baked', hiasan lewat 'decor' --
      * ketiganya diganti utuh (volatile), tidak pernah diubah di tempat.
      */
-    /** Hasil bake satu chunk: kulit salju / es dan kulit tanah terkutuk (salah satunya boleh null). */
+    /** Hasil bake satu chunk: kulit salju / es, pasir gurun, dan tanah terkutuk (masing-masing boleh null). */
     private static final class Baked {
-        final IceGround.Result ice, cursed;
-        Baked(IceGround.Result ice, IceGround.Result cursed) { this.ice = ice; this.cursed = cursed; }
+        final IceGround.Result ice, desert, cursed;
+        Baked(IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed) {
+            this.ice = ice; this.desert = desert; this.cursed = cursed;
+        }
     }
 
     private static final class Chunk {
@@ -116,6 +119,7 @@ public final class ChunkManager {
         this.gen = gen;
         this.spr = spr;
         this.csp = new CursedSprites(oakIdle, oakHit, oakDown);
+        this.dsp = new DesertSprites();
         this.ts = gp.tileSize;
         this.ncx = (WorldGen.WORLD_COLS + CH - 1) / CH;
         this.ncy = (WorldGen.WORLD_ROWS + CH - 1) / CH;
@@ -214,8 +218,9 @@ public final class ChunkManager {
         c.future = baker.submit(() -> {
             try {
                 IceGround.Result ice = IceGround.bake(gen, col0, row0, CH);
+                IceGround.Result desert = DesertGround.bake(gen, col0, row0, CH);
                 IceGround.Result cursed = CursedGround.bake(gen, col0, row0, CH);
-                return (ice == null && cursed == null) ? null : new Baked(ice, cursed);
+                return (ice == null && desert == null && cursed == null) ? null : new Baked(ice, desert, cursed);
             } catch (Throwable t) {
                 t.printStackTrace();
                 return null;
@@ -243,7 +248,8 @@ public final class ChunkManager {
                 if (b == null) { freeSlots[nFree++] = slot; continue; }
                 tm.breakables[slot] = b;
                 boolean rocky = s.kind == WorldGen.K_ICE_ROCK || s.kind == WorldGen.K_CRYSTAL || s.kind == WorldGen.K_ROCK
-                             || s.kind == WorldGen.K_COBSIDIAN || s.kind == WorldGen.K_CCRYSTAL || s.kind == WorldGen.K_TOMB;
+                             || s.kind == WorldGen.K_COBSIDIAN || s.kind == WorldGen.K_CCRYSTAL || s.kind == WorldGen.K_TOMB
+                             || s.kind == WorldGen.K_SANDROCK;
                 tm.breakableTile[slot] = rocky ? 71 : 55;
                 c.slots[usedBreak++] = slot;
             }
@@ -303,7 +309,13 @@ public final class ChunkManager {
     private static boolean isDecor(int kind) {
         return kind == WorldGen.K_BUSH || kind == WorldGen.K_BUSH_SNOW || kind == WorldGen.K_GLOW
             || (kind >= WorldGen.K_TUFT && kind <= WorldGen.K_DRIFT)
-            || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES;
+            || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES
+            || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL;
+    }
+
+    /** hiasan datar di tanah (digambar rata, selalu di bawah objek berdiri) */
+    private static boolean isFlatDecor(int kind) {
+        return kind == WorldGen.K_DRIFT || kind == WorldGen.K_BONES || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL;
     }
 
     /** hiasan datar yang bersinar (digambar di tanah, di bawah semua objek, dengan denyut pelan) */
@@ -316,6 +328,9 @@ public final class ChunkManager {
             case WorldGen.K_CGLOW: return csp.glow;
             case WorldGen.K_THORN: return csp.thorn[s.variant & 1];
             case WorldGen.K_BONES: return csp.bones[s.variant & 1];
+            case WorldGen.K_DBUSH: return dsp.dbush[s.variant & 1];
+            case WorldGen.K_DUNE: return dsp.dune[s.variant & 1];
+            case WorldGen.K_SKULL: return dsp.skull[s.variant & 1];
             case WorldGen.K_BUSH: return bushImg;
             case WorldGen.K_BUSH_SNOW: return snowBushImg;
             case WorldGen.K_GLOW: return spr.glow;
@@ -366,6 +381,14 @@ public final class ChunkManager {
                 img = csp.crystal[v % csp.crystal.length]; col = new double[] {0.18, 0.62, 0.64, 0.26}; break;
             case WorldGen.K_TOMB:
                 img = csp.tomb[v % csp.tomb.length]; drop = ItemManager.get().BONE; col = new double[] {0.12, 0.55, 0.76, 0.38}; break;
+            // ---- biome gurun
+            case WorldGen.K_CACTUS:
+                img = dsp.cactus[v % dsp.cactus.length]; drop = ItemManager.get().LOG; col = new double[] {0.30, 0.68, 0.40, 0.26}; break;
+            case WorldGen.K_SANDROCK:
+                img = dsp.sandrock[v % dsp.sandrock.length]; col = new double[] {0.14, 0.46, 0.72, 0.32}; break;
+            case WorldGen.K_PALM:
+                img = dsp.palm[v % dsp.palm.length]; hit = dsp.palmHit[v % dsp.palm.length]; down = dsp.palmDown[v % dsp.palm.length];
+                drop = ItemManager.get().LOG; col = new double[] {0.40, 0.76, 0.20, 0.16}; break;
             default:
                 return null;
         }
@@ -393,7 +416,8 @@ public final class ChunkManager {
         Baked b = c.baked;
         if (b == null) return false;
         int i = (row - c.row0) * CH + (col - c.col0);
-        return (b.ice != null && b.ice.covered[i]) || (b.cursed != null && b.cursed.covered[i]);
+        return (b.ice != null && b.ice.covered[i]) || (b.desert != null && b.desert.covered[i])
+            || (b.cursed != null && b.cursed.covered[i]);
     }
 
     /** Salju / es dan cahaya kristal: digambar tepat di atas tile dasar, di bawah semua objek. */
@@ -408,6 +432,7 @@ public final class ChunkManager {
             Baked b = c.baked;
             if (b == null) continue;
             if (b.ice != null) g2.drawImage(b.ice.image, sx, sy, size, size, null);
+            if (b.desert != null) g2.drawImage(b.desert.image, sx, sy, size, size, null);
             if (b.cursed != null) g2.drawImage(b.cursed.image, sx, sy, size, size, null);
         }
         // cahaya kristal berdenyut pelan
@@ -441,7 +466,7 @@ public final class ChunkManager {
                 if (sx + d.w[i] < vx0 || sx > vx1 || sy + d.h[i] < vy0 || sy > vy1) continue;
                 int k = d.kind[i];
                 int sortY = (k == WorldGen.K_BUSH || k == WorldGen.K_BUSH_SNOW) ? d.y[i] + d.h[i] - 40
-                          : ((k == WorldGen.K_DRIFT || k == WorldGen.K_BONES) ? d.y[i] + d.h[i] - 400 : d.y[i] + d.h[i]);   // gundukan salju & tulang selalu di bawah objek berdiri
+                          : (isFlatDecor(k) ? d.y[i] + d.h[i] - 400 : d.y[i] + d.h[i]);   // gundukan salju / pasir & tulang selalu di bawah objek berdiri
                 drawList.add(new int[] {sortY, 7, ci * 4096 + i});
             }
         }
@@ -460,7 +485,7 @@ public final class ChunkManager {
         }
         int sx = d.x[i] - camX + gp.player.screenX, sy = d.y[i] - camY + gp.player.screenY;
         if (sx + d.w[i] < gp.viewMinX() || sx > gp.viewMaxX() || sy + d.h[i] < gp.viewMinY() || sy > gp.viewMaxY()) return;
-        Gfx.Fx.flat(kind == WorldGen.K_DRIFT || kind == WorldGen.K_BONES);
+        Gfx.Fx.flat(isFlatDecor(kind));
         Gfx.Fx.prop(g2, d.img[i], sx, sy, d.w[i], d.h[i]);
         Gfx.Fx.flat(false);
     }

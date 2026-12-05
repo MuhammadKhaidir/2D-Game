@@ -36,7 +36,7 @@ public final class Renderer {
     private static final int CELL = 4;   // 1 sel peta cahaya = 4x4 piksel buffer
 
     private final GamePanel gp;
-    private int quality = GameSettings.loadGraphics(NAMES, ULTRA);
+    private int quality = GameSettings.loadGraphics(NAMES, HIGH);
     private long toastUntil = 0;
 
     // buffer utama

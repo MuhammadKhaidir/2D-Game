@@ -1,0 +1,66 @@
+diff --git a/2DGame/saves/pengaturan.properties b/2DGame/saves/pengaturan.properties
+--- a/2DGame/saves/pengaturan.properties
++++ b/2DGame/saves/pengaturan.properties
+@@ -3,1 +3,1 @@
+-grafik=ULTRA
++grafik=HIGH
+diff --git a/2DGame/src/Gfx/Renderer.java b/2DGame/src/Gfx/Renderer.java
+--- a/2DGame/src/Gfx/Renderer.java
++++ b/2DGame/src/Gfx/Renderer.java
+@@ -36,3 +36,3 @@
+     private final GamePanel gp;
+-    private int quality = GameSettings.loadGraphics(NAMES, ULTRA);
++    private int quality = GameSettings.loadGraphics(NAMES, HIGH);
+     private long toastUntil = 0;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1708,4 +1708,5 @@
+         view.scale(viewScale, viewScale);
+-        view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
++        // Pixel-art: nearest-neighbor mencegah tile saling mencampur pada zoom pecahan.
++        view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+         view.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+         view.clipRect(0, 0, screenWidth, screenHeight);
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -32,2 +32,5 @@
+ public class TileM {
++    // Gunakan ulang list render agar tidak membuat ArrayList baru setiap frame.
++    private final java.util.List<int[]> ySortEntries = new java.util.ArrayList<>();
++    private final java.util.List<Entitas.Entity> minionEntries = new java.util.ArrayList<>();
+ GamePanel gp;
+@@ -1020,4 +1023,5 @@
+ 			// ── PASS 2: Kumpulkan semua standing objects ke drawList ──
+-			java.util.List<int[]> drawList = new java.util.ArrayList<>();
++			java.util.List<int[]> drawList = ySortEntries;
++			drawList.clear();
+ 			
+ 			// WorldObjects yang standing (isFlat == 0)
+@@ -1035,12 +1038,10 @@
+ 			        breakable bk = breakables[i];   // satu kali baca: slot kolam bisa dikosongkan thread game kapan saja
+ 			        if (bk == null) continue;
+-			        
+-			        // UPDATE selalu dipanggil, termasuk saat destroyed (biar timer respawn jalan)
++			        boolean visible = nearView(bk.worldX, bk.worldY, bk.width, bk.height, fCamX, fCamY);
++			        // Animasi idle objek jauh tidak perlu diproses. Hit/jatuh/respawn tetap berjalan.
++			        if (!visible && !bk.destroyed && !bk.isFalling && !bk.isPlayingHitAnim && !bk.isHit) continue;
+ 			        bk.update();
+-			        
+-			        // Tapi hanya masuk drawList kalau belum destroyed
+-			        if (bk.destroyed) continue;
+-			        // pohon sekarang lebih banyak: yang jauh di luar layar tidak usah ikut di-sort
+-			        if (!nearView(bk.worldX, bk.worldY, bk.width, bk.height, fCamX, fCamY)) continue;
++			        // Hanya objek terlihat dan belum hancur yang masuk daftar gambar.
++			        if (!visible || bk.destroyed) continue;
+ 			        
+ 			        int sortY = bk.worldY + bk.height - 10;
+@@ -1069,4 +1071,5 @@
+ 			
+ 			// Golem
+-			java.util.List<Entitas.Entity> minionList = new java.util.ArrayList<>();
++			java.util.List<Entitas.Entity> minionList = minionEntries;
++			minionList.clear();
+ 			if (gp.deathTotemManager != null) {
+*** End Patch

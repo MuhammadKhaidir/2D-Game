@@ -174,6 +174,7 @@ public final class Puddles {
             float cx = col + 0.5f, cy = row + 0.5f;
             if (gp.tileM.gen.ice(cx, cy) > 0.05f) return false;      // biome es
             if (gp.tileM.gen.curse(cx, cy) > 0.05f) return false;    // biome terkutuk
+            if (gp.tileM.gen.desert(cx, cy) > 0.30f) return false;   // gurun: pasir langsung menyerap hujan
         }
         return true;
     }

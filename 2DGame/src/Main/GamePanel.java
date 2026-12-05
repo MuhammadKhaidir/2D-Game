@@ -169,9 +169,9 @@ public class GamePanel extends JPanel implements Runnable{
 	public final int screenWidth = tileSize * maxScreenColumn;
 	public final int screenHeight = tileSize * maxScreenRow;
 	// interior
-	// Kapasitas array dunia (>= bahan.WorldGen.WORLD_COLS x WORLD_ROWS = 640 x 860). Ukuran dunia yang sebenarnya ada di WorldGen.
-	public final int maxWorldCol = 700;
-	public final int maxWorldRow = 900;
+	// Kapasitas array dunia (>= bahan.WorldGen.WORLD_COLS x WORLD_ROWS = 980 x 1180). Ukuran dunia yang sebenarnya ada di WorldGen.
+	public final int maxWorldCol = 1000;
+	public final int maxWorldRow = 1200;
 	public final int worldWidth = tileSize * maxWorldCol;
 	public final int worldHeight = tileSize * maxWorldRow;
 
@@ -1706,7 +1706,8 @@ public void paintComponent(Graphics g) {
         view.fillRect(0, 0, w, h);
         view.translate(viewX, viewY);
         view.scale(viewScale, viewScale);
-        view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        // Pixel-art: nearest-neighbor mencegah tile saling mencampur pada zoom pecahan.
+        view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         view.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
         view.clipRect(0, 0, screenWidth, screenHeight);
         renderGame(view);
