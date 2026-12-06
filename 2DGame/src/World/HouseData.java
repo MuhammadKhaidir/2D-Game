@@ -33,6 +33,14 @@ public class HouseData {
     
     public String gifBackgroundPath = null; // path ke GIF background interior
 
+    /** Latar interior berupa gambar yang dibuat lewat kode (ukuran = floorCols*tile x floorRows*tile). Menggantikan lantai ubin. */
+    public BufferedImage bgImage = null;
+
+    public HouseData setBackgroundImage(BufferedImage img) {
+        this.bgImage = img;
+        return this;
+    }
+
     public HouseData setGifBackground(String path) {
         this.gifBackgroundPath = path;
         return this;

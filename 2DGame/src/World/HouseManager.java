@@ -101,6 +101,14 @@ public class HouseManager {
 
         // ── Rumah Penyihir ──────────────────────────────────────────────
         houses.add(WitchHouse.create(gp));
+
+        // ── Kuil Gurun (biome gurun pasir) ──────────────────────────────
+        houses.add(DesertTemple.create(gp));
+    }
+
+    /** id rumah yang sedang dimasuki (null kalau di luar): dipakai buat ganti musik interior. */
+    public String activeHouseId() {
+        return activeHouse == null ? null : activeHouse.id;
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -260,7 +268,7 @@ public class HouseManager {
         java.awt.geom.AffineTransform baseTx = gp.applyWorldZoom(g2);
         drawFloor(g2, camX, camY, psx, psy, activeHouse);
 
-        if (!useGifBackground) {
+        if (!useGifBackground && activeHouse.bgImage == null) {
             drawWalls(g2, camX, camY, psx, psy, activeHouse);
         }
 
@@ -285,6 +293,11 @@ public class HouseManager {
         int ts = gp.tileSize;
         int totalW = h.floorCols * ts;
         int totalH = h.floorRows * ts;
+
+        if (h.bgImage != null) {
+            g2.drawImage(h.bgImage, 0 - camX + psx, 0 - camY + psy, totalW, totalH, null);
+            return;
+        }
 
         if (useGifBackground && bgGif != null) {
             int sx = 0 - camX + psx;
@@ -454,7 +467,7 @@ public class HouseManager {
         HouseData h = houses.get(houseIndex);
         if (previewHouse != h || floorMap == null) { buildInteriorFor(h); previewHouse = h; }
         drawFloor(g2, 0, 0, 0, 0, h);
-        if (!useGifBackground) drawWalls(g2, 0, 0, 0, 0, h);
+        if (!useGifBackground && h.bgImage == null) drawWalls(g2, 0, 0, 0, 0, h);
         drawFurniture(g2, 0, 0, 0, 0, h);
         drawGifs(g2, 0, 0, 0, 0, h);
     }

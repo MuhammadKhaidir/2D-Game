@@ -310,7 +310,8 @@ public final class ChunkManager {
         return kind == WorldGen.K_BUSH || kind == WorldGen.K_BUSH_SNOW || kind == WorldGen.K_GLOW
             || (kind >= WorldGen.K_TUFT && kind <= WorldGen.K_DRIFT)
             || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES
-            || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL;
+            || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
+            || kind == WorldGen.K_TEMPLE;
     }
 
     /** hiasan datar di tanah (digambar rata, selalu di bawah objek berdiri) */
@@ -331,6 +332,7 @@ public final class ChunkManager {
             case WorldGen.K_DBUSH: return dsp.dbush[s.variant & 1];
             case WorldGen.K_DUNE: return dsp.dune[s.variant & 1];
             case WorldGen.K_SKULL: return dsp.skull[s.variant & 1];
+            case WorldGen.K_TEMPLE: return dsp.temple;
             case WorldGen.K_BUSH: return bushImg;
             case WorldGen.K_BUSH_SNOW: return snowBushImg;
             case WorldGen.K_GLOW: return spr.glow;

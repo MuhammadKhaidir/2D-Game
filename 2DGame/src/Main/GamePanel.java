@@ -121,6 +121,10 @@ public class GamePanel extends JPanel implements Runnable{
 	// Musik per area di dunia luar (dataran pakai MUSIC_OUTSIDE). Dua file ini dibuat tools/generate_area_music.py
 	private static final String MUSIC_SEA     = "Open Sea Drift.wav";   // Open Sea
 	private static final String MUSIC_ICE     = "Frozen Silence.wav";   // Ice Land
+	// Tiga lagu di bawah disintesis lewat kode (SFX/BiomeMusic.java), bukan file wav: id-nya diawali "gen:"
+	private static final String MUSIC_DESERT  = SFX.BiomeMusic.DESERT;  // Desert
+	private static final String MUSIC_CURSED  = SFX.BiomeMusic.CURSED;  // Cursed Land
+	private static final String MUSIC_TEMPLE  = SFX.BiomeMusic.TEMPLE;  // interior Kuil Gurun
 
 	//backpack
 	public BackpackUI backpack;
@@ -504,6 +508,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public void setupGame() {
 	    if (miniMap != null) miniMap.resetExplored(); // new game / load game mulai dengan peta belum dijelajahi (load mengisinya lagi dari save)
 	    AS.setObject();
+	    World.DesertTemple.registerCollisions(this); // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
 
 	    setupDialogs();
 
@@ -981,13 +986,14 @@ public class GamePanel extends JPanel implements Runnable{
 	            track = MUSIC_DOMAIN; // Tomb
 	        }
 	    } else if (gameState == GameState.INSIDE) {
-	        track = MUSIC_INSIDE;
+	        track = World.DesertTemple.ID.equals(houseManager.activeHouseId()) ? MUSIC_TEMPLE : MUSIC_INSIDE;
 	    } else {
 	        // dunia luar: musik ngikut area terakhir yang diumumkan banner (dataran / laut / es)
 	        switch (areaBanner != null ? areaBanner.outdoorArea() : UI.AreaBanner.Area.PLAINS) {
 	            case SEA: track = MUSIC_SEA; break;
 	            case ICE: track = MUSIC_ICE; break;
-	            case CURSED: track = MUSIC_DOMAIN; break;   // belum ada lagu khusus: pakai lagu gelap Umbrae Surgunt
+	            case CURSED: track = MUSIC_CURSED; break;
+	            case DESERT: track = MUSIC_DESERT; break;
 	            default:  track = MUSIC_OUTSIDE;
 	        }
 	    }

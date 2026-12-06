@@ -81,6 +81,12 @@ public final class WorldGen {
     public static final int K_DBUSH = 25;       // semak / gulma kering (hiasan)
     public static final int K_DUNE = 26;        // gundukan pasir (hiasan datar)
     public static final int K_SKULL = 27;       // tengkorak / tulang rusuk (hiasan datar)
+    public static final int K_TEMPLE = 28;      // kuil gurun (hiasan besar; collision & pintunya diurus World.DesertTemple)
+
+    /** Kuil gurun: pojok kiri-atas dan ukuran (tile). Harus cocok dengan gambar {@link DesertTempleArt} (720 x 576 px). */
+    public static final int TEMPLE_COL = 738, TEMPLE_ROW = 815, TEMPLE_COLS = 15, TEMPLE_ROWS = 12;
+    /** Jarak bebas objek lain di sekeliling kuil (tile). */
+    private static final int TEMPLE_CLEAR = 3;
 
     /** Satu objek hasil populate(): posisi kiri-atas dalam piksel dunia. */
     public static final class Spawn {
@@ -586,6 +592,14 @@ public final class WorldGen {
                 if (c < col0 || c >= col0 + size || r < row0 || r >= row0 + size) continue;   // dimiliki chunk tetangga
                 placeSlot(out, sx, sy, fx, fy, c, r, tileSize);
             }
+        }
+        // kuil gurun: kosongkan lahan di sekelilingnya, gambarnya ikut chunk yang memuat titik tengahnya
+        final int tl = (TEMPLE_COL - TEMPLE_CLEAR) * tileSize, tt = (TEMPLE_ROW - TEMPLE_CLEAR) * tileSize;
+        final int tr = (TEMPLE_COL + TEMPLE_COLS + TEMPLE_CLEAR) * tileSize, tb = (TEMPLE_ROW + TEMPLE_ROWS + TEMPLE_CLEAR) * tileSize;
+        out.removeIf(s -> s.x < tr && s.x + s.w > tl && s.y < tb && s.y + s.h > tt);
+        int mc = TEMPLE_COL + TEMPLE_COLS / 2, mr = TEMPLE_ROW + TEMPLE_ROWS / 2;
+        if (mc >= col0 && mc < col0 + size && mr >= row0 && mr < row0 + size) {
+            out.add(new Spawn(K_TEMPLE, TEMPLE_COL * tileSize, TEMPLE_ROW * tileSize, TEMPLE_COLS * tileSize, TEMPLE_ROWS * tileSize, 0, 0));
         }
         return out;
     }

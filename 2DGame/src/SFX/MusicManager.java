@@ -9,6 +9,11 @@ public class MusicManager {
     private Clip clip;
     private FloatControl volumeControl;
     private float musicDb = -10.0f; // volume BGM terakhir (dari setVolume), dipakai ulang tiap ganti lagu
+    private volatile String wantedGenerated = null; // id lagu hasil sintesis yang sedang diminta (null = tidak ada)
+
+    public MusicManager() {
+        BiomeMusic.preload(); // lagu gurun / terkutuk / kuil dirender di thread latar, supaya pergantian area tidak tersendat
+    }
 
  // TAMBAHKAN METHOD INI DI DALAM MUSICMANAGER
     public void playSE(String fileName) {
@@ -68,6 +73,10 @@ public class MusicManager {
     }
 
     public void play(String fileName) {
+        if (fileName != null && fileName.startsWith(BiomeMusic.PREFIX)) {
+            playGenerated(fileName);
+            return;
+        }
         try {
             stop(); // Stop dulu kalau ada yang lagi main
 
@@ -102,6 +111,40 @@ public class MusicManager {
     }
 
     /**
+     * Lagu hasil sintesis ({@link BiomeMusic}). Kalau belum selesai dirender, game tidak menunggu: lagu dimulai
+     * begitu siap, asalkan lagu itu masih yang diminta (pemain belum pindah area lagi).
+     */
+    private void playGenerated(final String id) {
+        stop();
+        wantedGenerated = id;
+        Thread t = new Thread(() -> {
+            byte[] pcm = BiomeMusic.get(id);
+            if (pcm == null) return;
+            synchronized (MusicManager.this) {
+                if (!id.equals(wantedGenerated)) return; // sudah ganti area / dihentikan selagi dirender
+                try {
+                    AudioFormat fmt = new AudioFormat(AudioFormat.Encoding.PCM_SIGNED, BiomeMusic.RATE, 16, 2, 4, BiomeMusic.RATE, false);
+                    Clip c = AudioSystem.getClip();
+                    c.open(fmt, pcm, 0, pcm.length);
+                    clip = c;
+                    if (c.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                        volumeControl = (FloatControl) c.getControl(FloatControl.Type.MASTER_GAIN);
+                        volumeControl.setValue(Math.max(volumeControl.getMinimum(), Math.min(volumeControl.getMaximum(), musicDb)));
+                    }
+                    c.loop(Clip.LOOP_CONTINUOUSLY);
+                    c.start();
+                } catch (IllegalArgumentException | IllegalStateException e) {
+                    System.err.println("[MusicManager] Perangkat audio tidak tersedia, musik dilewati: " + id);
+                } catch (LineUnavailableException e) {
+                    e.printStackTrace();
+                }
+            }
+        }, "biome-music-play");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /**
      * Setiap Clip menahan satu thread "Direct Clip" dan memori audio. Tanpa close(),
      * pemanggilan playSE() berulang (langkah Golem, pukulan, dll) menumpuk sampai memori habis.
      */
@@ -116,7 +159,8 @@ public class MusicManager {
         });
     }
 
-    public void stop() {
+    public synchronized void stop() {
+        wantedGenerated = null;
         if (clip != null) {
             if (clip.isRunning()) clip.stop();
             clip.close();
@@ -132,6 +176,6 @@ public class MusicManager {
     }
 
     public boolean isPlaying() {
-        return clip != null && clip.isRunning();
+        return wantedGenerated != null || (clip != null && clip.isRunning());
     }
 }

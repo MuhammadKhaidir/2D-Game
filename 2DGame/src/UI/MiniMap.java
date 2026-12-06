@@ -16,6 +16,7 @@ import Main.GamePanel;
 import Object.breakable;
 import bahan.Tile;
 import bahan.TileM;
+import bahan.WorldGen;
 
 /**
  * Minimap di pojok kanan atas (cuma tampil di dunia luar).
@@ -317,6 +318,21 @@ public class MiniMap {
         g2.fillRect(cx - 2, cy - 2, 5, 5);
         g2.setColor(CHEST);
         g2.fillRect(cx - 1, cy - 1, 3, 3);
+    }
+
+    /** Marker Kuil Gurun: belah ketupat emas, muncul setelah area kuil pernah dihampiri (seperti peti). */
+    private void drawTemple(Graphics2D g2, int mx, int my, double sx, double sy) {
+        double wx = (WorldGen.TEMPLE_COL + WorldGen.TEMPLE_COLS / 2.0) * gp.tileSize;
+        double wy = (WorldGen.TEMPLE_ROW + WorldGen.TEMPLE_ROWS / 2.0) * gp.tileSize;
+        if (!isExploredAt(wx, wy)) return;
+        int cx = mx + (int) Math.round(wx * sx);
+        int cy = my + (int) Math.round(wy * sy);
+        int[] xs = {cx, cx + 5, cx, cx - 5}, ys = {cy - 5, cy, cy + 5, cy};
+        g2.setColor(BUILDING_O);
+        g2.fillPolygon(xs, ys, 4);
+        int[] xi = {cx, cx + 3, cx, cx - 3}, yi = {cy - 3, cy, cy + 3, cy};
+        g2.setColor(new Color(245, 200, 70));
+        g2.fillPolygon(xi, yi, 4);
     }
 
     /** Marker player: titik merah berbingkai putih + cincin berdenyut biar gampang dicari. */
@@ -743,6 +759,7 @@ public class MiniMap {
         double markerScale = scale / gp.tileSize;
         drawBreakables(g2, mapX, mapY, markerScale, markerScale);
         drawChest(g2, mapX, mapY, markerScale, markerScale);
+        drawTemple(g2, mapX, mapY, markerScale, markerScale);
         drawPlayer(g2, mapX, mapY, markerScale, markerScale, drawW, drawH);
 
         g2.setClip(oldClip);

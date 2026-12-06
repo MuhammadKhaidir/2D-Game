@@ -31,6 +31,8 @@ public final class DesertSprites {
     public final BufferedImage[] dbush = new BufferedImage[2];
     public final BufferedImage[] dune = new BufferedImage[2];
     public final BufferedImage[] skull = new BufferedImage[2];
+    /** Kuil gurun (eksterior): 720 x 576 px = 15 x 12 tile. Interiornya ada di {@link DesertTempleArt}. */
+    public final BufferedImage temple = DesertTempleArt.exterior();
 
     // ------------------------------------------------------------------ palet
     private static final int G_OUT = 0xFF1B3A20, G_BASE = 0xFF4E9B4B, G_HI = 0xFF7CC76E, G_LO = 0xFF2F6B36;
@@ -55,7 +57,7 @@ public final class DesertSprites {
 
     // ================================================================== kanvas piksel seni
 
-    private static final class Art {
+    static final class Art {
         final BufferedImage img;
         final Graphics2D g;
 
@@ -113,9 +115,30 @@ public final class DesertSprites {
             rect(argb, x, y, 1, 1);
         }
 
-        BufferedImage done() {
+        /** poligon kosong dengan garis tepi tebal w */
+        void strokePoly(int argb, float w, int... xy) {
+            Polygon p = new Polygon();
+            for (int i = 0; i + 1 < xy.length; i += 2) p.addPoint(xy[i], xy[i + 1]);
+            g.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(new Color(argb, true));
+            g.drawPolygon(p);
+        }
+
+        /** Batasi semua gambar berikutnya ke poligon ini (sampai {@link #noClip()}). */
+        void clipPoly(int... xy) {
+            Polygon p = new Polygon();
+            for (int i = 0; i + 1 < xy.length; i += 2) p.addPoint(xy[i], xy[i + 1]);
+            g.setClip(p);
+        }
+
+        void noClip() { g.setClip(null); }
+
+        BufferedImage done() { return done(Z); }
+
+        /** Diperbesar z kali tanpa penghalusan. */
+        BufferedImage done(int z) {
             g.dispose();
-            int w = img.getWidth() * Z, h = img.getHeight() * Z;
+            int w = img.getWidth() * z, h = img.getHeight() * z;
             BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
             Graphics2D og = out.createGraphics();
             og.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
