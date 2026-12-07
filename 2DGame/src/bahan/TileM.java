@@ -1100,6 +1100,14 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.raceAltar.getSortY(), 9, 0});
 			}
 
+			// Guardian (penjaga keliling peta)
+			if (gp.guardians != null) {
+			    for (int i = 0; i < gp.guardians.size(); i++) {
+			        Entitas.Guardian gd = gp.guardians.get(i);
+			        if (gd.isOnScreen()) drawList.add(new int[]{gd.getSortY(), 10, i});
+			    }
+			}
+
 			// Player
 			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
 			
@@ -1178,6 +1186,10 @@ public TileM(GamePanel gp) {
 			}
 			case 9: { // altar ras
 			    gp.raceAltar.draw(g2, fCamX, fCamY);
+			    break;
+			}
+			case 10: { // Guardian
+			    gp.guardians.get(index).draw(g2);
 			    break;
 			}
 			case 7: { // hiasan chunk (semak hutan / semak salju)

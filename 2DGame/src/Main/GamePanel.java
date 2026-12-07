@@ -70,6 +70,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public int chatTimer = 0; // durasi tampil
 	
 	public DeathTotemManager deathTotemManager;
+	public java.util.List<Entitas.Guardian> guardians = new java.util.ArrayList<>(); // penjaga yang keliling peta (Entitas/Guardian.java)
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
@@ -509,6 +510,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (miniMap != null) miniMap.resetExplored(); // new game / load game mulai dengan peta belum dijelajahi (load mengisinya lagi dari save)
 	    AS.setObject();
 	    World.DesertTemple.registerCollisions(this); // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
+	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 
 	    setupDialogs();
 
@@ -1563,6 +1565,9 @@ public class GamePanel extends JPanel implements Runnable{
         }
 	    if (dreadGuardian != null && !isWorldFrozen()) {
 	        dreadGuardian.update();
+	    }
+	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
+	        for (Entitas.Guardian g : guardians) g.update();
 	    }
 	    if (armorEffects != null && !isWorldFrozen()) {
 	        armorEffects.update();

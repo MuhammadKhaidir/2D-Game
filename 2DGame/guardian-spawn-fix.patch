@@ -1,0 +1,59 @@
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index b03b827..b760e98 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -63,7 +63,14 @@ public class Guardian {
+ 
+     // =====================================================================  spawn
+ 
+-    /** Isi gp.guardians dengan COUNT penjaga di tempat acak: daratan, jauh dari titik awal player dan saling berjauhan. */
++    /** Sebagian penjaga muncul dekat titik awal player (40..110 tile) supaya gampang ketemu; sisanya tersebar di seluruh peta. */
++    public static final int NEAR_COUNT = 3;
++
++    /**
++     * Isi gp.guardians dengan COUNT penjaga di daratan: NEAR_COUNT pertama di sekitar titik awal player, sisanya acak di
++     * seluruh dunia (jauh dari titik awal dan saling berjauhan). Posisi tiap penjaga dicetak ke console.
++     * Posisinya acak tiap game / load, dan penjaga terus berpatroli, jadi koordinat di log cuma titik mulainya.
++     */
+     public static List<Guardian> spawnAll(GamePanel gp) {
+         List<Guardian> list = new ArrayList<>();
+         WorldGen gen = gp.tileM.gen;
+@@ -71,17 +78,32 @@ public class Guardian {
+         Random rnd = new Random();
+         int ts = gp.tileSize;
+         int px = gp.player.x / ts, py = gp.player.y / ts;
+-        for (int attempt = 0; attempt < 4000 && list.size() < COUNT; attempt++) {
+-            int c = 12 + rnd.nextInt(WorldGen.WORLD_COLS - 24);
+-            int r = 12 + rnd.nextInt(WorldGen.WORLD_ROWS - 24);
++        for (int attempt = 0; attempt < 6000 && list.size() < COUNT; attempt++) {
++            boolean near = list.size() < NEAR_COUNT;
++            int c, r;
++            if (near) {
++                double ang = rnd.nextDouble() * Math.PI * 2;
++                int reach = 40 + rnd.nextInt(71);
++                c = px + (int) Math.round(Math.cos(ang) * reach);
++                r = py + (int) Math.round(Math.sin(ang) * reach);
++                if (c < 12 || r < 12 || c >= WorldGen.WORLD_COLS - 12 || r >= WorldGen.WORLD_ROWS - 12) continue;
++            } else {
++                c = 12 + rnd.nextInt(WorldGen.WORLD_COLS - 24);
++                r = 12 + rnd.nextInt(WorldGen.WORLD_ROWS - 24);
++                if (Math.abs(c - px) + Math.abs(r - py) < 30) continue;
++            }
+             if (!solidLand(gen, c, r)) continue;
+-            if (Math.abs(c - px) + Math.abs(r - py) < 30) continue;
++            int gap = near ? 50 : 120;
+             boolean tooClose = false;
+             for (Guardian g : list) {
+-                if (Math.abs(g.x / ts - c) + Math.abs(g.y / ts - r) < 120) { tooClose = true; break; }
++                if (Math.abs(g.x / ts - c) + Math.abs(g.y / ts - r) < gap) { tooClose = true; break; }
+             }
+-            if (!tooClose) list.add(new Guardian(gp, c * ts, r * ts));
++            if (tooClose) continue;
++            list.add(new Guardian(gp, c * ts, r * ts));
++            System.out.println("[Guardian] #" + list.size() + (near ? " (dekat awal)" : "") + " mulai di tile (" + c + ", " + r
++                    + ") = world (" + (c * ts) + ", " + (r * ts) + "), player mulai di tile (" + px + ", " + py + ")");
+         }
++        if (list.size() < COUNT) System.out.println("[Guardian] cuma " + list.size() + " dari " + COUNT + " yang dapat tempat");
+         return list;
+     }
+ 
