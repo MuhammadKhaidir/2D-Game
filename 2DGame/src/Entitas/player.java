@@ -1217,6 +1217,22 @@ public class player extends Entity {
                             }
                         }
 
+                        // HIT GUARDIAN (penjaga keliling peta; bukan Entity jadi nggak ada di monsters[] / npc[])
+                        if (!attackHit && gp.inOutsideWorld() && gp.guardians != null) {
+                            for (Entitas.Guardian gd : gp.guardians) {
+                                if (gd == null || gd.isDead) continue;
+                                if (attackBox.intersects(gd.getHitBox())) {
+                                    int currentAtk = getTotalDamage();
+                                    int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
+                                    gd.takeDamage(damageDealt, this);
+                                    hitSomething = true;
+                                    attackHit = true;
+                                    bloodlustEligibleHit = true;
+                                    break;
+                                }
+                            }
+                        }
+
                         // HIT BREAKABLE
                         if (!attackHit && gp.inOutsideWorld() && gp.tileM.breakables != null) {   // breakable = objek dunia luar
                             for (breakable b : gp.tileM.breakables) {

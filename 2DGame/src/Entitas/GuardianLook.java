@@ -6,11 +6,11 @@ import javax.imageio.ImageIO;
 
 /**
  * Tampilan Guardian: ksatria penjaga berbaju plat biru-baja, jubah biru kerajaan, hiasan emas, jambul merah di helm,
- * perisai layang di satu tangan dan tombak di tangan satunya.
+ * perisai layang di satu tangan dan pedang di tangan satunya.
  *
  * Sprite TIDAK digambar ulang dari nol dan TIDAK memakai armor player: pose, ukuran, dan animasi jalan diambil dari
  * frame badan polos player (FrontWalk1..6, FrontIdle1.. dst), lalu tiap bagian badan diganti material (baja, emas, kain,
- * kulit) lewat kode, dan bagian yang nggak ada di badan polos (jambul, bahu plat, jubah, perisai, tombak) digambar
+ * kulit) lewat kode, dan bagian yang nggak ada di badan polos (jambul, bahu plat, jubah, perisai, pedang) digambar
  * sebagai pixel art kecil di atasnya. Nada terang/gelap badan polos (3 tingkat + outline) dipakai sebagai shading.
  *
  * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan (sama dengan indeks DIRS di Guardian).
@@ -23,6 +23,15 @@ final class GuardianLook {
     final BufferedImage[][] walk = new BufferedImage[4][6];
     final BufferedImage[][] idle = new BufferedImage[4][2];
 
+    /**
+     * Animasi serang, urutan dan frame-nya sama persis dengan serangan player (FrontAttack/FrontSwing 1..4 dst):
+     * attack[arah][gaya 0..1][frame 0..3]. Gaya 0 = tusuk (sama kayak attackType 1 player), gaya 1 = tebas (attackType 2).
+     * Badan Guardian-nya saja; pedangnya ada di {@link #swordFx} dan digambar di atas badan, urutan gambar sama kayak player.
+     */
+    final BufferedImage[][][] attack = new BufferedImage[4][2][4];
+    /** Pedang + efek tebasan per frame serang (SwordFront/SwingFront 1..4 dst, dipakai juga oleh senjata "Sword" player). */
+    final BufferedImage[][][] swordFx = new BufferedImage[4][2][4];
+
     static synchronized GuardianLook get() {
         if (instance == null) instance = new GuardianLook();
         return instance;
@@ -32,9 +41,17 @@ final class GuardianLook {
         String[] prefix = { "Front", "Back", "Left", "Right" };
         for (int d = 0; d < 4; d++) {
             for (int i = 0; i < walk[d].length; i++)
-                walk[d][i] = new Painter(load("/Aset/" + prefix[d] + "Walk" + (i + 1) + ".png"), d, i, true).paint();
+                walk[d][i] = new Painter(load("/Aset/" + prefix[d] + "Walk" + (i + 1) + ".png"), d, i, true, false).paint();
             for (int i = 0; i < idle[d].length; i++)
-                idle[d][i] = new Painter(load("/Aset/" + prefix[d] + "Idle" + (i + 1) + ".png"), d, i, false).paint();
+                idle[d][i] = new Painter(load("/Aset/" + prefix[d] + "Idle" + (i + 1) + ".png"), d, i, false, false).paint();
+            String[] body = { prefix[d] + "Attack", prefix[d] + "Swing" };
+            String[] blade = { "Sword" + prefix[d], "Swing" + prefix[d] };
+            for (int st = 0; st < 2; st++) {
+                for (int i = 0; i < 4; i++) {
+                    attack[d][st][i] = new Painter(load("/Aset/" + body[st] + " (" + (i + 1) + ").png"), d, i, false, true).paint();
+                    swordFx[d][st][i] = load("/Aset/" + blade[st] + " (" + (i + 1) + ").png");
+                }
+            }
         }
     }
 
@@ -127,19 +144,32 @@ final class GuardianLook {
         ".oGGo.",
     };
 
-    /** Ujung tombak + kuncir merah, lebar 5, poros di kolom tengah. */
-    private static final String[] SPEAR_HEAD = {
+    /** Pedang dipegang tegak (mata ke atas), lebar 5, bilah di kolom tengah: bilah baja, pelindung emas, gagang kayu. */
+    private static final String[] SWORD = {
         "..o..",
         ".o4o.",
+        ".o4o.",
         ".o3o.",
-        "o432o",
-        "o322o",
-        ".oGo.",
-        "oRWRo",
-        "oRoRo",
+        ".o3o.",
+        ".o3o.",
+        ".o3o.",
+        ".o3o.",
+        ".o2o.",
+        ".o2o.",
+        ".o2o.",
+        ".o2o.",
+        ".o1o.",
+        ".o1o.",
+        "oyYyo",
+        "oGgGo",
+        ".owo.",
+        ".oWo.",
+        ".owo.",
+        ".oyo.",
+        "..o..",
     };
 
-    /** Genggaman tangan di poros tombak (5x3). */
+    /** Genggaman tangan di gagang pedang (5x3). */
     private static final String[] FIST = {
         ".ooo.",
         "o321o",
@@ -191,16 +221,18 @@ final class GuardianLook {
     private static final class Painter {
         final int dir, frame;
         final boolean walking;
+        final boolean attacking;      // frame serang: pedang datang dari overlay SwordFx, jadi nggak digambar di sini
         final int w, h;
         final int[] src;
         final int[] out;
         int top = -1, bot = -1;
         final int[] minX, maxX;
 
-        Painter(BufferedImage img, int dir, int frame, boolean walking) {
+        Painter(BufferedImage img, int dir, int frame, boolean walking, boolean attacking) {
             this.dir = dir;
             this.frame = frame;
             this.walking = walking;
+            this.attacking = attacking;
             w = img.getWidth();
             h = img.getHeight();
             src = img.getRGB(0, 0, w, h, null, 0, w);
@@ -258,9 +290,10 @@ final class GuardianLook {
             final boolean front = dir == 0, back = dir == 1, side = dir >= 2;
             final boolean faceLeft = dir == 2;
 
-            // 1. tombak (di belakang badan; badan menimpa kalau tumpang tindih)
+            // 1. pedang yang dipegang (di belakang badan; badan menimpa kalau tumpang tindih). Waktu menyerang pedangnya
+            //    datang dari overlay SwordFx, jadi di sini nggak digambar.
             int poleX = front || faceLeft ? L(17) - 2 : R(17) + 2;
-            spear(poleX, bodyH);
+            if (!attacking) sword(poleX, bodyH);
 
             // 2. badan: tiap pixel badan polos diganti material menurut baris + arah
             for (int ry = 0; ry < bodyH; ry++) {
@@ -391,8 +424,8 @@ final class GuardianLook {
                 ".o..o.",
             };
             stamp(tabard, c - 2, Y(21), false);
-            // genggaman di tombak
-            stamp(FIST, poleX - 1, Y(19), false);
+            // genggaman di pedang
+            if (!attacking) stamp(FIST, poleX - 1, Y(19), false);
             // perisai di sisi kanan layar
             stamp(SHIELD, r - 3, Y(15), false);
         }
@@ -430,9 +463,9 @@ final class GuardianLook {
         void sideKit(int bodyH, int poleX, boolean faceLeft) {
             int c = (L(17) + R(17)) / 2;
             int fx = faceLeft ? L(17) : R(17);
-            // bahu plat di sisi dekat penonton, lalu genggaman di tombak (depan badan)
+            // bahu plat di sisi dekat penonton, lalu genggaman di pedang (depan badan)
             stamp(PAULDRON, c - 3, Y(12), false);
-            stamp(FIST, faceLeft ? poleX - 1 : poleX - 3, Y(19), false);
+            if (!attacking) stamp(FIST, faceLeft ? poleX - 1 : poleX - 3, Y(19), false);
             // perisai menghadap penonton, menutup dada
             stamp(SHIELD_SHORT, c - 3, Y(15), false);
         }
@@ -452,15 +485,10 @@ final class GuardianLook {
             }
         }
 
-        // ---- tombak
+        // ---- pedang (dipegang tegak di sisi badan)
 
-        void spear(int poleX, int bodyH) {
-            stamp(SPEAR_HEAD, poleX - 2, Y(-10), false);
-            for (int y = Y(-2); y <= Y(bodyH); y++) {
-                put(poleX - 1, y, OUT);
-                put(poleX, y, y >= Y(bodyH) - 1 ? steel(2) : WOOD[2]);
-                put(poleX + 1, y, OUT);
-            }
+        void sword(int poleX, int bodyH) {
+            stamp(SWORD, poleX - 2, Y(0), false);
         }
     }
 }

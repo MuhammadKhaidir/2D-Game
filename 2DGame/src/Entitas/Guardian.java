@@ -1,6 +1,8 @@
 package Entitas;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -18,11 +20,17 @@ import bahan.WorldGen;
  * dan menoleh ke player kalau player lewat dekat.
  *
  * Tampilan: ksatria berbaju plat biru-baja, helm berjambul merah dengan celah visor menyala, bahu plat, jubah biru,
- * perisai layang dan tombak. Semua frame dibuat dari frame badan polos player lewat kode, lihat {@link GuardianLook}.
+ * perisai layang dan pedang. Semua frame dibuat dari frame badan polos player lewat kode, lihat {@link GuardianLook}.
  *
- * Bukan Entity biasa (nggak masuk monsters[] / npc[]), jadi nggak ikut kena serangan player / skill / hitungan quest.
+ * Bukan Entity biasa (nggak masuk monsters[] / npc[]), jadi nggak ikut hitungan quest. Yang bisa mukul dia cuma serangan
+ * biasa player (lihat blok "HIT GUARDIAN" di player.java).
  * Collision dunia cuma ada di sekitar player (chunk dimuat per area), jadi: dekat player = jalan beneran dengan collision,
  * jauh = cuma ikut bentuk daratan (WorldGen) biar tetap "keliling peta" tanpa makan CPU.
+ *
+ * Perilaku kalau dipukul dibuat meniru NPC (Entity): kena pukul -> marah (isAngry), ngejar player, dan kalau sudah dekat
+ * menyerang. Marahnya reda sendiri kalau nggak dipukul lagi selama ANGRY_LIMIT tick atau player kabur jauh. Serangannya
+ * pakai pedang dengan animasi dan timing yang sama kayak serangan player (empat frame, kena di frame ke-2/3, gaya tusuk
+ * dan tebas gantian). HP habis = mati, hilang pelan-pelan, hidup lagi di tempat awalnya setelah RESPAWN_TIME tick.
  */
 public class Guardian {
 
@@ -31,6 +39,22 @@ public class Guardian {
     private static final int NEAR_TILES = 36;    // lebih dekat dari ini = collision dunia sudah dimuat
     private static final int GREET_TILES = 3;    // player sedekat ini = Guardian berhenti dan menoleh
     private static final int TAG_TILES = 5;      // nama muncul kalau player sedekat ini
+
+    // ---- tempur (angka gampang diubah di sini)
+    public static final int MAX_LIFE = 3000;
+    private static final int ATTACK_DAMAGE = 25;     // damage pedang ke player; gaya tebas (gaya ke-2) x1.5 kayak player
+    private static final int ATTACK_TICKS = 20;      // satu ayunan = 4 frame x 5 tick, sama kayak animasi serang player
+    private static final int ATTACK_HIT_TICK = 9;    // pedang kena di tick ini (frame ke-2), sama kayak timing HIT player
+    private static final int ATTACK_COOLDOWN = 30;   // jeda sebelum ayunan berikutnya
+    private static final int ATTACK_REACH = 15;      // jangkauan pedang dari tepi badan (sama kayak getAttackArea() player)
+    private static final int CHASE_SPEED = 2;        // sama kayak jalan player (player lari lebih cepat, jadi masih bisa kabur)
+    private static final int ANGRY_LIMIT = 600;      // sama kayak NPC: 10 detik nggak dipukul lagi = tenang
+    private static final int REGEN_DELAY = 180;      // sama kayak NPC: HP pulih pelan kalau lagi tenang
+    private static final int REGEN_RATE = 2;
+    private static final int KNOCKBACK_TICKS = 8;    // terpental sedikit waktu dipukul (nggak kalau lagi mengayun pedang)
+    private static final int KNOCKBACK_SPEED = 3;
+    private static final int FADE_TICKS = 45;        // mati: menghilang pelan-pelan
+    private static final int RESPAWN_TIME = 1800;    // 30 detik setelah mati, hidup lagi di tempat awalnya
 
     private static final String[] DIRS = { "down", "up", "left", "right" };
 
@@ -53,10 +77,30 @@ public class Guardian {
     private boolean greeting = false;
     private boolean moving = false;
 
+    // tempur (meniru Entity: life, isAngry, angryTimer, knockback, hit flash, respawn)
+    public int life = MAX_LIFE;
+    public boolean isDead = false;
+    private boolean isAngry = false;
+    private int angryTimer = 0;
+    private int regenTimer = 0;
+    private int hitFlashTimer = 0;
+    private int deadTimer = 0;
+    private boolean isKnockback = false;
+    private int knockbackCounter = 0;
+    private int knockbackDX = 0, knockbackDY = 0;
+    private boolean attacking = false;
+    private int attackTimer = 0;
+    private int attackStyle = 1;             // 0 = tusuk, 1 = tebas; dibalik tiap ayunan baru, jadi ayunan pertama = tusuk
+    private boolean attackHitDone = false;
+    private int attackCooldown = 0;
+    private final int homeX, homeY;
+
     public Guardian(GamePanel gp, int x, int y) {
         this.gp = gp;
         this.x = x;
         this.y = y;
+        this.homeX = x;
+        this.homeY = y;
         this.dir = rnd.nextInt(4);
         this.idleTimer = 30 + rnd.nextInt(150);
     }
@@ -124,6 +168,28 @@ public class Guardian {
         if (near && !wasNear) unstick();   // baru masuk jangkauan: pastikan nggak nyangkut di pohon / batu yang baru dimuat
         wasNear = near;
         animTick++;
+        if (hitFlashTimer > 0) hitFlashTimer--;
+
+        // mati: menghilang, lalu hidup lagi di tempat awal (kayak NPC: respawnTimer sampai RESPAWN_TIME)
+        if (isDead) {
+            if (++deadTimer >= RESPAWN_TIME) respawn();
+            return;
+        }
+
+        // terpental dulu (kayak Entity.update: knockback jalan duluan, sisanya nunggu)
+        if (isKnockback) {
+            updateKnockback();
+            return;
+        }
+
+        // marah: ngejar dan nyerang player. Reda sendiri kalau lama nggak dipukul / player kabur jauh / player mati.
+        if (isAngry) {
+            if (++angryTimer >= ANGRY_LIMIT || !near || gp.player.isDead) calm();
+            else { fight(); return; }
+        }
+
+        // lagi tenang: HP pulih pelan
+        if (life < MAX_LIFE && ++regenTimer >= REGEN_DELAY) life = Math.min(MAX_LIFE, life + REGEN_RATE);
 
         // player lewat dekat: berhenti dan menoleh
         greeting = near && Math.abs(dx) < GREET_TILES * ts && Math.abs(dy) < GREET_TILES * ts;
@@ -147,6 +213,133 @@ public class Guardian {
         moving = tryStep(horizontalFirst, tx, ty, speed, near) || tryStep(!horizontalFirst, tx, ty, speed, near);
         if (moving) stuck = 0;
         else if (++stuck > 15) startIdle();
+    }
+
+    // =====================================================================  tempur
+
+    /** Kotak yang kena kalau player memukul Guardian (satu tile penuh, sama kayak kotak serang player). */
+    public Rectangle getHitBox() {
+        return new Rectangle(x, y, gp.tileSize, gp.tileSize);
+    }
+
+    /** Dipanggil player.java waktu pukulannya kena. Meniru Entity.takeDamage(): marah, ngejar yang mukul, terpental, mati kalau HP habis. */
+    public void takeDamage(int dmg, player attacker) {
+        if (isDead) return;
+        life -= dmg;
+        if (gp.damagePopups != null)
+            gp.damagePopups.spawnAt(x + solidArea.x + solidArea.width / 2, y + solidArea.y, dmg, Main.DamagePopup.Type.ENEMY);
+        hitFlashTimer = 10;
+        regenTimer = 0;
+        if (life <= 0) {
+            life = 0;
+            isDead = true;
+            deadTimer = 0;
+            isAngry = false;
+            attacking = false;
+            isKnockback = false;
+            moving = false;
+            return;
+        }
+        isAngry = true;
+        angryTimer = 0;
+        state = State.IDLE;
+        if (!attacking && attacker != null) startKnockback(attacker.direction);   // lagi mengayun pedang = nggak goyah
+    }
+
+    private void startKnockback(String attackerDirection) {
+        knockbackDX = 0;
+        knockbackDY = 0;
+        if ("up".equals(attackerDirection)) knockbackDY = -1;
+        else if ("down".equals(attackerDirection)) knockbackDY = 1;
+        else if ("left".equals(attackerDirection)) knockbackDX = -1;
+        else if ("right".equals(attackerDirection)) knockbackDX = 1;
+        else return;
+        isKnockback = true;
+        knockbackCounter = 0;
+        moving = false;
+    }
+
+    private void updateKnockback() {
+        int nx = x + knockbackDX * KNOCKBACK_SPEED, ny = y + knockbackDY * KNOCKBACK_SPEED;
+        if (gp.colision.isBlockedByWorld(solidArea, nx, ny)) isKnockback = false;
+        else { x = nx; y = ny; }
+        if (++knockbackCounter >= KNOCKBACK_TICKS) isKnockback = false;
+    }
+
+    private void calm() {
+        isAngry = false;
+        angryTimer = 0;
+        attacking = false;
+        moving = false;
+        startIdle();
+    }
+
+    private void respawn() {
+        isDead = false;
+        life = MAX_LIFE;
+        x = homeX;
+        y = homeY;
+        deadTimer = 0;
+        wasNear = false;
+        calm();
+    }
+
+    /** Marah: hadap player; kalau pedang sudah sampai, ayun (nunggu jeda kalau belum siap); kalau belum, kejar. */
+    private void fight() {
+        if (attacking) { updateAttack(); return; }
+        if (attackCooldown > 0) attackCooldown--;
+
+        int tx = gp.player.x - x, ty = gp.player.y - y;
+        if (Math.abs(tx) >= Math.abs(ty)) dir = tx > 0 ? 3 : 2;
+        else dir = ty > 0 ? 0 : 1;
+
+        if (swordBox(false).intersects(playerBox())) {
+            moving = false;
+            if (attackCooldown == 0) startAttack();
+            return;
+        }
+        boolean horizontalFirst = Math.abs(tx) >= Math.abs(ty);
+        moving = tryStep(horizontalFirst, tx, ty, CHASE_SPEED, true) || tryStep(!horizontalFirst, tx, ty, CHASE_SPEED, true);
+    }
+
+    private void startAttack() {
+        attacking = true;
+        attackTimer = 0;
+        attackHitDone = false;
+        attackStyle ^= 1;
+        moving = false;
+    }
+
+    /** Satu ayunan: frame = attackTimer / 5 (0..3) kayak player; pedang kena di ATTACK_HIT_TICK. */
+    private void updateAttack() {
+        attackTimer++;
+        if (!attackHitDone && attackTimer >= ATTACK_HIT_TICK) {
+            attackHitDone = true;
+            gp.playSE(attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
+            if (!gp.player.isDead && swordBox(attackStyle == 1).intersects(playerBox())) {
+                gp.player.takeDamage(attackStyle == 1 ? ATTACK_DAMAGE * 3 / 2 : ATTACK_DAMAGE);   // lewat player: defense, armor, dodge tetap jalan
+            }
+        }
+        if (attackTimer >= ATTACK_TICKS) {
+            attacking = false;
+            attackCooldown = ATTACK_COOLDOWN;
+        }
+    }
+
+    /** Daerah kena pedang ke arah hadap sekarang, bentuknya sama kayak player.getAttackArea() (gaya tebas lebih lebar). */
+    private Rectangle swordBox(boolean wide) {
+        int ts = gp.tileSize, w = wide ? 12 : 0;
+        switch (dir) {
+            case 1:  return new Rectangle(x - w, y - ATTACK_REACH, ts + 2 * w, ATTACK_REACH);
+            case 2:  return new Rectangle(x - ATTACK_REACH, y - w, ATTACK_REACH, ts + 2 * w);
+            case 3:  return new Rectangle(x + ts, y - w, ATTACK_REACH, ts + 2 * w);
+            default: return new Rectangle(x - w, y + ts, ts + 2 * w, ATTACK_REACH);
+        }
+    }
+
+    private Rectangle playerBox() {
+        player p = gp.player;
+        return new Rectangle(p.x + p.solidArea.x, p.y + p.solidArea.y, p.solidArea.width, p.solidArea.height);
     }
 
     private boolean tryStep(boolean horizontal, int tx, int ty, int speed, boolean near) {
@@ -220,6 +413,7 @@ public class Guardian {
     public int getSortY() { return y + gp.tileSize; }
 
     public boolean isOnScreen() {
+        if (isDead && deadTimer > FADE_TICKS) return false;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         return sx > -2 * ts && sx < gp.screenWidth + 2 * ts && sy > -2 * ts && sy < gp.screenHeight + 2 * ts;
@@ -230,23 +424,49 @@ public class Guardian {
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         int size = ts * 2, drawX = sx - ts / 2, drawY = sy - ts / 3;   // persis kayak player.draw()
 
+        Composite oldComp = g2.getComposite();
+        if (isDead) {
+            float a = Math.max(0f, 1f - deadTimer / (float) FADE_TICKS);
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
+        }
+
         int shadowW = ts - 20, shadowH = ts / 4;
         g2.setColor(new Color(0, 0, 0, 100));
         Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
 
-        BufferedImage img = moving ? look.walk[dir][(animTick / 7) % look.walk[dir].length]
-                                   : look.idle[dir][(animTick / 45) % look.idle[dir].length];
-        Gfx.Fx.sprite(g2, img, drawX, drawY, size, size);
+        // serang: badan + pedang dari frame serang player (badan dulu, pedang di atasnya, urutan sama kayak player.draw())
+        BufferedImage img, blade = null;
+        if (attacking) {
+            int f = Math.min(3, attackTimer / 5);
+            img = look.attack[dir][attackStyle][f];
+            blade = look.swordFx[dir][attackStyle][f];
+        } else {
+            img = moving ? look.walk[dir][(animTick / 7) % look.walk[dir].length]
+                         : look.idle[dir][(animTick / 45) % look.idle[dir].length];
+        }
+        Gfx.Fx.sprite(g2, hitFlashTimer > 0 ? HitFlash.whiteVersion(img) : img, drawX, drawY, size, size);
+        if (blade != null) g2.drawImage(blade, drawX, drawY, size, size, null);
+        g2.setComposite(oldComp);
+        if (isDead) return;
+
+        // bar HP (muncul kalau sudah pernah kena)
+        if (life < MAX_LIFE) {
+            int barW = 40, barH = 5, bx = drawX + size / 2 - barW / 2, by = drawY - 20;
+            g2.setColor(Color.DARK_GRAY);
+            g2.fillRect(bx, by, barW, barH);
+            g2.setColor(new Color(200, 50, 50));
+            g2.fillRect(bx, by, (int) ((double) life / MAX_LIFE * barW), barH);
+        }
 
         int dx = x - gp.player.x, dy = y - gp.player.y;
-        if (Math.abs(dx) < TAG_TILES * ts && Math.abs(dy) < TAG_TILES * ts) {
+        if (isAngry || (Math.abs(dx) < TAG_TILES * ts && Math.abs(dy) < TAG_TILES * ts)) {
             g2.setFont(new Font("Monospaced", Font.BOLD, 12));
             FontMetrics fm = g2.getFontMetrics();
             String tag = "Guardian";
-            int tx = drawX + (size - fm.stringWidth(tag)) / 2, ty = drawY - 2;   // di atas ujung tombak
+            int tx = drawX + (size - fm.stringWidth(tag)) / 2, ty = drawY - 2;   // di atas ujung jambul
             g2.setColor(new Color(0, 0, 0, 170));
             g2.drawString(tag, tx + 1, ty + 1);
-            g2.setColor(new Color(150, 195, 255));
+            g2.setColor(isAngry ? new Color(255, 120, 120) : new Color(150, 195, 255));
             g2.drawString(tag, tx, ty);
         }
     }
