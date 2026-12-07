@@ -151,7 +151,7 @@ public class Guardian extends Entity {
                 r = 12 + rnd.nextInt(WorldGen.WORLD_ROWS - 24);
                 if (Math.abs(c - px) + Math.abs(r - py) < 30) continue;
             }
-            if (!solidLand(gen, c, r)) continue;
+            if (!gen.isUpperMainland(c, r) || !solidLand(gen, c, r)) continue;
             int gap = near ? 50 : 120;
             boolean tooClose = false;
             for (Guardian g : list) {
@@ -674,7 +674,7 @@ public class Guardian extends Entity {
             double a = rnd.nextDouble() * Math.PI * 2;
             int c = c0 + (int) Math.round(Math.cos(a) * reach), r = r0 + (int) Math.round(Math.sin(a) * reach);
             if (c < 6 || r < 6 || c >= WorldGen.WORLD_COLS - 6 || r >= WorldGen.WORLD_ROWS - 6) continue;
-            if (!solidLand(gen, c, r)) continue;
+            if (!gen.isUpperMainland(c, r) || !solidLand(gen, c, r)) continue;
             targetX = c * ts;
             targetY = r * ts;
             state = State.WALK;
@@ -691,7 +691,7 @@ public class Guardian extends Entity {
         int ts = gp.tileSize;
         int c = (px + ts / 2) / ts, r = (py + ts) / ts;
         if (c < 4 || r < 4 || c >= WorldGen.WORLD_COLS - 4 || r >= WorldGen.WORLD_ROWS - 4) return false;
-        return gen.isLand(c, r) && !gen.isVoid(c, r);
+        return gen.isUpperMainland(c, r);
     }
 
     /** Kalau lagi nabrak sesuatu, geser ke spot kosong terdekat (spiral). */

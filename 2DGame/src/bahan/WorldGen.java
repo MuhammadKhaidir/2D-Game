@@ -26,6 +26,8 @@ public final class WorldGen {
     public static final int WORLD_ROWS = 1180;
     /** Mulai baris ini, pantai selatan peta lama dibentuk ulang menjadi teluk dan pulau. */
     private static final int COAST_RESHAPE_START = 164;
+    /** Awal sungai berkelok dari teluk tengah menuju sisi timur dunia. */
+    private static final float CENTRAL_RIVER_START_X = 430f;
     /** Baris pertama daratan di area utara-baru (timur peta lama). Sambung dengan garis pantai peta lama. */
     public static final int NORTH_COAST_ROW = 7;
 
@@ -301,6 +303,8 @@ public final class WorldGen {
         }
 
         float x = c + 0.5f, y = r + 0.5f;
+        // Sungai diproses sebelum biome tepi supaya tetap membelah daratan sampai sisi timur.
+        if (inCentralRiver(x, y)) return false;
         // pita biome terkutuk di tepi dunia selalu daratan, sampai jurang di ujungnya
         if (curse(x, y) > CURSE_LAND) return true;
 
@@ -309,6 +313,33 @@ public final class WorldGen {
         return inMainlandExtension(c, r) || inEastLand(c, r) || inSouthLand(c, r)
                 || snowIslandDistance(x, y) <= 0f
                 || inGreenIsland(x, y) || inMinorIsland(x, y) || inBayIsland(x, y);
+    }
+
+    /** Garis tengah sungai dibuat dari beberapa gelombang dan noise, bukan garis lurus. */
+    private float centralRiverY(float x) {
+        float broad = (fbm(x * 0.010f + 19f, 6.4f, S + 171, 3) - 0.5f) * 44f;
+        float bends = 18f * (float) Math.sin(x * 0.015f + 0.8f)
+                    + 10f * (float) Math.sin(x * 0.037f + 2.2f);
+        return 430f + broad + bends;
+    }
+
+    /** Jalur sungai menyatu dengan teluk tengah lalu memotong daratan timur sampai tepi dunia. */
+    private boolean inCentralRiver(float x, float y) {
+        if (x < CENTRAL_RIVER_START_X || y < 345f || y > 520f) return false;
+        float halfWidth = 6.5f + 1.6f * (float) Math.sin(x * 0.026f + 0.7f);
+        return Math.abs(y - centralRiverY(x)) <= halfWidth;
+    }
+
+    /**
+     * Daratan utama bagian utara sungai. Dipakai agar Guardian hanya spawn dan patroli di daratan atas,
+     * bukan pulau kecil atau daratan selatan.
+     */
+    public boolean isUpperMainland(int c, int r) {
+        if (!isLand(c, r) || isVoid(c, r)) return false;
+        float x = c + 0.5f, y = r + 0.5f;
+        if (y >= centralRiverY(x)) return false;
+        if (inCore(c, r)) return r < COAST_RESHAPE_START || inMainlandCore(c, r);
+        return inMainlandExtension(c, r) || inEastLand(c, r);
     }
 
     /** Garis pantai utama: beberapa teluk besar dan tanjung, lalu dipecah lagi oleh noise 2D. */
