@@ -9,6 +9,7 @@ import java.awt.Rectangle;
 
 import Main.GamePanel;
 import Tamed.GolemMinion;
+import Tamed.MinionTargeting;
 
 public class monster extends Entity {
 
@@ -425,11 +426,7 @@ public class monster extends Entity {
         Entity target = findNearestThreat();
         if (target == null || distanceTo(target) > attackRange + 30) return;
 
-        if (target instanceof player) {
-            ((player) target).takeDamageFrom(attackDamage, this);
-        } else if (target instanceof GolemMinion) {
-            ((GolemMinion) target).takeDamage(attackDamage);
-        }
+        MinionTargeting.applyDamage(gp, target, attackDamage, this);
     }
 
     private void animateWalk() {
@@ -516,29 +513,9 @@ public class monster extends Entity {
         randomizeDirection();
     }
 
-    /** Target slime = entity terdekat antara player dan GolemMinion aktif. */
+    /** Target slime adalah entity/Guardian terdekat yang bisa diserang. */
     private Entity findNearestThreat() {
-        if (gp.player == null) return null;
-
-        Entity nearest = gp.player;
-        double minDist = distanceTo(gp.player);
-
-        if (gp.deathTotemManager != null
-            && gp.deathTotemManager.getMinions() != null) {
-
-            for (Entity m : gp.deathTotemManager.getMinions()) {
-                if (m == null || !(m instanceof GolemMinion)) continue;
-                if (!((GolemMinion) m).isAlive()) continue;
-
-                double d = distanceTo(m);
-                if (d < minDist) {
-                    minDist = d;
-                    nearest = m;
-                }
-            }
-        }
-
-        return nearest;
+        return MinionTargeting.findNearestTarget(gp, this);
     }
 
     // =====================
@@ -575,6 +552,11 @@ public class monster extends Entity {
 
     @Override
     public void takeDamage(int dmg, player attacker) {
+        takeDamage(dmg, (Entity) attacker);
+    }
+
+    @Override
+    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
         takeDamage(dmg, (Entity) attacker);
     }
 

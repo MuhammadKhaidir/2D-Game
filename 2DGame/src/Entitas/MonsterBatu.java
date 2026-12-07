@@ -5,6 +5,7 @@ import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 import java.io.IOException;
 import Main.GamePanel;
+import Tamed.MinionTargeting;
 
 public class MonsterBatu extends Entity {
 
@@ -18,21 +19,19 @@ public class MonsterBatu extends Entity {
 
     MonsterState state = MonsterState.IDLE;
 
-    int maxLife = 200;
-    int life = maxLife;
 
     int attackDamage = 15;
 
     int aggroRadius = 200;
     int attackRadius = 40;
 
-    boolean isDead = false;
-
     BufferedImage idle;
     BufferedImage hit;
 
     public MonsterBatu(GamePanel gp) {
         super(gp);
+        maxLife = 200;
+        life = maxLife;
         x = gp.tileSize * 10;  // ← set di sini
         y = gp.tileSize * 15;
         // wanderArea otomatis bener karena spawnX/spawnY assign setelah x y bener
@@ -82,16 +81,15 @@ public class MonsterBatu extends Entity {
 
         if(state == MonsterState.DEAD) return;
 
-        int dx = gp.player.x - x;
-        int dy = gp.player.y - y;
-
-        double playerDist = Math.sqrt(dx*dx + dy*dy);
+        Entity target = MinionTargeting.findNearestTarget(gp, this);
+        if (target == null) return;
+        double targetDist = MinionTargeting.distance(this, target);
 
         switch(state){
 
             case IDLE:
 
-                if(playerDist < aggroRadius){
+                if(targetDist < aggroRadius){
                     state = MonsterState.CHASE;
                 }
 
@@ -99,13 +97,13 @@ public class MonsterBatu extends Entity {
 
             case CHASE:
 
-                chasePlayer();
+                chasePlayer(target);
 
-                if(playerDist < attackRadius){
+                if(targetDist < attackRadius){
                     state = MonsterState.ATTACK;
                 }
 
-                if(playerDist > aggroRadius){
+                if(targetDist > aggroRadius){
                     state = MonsterState.IDLE;
                 }
 
@@ -113,7 +111,7 @@ public class MonsterBatu extends Entity {
 
             case ATTACK:
 
-                attackPlayer();
+                attackPlayer(target);
                 state = MonsterState.CHASE;
 
                 break;
@@ -129,18 +127,20 @@ public class MonsterBatu extends Entity {
         }
     }
 
-    public void chasePlayer(){
-
-        if(gp.player.x < x) x -= speed;
-        if(gp.player.x > x) x += speed;
-
-        if(gp.player.y < y) y -= speed;
-        if(gp.player.y > y) y += speed;
+    public void chasePlayer(Entity target){
+        if(target.x < x) x -= speed;
+        if(target.x > x) x += speed;
+        if(target.y < y) y -= speed;
+        if(target.y > y) y += speed;
     }
 
-    public void attackPlayer(){
+    public void attackPlayer(Entity target){
+        MinionTargeting.applyDamage(gp, target, attackDamage, this);
+    }
 
-        gp.player.takeDamageFrom(attackDamage, this);
+    @Override
+    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+        takeDamage(dmg, (Entity) attacker);
     }
 
     // =========================

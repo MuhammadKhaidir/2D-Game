@@ -170,6 +170,11 @@ public class Entity {
 	public void takeDamage(int dmg) {
 	    takeDamage(dmg, gp.player);
 	}
+
+	/** Damage dari Guardian: default-nya sama seperti serangan biasa tanpa menganggap player sebagai penyerang. */
+	public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+	    takeDamage(dmg, (player) null);
+	}
 	
 	public void applyKnockback(String attackerDirection) {
 	    isKnockback = true;

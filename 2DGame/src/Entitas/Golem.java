@@ -2,6 +2,7 @@ package Entitas;
 
 import Main.GamePanel;
 import Tamed.GolemMinion;
+import Tamed.MinionTargeting;
 
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -148,20 +149,7 @@ public class Golem extends Entity {
     }
 
     private Entity findNearestThreat() {
-        Entity nearest = gp.player;
-        double minDist = distCenterToCenter(this, gp.player);
-
-        if (gp.deathTotemManager != null && gp.deathTotemManager.getMinions() != null) {
-            for (Entity m : gp.deathTotemManager.getMinions()) {
-                if (m == null || !(m instanceof GolemMinion)) continue;
-                GolemMinion gm = (GolemMinion) m;
-                if (!gm.isAlive()) continue;
-                double d = distCenterToCenter(this, gm);
-                if (d < minDist) { minDist = d; nearest = gm; }
-            }
-        }
-
-        return nearest;
+        return MinionTargeting.findNearestTarget(gp, this);
     }
 
     private double distCenterToCenter(Entity a, Entity b) {
@@ -600,7 +588,9 @@ public class Golem extends Entity {
     }
 
     private void dealDamage(Entity target, int dmg) {
-        if (target instanceof player) {
+        if (target instanceof Guardian) {
+            ((Guardian) target).takeDamageFromMonster(dmg, this);
+        } else if (target instanceof player) {
             ((player) target).takeDamageFrom(dmg, this);
         } else if (target instanceof GolemMinion) {
             ((GolemMinion) target).takeDamage(dmg);
@@ -752,6 +742,11 @@ public class Golem extends Entity {
         if (golemState != GolemState.ATTACK && golemState != GolemState.SMASH) {
             golemState = GolemState.CHASE; 
         }
+    }
+
+    @Override
+    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+        takeDamage(dmg);
     }
     
     public void respawnGolem() {

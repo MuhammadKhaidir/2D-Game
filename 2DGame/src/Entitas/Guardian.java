@@ -32,7 +32,7 @@ import bahan.WorldGen;
  * pakai pedang dengan animasi dan timing yang sama kayak serangan player (empat frame, kena di frame ke-2/3, gaya tusuk
  * dan tebas gantian). HP habis = mati, hilang pelan-pelan, hidup lagi di tempat awalnya setelah RESPAWN_TIME tick.
  */
-public class Guardian {
+public class Guardian extends Entity {
 
     public static final int COUNT = 6;
 
@@ -60,12 +60,9 @@ public class Guardian {
 
     private enum State { IDLE, WALK }
 
-    private final GamePanel gp;
     private final Random rnd = new Random();
     private final GuardianLook look = GuardianLook.get();
-
-    public int x, y;                                               // pojok kiri-atas kotak 1 tile (sama kayak player)
-    public final Rectangle solidArea = new Rectangle(8, 16, 32, 32);
+    private Entity monsterTarget;
 
     private int dir = 0;                                           // indeks DIRS
     private State state = State.IDLE;
@@ -78,9 +75,6 @@ public class Guardian {
     private boolean moving = false;
 
     // tempur (meniru Entity: life, isAngry, angryTimer, knockback, hit flash, respawn)
-    public int life = MAX_LIFE;
-    public boolean isDead = false;
-    private boolean isAngry = false;
     private int angryTimer = 0;
     private int regenTimer = 0;
     private int hitFlashTimer = 0;
@@ -96,9 +90,15 @@ public class Guardian {
     private final int homeX, homeY;
 
     public Guardian(GamePanel gp, int x, int y) {
-        this.gp = gp;
+        super(gp);
         this.x = x;
         this.y = y;
+        this.maxLife = MAX_LIFE;
+        this.life = MAX_LIFE;
+        this.solidArea = new Rectangle(8, 16, 32, 32);
+        this.solidAreaDefaultX = solidArea.x;
+        this.solidAreaDefaultY = solidArea.y;
+        this.name = "Guardian";
         this.homeX = x;
         this.homeY = y;
         this.dir = rnd.nextInt(4);
@@ -182,11 +182,19 @@ public class Guardian {
             return;
         }
 
-        // marah: ngejar dan nyerang player. Reda sendiri kalau lama nggak dipukul / player kabur jauh / player mati.
-        if (isAngry) {
-            if (++angryTimer >= ANGRY_LIMIT || !near || gp.player.isDead) calm();
-            else { fight(); return; }
+        // Guardian hanya mengunci monster, bukan player. Kalau player memukulnya, dia tetap tidak membalas.
+        if (monsterTarget == null || monsterTarget.isDead || monsterTarget.life <= 0
+                || distanceToMonster(monsterTarget) > MONSTER_LEASH_RADIUS) {
+            monsterTarget = findNearestMonster();
         }
+        if (monsterTarget != null) {
+            isAngry = true;
+            angryTimer = 0;
+            fight(monsterTarget, near);
+            return;
+        }
+        isAngry = false;
+        angryTimer = 0;
 
         // lagi tenang: HP pulih pelan
         if (life < MAX_LIFE && ++regenTimer >= REGEN_DELAY) life = Math.min(MAX_LIFE, life + REGEN_RATE);
@@ -222,9 +230,30 @@ public class Guardian {
         return new Rectangle(x, y, gp.tileSize, gp.tileSize);
     }
 
-    /** Dipanggil player.java waktu pukulannya kena. Meniru Entity.takeDamage(): marah, ngejar yang mukul, terpental, mati kalau HP habis. */
+    /** Pukulan player hanya mengurangi HP Guardian; tidak pernah mengubah target ke player. */
+    @Override
     public void takeDamage(int dmg, player attacker) {
-        if (isDead) return;
+        applyDamage(dmg);
+        if (!isDead && !attacking && attacker != null) startKnockback(attacker.direction);
+    }
+
+    @Override
+    public void takeDamage(int dmg) {
+        applyDamage(dmg);
+    }
+
+    /** Monster yang memukul Guardian menjadi target balasan Guardian. */
+    public void takeDamageFromMonster(int dmg, Entity attacker) {
+        applyDamage(dmg);
+        if (isDead || attacker == null || attacker.isDead || attacker.life <= 0) return;
+        monsterTarget = attacker;
+        isAngry = true;
+        angryTimer = 0;
+        if (!attacking && attacker.direction != null) startKnockback(attacker.direction);
+    }
+
+    private void applyDamage(int dmg) {
+        if (isDead || dmg <= 0) return;
         life -= dmg;
         if (gp.damagePopups != null)
             gp.damagePopups.spawnAt(x + solidArea.x + solidArea.width / 2, y + solidArea.y, dmg, Main.DamagePopup.Type.ENEMY);
@@ -234,16 +263,12 @@ public class Guardian {
             life = 0;
             isDead = true;
             deadTimer = 0;
+            monsterTarget = null;
             isAngry = false;
             attacking = false;
             isKnockback = false;
             moving = false;
-            return;
         }
-        isAngry = true;
-        angryTimer = 0;
-        state = State.IDLE;
-        if (!attacking && attacker != null) startKnockback(attacker.direction);   // lagi mengayun pedang = nggak goyah
     }
 
     private void startKnockback(String attackerDirection) {
@@ -274,32 +299,68 @@ public class Guardian {
         startIdle();
     }
 
-    private void respawn() {
-        isDead = false;
-        life = MAX_LIFE;
-        x = homeX;
-        y = homeY;
-        deadTimer = 0;
-        wasNear = false;
-        calm();
+    private static final int MONSTER_AGGRO_RADIUS = 220;
+    private static final int MONSTER_LEASH_RADIUS = 320;
+
+    private Entity findNearestMonster() {
+        if (gp.monsters == null) return null;
+        Entity nearest = null;
+        double best = MONSTER_AGGRO_RADIUS;
+        for (Entity candidate : gp.monsters) {
+            if (candidate == null || candidate == this || candidate.isDead || candidate.life <= 0
+                    || candidate.solidArea == null) continue;
+            if (candidate instanceof Golem && !((Golem) candidate).isAlive()) continue;
+            double distance = distanceToMonster(candidate);
+            if (distance < best) {
+                best = distance;
+                nearest = candidate;
+            }
+        }
+        return nearest;
     }
 
-    /** Marah: hadap player; kalau pedang sudah sampai, ayun (nunggu jeda kalau belum siap); kalau belum, kejar. */
-    private void fight() {
-        if (attacking) { updateAttack(); return; }
+    private double distanceToMonster(Entity target) {
+        int ax = x + solidArea.x + solidArea.width / 2;
+        int ay = y + solidArea.y + solidArea.height / 2;
+        int bx = target.x + target.solidArea.x + target.solidArea.width / 2;
+        int by = target.y + target.solidArea.y + target.solidArea.height / 2;
+        return Math.hypot(ax - bx, ay - by);
+    }
+
+    public boolean isTargeting(Entity target) {
+        return !isDead && monsterTarget == target;
+    }
+
+    private Rectangle entityBox(Entity target) {
+        return new Rectangle(target.x + target.solidArea.x, target.y + target.solidArea.y,
+                target.solidArea.width, target.solidArea.height);
+    }
+
+    /** Guardian mengejar dan menyerang monster terdekat seperti monster mengejar player. */
+    private void fight(Entity target, boolean near) {
+        if (target == null || target.isDead || target.life <= 0) {
+            attacking = false;
+            monsterTarget = null;
+            return;
+        }
+        if (attacking) { updateAttack(target); return; }
         if (attackCooldown > 0) attackCooldown--;
 
-        int tx = gp.player.x - x, ty = gp.player.y - y;
+        int tx = target.x + target.solidArea.x + target.solidArea.width / 2
+                - (x + solidArea.x + solidArea.width / 2);
+        int ty = target.y + target.solidArea.y + target.solidArea.height / 2
+                - (y + solidArea.y + solidArea.height / 2);
         if (Math.abs(tx) >= Math.abs(ty)) dir = tx > 0 ? 3 : 2;
         else dir = ty > 0 ? 0 : 1;
 
-        if (swordBox(false).intersects(playerBox())) {
+        if (swordBox(false).intersects(entityBox(target))) {
             moving = false;
             if (attackCooldown == 0) startAttack();
             return;
         }
         boolean horizontalFirst = Math.abs(tx) >= Math.abs(ty);
-        moving = tryStep(horizontalFirst, tx, ty, CHASE_SPEED, true) || tryStep(!horizontalFirst, tx, ty, CHASE_SPEED, true);
+        moving = tryStep(horizontalFirst, tx, ty, CHASE_SPEED, near)
+                || tryStep(!horizontalFirst, tx, ty, CHASE_SPEED, near);
     }
 
     private void startAttack() {
@@ -310,14 +371,16 @@ public class Guardian {
         moving = false;
     }
 
-    /** Satu ayunan: frame = attackTimer / 5 (0..3) kayak player; pedang kena di ATTACK_HIT_TICK. */
-    private void updateAttack() {
+    /** Satu ayunan: timing dan animasi tetap sama, tetapi targetnya monster yang sedang dikunci. */
+    private void updateAttack(Entity target) {
         attackTimer++;
         if (!attackHitDone && attackTimer >= ATTACK_HIT_TICK) {
             attackHitDone = true;
             gp.playSE(attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
-            if (!gp.player.isDead && swordBox(attackStyle == 1).intersects(playerBox())) {
-                gp.player.takeDamage(attackStyle == 1 ? ATTACK_DAMAGE * 3 / 2 : ATTACK_DAMAGE);   // lewat player: defense, armor, dodge tetap jalan
+            if (target != null && !target.isDead && target.life > 0
+                    && swordBox(attackStyle == 1).intersects(entityBox(target))) {
+                int damage = attackStyle == 1 ? ATTACK_DAMAGE * 3 / 2 : ATTACK_DAMAGE;
+                target.takeDamageFromGuardian(damage, this);
             }
         }
         if (attackTimer >= ATTACK_TICKS) {

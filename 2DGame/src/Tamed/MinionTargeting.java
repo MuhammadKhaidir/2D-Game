@@ -1,6 +1,7 @@
 package Tamed;
 
 import Entitas.Entity;
+import Entitas.Guardian;
 import Entitas.player;
 import Main.GamePanel;
 
@@ -17,6 +18,21 @@ public final class MinionTargeting {
         if (gp.player != null && !gp.player.isDead && gp.player.solidArea != null) {
             nearest = gp.player;
             bestDistance = distance(hunter, nearest);
+        }
+
+        if (gp.guardians != null) {
+            // Guardian yang sedang diserang monster itu memprioritaskan monster penyerangnya.
+            for (Guardian guardian : gp.guardians) {
+                if (guardian != null && guardian.isTargeting(hunter)) return guardian;
+            }
+            for (Guardian guardian : gp.guardians) {
+                if (guardian == null || guardian == hunter || guardian.isDead || guardian.life <= 0) continue;
+                double d = distance(hunter, guardian);
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    nearest = guardian;
+                }
+            }
         }
 
         if (gp.deathTotemManager != null && gp.deathTotemManager.getMinions() != null) {
@@ -49,7 +65,9 @@ public final class MinionTargeting {
     }
 
     public static void applyDamage(GamePanel gp, Entity target, int damage, Entity attacker) {
-        if (target instanceof player) {
+        if (target instanceof Guardian) {
+            ((Guardian) target).takeDamageFromMonster(damage, attacker);
+        } else if (target instanceof player) {
             ((player) target).takeDamageFrom(damage, attacker);
         } else if (target instanceof GolemMinion) {
             ((GolemMinion) target).takeDamage(damage);
