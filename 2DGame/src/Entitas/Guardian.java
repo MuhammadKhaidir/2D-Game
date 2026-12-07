@@ -51,7 +51,10 @@ public class Guardian extends Entity {
     // Dua ambang beda (histeresis) supaya di batas sektor nggak kedip-kedip: masuk vertikal kalau |x| < 0.35 |y|, keluar kalau |x| > 0.5 |y|.
     private static final double FACE_VERT_ENTER = 0.35;
     private static final double FACE_VERT_LEAVE = 0.5;
-    private static final int LOCK_GIVEUP = 90;       // target lock: terhalang (nggak bisa nyampai target) segini tick = lepas kunci
+    private static final int DETOUR_HOLD = 30;       // komitmen belok memutari objek: bertahan di sisi yang sama segini tick tanpa jalur lurus bebas
+    private static final int CLEAR_LOOKAHEAD = 6;    // jalur lurus dianggap bebas kalau 6 piksel ke depan (tiap sumbu) kosong
+    private static final int STILL_GRACE = 4;       // posisi nggak bergeser lebih dari segini tick = animasi IDLE (jalan serong pelan kadang 1-2 tick tanpa geser piksel)
+    private static final int LOCK_GIVEUP = 90;      // target lock: terhalang (nggak bisa nyampai target) segini tick = lepas kunci
     private static final int IGNORE_TICKS = 180;     // target yang dilepas gara-gara terhalang nggak dikunci lagi selama ini
     private static final int CHASE_SPEED = 2;        // sama kayak jalan player (player lari lebih cepat, jadi masih bisa kabur)
     private static final int ANGRY_LIMIT = 600;      // sama kayak NPC: 10 detik nggak dipukul lagi = tenang
@@ -69,6 +72,9 @@ public class Guardian extends Entity {
     private final Random rnd = new Random();
     private final GuardianLook look = GuardianLook.get();
     private Entity monsterTarget;            // target lock: dikunci sekali, dipertahankan sampai mati / kabur jauh / nggak bisa dicapai
+    private int stillTicks = 0;              // sudah berapa tick berturut-turut posisinya nggak bergeser sama sekali
+    private int detourTicks = 0;             // > 0 = lagi komit memutari objek (lihat chaseStep)
+    private int detourSide = 1;             // sisi belok saat ngejar terhalang: +1 / -1 (diingat, jadi nggak ganti-ganti sisi tiap tick)
     private int blockedTicks = 0;            // sudah berapa tick berturut-turut target terkunci tapi nggak bisa didekati
     private Entity ignoreTarget;             // target yang baru dilepas karena terhalang (jangan langsung dikunci lagi)
     private int ignoreTimer = 0;
@@ -171,6 +177,14 @@ public class Guardian extends Entity {
     // =====================================================================  logika
 
     public void update() {
+        int ox = x, oy = y;
+        updateLogic();
+        // Animasi jalan cuma kalau posisinya benar-benar bergeser. Menabrak / nyangkut / diam di tempat = IDLE, bukan jalan di tempat.
+        stillTicks = (x != ox || y != oy) ? 0 : stillTicks + 1;
+        if (stillTicks > STILL_GRACE) moving = false;
+    }
+
+    private void updateLogic() {
         int ts = gp.tileSize;
         int dx = x - gp.player.x, dy = y - gp.player.y;
         boolean near = Math.abs(dx) < NEAR_TILES * ts && Math.abs(dy) < NEAR_TILES * ts;
@@ -200,6 +214,7 @@ public class Guardian extends Entity {
         if (!isLockValid(monsterTarget)) {
             monsterTarget = findNearestMonster();
             blockedTicks = 0;
+            detourTicks = 0;
         }
 
         // Ayunan yang sudah mulai selalu diselesaikan sampai habis, walau targetnya keburu mati atau pergi, dan badannya diam
@@ -323,6 +338,7 @@ public class Guardian extends Entity {
         ignoreTarget = null;
         ignoreTimer = 0;
         blockedTicks = 0;
+        detourTicks = 0;
         isAngry = false;
         angryTimer = 0;
         regenTimer = 0;
@@ -416,7 +432,7 @@ public class Guardian extends Entity {
             moving = false;
             return;
         }
-        moving = moveToward(tx, ty, CHASE_SPEED, near, false);
+        moving = chaseStep(tx, ty, near);
         if (moving) {
             blockedTicks = 0;
         } else if (++blockedTicks > LOCK_GIVEUP) {   // kekunci tapi nggak bisa didekati (terhalang monster lain / tembok): lepas, cari yang lain
@@ -425,6 +441,59 @@ public class Guardian extends Entity {
             monsterTarget = null;
             blockedTicks = 0;
         }
+    }
+
+    /**
+     * Satu langkah ngejar target. Pertama coba lurus ke target: tiap sumbu dicek sendiri-sendiri, jadi kalau satu sumbu mentok dia
+     * tetap nyusur di sumbu satunya (sama kayak player.moveWithCollision(): X dicoba, lalu Y). Kalau buntu total (objek tepat di
+     * depan, nggak ada sumbu yang bebas) dia belok DIAGONAL memutari objek: coba serong 45 derajat, lalu 90, lalu 135 ke satu
+     * sisi, baru sisi satunya. Sisi yang berhasil diingat (detourSide) supaya nggak ganti-ganti sisi tiap tick.
+     * Return false = buntu di semua arah (dihitung blockedTicks di fight(), lama-lama kunci dilepas).
+     */
+    private boolean chaseStep(int tx, int ty, boolean near) {
+        if (detourTicks > 0) {
+            // Lagi memutar: tetap di sisi yang sama sampai jalur lurus benar-benar bebas. Tanpa komitmen ini nyusur langsung
+            // (ditarik ke offset target) dan belok diagonal saling tarik ke arah berlawanan, Guardian bolak-balik di tepi objek.
+            if (straightClear(tx, ty, near) && moveToward(tx, ty, CHASE_SPEED, near, false)) {
+                detourTicks = 0;
+                return true;
+            }
+            detourTicks--;
+        } else {
+            if (moveToward(tx, ty, CHASE_SPEED, near, false)) return true;
+            // Mulai memutar. Sisi pertama = yang gesernya searah offset target (kalau target agak ke samping); target lurus
+            // sejajar = pakai sisi yang diingat.
+            int pref = Integer.signum(tx) * Integer.signum(ty) * (Math.abs(tx) >= Math.abs(ty) ? 1 : -1);
+            if (pref != 0) detourSide = pref;
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            int side = pass == 0 ? detourSide : -detourSide;
+            for (int deg = 45; deg <= 135; deg += 45) {
+                double a = Math.toRadians(deg * side);
+                int vx = (int) Math.round(tx * Math.cos(a) - ty * Math.sin(a));
+                int vy = (int) Math.round(tx * Math.sin(a) + ty * Math.cos(a));
+                if (moveToward(vx, vy, CHASE_SPEED, near, false)) {
+                    detourSide = side;
+                    detourTicks = DETOUR_HOLD;
+                    faceToward(vx, vy);           // lagi memutar: hadap ikut arah jalan (serong = kiri/kanan, kayak player)
+                    return true;
+                }
+            }
+        }
+        detourTicks = 0;
+        return false;
+    }
+
+    /** True kalau jalur lurus ke target bebas di KEDUA sumbu sejauh CLEAR_LOOKAHEAD piksel (bukan cuma salah satu sumbu). */
+    private boolean straightClear(int tx, int ty, boolean near) {
+        int sx = Integer.signum(tx), sy = Integer.signum(ty);
+        return (sx == 0 || !blockedAt(x + sx * CLEAR_LOOKAHEAD, y, near))
+                && (sy == 0 || !blockedAt(x, y + sy * CLEAR_LOOKAHEAD, near));
+    }
+
+    /** True kalau Guardian nggak bisa berdiri di (nx, ny): dekat player = collision dunia + badan player/monster, jauh = cuma bentuk daratan. */
+    private boolean blockedAt(int nx, int ny, boolean near) {
+        return near ? (gp.colision.isBlockedByWorld(solidArea, nx, ny) || blockedByBodies(nx, ny)) : !landAt(nx, ny);
     }
 
     /** Kunci masih sah: monsternya hidup dan masih dalam batas leash. */
@@ -527,7 +596,14 @@ public class Guardian extends Entity {
         int mx = (int) accX, my = (int) accY;     // dibulatkan ke arah nol, jadi nggak pernah kebablasan
         accX -= mx;
         accY -= my;
-        if (mx == 0 && my == 0) {                 // jalan pelan serong, belum genap 1 piksel: bukan mentok
+        if (mx == 0 && my == 0) {                 // jalan pelan serong, belum genap 1 piksel: bukan mentok, KECUALI piksel berikutnya memang buntu
+            boolean free = (tx != 0 && !blockedAt(x + Integer.signum(tx), y, near))
+                    || (ty != 0 && !blockedAt(x, y + Integer.signum(ty), near));
+            if (!free) {                          // dulu di sini selalu return true: menempel ke objek tetap dianggap "jalan" (walk + stuck nggak pernah naik)
+                accX = 0;
+                accY = 0;
+                return false;
+            }
             if (faceMovement) faceToward(tx, ty);
             return true;
         }
@@ -555,8 +631,7 @@ public class Guardian extends Entity {
         int sign = Integer.signum(amount), moved = 0;
         for (int i = 0; i < Math.abs(amount); i++) {
             int nx = horizontal ? x + sign : x, ny = horizontal ? y : y + sign;
-            boolean blocked = near ? (gp.colision.isBlockedByWorld(solidArea, nx, ny) || blockedByBodies(nx, ny)) : !landAt(nx, ny);
-            if (blocked) break;
+            if (blockedAt(nx, ny, near)) break;
             x = nx;
             y = ny;
             moved += sign;
