@@ -166,8 +166,10 @@ public class Orc extends Entity {
         if (direction.equals("down"))  ny += speed;
 
         if (insideWanderArea(nx, ny)) {
-            x = nx;
-            y = ny;
+            if (!gp.colision.blockedByGuardian(this, nx, ny)) {   // Guardian solid, nggak bisa ditembus
+                x = nx;
+                y = ny;
+            }
         } else {
             int r = rand.nextInt(4);
             direction = (r == 0) ? "up" : (r == 1) ? "down" : (r == 2) ? "left" : "right";
@@ -197,8 +199,10 @@ public class Orc extends Entity {
         if (direction.equals("down"))  ny += speed;
 
         if (insideWanderArea(nx, ny)) {
-            x = nx;
-            y = ny;
+            if (!gp.colision.blockedByGuardian(this, nx, ny)) {   // Guardian solid, nggak bisa ditembus
+                x = nx;
+                y = ny;
+            }
         } else {
             state = OrcState.WANDER;
             returnToCenter();

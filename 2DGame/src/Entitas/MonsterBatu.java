@@ -128,10 +128,15 @@ public class MonsterBatu extends Entity {
     }
 
     public void chasePlayer(Entity target){
-        if(target.x < x) x -= speed;
-        if(target.x > x) x += speed;
-        if(target.y < y) y -= speed;
-        if(target.y > y) y += speed;
+        int nx = x, ny = y;
+        if(target.x < x) nx -= speed;
+        if(target.x > x) nx += speed;
+        if(target.y < y) ny -= speed;
+        if(target.y > y) ny += speed;
+        if (!gp.colision.blockedByGuardian(this, nx, ny)) {   // Guardian solid, nggak bisa ditembus
+            x = nx;
+            y = ny;
+        }
     }
 
     public void attackPlayer(Entity target){

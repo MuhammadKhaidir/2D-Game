@@ -1,0 +1,63 @@
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index ff8922f..f1bbb11 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -47,7 +47,10 @@ public class Guardian extends Entity {
+     private static final int ATTACK_COOLDOWN = 30;   // jeda sebelum ayunan berikutnya
+     private static final int ATTACK_REACH = 15;      // jangkauan pedang dari tepi badan (sama kayak getAttackArea() player)
+     private static final int HOLD_GAP = 24;          // target cuma geser segini di luar jangkauan pedang: tunggu di tempat sampai cooldown habis
+-    private static final double FACE_BIAS = 1.5;     // ganti hadap horizontal <-> vertikal baru kalau sumbu lainnya segini kali lebih dominan
++    // Hadap 8 arah kayak player: serong = hadap kiri/kanan, hadap atas/bawah cuma kalau geraknya hampir lurus vertikal.
++    // Dua ambang beda (histeresis) supaya di batas sektor nggak kedip-kedip: masuk vertikal kalau |x| < 0.35 |y|, keluar kalau |x| > 0.5 |y|.
++    private static final double FACE_VERT_ENTER = 0.35;
++    private static final double FACE_VERT_LEAVE = 0.5;
+     private static final int LOCK_GIVEUP = 90;       // target lock: terhalang (nggak bisa nyampai target) segini tick = lepas kunci
+     private static final int IGNORE_TICKS = 180;     // target yang dilepas gara-gara terhalang nggak dikunci lagi selama ini
+     private static final int CHASE_SPEED = 2;        // sama kayak jalan player (player lari lebih cepat, jadi masih bisa kabur)
+@@ -534,7 +537,16 @@ public class Guardian extends Entity {
+             accY = 0;
+             return false;
+         }
+-        if (faceMovement) faceToward(movedX, movedY);
++        if (faceMovement) {
++            // Hadap ikut ARAH TUJUAN (tx, ty), bukan piksel yang kebetulan bergerak di tick ini. Jalan serong kecepatan 1 geser
++            // sumbu X di satu tick dan sumbu Y di tick berikutnya, jadi kalau hadap diambil dari piksel itu hasilnya
++            // depan-kiri-depan-kiri. Cuma kalau satu sumbu benar-benar mentok (nyusur tembok) hadap ikut sumbu yang jalan,
++            // sama kayak player.moveWithCollision().
++            boolean blockedX = mx != 0 && movedX == 0, blockedY = my != 0 && movedY == 0;
++            if (blockedX && !blockedY) faceToward(0, ty);
++            else if (blockedY && !blockedX) faceToward(tx, 0);
++            else faceToward(tx, ty);
++        }
+         return true;
+     }
+ 
+@@ -552,15 +564,22 @@ public class Guardian extends Entity {
+         return moved;
+     }
+ 
+-    /** Hadap ke arah vektor (vx, vy). Ganti antara horizontal dan vertikal pakai histeresis, jadi nggak kedip-kedip pas serong. */
++    /**
++     * Hadap ke arah vektor (vx, vy) dengan aturan 8 arah kayak player: serong (kanan-atas, kiri-bawah, dst.) selalu menghadap
++     * kiri/kanan seperti player yang menekan dua tombol arah, dan atas/bawah cuma kalau vektornya hampir lurus vertikal.
++     * Histeresis di batas sektor mencegah hadap berganti-ganti pada gerak serong yang sedikit goyang.
++     */
+     private void faceToward(double vx, double vy) {
+         double ax = Math.abs(vx), ay = Math.abs(vy);
+         if (ax == 0 && ay == 0) return;
+-        boolean horizontal = dir >= 2;
+-        if (horizontal && ay > ax * FACE_BIAS) horizontal = false;
+-        else if (!horizontal && ax > ay * FACE_BIAS) horizontal = true;
+-        if (horizontal) dir = vx > 0 ? 3 : 2;
+-        else dir = vy > 0 ? 0 : 1;
++        boolean vertical = dir < 2;
++        if (vertical) {
++            if (ax > ay * FACE_VERT_LEAVE) vertical = false;
++        } else if (ax < ay * FACE_VERT_ENTER) {
++            vertical = true;
++        }
++        if (vertical) dir = vy > 0 ? 0 : 1;
++        else dir = vx > 0 ? 3 : 2;
+     }
+ 
+     private void startIdle() {

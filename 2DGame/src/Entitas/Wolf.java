@@ -386,6 +386,7 @@ public class Wolf extends Entity {
         for (Rectangle r : gp.objCol.objects) {
             if (box.intersects(r)) return true;
         }
+        if (pad == 0 && gp.colision.blockedByGuardian(this, nx, ny)) return true;   // Guardian solid, nggak bisa ditembus
 
         if (!gp.player.isDead) {
             Rectangle pb = new Rectangle(gp.player.x + gp.player.solidArea.x, gp.player.y + gp.player.solidArea.y,

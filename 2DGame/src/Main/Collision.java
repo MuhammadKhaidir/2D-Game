@@ -3,6 +3,7 @@ package Main;
 import java.awt.Rectangle;
 
 import Entitas.Entity;
+import Entitas.Guardian;
 
 public class Collision {
 
@@ -104,6 +105,7 @@ public class Collision {
      * gak ikut dicek di sini. Dipakai buat skill gerak cepat kayak dash Z.
      */
     public boolean isBlockedByWorld(Entity e, int worldX, int worldY) {
+        if (blockedByGuardian(e, worldX, worldY)) return true;   // Guardian itu solid: dash / lompat / knockback juga berhenti di badannya
         if (e == gp.player && gp.gameState != GamePanel.GameState.INSIDE && gp.gameState != GamePanel.GameState.DOMAIN) {
             // player bisa berenang: tile air tidak menghalangi
             Rectangle box = new Rectangle(worldX + e.solidArea.x, worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height);
@@ -140,7 +142,38 @@ public class Collision {
         }
     }
 
+    /**
+     * True kalau entity `e`, andai berdiri di (nx, ny), bakal nabrak badan Guardian yang masih hidup. Dipakai player dan semua
+     * monster (lewat checkObject / isBlockedByWorld, atau dipanggil langsung oleh monster yang punya sistem gerak sendiri).
+     * Guardian sendiri nggak pernah kena cek ini, jadi sesama Guardian saling tembus.
+     * Kalau `e` sudah terlanjur numpuk dengan Guardian (spawn / knockback / dash), dia tetap boleh gerak asal menjauh,
+     * jadi nggak pernah nyangkut selamanya.
+     */
+    public boolean blockedByGuardian(Entity e, int nx, int ny) {
+        if (e == null || e instanceof Guardian || e.solidArea == null) return false;
+        if (gp.guardians == null || gp.guardians.isEmpty() || !gp.inOutsideWorld()) return false;
+        Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        for (Guardian g : gp.guardians) {
+            if (g == null || g.isDead) continue;
+            Rectangle body = g.getBodyBox();
+            if (!next.intersects(body)) continue;
+            if (!cur.intersects(body)) return true;                       // mau masuk ke badan Guardian
+            if (centerDistance(next, body) < centerDistance(cur, body)) return true;   // sudah numpuk: cuma boleh menjauh
+        }
+        return false;
+    }
+
+    private static double centerDistance(Rectangle a, Rectangle b) {
+        return Math.hypot(a.getCenterX() - b.getCenterX(), a.getCenterY() - b.getCenterY());
+    }
+
     public void checkObject(Entity e, int dx, int dy) {
+
+        if (blockedByGuardian(e, e.x + dx, e.y + dy)) {
+            e.collisionOn = true;
+            return;
+        }
 
         Rectangle futureArea = new Rectangle(
             e.x + dx + e.solidArea.x,
