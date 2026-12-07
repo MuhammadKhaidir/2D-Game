@@ -1,0 +1,259 @@
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index 6b5d5bd..91b418c 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -16,8 +16,8 @@ import Main.GamePanel;
+ import bahan.WorldGen;
+ 
+ /**
+- * Guardian: penjaga yang keliling peta. Spawn di tempat acak (daratan), jalan patroli dari titik ke titik, berhenti sebentar,
+- * dan menoleh ke player kalau player lewat dekat.
++ * Guardian: penjaga yang keliling peta. Spawn di tempat acak (daratan), jalan patroli dari titik ke titik (lurus, termasuk
++ * serong) dan berhenti sebentar di tiap titik. Player lewat di dekatnya nggak mengubah apa-apa: dia nggak berhenti dan nggak menoleh.
+  *
+  * Tampilan: ksatria berbaju plat biru-baja, helm berjambul merah dengan celah visor menyala, bahu plat, jubah biru,
+  * perisai layang dan pedang. Semua frame dibuat dari frame badan polos player lewat kode, lihat {@link GuardianLook}.
+@@ -37,7 +37,6 @@ public class Guardian extends Entity {
+     public static final int COUNT = 6;
+ 
+     private static final int NEAR_TILES = 36;    // lebih dekat dari ini = collision dunia sudah dimuat
+-    private static final int GREET_TILES = 3;    // player sedekat ini = Guardian berhenti dan menoleh
+     private static final int TAG_TILES = 5;      // nama muncul kalau player sedekat ini
+ 
+     // ---- tempur (angka gampang diubah di sini)
+@@ -47,6 +46,8 @@ public class Guardian extends Entity {
+     private static final int ATTACK_HIT_TICK = 9;    // pedang kena di tick ini (frame ke-2), sama kayak timing HIT player
+     private static final int ATTACK_COOLDOWN = 30;   // jeda sebelum ayunan berikutnya
+     private static final int ATTACK_REACH = 15;      // jangkauan pedang dari tepi badan (sama kayak getAttackArea() player)
++    private static final int HOLD_GAP = 24;          // target cuma geser segini di luar jangkauan pedang: tunggu di tempat sampai cooldown habis
++    private static final double FACE_BIAS = 1.3;     // ganti hadap horizontal <-> vertikal baru kalau sumbu lainnya segini kali lebih dominan
+     private static final int CHASE_SPEED = 2;        // sama kayak jalan player (player lari lebih cepat, jadi masih bisa kabur)
+     private static final int ANGRY_LIMIT = 600;      // sama kayak NPC: 10 detik nggak dipukul lagi = tenang
+     private static final int REGEN_DELAY = 180;      // sama kayak NPC: HP pulih pelan kalau lagi tenang
+@@ -71,8 +72,8 @@ public class Guardian extends Entity {
+     private int stuck = 0;
+     private int animTick = 0;
+     private boolean wasNear = false;
+-    private boolean greeting = false;
+     private boolean moving = false;
++    private double accX = 0, accY = 0;       // sisa pecahan piksel buat jalan serong
+ 
+     // tempur (meniru Entity: life, isAngry, angryTimer, knockback, hit flash, respawn)
+     private int angryTimer = 0;
+@@ -169,6 +170,7 @@ public class Guardian extends Entity {
+         wasNear = near;
+         animTick++;
+         if (hitFlashTimer > 0) hitFlashTimer--;
++        if (attackCooldown > 0) attackCooldown--;
+ 
+         // mati: menghilang, lalu hidup lagi di tempat awal (kayak NPC: respawnTimer sampai RESPAWN_TIME)
+         if (isDead) {
+@@ -187,6 +189,16 @@ public class Guardian extends Entity {
+                 || distanceToMonster(monsterTarget) > MONSTER_LEASH_RADIUS) {
+             monsterTarget = findNearestMonster();
+         }
++
++        // Ayunan yang sudah mulai selalu diselesaikan sampai habis, walau targetnya keburu mati atau pergi, dan badannya diam
++        // selama mengayun. (Dulu ayunan cuma diteruskan lewat fight(): kalau target mati di tengah ayunan dan nggak ada monster
++        // lain, fight() nggak dipanggil lagi dan `attacking` nyangkut true selamanya, jadi Guardian terus digambar menyerang.)
++        if (attacking) {
++            moving = false;
++            updateAttack(monsterTarget);
++            return;
++        }
++
+         if (monsterTarget != null) {
+             isAngry = true;
+             angryTimer = 0;
+@@ -199,15 +211,7 @@ public class Guardian extends Entity {
+         // lagi tenang: HP pulih pelan
+         if (life < MAX_LIFE && ++regenTimer >= REGEN_DELAY) life = Math.min(MAX_LIFE, life + REGEN_RATE);
+ 
+-        // player lewat dekat: berhenti dan menoleh
+-        greeting = near && Math.abs(dx) < GREET_TILES * ts && Math.abs(dy) < GREET_TILES * ts;
+-        if (greeting) {
+-            moving = false;
+-            if (Math.abs(dx) >= Math.abs(dy)) dir = dx > 0 ? 2 : 3;
+-            else dir = dy > 0 ? 1 : 0;
+-            return;
+-        }
+-
++        // patroli. Player lewat dekat nggak berpengaruh apa-apa: nggak berhenti, nggak menoleh.
+         if (state == State.IDLE) {
+             moving = false;
+             if (--idleTimer <= 0) pickTarget(near);
+@@ -217,8 +221,7 @@ public class Guardian extends Entity {
+         int speed = near ? 1 : 3;
+         int tx = targetX - x, ty = targetY - y;
+         if (Math.abs(tx) <= speed && Math.abs(ty) <= speed) { startIdle(); return; }
+-        boolean horizontalFirst = Math.abs(tx) >= Math.abs(ty);
+-        moving = tryStep(horizontalFirst, tx, ty, speed, near) || tryStep(!horizontalFirst, tx, ty, speed, near);
++        moving = moveToward(tx, ty, speed, near, true);
+         if (moving) stuck = 0;
+         else if (++stuck > 15) startIdle();
+     }
+@@ -234,7 +237,7 @@ public class Guardian extends Entity {
+     @Override
+     public void takeDamage(int dmg, player attacker) {
+         applyDamage(dmg);
+-        if (!isDead && !attacking && attacker != null) startKnockback(attacker.direction);
++        if (!isDead && !attacking && monsterTarget == null && attacker != null) startKnockback(attacker.direction);   // lagi ngelawan monster: berdiri mantap
+     }
+ 
+     @Override
+@@ -249,7 +252,7 @@ public class Guardian extends Entity {
+         monsterTarget = attacker;
+         isAngry = true;
+         angryTimer = 0;
+-        if (!attacking && attacker.direction != null) startKnockback(attacker.direction);
++        // sengaja nggak terpental: lagi ngelawan monster, Guardian berdiri mantap di tempat
+     }
+ 
+     private void applyDamage(int dmg) {
+@@ -291,6 +294,29 @@ public class Guardian extends Entity {
+         if (++knockbackCounter >= KNOCKBACK_TICKS) isKnockback = false;
+     }
+ 
++    /** Hidup lagi di tempat awalnya dengan status tempur bersih. (Entity.respawn() memindahkan ke (700, 1000), jadi di-override.) */
++    @Override
++    public void respawn() {
++        super.respawn();
++        x = homeX;
++        y = homeY;
++        life = MAX_LIFE;
++        deadTimer = 0;
++        monsterTarget = null;
++        isAngry = false;
++        angryTimer = 0;
++        regenTimer = 0;
++        hitFlashTimer = 0;
++        isKnockback = false;
++        attacking = false;
++        attackTimer = 0;
++        attackCooldown = 0;
++        accX = 0;
++        accY = 0;
++        wasNear = false;
++        startIdle();
++    }
++
+     private void calm() {
+         isAngry = false;
+         angryTimer = 0;
+@@ -336,31 +362,34 @@ public class Guardian extends Entity {
+                 target.solidArea.width, target.solidArea.height);
+     }
+ 
+-    /** Guardian mengejar dan menyerang monster terdekat seperti monster mengejar player. */
++    /** Guardian mengejar monster terdekat. Begitu di jangkauan pedang dia berdiri mantap: nggak geser, nggak ikut terpental. */
+     private void fight(Entity target, boolean near) {
+         if (target == null || target.isDead || target.life <= 0) {
+-            attacking = false;
+             monsterTarget = null;
+             return;
+         }
+-        if (attacking) { updateAttack(target); return; }
+-        if (attackCooldown > 0) attackCooldown--;
+-
+         int tx = target.x + target.solidArea.x + target.solidArea.width / 2
+                 - (x + solidArea.x + solidArea.width / 2);
+         int ty = target.y + target.solidArea.y + target.solidArea.height / 2
+                 - (y + solidArea.y + solidArea.height / 2);
+-        if (Math.abs(tx) >= Math.abs(ty)) dir = tx > 0 ? 3 : 2;
+-        else dir = ty > 0 ? 0 : 1;
++        faceToward(tx, ty);
+ 
+-        if (swordBox(false).intersects(entityBox(target))) {
++        Rectangle box = entityBox(target);
++        Rectangle reach = swordBox(false);
++        if (reach.intersects(box)) {              // di jangkauan: diam, ayun kalau sudah siap
+             moving = false;
+             if (attackCooldown == 0) startAttack();
+             return;
+         }
+-        boolean horizontalFirst = Math.abs(tx) >= Math.abs(ty);
+-        moving = tryStep(horizontalFirst, tx, ty, CHASE_SPEED, near)
+-                || tryStep(!horizontalFirst, tx, ty, CHASE_SPEED, near);
++        if (attackCooldown > 0 && inflate(reach, HOLD_GAP).intersects(box)) {   // target cuma geser sedikit: tunggu jedanya habis
++            moving = false;
++            return;
++        }
++        moving = moveToward(tx, ty, CHASE_SPEED, near, false);
++    }
++
++    private static Rectangle inflate(Rectangle r, int g) {
++        return new Rectangle(r.x - g, r.y - g, r.width + 2 * g, r.height + 2 * g);
+     }
+ 
+     private void startAttack() {
+@@ -405,19 +434,60 @@ public class Guardian extends Entity {
+         return new Rectangle(p.x + p.solidArea.x, p.y + p.solidArea.y, p.solidArea.width, p.solidArea.height);
+     }
+ 
+-    private boolean tryStep(boolean horizontal, int tx, int ty, int speed, boolean near) {
+-        int d = horizontal ? Integer.signum(tx) * Math.min(speed, Math.abs(tx))
+-                           : Integer.signum(ty) * Math.min(speed, Math.abs(ty));
+-        if (d == 0) return false;
+-        int nx = horizontal ? x + d : x, ny = horizontal ? y : y + d;
+-        boolean blocked = near ? gp.colision.isBlockedByWorld(solidArea, nx, ny) : !landAt(nx, ny);
+-        if (blocked) return false;
+-        x = nx;
+-        y = ny;
+-        dir = horizontal ? (d > 0 ? 3 : 2) : (d > 0 ? 0 : 1);
++    /**
++     * Satu tick jalan ke arah (tx, ty) dengan kecepatan `speed` px/tick. Geraknya lurus ke tujuan, jadi serong kalau kedua sumbu
++     * sama-sama jauh (sisa pecahan piksel ditabung di accX / accY). Tiap sumbu dicek collision sendiri, jadi kalau satu sumbu
++     * mentok dia tetap meluncur di sumbu satunya. Return false = mentok total.
++     * faceMovement: hadap mengikuti arah gerak (patroli); false = hadap diatur pemanggil (pas ngelawan, hadap ke target).
++     */
++    private boolean moveToward(int tx, int ty, double speed, boolean near, boolean faceMovement) {
++        double len = Math.hypot(tx, ty);
++        if (len < 1) return false;
++        double step = Math.min(speed, len);
++        accX += tx / len * step;
++        accY += ty / len * step;
++        int mx = (int) accX, my = (int) accY;     // dibulatkan ke arah nol, jadi nggak pernah kebablasan
++        accX -= mx;
++        accY -= my;
++        if (mx == 0 && my == 0) {                 // jalan pelan serong, belum genap 1 piksel: bukan mentok
++            if (faceMovement) faceToward(tx, ty);
++            return true;
++        }
++        int movedX = stepAxis(mx, true, near), movedY = stepAxis(my, false, near);
++        if (movedX == 0 && movedY == 0) {
++            accX = 0;
++            accY = 0;
++            return false;
++        }
++        if (faceMovement) faceToward(movedX, movedY);
+         return true;
+     }
+ 
++    /** Geser satu sumbu `amount` piksel, satu per satu, berhenti di piksel terakhir yang masih bebas. Return jarak yang berhasil. */
++    private int stepAxis(int amount, boolean horizontal, boolean near) {
++        int sign = Integer.signum(amount), moved = 0;
++        for (int i = 0; i < Math.abs(amount); i++) {
++            int nx = horizontal ? x + sign : x, ny = horizontal ? y : y + sign;
++            boolean blocked = near ? gp.colision.isBlockedByWorld(solidArea, nx, ny) : !landAt(nx, ny);
++            if (blocked) break;
++            x = nx;
++            y = ny;
++            moved += sign;
++        }
++        return moved;
++    }
++
++    /** Hadap ke arah vektor (vx, vy). Ganti antara horizontal dan vertikal pakai histeresis, jadi nggak kedip-kedip pas serong. */
++    private void faceToward(double vx, double vy) {
++        double ax = Math.abs(vx), ay = Math.abs(vy);
++        if (ax == 0 && ay == 0) return;
++        boolean horizontal = dir >= 2;
++        if (horizontal && ay > ax * FACE_BIAS) horizontal = false;
++        else if (!horizontal && ax > ay * FACE_BIAS) horizontal = true;
++        if (horizontal) dir = vx > 0 ? 3 : 2;
++        else dir = vy > 0 ? 0 : 1;
++    }
++
+     private void startIdle() {
+         state = State.IDLE;
+         moving = false;
