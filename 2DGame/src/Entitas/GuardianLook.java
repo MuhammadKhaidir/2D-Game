@@ -2,6 +2,8 @@ package Entitas;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import javax.imageio.ImageIO;
 
 /**
@@ -17,7 +19,7 @@ import javax.imageio.ImageIO;
  */
 final class GuardianLook {
 
-    private static GuardianLook instance;
+    private static GuardianLook instance, hostileInstance;
 
     /** walk[arah][frame 0..5], idle[arah][frame 0..1]. Dibuat sekali, dipakai bareng semua Guardian. */
     final BufferedImage[][] walk = new BufferedImage[4][6];
@@ -33,26 +35,50 @@ final class GuardianLook {
     final BufferedImage[][][] swordFx = new BufferedImage[4][2][4];
 
     static synchronized GuardianLook get() {
-        if (instance == null) instance = new GuardianLook();
+        if (instance == null) instance = new GuardianLook(false);
         return instance;
     }
 
-    private GuardianLook() {
+    /** Guardian merah (tentara musuh): bentuk dan animasi sama persis dengan yang biru, cuma warnanya yang ditukar. */
+    static synchronized GuardianLook getHostile() {
+        if (hostileInstance == null) hostileInstance = new GuardianLook(true);
+        return hostileInstance;
+    }
+
+    private GuardianLook(boolean hostile) {
         String[] prefix = { "Front", "Back", "Left", "Right" };
         for (int d = 0; d < 4; d++) {
             for (int i = 0; i < walk[d].length; i++)
-                walk[d][i] = new Painter(load("/Aset/" + prefix[d] + "Walk" + (i + 1) + ".png"), d, i, true, false).paint();
+                walk[d][i] = tint(new Painter(load("/Aset/" + prefix[d] + "Walk" + (i + 1) + ".png"), d, i, true, false).paint(), hostile);
             for (int i = 0; i < idle[d].length; i++)
-                idle[d][i] = new Painter(load("/Aset/" + prefix[d] + "Idle" + (i + 1) + ".png"), d, i, false, false).paint();
+                idle[d][i] = tint(new Painter(load("/Aset/" + prefix[d] + "Idle" + (i + 1) + ".png"), d, i, false, false).paint(), hostile);
             String[] body = { prefix[d] + "Attack", prefix[d] + "Swing" };
             String[] blade = { "Sword" + prefix[d], "Swing" + prefix[d] };
             for (int st = 0; st < 2; st++) {
                 for (int i = 0; i < 4; i++) {
-                    attack[d][st][i] = new Painter(load("/Aset/" + body[st] + " (" + (i + 1) + ").png"), d, i, false, true).paint();
+                    attack[d][st][i] = tint(new Painter(load("/Aset/" + body[st] + " (" + (i + 1) + ").png"), d, i, false, true).paint(), hostile);
                     swordFx[d][st][i] = load("/Aset/" + blade[st] + " (" + (i + 1) + ").png");
                 }
             }
         }
+    }
+
+    /**
+     * Tukar warna palet biru ke palet merah di satu frame (persis, warna per warna). Semua pixel hasil Painter datang dari
+     * palet di bawah, jadi cukup tabel pengganti; emas, kayu, dan kulit nggak ikut berubah. Frame yang bukan hostile dibiarkan.
+     */
+    private static BufferedImage tint(BufferedImage img, boolean hostile) {
+        if (!hostile) return img;
+        int w = img.getWidth(), h = img.getHeight();
+        int[] px = img.getRGB(0, 0, w, h, null, 0, w);
+        for (int i = 0; i < px.length; i++) {
+            int a = px[i] >>> 24;
+            if (a == 0) continue;
+            Integer to = HOSTILE_MAP.get(px[i] & 0xFFFFFF);
+            if (to != null) px[i] = (a << 24) | to;
+        }
+        img.setRGB(0, 0, w, h, px, 0, w);
+        return img;
     }
 
     private static BufferedImage load(String path) {
@@ -74,6 +100,24 @@ final class GuardianLook {
     private static final int[] WOOD = { 0x40291A, 0x6B4524, 0x9A6B38 };
     private static final int[] LEATHER = { 0x24160E, 0x4A301C, 0x7A5030 };
     private static final int GLOW = 0x8FF6FF, VOID = 0x07091A;
+
+    // ---- palet merah (tentara musuh): plat merah tua, kain merah anggur, jambul hitam, mata menyala oranye
+    private static final int H_OUT = 0x1E0608;
+    private static final int[] H_STEEL = { 0x3A0C12, 0x7E1B24, 0xC23A3E, 0xEF7C70, 0xFFEBE4 };
+    private static final int[] H_CLOTH = { 0x1A0608, 0x3C0D12, 0x661820, 0x93262E };
+    private static final int[] H_PLUME = { 0x07070B, 0x1D1E27, 0x3B3D4C, 0x6C7088 };
+    private static final int H_GLOW = 0xFFB347, H_VOID = 0x1A0508;
+
+    /** Warna palet biru -> warna palet merah, dipakai {@link #tint}. */
+    private static final Map<Integer, Integer> HOSTILE_MAP = new HashMap<>();
+    static {
+        HOSTILE_MAP.put(OUT, H_OUT);
+        for (int i = 0; i < STEEL.length; i++) HOSTILE_MAP.put(STEEL[i], H_STEEL[i]);
+        for (int i = 0; i < CLOTH.length; i++) HOSTILE_MAP.put(CLOTH[i], H_CLOTH[i]);
+        for (int i = 0; i < RED.length; i++) HOSTILE_MAP.put(RED[i], H_PLUME[i]);   // jambul merah jadi hitam
+        HOSTILE_MAP.put(GLOW, H_GLOW);
+        HOSTILE_MAP.put(VOID, H_VOID);
+    }
 
     private static int steel(int s) { return STEEL[Math.max(0, Math.min(4, s))]; }
     private static int gold(int s) { return GOLD[Math.max(0, Math.min(3, s))]; }

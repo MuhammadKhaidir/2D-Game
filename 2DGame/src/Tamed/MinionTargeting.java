@@ -26,7 +26,8 @@ public final class MinionTargeting {
                 if (guardian != null && guardian.isTargeting(hunter)) return guardian;
             }
             for (Guardian guardian : gp.guardians) {
-                if (guardian == null || guardian == hunter || guardian.isDead || guardian.life <= 0) continue;
+                // Guardian merah (tentara musuh) musuh player, bukan target monster
+                if (guardian == null || guardian == hunter || guardian.isHostile() || guardian.isDead || guardian.life <= 0) continue;
                 double d = distance(hunter, guardian);
                 if (d < bestDistance) {
                     bestDistance = d;

@@ -31,10 +31,16 @@ import bahan.WorldGen;
  * menyerang. Marahnya reda sendiri kalau nggak dipukul lagi selama ANGRY_LIMIT tick atau player kabur jauh. Serangannya
  * pakai pedang dengan animasi dan timing yang sama kayak serangan player (empat frame, kena di frame ke-2/3, gaya tusuk
  * dan tebas gantian). HP habis = mati, hilang pelan-pelan, hidup lagi di tempat awalnya setelah RESPAWN_TIME tick.
+ *
+ * Ada dua jenis. Guardian biru (default) patroli di utara sungai dan cuma melawan monster. Guardian MERAH (hostile, lihat
+ * {@link #spawnHostile}) adalah tentara musuh di daratan selatan sungai: baju plat merah, jambul hitam, dan langsung ngejar
+ * serta nyerang player begitu player masuk jarak pandangnya. Bentuk, animasi, dan gaya serangnya sama persis dengan yang biru.
  */
 public class Guardian extends Entity {
 
     public static final int COUNT = 6;
+    /** Jumlah tentara musuh (Guardian merah) di daratan selatan sungai. */
+    public static final int HOSTILE_COUNT = 5;
 
     private static final int NEAR_TILES = 36;    // lebih dekat dari ini = collision dunia sudah dimuat
     private static final int TAG_TILES = 5;      // nama muncul kalau player sedekat ini
@@ -65,13 +71,25 @@ public class Guardian extends Entity {
     private static final int FADE_TICKS = 45;        // mati: menghilang pelan-pelan
     private static final int RESPAWN_TIME = 1800;    // 30 detik setelah mati, hidup lagi di tempat awalnya
 
+    // ---- Guardian merah (tentara musuh): angka gampang diubah di sini
+    private static final int HOSTILE_LIFE = 2000;
+    private static final int HOSTILE_DAMAGE = 30;          // damage pedang ke player (sebelum dikurangi DEF / armor); tebas x1.5
+    private static final int HOSTILE_AGGRO_RADIUS = 360;   // player masuk jarak ini (piksel, sekitar 7 tile) = langsung dikejar
+    private static final int HOSTILE_LEASH_RADIUS = 640;   // player kabur lebih jauh dari ini = dia menyerah dan balik patroli
+    private static final int HOSTILE_RESPAWN_TIME = 5400;  // 90 detik setelah mati
+    private static final int HOSTILE_RESPAWN_CLEAR = 420;  // nggak hidup lagi selama player masih sedekat ini dari tempat awalnya
+    private static final int HOSTILE_EXP = 40;             // hadiah player kalau berhasil mengalahkannya
+    private static final int HOSTILE_COIN = 25;
+    private static final int HOSTILE_GAP = 70;             // jarak antar tentara musuh waktu spawn (tile, Manhattan)
+
     private static final String[] DIRS = { "down", "up", "left", "right" };
 
     private enum State { IDLE, WALK }
 
     private final Random rnd = new Random();
-    private final GuardianLook look = GuardianLook.get();
-    private Entity monsterTarget;            // target lock: dikunci sekali, dipertahankan sampai mati / kabur jauh / nggak bisa dicapai
+    private final boolean hostile;           // true = Guardian merah (tentara musuh): targetnya player, bukan monster
+    private final GuardianLook look;
+    private Entity monsterTarget;            // target lock: dikunci sekali, dipertahankan sampai mati / kabur jauh / nggak bisa dicapai (Guardian merah: player)
     private int stillTicks = 0;              // sudah berapa tick berturut-turut posisinya nggak bergeser sama sekali
     private int detourTicks = 0;             // > 0 = lagi komit memutari objek (lihat chaseStep)
     private int detourSide = 1;             // sisi belok saat ngejar terhalang: +1 / -1 (diingat, jadi nggak ganti-ganti sisi tiap tick)
@@ -105,20 +123,33 @@ public class Guardian extends Entity {
     private final int homeX, homeY;
 
     public Guardian(GamePanel gp, int x, int y) {
+        this(gp, x, y, false);
+    }
+
+    /** hostile = true: Guardian merah (tentara musuh yang menyerang player). */
+    public Guardian(GamePanel gp, int x, int y, boolean hostile) {
         super(gp);
+        this.hostile = hostile;
+        this.look = hostile ? GuardianLook.getHostile() : GuardianLook.get();
         this.x = x;
         this.y = y;
-        this.maxLife = MAX_LIFE;
-        this.life = MAX_LIFE;
+        this.maxLife = hostile ? HOSTILE_LIFE : MAX_LIFE;
+        this.life = maxLife;
         this.solidArea = new Rectangle(8, 16, 32, 32);
         this.solidAreaDefaultX = solidArea.x;
         this.solidAreaDefaultY = solidArea.y;
-        this.name = "Guardian";
+        this.name = hostile ? "Red Guardian" : "Guardian";
+        if (hostile) {
+            this.getExpValue = HOSTILE_EXP;
+            this.coinDrop = HOSTILE_COIN;
+        }
         this.homeX = x;
         this.homeY = y;
         this.dir = rnd.nextInt(4);
         this.idleTimer = 30 + rnd.nextInt(150);
     }
+
+    public boolean isHostile() { return hostile; }
 
     // =====================================================================  spawn
 
@@ -166,6 +197,34 @@ public class Guardian extends Entity {
         return list;
     }
 
+    /**
+     * Tentara musuh: HOSTILE_COUNT Guardian merah, tersebar di daratan selatan sungai (seberang daratan utara tempat Guardian
+     * biru patroli), saling berjauhan. Cara pakainya: gp.guardians.addAll(Guardian.spawnHostile(gp)). Posisi tiap tentara
+     * dicetak ke console.
+     */
+    public static List<Guardian> spawnHostile(GamePanel gp) {
+        List<Guardian> list = new ArrayList<>();
+        WorldGen gen = gp.tileM.gen;
+        if (gen == null) return list;
+        Random rnd = new Random();
+        int ts = gp.tileSize;
+        for (int attempt = 0; attempt < 8000 && list.size() < HOSTILE_COUNT; attempt++) {
+            int c = 12 + rnd.nextInt(WorldGen.WORLD_COLS - 24);
+            int r = 12 + rnd.nextInt(WorldGen.WORLD_ROWS - 24);
+            if (!gen.isLowerMainland(c, r) || !solidLand(gen, c, r)) continue;
+            boolean tooClose = false;
+            for (Guardian g : list) {
+                if (Math.abs(g.x / ts - c) + Math.abs(g.y / ts - r) < HOSTILE_GAP) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            list.add(new Guardian(gp, c * ts, r * ts, true));
+            System.out.println("[Guardian merah] #" + list.size() + " mulai di tile (" + c + ", " + r
+                    + ") = world (" + (c * ts) + ", " + (r * ts) + ")");
+        }
+        if (list.size() < HOSTILE_COUNT) System.out.println("[Guardian merah] cuma " + list.size() + " dari " + HOSTILE_COUNT + " yang dapat tempat");
+        return list;
+    }
+
     /** Tile daratan dengan 8 tetangganya juga daratan (bukan tepi pantai / void). */
     private static boolean solidLand(WorldGen gen, int c, int r) {
         for (int dr = -1; dr <= 1; dr++)
@@ -196,7 +255,7 @@ public class Guardian extends Entity {
 
         // mati: menghilang, lalu hidup lagi di tempat awal (kayak NPC: respawnTimer sampai RESPAWN_TIME)
         if (isDead) {
-            if (++deadTimer >= RESPAWN_TIME) respawn();
+            if (++deadTimer >= (hostile ? HOSTILE_RESPAWN_TIME : RESPAWN_TIME) && canRespawn()) respawn();
             return;
         }
 
@@ -206,7 +265,8 @@ public class Guardian extends Entity {
             return;
         }
 
-        // Guardian hanya mengunci monster, bukan player. Kalau player memukulnya, dia tetap tidak membalas.
+        // Guardian biru hanya mengunci monster, bukan player. Kalau player memukulnya, dia tetap tidak membalas.
+        // Guardian merah (hostile) kebalikannya: yang dikunci player (lihat findNearestMonster), dan nggak peduli sama monster.
         // TARGET LOCK: begitu mengunci satu monster, dia tetap di monster itu sampai mati, kabur lewat batas leash, atau terhalang
         // terus. Nggak ganti ke monster lain cuma karena ada yang lebih dekat atau ikut memukul, jadi waktu ada 2 musuh
         // hadapnya nggak bolak-balik kiri-kanan. Setelah target selesai baru cari yang berikutnya.
@@ -236,7 +296,7 @@ public class Guardian extends Entity {
         angryTimer = 0;
 
         // lagi tenang: HP pulih pelan
-        if (life < MAX_LIFE && ++regenTimer >= REGEN_DELAY) life = Math.min(MAX_LIFE, life + REGEN_RATE);
+        if (life < maxLife && ++regenTimer >= REGEN_DELAY) life = Math.min(maxLife, life + REGEN_RATE);
 
         // patroli. Player lewat dekat nggak berpengaruh apa-apa: nggak berhenti, nggak menoleh.
         if (state == State.IDLE) {
@@ -260,16 +320,39 @@ public class Guardian extends Entity {
         return new Rectangle(x, y, gp.tileSize, gp.tileSize);
     }
 
-    /** Pukulan player hanya mengurangi HP Guardian; tidak pernah mengubah target ke player. */
+    /**
+     * Pukulan player. Guardian biru cuma kehilangan HP dan tidak pernah mengubah target ke player. Guardian merah langsung
+     * mengunci player yang memukulnya, dan kalau pukulan itu menjatuhkannya player dapat EXP + koin kayak ngalahin monster.
+     */
     @Override
     public void takeDamage(int dmg, player attacker) {
+        boolean wasAlive = !isDead;
+        boolean fresh = !attacking && monsterTarget == null;   // lagi ngelawan: berdiri mantap, nggak terpental
         applyDamage(dmg);
-        if (!isDead && !attacking && monsterTarget == null && attacker != null) startKnockback(attacker.direction);   // lagi ngelawan monster: berdiri mantap
+        if (isDead) {
+            if (hostile && wasAlive && attacker != null) attacker.killMonster(this);
+            return;
+        }
+        if (hostile && attacker != null) aggroOn(attacker);
+        if (fresh && attacker != null) startKnockback(attacker.direction);
     }
 
     @Override
     public void takeDamage(int dmg) {
         applyDamage(dmg);
+        if (hostile && !isDead) aggroOn(gp.player);
+    }
+
+    /** Guardian merah: kunci player sebagai target, marah, dan lupakan status "dilepas karena terhalang". */
+    private void aggroOn(Entity p) {
+        if (p == null || p.isDead) return;
+        monsterTarget = p;
+        ignoreTarget = null;
+        ignoreTimer = 0;
+        blockedTicks = 0;
+        detourTicks = 0;
+        isAngry = true;
+        angryTimer = 0;
     }
 
     /**
@@ -278,6 +361,7 @@ public class Guardian extends Entity {
      */
     public void takeDamageFromMonster(int dmg, Entity attacker) {
         applyDamage(dmg);
+        if (hostile) return;   // tentara merah cuma peduli sama player, nggak membalas monster
         if (isDead || attacker == null || attacker.isDead || attacker.life <= 0) return;
         if (isLockValid(monsterTarget)) return;
         monsterTarget = attacker;
@@ -332,7 +416,7 @@ public class Guardian extends Entity {
         super.respawn();
         x = homeX;
         y = homeY;
-        life = MAX_LIFE;
+        life = maxLife;
         deadTimer = 0;
         monsterTarget = null;
         ignoreTarget = null;
@@ -353,6 +437,12 @@ public class Guardian extends Entity {
         startIdle();
     }
 
+    /** Guardian merah nggak hidup lagi di depan mata player: tunggu sampai player menjauh dari tempat awalnya. */
+    private boolean canRespawn() {
+        if (!hostile || !gp.inOutsideWorld()) return true;
+        return Math.hypot(gp.player.x - homeX, gp.player.y - homeY) >= HOSTILE_RESPAWN_CLEAR;
+    }
+
     private void calm() {
         isAngry = false;
         angryTimer = 0;
@@ -364,7 +454,13 @@ public class Guardian extends Entity {
     private static final int MONSTER_AGGRO_RADIUS = 220;
     private static final int MONSTER_LEASH_RADIUS = 320;
 
+    /** Guardian merah: player yang hidup, ada di dunia luar, dan masuk jarak pandang = target. Guardian biru: monster terdekat. */
     private Entity findNearestMonster() {
+        if (hostile) {
+            player p = gp.player;
+            if (p == null || p.isDead || p == ignoreTarget || p.solidArea == null || !gp.inOutsideWorld()) return null;
+            return distanceToMonster(p) <= HOSTILE_AGGRO_RADIUS ? p : null;
+        }
         if (gp.monsters == null) return null;
         Entity nearest = null;
         double best = MONSTER_AGGRO_RADIUS;
@@ -493,14 +589,17 @@ public class Guardian extends Entity {
 
     /** True kalau Guardian nggak bisa berdiri di (nx, ny): dekat player = collision dunia + badan player/monster, jauh = cuma bentuk daratan. */
     private boolean blockedAt(int nx, int ny, boolean near) {
-        return near ? (gp.colision.isBlockedByWorld(solidArea, nx, ny) || blockedByBodies(nx, ny)) : !landAt(nx, ny);
+        if (!near) return !landAt(nx, ny);
+        // Guardian merah juga dibatasi daratannya waktu ngejar, jadi nggak pernah nyebur ke sungai atau nyeberang ke utara
+        return gp.colision.isBlockedByWorld(solidArea, nx, ny) || blockedByBodies(nx, ny) || (hostile && !landAt(nx, ny));
     }
 
     /** Kunci masih sah: monsternya hidup dan masih dalam batas leash. */
     private boolean isLockValid(Entity t) {
         if (t == null || t.isDead || t.life <= 0 || t.solidArea == null) return false;
         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
-        return distanceToMonster(t) <= MONSTER_LEASH_RADIUS;
+        if (hostile && !gp.inOutsideWorld()) return false;   // player masuk rumah / domain: tentara merah berhenti mengejar
+        return distanceToMonster(t) <= (hostile ? HOSTILE_LEASH_RADIUS : MONSTER_LEASH_RADIUS);
     }
 
     /** Kotak badan Guardian (solidArea di posisi dunia), dipakai Collision supaya player dan monster nggak bisa menembusnya. */
@@ -555,8 +654,10 @@ public class Guardian extends Entity {
             gp.playSE(attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
             if (target != null && !target.isDead && target.life > 0
                     && swordBox(attackStyle == 1).intersects(entityBox(target))) {
-                int damage = attackStyle == 1 ? ATTACK_DAMAGE * 3 / 2 : ATTACK_DAMAGE;
-                target.takeDamageFromGuardian(damage, this);
+                int base = hostile ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
+                int damage = attackStyle == 1 ? base * 3 / 2 : base;
+                if (target instanceof player) ((player) target).takeDamageFrom(damage, this);   // kena DEF / armor / dodge player seperti monster biasa
+                else target.takeDamageFromGuardian(damage, this);
             }
         }
         if (attackTimer >= ATTACK_TICKS) {
@@ -674,7 +775,7 @@ public class Guardian extends Entity {
             double a = rnd.nextDouble() * Math.PI * 2;
             int c = c0 + (int) Math.round(Math.cos(a) * reach), r = r0 + (int) Math.round(Math.sin(a) * reach);
             if (c < 6 || r < 6 || c >= WorldGen.WORLD_COLS - 6 || r >= WorldGen.WORLD_ROWS - 6) continue;
-            if (!gen.isUpperMainland(c, r) || !solidLand(gen, c, r)) continue;
+            if (!homeLand(gen, c, r) || !solidLand(gen, c, r)) continue;
             targetX = c * ts;
             targetY = r * ts;
             state = State.WALK;
@@ -691,7 +792,12 @@ public class Guardian extends Entity {
         int ts = gp.tileSize;
         int c = (px + ts / 2) / ts, r = (py + ts) / ts;
         if (c < 4 || r < 4 || c >= WorldGen.WORLD_COLS - 4 || r >= WorldGen.WORLD_ROWS - 4) return false;
-        return gen.isUpperMainland(c, r);
+        return homeLand(gen, c, r);
+    }
+
+    /** Daratan tempat Guardian ini boleh berada: biru = utara sungai, merah = selatan sungai. */
+    private boolean homeLand(WorldGen gen, int c, int r) {
+        return hostile ? gen.isLowerMainland(c, r) : gen.isUpperMainland(c, r);
     }
 
     /** Kalau lagi nabrak sesuatu, geser ke spot kosong terdekat (spiral). */
@@ -752,23 +858,24 @@ public class Guardian extends Entity {
         if (isDead) return;
 
         // bar HP (muncul kalau sudah pernah kena)
-        if (life < MAX_LIFE) {
+        if (life < maxLife) {
             int barW = 40, barH = 5, bx = drawX + size / 2 - barW / 2, by = drawY - 20;
             g2.setColor(Color.DARK_GRAY);
             g2.fillRect(bx, by, barW, barH);
             g2.setColor(new Color(200, 50, 50));
-            g2.fillRect(bx, by, (int) ((double) life / MAX_LIFE * barW), barH);
+            g2.fillRect(bx, by, (int) ((double) life / maxLife * barW), barH);
         }
 
         int dx = x - gp.player.x, dy = y - gp.player.y;
         if (isAngry || (Math.abs(dx) < TAG_TILES * ts && Math.abs(dy) < TAG_TILES * ts)) {
             g2.setFont(new Font("Monospaced", Font.BOLD, 12));
             FontMetrics fm = g2.getFontMetrics();
-            String tag = "Guardian";
+            String tag = name;
             int tx = drawX + (size - fm.stringWidth(tag)) / 2, ty = drawY - 2;   // di atas ujung jambul
             g2.setColor(new Color(0, 0, 0, 170));
             g2.drawString(tag, tx + 1, ty + 1);
-            g2.setColor(isAngry ? new Color(255, 120, 120) : new Color(150, 195, 255));
+            g2.setColor(hostile ? new Color(255, isAngry ? 70 : 100, isAngry ? 70 : 100)
+                                : isAngry ? new Color(255, 120, 120) : new Color(150, 195, 255));
             g2.drawString(tag, tx, ty);
         }
     }

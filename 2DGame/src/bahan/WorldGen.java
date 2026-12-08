@@ -364,6 +364,17 @@ public final class WorldGen {
         return inMainlandExtension(c, r) || inEastLand(c, r);
     }
 
+    /**
+     * Daratan di seberang sungai (selatan): benua selatan dan daratan timur di bawah garis tengah sungai. Dipakai untuk
+     * spawn dan patroli Guardian merah (tentara musuh), supaya mereka nggak turun ke sungai atau ke pulau teluk.
+     */
+    public boolean isLowerMainland(int c, int r) {
+        if (!isLand(c, r) || isVoid(c, r) || inCore(c, r)) return false;
+        float x = c + 0.5f, y = r + 0.5f;
+        if (y <= centralRiverY(x)) return false;
+        return inEastLand(c, r) || inSouthLand(c, r);
+    }
+
     /** Garis pantai utama: beberapa teluk besar dan tanjung, lalu dipecah lagi oleh noise 2D. */
     private float mainlandSouthEdge(float x) {
         float broad = (fbm(x * 0.022f + 4f, 12.3f, S + 41, 3) - 0.5f) * 34f;

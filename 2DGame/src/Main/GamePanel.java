@@ -511,6 +511,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    AS.setObject();
 	    World.DesertTemple.registerCollisions(this); // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
+	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 
 	    setupDialogs();
 
