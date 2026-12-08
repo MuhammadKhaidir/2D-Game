@@ -83,6 +83,9 @@ public class SkillManager {
     public void activateF() { if (!isSpellCasting()) skillFire.activate(); }
     public void activateG() { if (!isSpellCasting()) skillLightning.activate(); }
 
+    /** Batalin sihir yang lagi dikecas tapi belum dilepas (player mati / mulai cutscene portal). */
+    public void cancelSpells() { skillFire.cancelCharge(); }
+
     /** Lagi pose cast sihir? (player.update ngunci gerak & serang sebentar) */
     public boolean isSpellCasting() { return skillFire.isCastLocked() || skillLightning.isCastLocked(); }
 

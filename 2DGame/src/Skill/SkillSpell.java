@@ -53,6 +53,12 @@ public abstract class SkillSpell extends Skill {
     protected abstract void drawEffect(Graphics2D g2);  // gambar efek di dunia
     protected abstract Color glowColor();               // warna cahaya di tangan pas ngecas
 
+    /** Dipanggil tiap frame tepat sebelum sihir dilepas. True = tahan pose cast (sihir yang bisa di-charge); default: langsung lepas. */
+    protected boolean holdCast() { return false; }
+
+    /** True = bar cooldown disembunyikan (misal lagi ngecas, bar-nya diganti bar charge). */
+    protected boolean suppressCooldownBar() { return false; }
+
     // ───────────────────────── Siklus skill ─────────────────────────
 
     @Override
@@ -71,8 +77,12 @@ public abstract class SkillSpell extends Skill {
     @Override
     protected final void onActiveUpdate() {
         if (castTimer < castLockFrames) {
-            castTimer++;
-            if (castTimer == castReleaseAt) release();
+            if (castTimer == castReleaseAt - 1 && holdCast()) {
+                // pose ditahan di frame "dorong tangan" selama holdCast() true (Fireball: ngumpulin tenaga)
+            } else {
+                castTimer++;
+                if (castTimer == castReleaseAt) release();
+            }
         }
         tick();
         tickSparks();
@@ -130,7 +140,7 @@ public abstract class SkillSpell extends Skill {
     }
 
     private void drawCooldownBar(Graphics2D g2) {
-        if (cooldown <= 0) return; // bar cuma muncul pas cooldown, biar layar nggak penuh bar
+        if (cooldown <= 0 || suppressCooldownBar()) return; // bar cuma muncul pas cooldown, biar layar nggak penuh bar
         int bw = gp.tileSize, bh = 3;
         int bx = owner.screenX, by = owner.screenY + gp.tileSize + barOffset;
         g2.setColor(new Color(0, 0, 0, 150));
@@ -231,7 +241,7 @@ public abstract class SkillSpell extends Skill {
     }
 
     protected final List<Spark> sparks = new ArrayList<>();
-    private static final int MAX_SPARKS = 180;
+    private static final int MAX_SPARKS = 260;
 
     protected void spawnSpark(float x, float y, float vx, float vy, float size, int life, Color c0, Color c1, float drag) {
         if (sparks.size() >= MAX_SPARKS) return;

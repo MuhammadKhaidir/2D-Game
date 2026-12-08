@@ -400,6 +400,7 @@ public class player extends Entity {
         cancelAttack();
         isMoving = false;
         isSprinting = false;
+        if (skillManager != null) skillManager.cancelSpells(); // sihir yang lagi dikecas batal
         scripted = true;
         scriptDir = dir;
         direction = dir;
@@ -708,6 +709,7 @@ public class player extends Entity {
     private void startDying() {
         if (isGolemRaceFormActive()) gp.playSE("GolemDead.wav");
         golemFormAttackActive = false;
+        if (skillManager != null) skillManager.cancelSpells(); // sihir yang lagi dikecas batal
         isDead         = true;  // dipake buat nge-root player & block update normal selama animasi mati
         deadFrameIndex = 0;
         deadAnimTimer  = 0;
@@ -919,6 +921,14 @@ public class player extends Entity {
         }
 
         skillManager.update();
+        // Lagi ngecas sihir (bisa lama kalau F ditahan): skill lain jangan ikut nyala
+        if (skillManager.isSpellCasting()) {
+            KeyH.vPressed = false;
+            KeyH.zPressed = false;
+            KeyH.xPressed = false;
+            KeyH.rPressed = false;
+            if (!skillManager.skillC.auraOn) KeyH.cPressed = false;   // aura yang nyala masih bisa dimatikan
+        }
         swim.tick();
         swim.refresh();
         if (swim.isActive()) {   // sambil berenang tidak bisa pakai skill
