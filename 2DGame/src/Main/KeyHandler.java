@@ -27,6 +27,8 @@ public class KeyHandler implements KeyListener {
     public boolean cPressed = false;
     public boolean vPressed = false;
     public boolean rPressed = false; // skill senjata Leviathan Fang (Maw of the Forgotten)
+    public boolean fPressed = false; // sihir Fireball
+    public boolean gPressed = false; // sihir Thunder Strike
     public boolean tabPressed;
     GamePanel gp;
     public boolean f5Pressed;
@@ -107,6 +109,8 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_X) xPressed = true;
         if (code == KeyEvent.VK_C) cPressed = true;
         if (code == KeyEvent.VK_V) vPressed = true;
+        if (code == KeyEvent.VK_F) fPressed = true;
+        if (code == KeyEvent.VK_G) gPressed = true;
         if (code == KeyEvent.VK_R && !rHeld) { rPressed = true; rHeld = true; }
         
         if (code == KeyEvent.VK_I) {
@@ -175,6 +179,8 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_X) xPressed = false;
         if (code == KeyEvent.VK_C) cPressed = false;
         if (code == KeyEvent.VK_V) vPressed = false;
+        if (code == KeyEvent.VK_F) fPressed = false;
+        if (code == KeyEvent.VK_G) gPressed = false;
         if (code == KeyEvent.VK_R) { rPressed = false; rHeld = false; }
         
         if(code == KeyEvent.VK_UP) mapUp = false;

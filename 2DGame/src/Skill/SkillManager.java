@@ -20,6 +20,8 @@ public class SkillManager {
     public SkillC skillC;
     public SkillV skillV;
     public SkillMaw skillMaw; // Maw of the Forgotten (Leviathan Fang)
+    public SkillFire skillFire;           // sihir Fireball (F)
+    public SkillLightning skillLightning; // sihir Thunder Strike (G)
 
     public SkillManager(GamePanel gp, player owner) {
         this.gp = gp;
@@ -30,12 +32,16 @@ public class SkillManager {
         skillC = new SkillC(gp, owner);
         skillV = new SkillV(gp, owner);
         skillMaw = new SkillMaw(gp, owner);
+        skillFire = new SkillFire(gp, owner);
+        skillLightning = new SkillLightning(gp, owner);
 
         skills.add(skillZ);
         skills.add(skillX);
         skills.add(skillC);
         skills.add(skillV);
         skills.add(skillMaw);
+        skills.add(skillFire);
+        skills.add(skillLightning);
     }
 
     // ===== UPDATE SEMUA SKILL =====
@@ -45,6 +51,8 @@ public class SkillManager {
         skillC.update(); // SkillC punya update sendiri (toggle logic)
         skillV.update();
         skillMaw.update();
+        skillFire.update();
+        skillLightning.update();
     }
 
     // ===== DRAW SEMUA SKILL =====
@@ -70,4 +78,17 @@ public class SkillManager {
     public void toggleC()   { skillC.toggle(); }
     public void activateV() { skillV.activate(); }
     public void activateMaw() { skillMaw.activate(); } // cuma jalan kalau Leviathan Fang dipegang
+
+    // ===== SIHIR (F / G) =====
+    public void activateF() { if (!isSpellCasting()) skillFire.activate(); }
+    public void activateG() { if (!isSpellCasting()) skillLightning.activate(); }
+
+    /** Lagi pose cast sihir? (player.update ngunci gerak & serang sebentar) */
+    public boolean isSpellCasting() { return skillFire.isCastLocked() || skillLightning.isCastLocked(); }
+
+    /** Frame pukulan (0-3) buat pose cast sihir yang lagi jalan, -1 kalau nggak ada. player.draw() yang menggambarnya. */
+    public int getCastPoseFrame() {
+        int f = skillFire.getCastPoseFrame();
+        return f >= 0 ? f : skillLightning.getCastPoseFrame();
+    }
 }

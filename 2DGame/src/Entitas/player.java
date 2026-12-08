@@ -426,6 +426,13 @@ public class player extends Entity {
     public TransformFx transformFx;
     public boolean isSwimming() { return swim != null && swim.isActive(); }
 
+    /** Boleh ngecas sihir sekarang? (nggak lagi mati / berenang / lompat / nyerang / cutscene / wujud ras / SkillV) */
+    public boolean canCastSpell() {
+        return !isDead && !scripted && !isSwimming() && jumpState == JumpState.NONE
+                && attackState == AttackState.NONE && !isRaceFormActive()
+                && skillManager != null && !skillManager.skillV.isActive;
+    }
+
     public player(GamePanel gp, KeyHandler KeyH) {
         super(gp);
         this.KeyH = KeyH;
@@ -920,6 +927,8 @@ public class player extends Entity {
             KeyH.xPressed = false;
             if (!skillManager.skillC.auraOn) KeyH.cPressed = false;   // aura yang nyala masih bisa dimatikan
             KeyH.rPressed = false;
+            KeyH.fPressed = false;
+            KeyH.gPressed = false;
         }
         if (KeyH.vPressed) {
             skillManager.activateV();
@@ -932,6 +941,8 @@ public class player extends Entity {
             KeyH.xPressed = false;
             KeyH.cPressed = false;
             KeyH.rPressed = false;
+            KeyH.fPressed = false;
+            KeyH.gPressed = false;
             isMoving = false;
             return;
         }
@@ -952,6 +963,22 @@ public class player extends Entity {
             if (race != Race.HUMAN) toggleRaceForm();
             else skillManager.activateMaw();
             KeyH.rPressed = false;
+        }
+        // ── Sihir: F = Fireball, G = Thunder Strike ──
+        if (KeyH.fPressed) {
+            skillManager.activateF();
+            KeyH.fPressed = false;
+        }
+        if (KeyH.gPressed) {
+            skillManager.activateG();
+            KeyH.gPressed = false;
+        }
+        // Selama pose cast (sebentar, ~0.4 detik) gerak & serang dikunci
+        if (skillManager.isSpellCasting()) {
+            KeyH.fPressed = false;
+            KeyH.gPressed = false;
+            isMoving = false;
+            return;
         }
 
         // ── Tombol T untuk spawn/recall pion DeathTotem ──
@@ -1652,6 +1679,15 @@ public class player extends Entity {
             skillManager.draw(g2); // afterimage di belakang player
             drawShadow(g2);
             drawPunchFrame(g2, skillManager.skillV.getPunchFrame(), direction, screenX, screenY, 1f, null);
+            return;
+        }
+
+        // Sihir (F/G): pose cast pakai frame pukulan yang sudah ada (frame-nya diatur skill), efek sihir ikut digambar
+        int castFrame = skillManager.getCastPoseFrame();
+        if (castFrame >= 0) {
+            drawShadow(g2);
+            drawPunchFrame(g2, castFrame, direction, screenX, screenY, 1f, null);
+            skillManager.draw(g2); // cahaya di tangan + efek sihir di atas player
             return;
         }
 
