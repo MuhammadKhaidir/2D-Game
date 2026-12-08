@@ -1,0 +1,9 @@
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -41,3 +41,3 @@
+-    public static final int COUNT = 6;
++    public static final int COUNT = 10;
+     /** Jumlah tentara musuh (Guardian merah) di daratan selatan sungai. */
+-    public static final int HOSTILE_COUNT = 5;
++    public static final int HOSTILE_COUNT = 20;

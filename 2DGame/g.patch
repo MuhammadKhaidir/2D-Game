@@ -1,0 +1,15 @@
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -38,9 +38,9 @@ import bahan.WorldGen;
+  */
+ public class Guardian extends Entity {
+ 
+-    public static final int COUNT = 6;
++    public static final int COUNT = 10;
+     /** Jumlah tentara musuh (Guardian merah) di daratan selatan sungai. */
+-    public static final int HOSTILE_COUNT = 5;
++    public static final int HOSTILE_COUNT = 20;
+ 
+     private static final int NEAR_TILES = 36;    // lebih dekat dari ini = collision dunia sudah dimuat
+     private static final int TAG_TILES = 5;      // nama muncul kalau player sedekat ini
