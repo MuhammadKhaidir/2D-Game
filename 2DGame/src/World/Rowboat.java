@@ -180,6 +180,15 @@ public final class Rowboat {
         return moving;
     }
 
+    /** DEV MODE (teleport): turunkan player dari perahu seketika dan batalkan panggilan perahu yang sedang jalan. */
+    public void devForceDismount() {
+        mounted = false;
+        moving = false;
+        velocityX = velocityY = 0f;
+        angularVelocity = 0f;
+        summonFinishAt = 0L;
+    }
+
     /**
      * True kalau perahu sedang dikemudikan (WASD / Shift), masih meluncur, atau lambungnya masih berputar.
      * Mancing hanya bisa kalau perahu sudah diam; kalau perahu jalan, tali pancing otomatis ditarik.

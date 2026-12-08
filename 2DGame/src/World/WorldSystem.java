@@ -13,6 +13,10 @@ public class WorldSystem {
     private int rainTimer = 0;
     private final int RAIN_DURATION = 1000; // 30 menit game
 
+    // DEV MODE: dibekukan lewat Dev Menu (Main/DevMode.java), buat ngetes malam / siang / hujan terus-terusan
+    public boolean timeFrozen = false;
+    public boolean weatherFrozen = false;
+
     public int getTargetDarkness() {
         // SIANG TERANG
         if (hour >= 6 && hour < 17) {
@@ -36,7 +40,7 @@ public class WorldSystem {
     public void update() {
 
         // TIME
-        secondCounter+=100;
+        if (!timeFrozen) secondCounter+=100;
         if (secondCounter >= 60) {
             secondCounter = 0;
             minute++;
@@ -52,6 +56,7 @@ public class WorldSystem {
         }
 
         // HUJAN RANDOM
+        if (weatherFrozen) return;
         rainTimer++;
         if (rainTimer >= RAIN_DURATION) {
             rainTimer = 0;

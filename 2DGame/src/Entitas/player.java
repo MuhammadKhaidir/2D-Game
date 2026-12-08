@@ -168,6 +168,7 @@ public class player extends Entity {
         if (gp != null && gp.armorEffects != null) { // set effect Umbral Armor (Ember Verdict): +damage per Ember
             damage = (int) Math.round(damage * gp.armorEffects.getDamageMultiplier());
         }
+        if (gp != null && gp.devMode != null) damage *= gp.devMode.damageMultiplier(); // Dev Mode: pengali damage (x1 kalau mati)
         return damage;
     }
 
@@ -663,6 +664,7 @@ public class player extends Entity {
     /** Sama kayak takeDamage(int), tapi tau siapa yang mukul (dipakai set effect Dread Guardian). attacker boleh null. */
     public void takeDamageFrom(int dmg, Entity attacker) {
         if (isDead) return;
+        if (gp.devMode != null && gp.devMode.enabled && gp.devMode.god) return; // Dev Mode: god mode
         if (scripted) return; // lagi lompat masuk / keluar portal air: kebal sebentar
         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: player kebal selama skill
         if (race == Race.SKELETON && Math.random() < 0.10) return; // 10% dodge penuh, sebelum defense/armor
@@ -950,6 +952,7 @@ public class player extends Entity {
         // ===== SPRINT + STAMINA =====
         double currentBaseSpeed = buffs.scaleSpeed(isWerewolfTransformed() ? 3.5 : baseSpeed); // kecepatan kejar Werewolf liar
         if (gp.armorEffects != null) currentBaseSpeed *= gp.armorEffects.getSpeedMultiplier(); // Umbral: Ember penuh = +speed
+        if (gp.devMode != null) currentBaseSpeed *= gp.devMode.speedMultiplier(); // Dev Mode: pengali kecepatan jalan
         if (race == Race.GOLEMITE) currentBaseSpeed *= 0.95;
         // Bentuk Golemite/Golem berat: boleh berjalan, tetapi tidak boleh sprint.
         boolean sprintAllowedForRace = !(isRaceFormActive() && race == Race.GOLEMITE);

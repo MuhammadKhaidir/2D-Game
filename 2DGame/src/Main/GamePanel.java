@@ -184,6 +184,9 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entity inspectedNPC = null;
 	
 	public boolean debugCollision = false; // toggle: F4
+	/** MODE DEVELOPER: teleport, god mode, cheat item, kontrol waktu, overlay debug. Buka lewat F9 (lihat Main/DevMode.java). */
+	public final DevMode devMode = new DevMode(this);
+	public final UI.DevMenu devMenu = new UI.DevMenu(this, devMode);
 	RainDrop[] rain;
 	
 	public final int FPS = 40;
@@ -304,7 +307,12 @@ public class GamePanel extends JPanel implements Runnable{
 		        );
 		    }
 		});
-		
+
+		// Dev Menu: scroll daftar menu
+		this.addMouseWheelListener(e -> {
+		    if (devMenu.visible) devMenu.handleWheel(e.getWheelRotation());
+		});
+
 		
 		rain = new RainDrop[100];
 		for (int i = 0; i < rain.length; i++) {
@@ -335,7 +343,10 @@ public class GamePanel extends JPanel implements Runnable{
 
                 // ── PENGATURAN ── (panel terbuka menangkap semua klik; di menu utama: ikon gerigi)
                 if (settingsUI.handleMousePressed(e)) return;
- 
+
+                // ── DEV MENU ── (menu terbuka menelan semua klik)
+                if (devMenu.handleMousePressed(e)) return;
+
                 // ── DEATH SCREEN ──
                 // Harus paling atas supaya klik Respawn benar-benar diterima
                 if (deathScreenUI != null && deathScreenUI.visible) {
@@ -411,6 +422,11 @@ public class GamePanel extends JPanel implements Runnable{
                     return;
                 }
  
+                // ── DEV MODE ── Ctrl + klik kiri = teleport ke titik yang diklik
+                if (devMode.handleWorldClick(e)) {
+                    return;
+                }
+
                 // ── MANCING ── (pancingan lagi dipegang: klik = lempar / tarik, bukan nonjok)
                 if (fishing != null && fishing.handleClick(e)) {
                     return;
@@ -535,6 +551,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public boolean canZoom() {
 	    if (mainMenu != null && mainMenu.active) return false;
 	    if (settingsUI.visible) return false;
+	    if (devMenu.visible) return false;
 	    if (isSkillVActive()) return false; // zoom lagi dikendalikan skill
 	    if (chatMode || dialogOn || inspectOn) return false;
 	    if (backpack != null && backpack.visible) return false;
@@ -1149,6 +1166,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    return;
 		}
 		if (settingsUI.visible) return; // panel pengaturan terbuka: dunia dijeda
+		if (devMenu.visible) return;    // Dev Menu terbuka: dunia dijeda
 
 		// B: panggil kapal. Hanya bisa dari dunia luar dan saat tidak ada panel/dialog aktif.
 		if (KeyH.boatCallPressed) {
@@ -1465,6 +1483,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    // 2. UPDATE NORMAL
 	    if (fishing != null) fishing.update(); // timer gigitan ikan (berhenti sendiri pas dialog / toko, karena return di atas)
 	    if (rowboat != null) rowboat.update();
+	    devMode.update();   // god mode / stamina tak terbatas (kalau Dev Mode nyala)
 	    player.update();
 	    if (waterPortal != null) waterPortal.update(); // portal Water Domain: pemicu + animasi lompat masuk / keluar
 
@@ -1794,6 +1813,7 @@ private void renderGame(Graphics g) {
             g2.setTransform(insideTx);
         }
         g2.setTransform(noShake);
+        drawDevWorld(g2);
         houseManager.drawUI(g2);
         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
         
@@ -1870,6 +1890,7 @@ private void renderGame(Graphics g) {
             g2.setTransform(domainTx);
         }
         g2.setTransform(noShake);
+        drawDevWorld(g2);
         domainManager.drawBackgroundUI(g2);
         if (waterPortal != null) waterPortal.drawFade(g2);      // layar gelap transisi portal
         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
@@ -1943,6 +1964,7 @@ private void renderGame(Graphics g) {
             drawSunsetOverlay(g2);
         }
         g2.setTransform(noShake);
+        drawDevWorld(g2);
         if (waterPortal != null) waterPortal.drawFade(g2);   // layar gelap transisi portal
         if (player.skillManager != null) player.skillManager.drawOverlay(g2); // atmosfer SkillV (di bawah UI)
 
@@ -1988,11 +2010,21 @@ private void renderGame(Graphics g) {
     if (deathScreenUI != null) {
         deathScreenUI.draw(g2);
     }
+    devMode.drawHud(g2);   // chip "DEV", panel info, toast (di atas semua UI game)
+    devMenu.draw(g2);
     settingsUI.draw(g2);
     gfx.toast(g2);
     if (mainMenu != null && mainMenu.isFadingIn()) mainMenu.drawFade(g2);
     g2.dispose();
 }
+	/** Overlay debug dunia (hitbox, grid, area pemicu) dari Dev Mode; digambar di dalam transform zoom + kamera. */
+	private void drawDevWorld(Graphics2D g2) {
+	    if (!devMode.needsWorldPass()) return;
+	    AffineTransform devTx = applyWorldZoom(g2);
+	    devMode.drawWorld(g2);
+	    g2.setTransform(devTx);
+	}
+
 	/** Minimap disembunyikan selagi panel besar terbuka (panelnya sudah menutupi sisi kanan layar). */
 	private boolean isMinimapHidden() {
 	    return (backpack != null && backpack.visible)
@@ -2029,6 +2061,12 @@ private void renderGame(Graphics g) {
 	
 	
 	public void mouseMoved(MouseEvent e) {
+
+	    // Dev Menu terbuka: hover cuma buat menu
+	    if (devMenu.visible) {
+	        devMenu.handleMouseMove(e);
+	        return;
+	    }
 
 	    // hover hotbar (buat highlight + tooltip nama item)
 	    if (hotbar != null) hotbar.handleMouseMoved(e);

@@ -112,6 +112,61 @@ public class HouseManager {
     }
 
     // ─────────────────────────────────────────────────────────────────────
+    // DEV MODE (Main/DevMode.java): akses rumah tanpa fade buat debugging
+    // ─────────────────────────────────────────────────────────────────────
+    public int devHouseCount() { return houses.size(); }
+
+    public String devHouseId(int i) { return houses.get(i).id; }
+
+    /** Posisi player (px dunia) saat keluar dari rumah ke-i = tepat di depan pintunya. */
+    public int[] devHouseExit(int i) {
+        HouseData h = houses.get(i);
+        return new int[] { h.exitWorldX, h.exitWorldY };
+    }
+
+    /** Index rumah yang sedang dimasuki, -1 kalau di luar. */
+    public int devCurrentHouse() {
+        return insideHouse && activeHouse != null ? houses.indexOf(activeHouse) : -1;
+    }
+
+    /** Masuk rumah ke-i langsung (tanpa fade). Player ditaruh di titik spawn interior. */
+    public void devEnter(int i) {
+        if (i < 0 || i >= houses.size()) return;
+        HouseData h = houses.get(i);
+        fading = false; fadeAlpha = 0; fadeIn = false; onFadeComplete = null;
+        buildInteriorFor(h);
+        activeHouse = h;
+        insideHouse = true;
+        currentHouseIndex = i;
+        gp.gameState = GamePanel.GameState.INSIDE;
+        gp.player.x = h.spawnX;
+        gp.player.y = h.spawnY;
+    }
+
+    /** Keluar dari rumah langsung (tanpa fade); player ditaruh di depan pintu. Tidak melakukan apa-apa kalau lagi di luar. */
+    public void devLeaveNow() {
+        fading = false; fadeAlpha = 0; fadeIn = false; onFadeComplete = null;
+        if (!insideHouse || activeHouse == null) return;
+        gp.player.x = activeHouse.exitWorldX;
+        gp.player.y = activeHouse.exitWorldY;
+        insideHouse = false;
+        currentHouseIndex = -1;
+        activeHouse = null;
+        gp.gameState = GamePanel.GameState.OUTSIDE;
+    }
+
+    /** Area pemicu buat overlay debug: {label, Rectangle}. Dunia luar = pintu semua rumah; di dalam = zona keluar. */
+    public List<Object[]> devTriggers() {
+        List<Object[]> out = new ArrayList<>();
+        if (insideHouse && activeHouse != null) {
+            if (activeHouse.exitZone != null) out.add(new Object[] { "exit", activeHouse.exitZone });
+        } else {
+            for (HouseData h : houses) out.add(new Object[] { h.id + " door", h.doorArea });
+        }
+        return out;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
     // UPDATE
     // ─────────────────────────────────────────────────────────────────────
     public void update() {

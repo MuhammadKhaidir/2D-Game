@@ -70,6 +70,13 @@ public class KeyHandler implements KeyListener {
             gp.mainMenu.handleInput(e.getKeyCode());
             return;
         }
+        if (gp != null && DevMode.AVAILABLE) {       // Dev Mode: menu menelan semua tombol selagi terbuka; F9 / ` buka-tutup, F7 balik
+            if (gp.devMenu.visible) {
+                gp.devMenu.handleKey(e);
+                return;
+            }
+            if (gp.devMode.handleHotkey(e)) return;
+        }
         if (code == KeyEvent.VK_F3 && gp != null) { // toggle koordinat player
             gp.toggleDebug();
         }

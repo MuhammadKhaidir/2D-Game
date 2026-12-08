@@ -1,0 +1,2141 @@
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index 5e1037e..b92427b 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -168,6 +168,7 @@ public class player extends Entity {
+         if (gp != null && gp.armorEffects != null) { // set effect Umbral Armor (Ember Verdict): +damage per Ember
+             damage = (int) Math.round(damage * gp.armorEffects.getDamageMultiplier());
+         }
++        if (gp != null && gp.devMode != null) damage *= gp.devMode.damageMultiplier(); // Dev Mode: pengali damage (x1 kalau mati)
+         return damage;
+     }
+ 
+@@ -663,6 +664,7 @@ public class player extends Entity {
+     /** Sama kayak takeDamage(int), tapi tau siapa yang mukul (dipakai set effect Dread Guardian). attacker boleh null. */
+     public void takeDamageFrom(int dmg, Entity attacker) {
+         if (isDead) return;
++        if (gp.devMode != null && gp.devMode.enabled && gp.devMode.god) return; // Dev Mode: god mode
+         if (scripted) return; // lagi lompat masuk / keluar portal air: kebal sebentar
+         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: player kebal selama skill
+         if (race == Race.SKELETON && Math.random() < 0.10) return; // 10% dodge penuh, sebelum defense/armor
+@@ -950,6 +952,7 @@ public class player extends Entity {
+         // ===== SPRINT + STAMINA =====
+         double currentBaseSpeed = buffs.scaleSpeed(isWerewolfTransformed() ? 3.5 : baseSpeed); // kecepatan kejar Werewolf liar
+         if (gp.armorEffects != null) currentBaseSpeed *= gp.armorEffects.getSpeedMultiplier(); // Umbral: Ember penuh = +speed
++        if (gp.devMode != null) currentBaseSpeed *= gp.devMode.speedMultiplier(); // Dev Mode: pengali kecepatan jalan
+         if (race == Race.GOLEMITE) currentBaseSpeed *= 0.95;
+         // Bentuk Golemite/Golem berat: boleh berjalan, tetapi tidak boleh sprint.
+         boolean sprintAllowedForRace = !(isRaceFormActive() && race == Race.GOLEMITE);
+diff --git a/2DGame/src/Main/DevMode.java b/2DGame/src/Main/DevMode.java
+new file mode 100644
+index 0000000..c11495f
+--- /dev/null
++++ b/2DGame/src/Main/DevMode.java
+@@ -0,0 +1,896 @@
++package Main;
++
++import java.awt.BasicStroke;
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.FontMetrics;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++import java.awt.Stroke;
++import java.awt.event.KeyEvent;
++import java.awt.event.MouseEvent;
++import java.util.ArrayList;
++import java.util.List;
++
++import Entitas.Entity;
++import Item.Item;
++import Item.ItemManager;
++import Item.PotionType;
++import World.DomainManager;
++import World.HouseManager;
++import bahan.WorldGen;
++
++/**
++ * MODE DEVELOPER: alat bantu debugging di dalam game (teleport, god mode, cheat item, kontrol waktu, overlay debug).
++ *
++ * Cara pakai:
++ *  - F9 (atau tombol ` / ~)  = buka / tutup Dev Menu (pertama kali dibuka = Dev Mode nyala, HUD "DEV" muncul).
++ *  - F7                      = balik ke tempat sebelum teleport terakhir (tekan lagi = bolak-balik).
++ *  - Ctrl + Klik kiri        = teleport ke titik yang diklik (di layar game, atau di peta besar [M]).
++ *  - F3 / F4 / F6            = tetap seperti biasa (koordinat / kotak collision / noclip), juga ada di menu.
++ *
++ * Semua state dev cuma hidup di memori (tidak masuk save). Mau dimatikan total buat build rilis?
++ * Jalankan dengan  -Ddev.mode=false  atau ubah {@link #AVAILABLE} di bawah.
++ *
++ * Menu & tampilannya ada di UI/DevMenu.java; file ini isinya logika + HUD + overlay dunia.
++ */
++public class DevMode {
++
++    /** false = F9 / F7 / Ctrl+Klik tidak melakukan apa-apa. */
++    public static final boolean AVAILABLE = !"false".equalsIgnoreCase(System.getProperty("dev.mode"));
++
++    // Daftar tingkat speed & damage yang bisa dipilih di menu.
++    private static final double[] SPEEDS  = { 1.0, 1.5, 2.0, 3.0, 5.0 };
++    private static final int[]    DAMAGES = { 1, 5, 20, 100 };
++
++    private final GamePanel gp;
++
++    /** Dev Mode nyala (HUD tampil, fitur di bawah aktif). Nyala otomatis begitu menu dibuka pertama kali. */
++    public boolean enabled = false;
++
++    public boolean god = false;           // kebal damage + HP selalu penuh
++    public boolean infStamina = false;    // stamina tidak pernah habis
++    public boolean showInfo = true;       // panel info (posisi, tile, area, HP, jumlah monster, FPS)
++    public boolean showHitboxes = false;  // kotak hitbox player / monster / NPC + jangkauan serangan
++    public boolean showGrid = false;      // garis grid tile + nomor kolom,baris
++    public boolean showTriggers = false;  // area tekan [E] (pintu rumah, pintu domain, altar, dll)
++
++    private int speedIdx = 0;
++    private int damageIdx = 0;
++
++    // ── teleport "kembali" ──
++    private Place back = null;
++
++    // ── toast ──
++    private String toastText = "";
++    private long toastUntil = 0;
++
++    // ── FPS (dihitung dari jumlah frame yang digambar per detik) ──
++    private long fpsWindowStart = System.nanoTime();
++    private int fpsFrames = 0;
++    private int fps = 0;
++
++    private static final Color ACCENT = new Color(110, 255, 190);
++    private static final Color WARN = new Color(255, 190, 80);
++
++    public DevMode(GamePanel gp) {
++        this.gp = gp;
++    }
++
++    // =====================================================================================
++    //  STATUS / PENGATURAN
++    // =====================================================================================
++
++    /** Pengali kecepatan jalan player (1.0 kalau dev mode mati). */
++    public double speedMultiplier() {
++        return enabled ? SPEEDS[speedIdx] : 1.0;
++    }
++
++    /** Pengali damage serangan player (1 kalau dev mode mati). */
++    public int damageMultiplier() {
++        return enabled ? DAMAGES[damageIdx] : 1;
++    }
++
++    public String speedLabel() { return "x" + trimNumber(SPEEDS[speedIdx]); }
++
++    public String damageLabel() { return "x" + DAMAGES[damageIdx]; }
++
++    public void cycleSpeed(int step) {
++        enabled = true;
++        speedIdx = Math.floorMod(speedIdx + step, SPEEDS.length);
++        toast("Speed " + speedLabel());
++    }
++
++    public void cycleDamage(int step) {
++        enabled = true;
++        damageIdx = Math.floorMod(damageIdx + step, DAMAGES.length);
++        toast("Damage " + damageLabel());
++    }
++
++    /** Matikan semua fitur dev (god, noclip, speed, bekukan waktu, overlay, ...) dan sembunyikan HUD. */
++    public void disableAll() {
++        god = false;
++        infStamina = false;
++        speedIdx = 0;
++        damageIdx = 0;
++        showHitboxes = false;
++        showGrid = false;
++        showTriggers = false;
++        showInfo = true;
++        if (gp.player != null) gp.player.debugNoClip = false;
++        if (gp.world != null) {
++            gp.world.timeFrozen = false;
++            gp.world.weatherFrozen = false;
++        }
++        enabled = false;
++        toast("Dev Mode OFF");
++    }
++
++    private static String trimNumber(double v) {
++        return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v);
++    }
++
++    public void toast(String text) {
++        toastText = text;
++        toastUntil = System.currentTimeMillis() + 2600;
++        Log.d("[DEV] " + text);
++    }
++
++    // =====================================================================================
++    //  UPDATE (dipanggil GamePanel tiap frame saat dunia berjalan)
++    // =====================================================================================
++
++    public void update() {
++        if (!enabled || gp.player == null) return;
++        Entitas.player p = gp.player;
++        if (god && !p.isDead) p.life = p.maxLife;
++        if (infStamina) p.stamina = p.maxStamina;
++    }
++
++    // =====================================================================================
++    //  INPUT
++    // =====================================================================================
++
++    /** Dipanggil KeyHandler untuk tombol yang BUKAN ditangani menu. True = tombol dipakai. */
++    public boolean handleHotkey(KeyEvent e) {
++        if (!AVAILABLE || gp == null || gp.chatMode) return false;
++        int code = e.getKeyCode();
++        if (code == KeyEvent.VK_F9 || code == KeyEvent.VK_BACK_QUOTE) {
++            gp.devMenu.toggle();
++            return true;
++        }
++        if (code == KeyEvent.VK_F7 && enabled) {
++            toast(goBack());
++            return true;
++        }
++        return false;
++    }
++
++    /** Ctrl+Klik kiri di layar game = teleport ke titik itu. True = klik dipakai (jangan nonjok). */
++    public boolean handleWorldClick(MouseEvent e) {
++        if (!AVAILABLE || !enabled || e.getButton() != MouseEvent.BUTTON1 || !e.isControlDown()) return false;
++        if (gp.player == null || gp.mainMenu.active) return false;
++
++        // layar -> dunia (kebalikan dari applyWorldZoom): zoom berpusat di tengah layar, geseran kamera dipasang sebelum zoom
++        double cx = gp.screenWidth / 2.0, cy = gp.screenHeight / 2.0;
++        double z = gp.renderZoom();
++        double preX = (e.getX() - cx) / z + cx - gp.camOffsetX();
++        double preY = (e.getY() - cy) / z + cy - gp.camOffsetY();
++        int wx = (int) Math.round(preX - gp.player.screenX + gp.player.x);   // titik dunia yang diklik
++        int wy = (int) Math.round(preY - gp.player.screenY + gp.player.y);
++        toast(teleportToPoint(wx, wy, "clicked point"));
++        return true;
++    }
++
++    /** Dipanggil MiniMap saat Ctrl+Klik di peta besar. (wx, wy) = koordinat dunia titik yang diklik. */
++    public String teleportFromMap(int wx, int wy) {
++        enabled = true;
++        String msg = teleportToPoint(wx, wy, "map point");
++        toast(msg);
++        return msg;
++    }
++
++    // =====================================================================================
++    //  TELEPORT
++    // =====================================================================================
++
++    /** Satu titik di dunia luar yang bisa dituju lewat menu. */
++    public static final class Spot {
++        public final String label;
++        public final int x, y;      // posisi player (pojok kiri-atas sprite)
++        public Spot(String label, int x, int y) { this.label = label; this.x = x; this.y = y; }
++    }
++
++    /** Biome yang bisa dicari lewat menu. */
++    public enum Biome {
++        ICE("Ice Land"), DESERT("Sand Desert"), CURSED("Cursed Land"), SEA("Open Sea");
++        public final String label;
++        Biome(String label) { this.label = label; }
++    }
++
++    /** Tempat penting di dunia luar (titik pijak player, nanti digeser otomatis ke tempat kosong terdekat). */
++    public List<Spot> landmarks() {
++        int ts = gp.tileSize;
++        List<Spot> l = new ArrayList<>();
++        l.add(new Spot("Spawn point (start / respawn)", ts * 13, ts * 20));
++
++        HouseManager hm = gp.houseManager;
++        for (int i = 0; i < hm.devHouseCount(); i++) {
++            int[] ex = hm.devHouseExit(i);
++            l.add(new Spot(hm.devHouseId(i) + " (door)", ex[0], ex[1]));
++        }
++
++        l.add(new Spot("Storage Chest", World.StorageChest.WORLD_X, World.StorageChest.WORLD_Y + 80));
++        l.add(new Spot("Bounty Board", World.BountyBoard.WORLD_X, World.BountyBoard.WORLD_Y + World.BountyBoard.DRAW_H + 10));
++        l.add(new Spot("Race Altar", World.RaceAltar.WORLD_X, World.RaceAltar.WORLD_Y + World.RaceAltar.DRAW_H + 10));
++        if (gp.potionMerchant != null) l.add(new Spot("Potion Merchant", gp.potionMerchant.x, gp.potionMerchant.y + 70));
++        if (gp.armorMerchant != null) l.add(new Spot("Armor Merchant", gp.armorMerchant.x, gp.armorMerchant.y + 70));
++        l.add(new Spot("Water Portal pool", World.WaterPortal.OUT_X - 24, World.WaterPortal.OUT_Y + 150 - 45));
++
++        DomainManager dm = gp.domainManager;
++        for (String id : dm.devDomainIds()) {
++            Rectangle t = dm.devTriggerRect(id);
++            if (t == null) continue;
++            l.add(new Spot(id + " entrance", t.x + t.width / 2 - 24, t.y + t.height - 8));
++        }
++        return l;
++    }
++
++    /** Teleport ke koordinat piksel dunia. Kalau lagi di rumah / domain, otomatis keluar dulu. */
++    public String teleportOutside(int x, int y, String label, boolean allowWater) {
++        enabled = true;
++        Place before = here();
++        leaveCurrent();
++
++        gp.player.x = x;
++        gp.player.y = y;
++        gp.tileM.chunks.update();                 // muat peta di sekitar tujuan SEKARANG supaya cek tabrakan di bawah akurat
++
++        // noclip nyala = langsung ke titik persis (boleh di dalam tembok); kalau tidak, cari tempat kosong terdekat
++        int[] spot = gp.player.debugNoClip ? new int[] { x, y } : findFreeSpot(x, y, allowWater);
++        if (spot == null) {
++            restore(before);                       // gagal: balik ke tempat semula, jangan sampai nyangkut di tembok
++            gp.tileM.chunks.update();
++            return "No free spot near " + label + "  (noclip F6 = force)";
++        }
++        gp.player.x = spot[0];
++        gp.player.y = spot[1];
++        gp.tileM.chunks.update();
++        arrived(before);
++        return "Teleport: " + label + " (" + spot[0] + ", " + spot[1] + ")";
++    }
++
++    /** Teleport ke tile (kolom, baris). */
++    public String teleportToTile(int col, int row) {
++        int ts = gp.tileSize;
++        return teleportOutside(col * ts, row * ts, "tile " + col + "," + row, true);
++    }
++
++    /** Teleport ke titik (pusat badan player) di state yang sedang aktif (dunia luar / rumah / domain). */
++    private String teleportToPoint(int wx, int wy, String label) {
++        int px = wx - 24, py = wy - 32;
++        if (gp.gameState == GamePanel.GameState.OUTSIDE || gp.gameState == GamePanel.GameState.DIALOG) {
++            return teleportOutside(px, py, label, true);
++        }
++        // di dalam rumah / domain: pindah langsung, tapi jangan masuk tembok (pakai noclip kalau memang mau)
++        if (gp.colision.isBlockedByWorld(gp.player.solidArea, px, py) && !gp.player.debugNoClip) {
++            return "Blocked: that spot is inside a wall (noclip: F6)";
++        }
++        Place before = here();
++        gp.player.x = px;
++        gp.player.y = py;
++        arrived(before);
++        return "Teleport: " + label + " (" + px + ", " + py + ")";
++    }
++
++    /** Teleport ke biome terdekat dari posisi sekarang. */
++    public String teleportToBiome(Biome b) {
++        int[] tile = findBiomeTile(b);
++        if (tile == null) return "Biome not found: " + b.label;
++        int ts = gp.tileSize;
++        return teleportOutside(tile[0] * ts, tile[1] * ts, b.label, b == Biome.SEA);
++    }
++
++    /** Masuk interior rumah ke-i (tanpa fade). */
++    public String enterHouse(int index) {
++        HouseManager hm = gp.houseManager;
++        if (index < 0 || index >= hm.devHouseCount()) return "House not found";
++        enabled = true;
++        Place before = here();
++        leaveCurrent();
++        hm.devEnter(index);
++        arrived(before);
++        return "Entered: " + hm.devHouseId(index);
++    }
++
++    /** Masuk domain (Tomb / GolemHide / WaterDomain) tanpa fade. */
++    public String enterDomain(String id) {
++        enabled = true;
++        Place before = here();
++        if (gp.gameState == GamePanel.GameState.INSIDE) gp.houseManager.devLeaveNow();
++        if (gp.waterPortal != null) gp.waterPortal.reset();
++        if (gp.rowboat != null) gp.rowboat.devForceDismount();
++        if (!gp.domainManager.devEnterDomain(id)) return "Domain not found: " + id;
++        arrived(before);
++        return "Entered domain: " + id;
++    }
++
++    /** Masuk ruangan di dalam domain (mis. Tomb -> BossSkeletonRoom). */
++    public String enterRoom(String domainId, String roomId) {
++        enabled = true;
++        Place before = here();
++        if (gp.gameState == GamePanel.GameState.INSIDE) gp.houseManager.devLeaveNow();
++        if (gp.waterPortal != null) gp.waterPortal.reset();
++        if (gp.rowboat != null) gp.rowboat.devForceDismount();
++        if (!gp.domainManager.devEnterRoom(domainId, roomId)) return "Room not found: " + roomId;
++        arrived(before);
++        return "Entered room: " + roomId;
++    }
++
++    /** Bangunkan Skeleton King sekarang juga (masuk boss room dulu kalau belum di sana), tanpa Skeleton Key / countdown. */
++    public String spawnBoss() {
++        enabled = true;
++        DomainManager dm = gp.domainManager;
++        if (dm.devActiveRoomId() == null) {
++            String r = enterRoom("Tomb", "BossSkeletonRoom");
++            if (!r.startsWith("Entered")) return r;
++        }
++        dm.devSpawnBoss();
++        return "Skeleton King awakened";
++    }
++
++    /** Balik ke tempat sebelum teleport terakhir; dipanggil lagi = bolak-balik. */
++    public String goBack() {
++        if (back == null) return "No previous place yet";
++        Place target = back;
++        Place now = here();
++        restore(target);
++        back = now;
++        return "Back to previous place";
++    }
++
++    // ── tempat (buat "back") ──
++
++    private static final class Place {
++        final GamePanel.GameState state;
++        final String domain;
++        final String room;
++        final int house;
++        final int x, y;
++        Place(GamePanel.GameState state, String domain, String room, int house, int x, int y) {
++            this.state = state; this.domain = domain; this.room = room; this.house = house; this.x = x; this.y = y;
++        }
++    }
++
++    private Place here() {
++        GamePanel.GameState st = gp.gameState == GamePanel.GameState.DIALOG ? GamePanel.GameState.OUTSIDE : gp.gameState;
++        String domain = null, room = null;
++        int house = -1;
++        if (st == GamePanel.GameState.DOMAIN) {
++            domain = gp.domainManager.getActiveDomainId();
++            room = gp.domainManager.devActiveRoomId();
++        } else if (st == GamePanel.GameState.INSIDE) {
++            house = gp.houseManager.devCurrentHouse();
++        }
++        return new Place(st, domain, room, house, gp.player.x, gp.player.y);
++    }
++
++    private void restore(Place p) {
++        leaveCurrent();
++        switch (p.state) {
++            case DOMAIN:
++                if (p.domain != null) {
++                    if (p.room != null) gp.domainManager.devEnterRoom(p.domain, p.room);
++                    else gp.domainManager.devEnterDomain(p.domain);
++                    gp.player.x = p.x;
++                    gp.player.y = p.y;
++                }
++                break;
++            case INSIDE:
++                if (p.house >= 0) {
++                    gp.houseManager.devEnter(p.house);
++                    gp.player.x = p.x;
++                    gp.player.y = p.y;
++                }
++                break;
++            default:
++                gp.player.x = p.x;
++                gp.player.y = p.y;
++                gp.tileM.chunks.update();
++                break;
++        }
++        gp.player.collisionOn = false;
++    }
++
++    /** Keluar dari rumah / domain / perahu / animasi portal TANPA fade, supaya teleport selalu mulus. */
++    private void leaveCurrent() {
++        if (gp.waterPortal != null) gp.waterPortal.reset();
++        if (gp.rowboat != null) gp.rowboat.devForceDismount();
++        if (gp.gameState == GamePanel.GameState.DOMAIN) gp.domainManager.devLeaveNow();
++        else if (gp.gameState == GamePanel.GameState.INSIDE) gp.houseManager.devLeaveNow();
++        gp.gameState = GamePanel.GameState.OUTSIDE;
++    }
++
++    private void arrived(Place before) {
++        if (before != null && (before.state != gp.gameState || before.x != gp.player.x || before.y != gp.player.y)) back = before;
++        gp.player.collisionOn = false;
++        // dialog / panel inspect NPC yang lagi terbuka ditutup, soalnya NPC-nya sekarang jauh
++        gp.dialogOn = false;
++        gp.inspectOn = false;
++        if (gp.currentNPC != null) gp.currentNPC = null;
++    }
++
++    // ── cari tempat kosong ──
++
++    private boolean inWorld(int x, int y) {
++        int ts = gp.tileSize;
++        return x >= 0 && y >= 0 && x < WorldGen.WORLD_COLS * ts - ts && y < WorldGen.WORLD_ROWS * ts - ts;
++    }
++
++    /** Titik pijak player (di tile air = true). Aturannya sama dengan Swimming.overWater(). */
++    private boolean isWaterAtFeet(int px, int py) {
++        int ts = gp.tileSize;
++        int wx = px + ts / 2, wy = py + 44;
++        int col = Math.floorDiv(wx, ts), row = Math.floorDiv(wy, ts);
++        if (col < 0 || row < 0 || col >= gp.maxWorldCol || row >= gp.maxWorldRow) return false;
++        int tile = gp.tileM.gen.baseTile(col, row);
++        return bahan.WaterCollision.isWaterAt(tile, (wx - col * ts) / (float) ts, (wy - row * ts) / (float) ts);
++    }
++
++    private boolean isClear(int x, int y, boolean allowWater) {
++        if (!inWorld(x, y)) return false;
++        if (allowWater) return !gp.colision.isBlockedByWorld(gp.player, x, y);          // air boleh (player bisa berenang)
++        return !gp.colision.isBlockedByWorld(gp.player.solidArea, x, y) && !isWaterAtFeet(x, y);   // darat saja
++    }
++
++    /** Cari titik kosong terdekat dari (wx, wy): cincin persegi makin lebar, langkah setengah tile. Null kalau tidak ada. */
++    private int[] findFreeSpot(int wx, int wy, boolean allowWater) {
++        if (isClear(wx, wy, allowWater)) return new int[] { wx, wy };
++        int step = gp.tileSize / 2;
++        for (int ring = 1; ring <= 30; ring++) {
++            int r = ring * step;
++            for (int dx = -r; dx <= r; dx += step) {
++                if (isClear(wx + dx, wy - r, allowWater)) return new int[] { wx + dx, wy - r };
++                if (isClear(wx + dx, wy + r, allowWater)) return new int[] { wx + dx, wy + r };
++            }
++            for (int dy = -r + step; dy <= r - step; dy += step) {
++                if (isClear(wx - r, wy + dy, allowWater)) return new int[] { wx - r, wy + dy };
++                if (isClear(wx + r, wy + dy, allowWater)) return new int[] { wx + r, wy + dy };
++            }
++        }
++        return null;
++    }
++
++    /** Tile (kolom, baris) di dalam biome yang paling dekat dari player (atau dari spawn kalau lagi di rumah / domain). */
++    private int[] findBiomeTile(Biome b) {
++        WorldGen gen = gp.tileM.gen;
++        if (gen == null) return null;
++        int ts = gp.tileSize;
++        int refC, refR;
++        if (gp.inOutsideWorld()) {
++            refC = Math.floorDiv(gp.player.x + 24, ts);
++            refR = Math.floorDiv(gp.player.y + 32, ts);
++        } else {
++            refC = 13;
++            refR = 20;
++        }
++        long bestD = Long.MAX_VALUE;
++        int bc = -1, br = -1;
++        final int step = 5;
++        for (int r = 6; r < WorldGen.WORLD_ROWS - 6; r += step) {
++            for (int c = 6; c < WorldGen.WORLD_COLS - 6; c += step) {
++                if (!inBiome(gen, b, c, r)) continue;
++                long dc = c - refC, dr = r - refR;
++                long d = dc * dc + dr * dr;
++                if (d < bestD) { bestD = d; bc = c; br = r; }
++            }
++        }
++        return bc < 0 ? null : new int[] { bc, br };
++    }
++
++    private static boolean inBiome(WorldGen gen, Biome b, int c, int r) {
++        float x = c + 0.5f, y = r + 0.5f;
++        switch (b) {
++            case ICE:    return gen.isLand(c, r) && gen.ice(x, y) >= 0.8f;
++            case DESERT: return gen.isLand(c, r) && gen.desert(x, y) >= 0.8f;
++            case CURSED: return gen.isLand(c, r) && !gen.isVoid(c, r) && gen.curse(x, y) >= 0.8f;
++            case SEA:
++                for (int dy = -4; dy <= 4; dy += 2)
++                    for (int dx = -4; dx <= 4; dx += 2)
++                        if (gen.isLand(c + dx, r + dy)) return false;
++                return true;
++            default:     return false;
++        }
++    }
++
++    // =====================================================================================
++    //  AKSI PLAYER
++    // =====================================================================================
++
++    public String healFull() {
++        Entitas.player p = gp.player;
++        p.life = p.maxLife;
++        p.stamina = p.maxStamina;
++        return "HP & stamina restored";
++    }
++
++    /** Hidupkan lagi di tempat mati (tanpa pindah ke spawn). */
++    public String reviveHere() {
++        Entitas.player p = gp.player;
++        if (!p.isDead) return healFull();
++        int x = p.x, y = p.y;
++        p.onDeath();                       // reset status mati + HP penuh (sekaligus melempar ke spawn)
++        p.x = x;
++        p.y = y;
++        if (gp.deathScreenUI != null) gp.deathScreenUI.visible = false;
++        return "Revived on the spot";
++    }
++
++    public String levelUp(int levels) {
++        Entitas.player p = gp.player;
++        for (int i = 0; i < levels; i++) {
++            p.exp = p.nextLevelExp;
++            p.checkLevelUp();
++        }
++        return "Level " + p.level + "  (attribute points: " + p.attributePoints + ")";
++    }
++
++    public String addAttributePoints(int n) {
++        gp.player.attributePoints += n;
++        return "Attribute points: " + gp.player.attributePoints;
++    }
++
++    /** Ganti ras tanpa bayar Coin di altar. mode: HUMAN / SKELETON / GOLEMITE / GOLEMITE_EVOLVED / WEREWOLF. */
++    public String setRace(String mode) {
++        Entitas.player p = gp.player;
++        switch (mode) {
++            case "SKELETON":          p.loadRaceState("SKELETON", false, false, 0, false); break;
++            case "GOLEMITE":          p.loadRaceState("GOLEMITE", false, false, 0, false); break;
++            case "GOLEMITE_EVOLVED":  p.loadRaceState("GOLEMITE", false, false, 5, true); break;
++            case "WEREWOLF":          p.loadRaceState("WEREWOLF", false, false, 0, false); break;
++            default:                  p.loadRaceState("HUMAN", false, false, 0, false); break;
++        }
++        return "Race: " + p.getRaceDisplayName() + "  (R = transform)";
++    }
++
++    public String giveItem(Item item, int amount) {
++        if (item == null) return "Item not available";
++        ItemManager.get().add(item, amount);
++        return "+" + amount + " " + item.name;
++    }
++
++    public String givePotion(PotionType type, int amount) {
++        return giveItem(ItemManager.get().getPotion(type), amount);
++    }
++
++    public String giveAllPotions(int amount) {
++        for (PotionType t : PotionType.values()) ItemManager.get().add(ItemManager.get().getPotion(t), amount);
++        return "+" + amount + " of every potion";
++    }
++
++    // =====================================================================================
++    //  AKSI DUNIA
++    // =====================================================================================
++
++    public String setTime(int hour) {
++        World.WorldSystem w = gp.world;
++        w.hour = Math.floorMod(hour, 24);
++        w.minute = 0;
++        gp.darknessAlpha = w.getTargetDarkness();   // gelap / terang langsung, tanpa menunggu transisi pelan
++        return "Time set to " + String.format("%02d:00", w.hour);
++    }
++
++    public String addHours(int hours) {
++        return setTime(gp.world.hour + hours);
++    }
++
++    public boolean isTimeFrozen() { return gp.world.timeFrozen; }
++
++    public void toggleTimeFrozen() { gp.world.timeFrozen = !gp.world.timeFrozen; enabled = true; }
++
++    public boolean isRaining() { return gp.world.isRaining; }
++
++    public void toggleRain() { gp.world.isRaining = !gp.world.isRaining; }
++
++    public boolean isWeatherFrozen() { return gp.world.weatherFrozen; }
++
++    public void toggleWeatherFrozen() { gp.world.weatherFrozen = !gp.world.weatherFrozen; enabled = true; }
++
++    /** Musuh yang lagi ada di tempat player sekarang (dunia luar: monsters[]; domain: isi domain). */
++    private List<Entity> liveEnemies() {
++        List<Entity> out = new ArrayList<>();
++        if (gp.gameState == GamePanel.GameState.OUTSIDE || gp.gameState == GamePanel.GameState.DIALOG) {
++            for (Entity m : gp.monsters) if (isLiveEnemy(m)) out.add(m);
++        } else if (gp.gameState == GamePanel.GameState.DOMAIN) {
++            DomainManager dm = gp.domainManager;
++            for (Entity m : dm.getSkeletons()) if (isLiveEnemy(m)) out.add(m);
++            for (Entity m : dm.getRoomSkeletons()) if (isLiveEnemy(m)) out.add(m);
++            for (Entity m : dm.getGolemites()) if (isLiveEnemy(m)) out.add(m);
++            for (Entity m : dm.getGolems()) if (isLiveEnemy(m)) out.add(m);
++            for (Entity m : dm.getDrownedSoldiers()) if (isLiveEnemy(m)) out.add(m);
++            Entity boss = dm.getBossSkeleton();
++            if (isLiveEnemy(boss)) out.add(boss);
++        }
++        return out;
++    }
++
++    /** Tiap kelas musuh menandai "sudah mati" dengan caranya sendiri (isDead tidak selalu dipakai), jadi dicek per tipe. */
++    private static boolean isLiveEnemy(Entity m) {
++        if (m == null || m.isDead) return false;
++        if (m instanceof Entitas.Golem)          return ((Entitas.Golem) m).isAlive();
++        if (m instanceof Entitas.Golemite)       return ((Entitas.Golemite) m).isAlive();
++        if (m instanceof Entitas.Wolf)           return ((Entitas.Wolf) m).isAlive();
++        if (m instanceof Entitas.Werewolf)       return ((Entitas.Werewolf) m).isAlive();
++        if (m instanceof Entitas.DrownedSoldier) return ((Entitas.DrownedSoldier) m).isAlive();
++        if (m instanceof Entitas.Skeleton)       return ((Entitas.Skeleton) m).alive;
++        if (m instanceof Entitas.SkeletonKing)   return ((Entitas.SkeletonKing) m).alive;
++        return true;
++    }
++
++    /** Bunuh semua musuh di tempat ini lewat jalur damage biasa (animasi mati, drop, EXP, koin tetap jalan). */
++    public String killAllEnemies() {
++        List<Entity> list = liveEnemies();
++        for (Entity m : list) m.takeDamage(1_000_000);
++        return "Killed " + list.size() + " enemies";
++    }
++
++    /** Kumpulkan semua musuh hidup di sekitar player (cincin radius ~4 tile), buat ngetes kerumunan. */
++    public String gatherEnemies() {
++        List<Entity> list = liveEnemies();
++        if (list.isEmpty()) return "No enemies here";
++        Entitas.player p = gp.player;
++        int radius = gp.tileSize * 4;
++        int moved = 0;
++        for (int i = 0; i < list.size(); i++) {
++            Entity m = list.get(i);
++            double a = (Math.PI * 2 * i) / list.size();
++            int nx = p.x + (int) Math.round(Math.cos(a) * radius);
++            int ny = p.y + (int) Math.round(Math.sin(a) * radius);
++            if (gp.colision.isBlockedByWorld(m.solidArea, nx, ny)) continue;
++            m.x = nx;
++            m.y = ny;
++            moved++;
++        }
++        return "Gathered " + moved + "/" + list.size() + " enemies around you";
++    }
++
++    public String clearDrops() {
++        int n = gp.drops.size();
++        gp.drops.clear();
++        return "Cleared " + n + " drops";
++    }
++
++    // =====================================================================================
++    //  HUD (digambar di atas semua UI)
++    // =====================================================================================
++
++    public void drawHud(Graphics2D g2) {
++        if (!AVAILABLE) return;
++        // FPS dihitung dari frame yang benar-benar digambar
++        fpsFrames++;
++        long now = System.nanoTime();
++        if (now - fpsWindowStart >= 1_000_000_000L) {
++            fps = fpsFrames;
++            fpsFrames = 0;
++            fpsWindowStart = now;
++        }
++        if (!enabled || gp.player == null) {
++            drawToast(g2);
++            return;
++        }
++
++        Object aa = g2.getRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING);
++        g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
++        drawStatusChips(g2);
++        if (showInfo) drawInfoPanel(g2);
++        drawToast(g2);
++        if (aa != null) g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, aa);
++    }
++
++    private void drawStatusChips(Graphics2D g2) {
++        List<String> chips = new ArrayList<>();
++        chips.add("DEV");
++        if (god) chips.add("GOD");
++        if (gp.player.debugNoClip) chips.add("NOCLIP");
++        if (infStamina) chips.add("INF STA");
++        if (speedIdx != 0) chips.add("SPD " + speedLabel());
++        if (damageIdx != 0) chips.add("DMG " + damageLabel());
++        if (gp.world != null && gp.world.timeFrozen) chips.add("TIME FROZEN");
++        if (gp.world != null && gp.world.weatherFrozen) chips.add("WEATHER FROZEN");
++
++        g2.setFont(new Font("Monospaced", Font.BOLD, 11));
++        FontMetrics fm = g2.getFontMetrics();
++        int total = -4;
++        for (String c : chips) total += fm.stringWidth(c) + 14;
++        int x = (gp.screenWidth - total) / 2;
++        int y = 6;
++        for (int i = 0; i < chips.size(); i++) {
++            String c = chips.get(i);
++            int w = fm.stringWidth(c) + 10;
++            g2.setColor(i == 0 ? new Color(20, 110, 80, 225) : new Color(40, 30, 20, 215));
++            g2.fillRoundRect(x, y, w, 17, 8, 8);
++            g2.setColor(i == 0 ? ACCENT : WARN);
++            g2.drawRoundRect(x, y, w, 17, 8, 8);
++            g2.setColor(i == 0 ? Color.WHITE : new Color(255, 232, 190));
++            g2.drawString(c, x + 5, y + 12);
++            x += w + 4;
++        }
++    }
++
++    private void drawInfoPanel(Graphics2D g2) {
++        Entitas.player p = gp.player;
++        int ts = gp.tileSize;
++        List<String> lines = new ArrayList<>();
++
++        String state = gp.gameState == GamePanel.GameState.DIALOG ? "OUTSIDE" : gp.gameState.name();
++        if (gp.gameState == GamePanel.GameState.DOMAIN) {
++            String id = gp.domainManager.getActiveDomainId();
++            String room = gp.domainManager.devActiveRoomId();
++            state += " " + id + (room != null ? " > " + room : "");
++        } else if (gp.gameState == GamePanel.GameState.INSIDE) {
++            int h = gp.houseManager.devCurrentHouse();
++            if (h >= 0) state += " " + gp.houseManager.devHouseId(h);
++        }
++        lines.add(state + "   " + fps + " FPS");
++
++        int feetX = p.x + 24, feetY = p.y + 44;
++        lines.add("pos " + p.x + ", " + p.y + "   tile " + Math.floorDiv(feetX, ts) + ", " + Math.floorDiv(feetY, ts));
++
++        if (gp.gameState == GamePanel.GameState.OUTSIDE || gp.gameState == GamePanel.GameState.DIALOG) {
++            int col = Math.floorDiv(feetX, ts), row = Math.floorDiv(feetY, ts);
++            lines.add("chunk " + Math.floorDiv(col, bahan.ChunkManager.CH) + ", " + Math.floorDiv(row, bahan.ChunkManager.CH)
++                    + "   area " + gp.areaBanner.outdoorArea());
++            WorldGen gen = gp.tileM.gen;
++            if (gen != null) {
++                float tx = feetX / (float) ts, ty = feetY / (float) ts;
++                lines.add(String.format("ice %.2f  desert %.2f  curse %.2f", gen.ice(tx, ty), gen.desert(tx, ty), gen.curse(tx, ty)));
++            }
++        }
++
++        lines.add("HP " + p.life + "/" + p.maxLife + "  STA " + p.stamina + "/" + p.maxStamina + "  LV " + p.level);
++        lines.add("race " + p.getRaceDisplayName() + "  speed " + String.format("%.1f", p.speed));
++        lines.add("enemies " + liveEnemies().size() + "  drops " + gp.drops.size() + "  zoom " + Math.round(gp.renderZoom() * 100) + "%");
++
++        g2.setFont(new Font("Monospaced", Font.PLAIN, 11));
++        FontMetrics fm = g2.getFontMetrics();
++        int w = 0;
++        for (String s : lines) w = Math.max(w, fm.stringWidth(s));
++        w += 14;
++        int lh = 14;
++        int h = lines.size() * lh + 10;
++        int x = 8;
++        int y = gp.screenHeight - h - 8;
++
++        g2.setColor(new Color(10, 16, 14, 190));
++        g2.fillRoundRect(x, y, w, h, 8, 8);
++        g2.setColor(new Color(110, 255, 190, 140));
++        g2.drawRoundRect(x, y, w, h, 8, 8);
++        g2.setColor(new Color(214, 255, 238));
++        for (int i = 0; i < lines.size(); i++) g2.drawString(lines.get(i), x + 7, y + 6 + (i + 1) * lh - 3);
++    }
++
++    private void drawToast(Graphics2D g2) {
++        if (System.currentTimeMillis() >= toastUntil || toastText.isEmpty()) return;
++        g2.setFont(new Font("Monospaced", Font.BOLD, 13));
++        FontMetrics fm = g2.getFontMetrics();
++        int w = fm.stringWidth(toastText) + 24;
++        int x = (gp.screenWidth - w) / 2;
++        int y = gp.screenHeight - UI.Hotbar.RESERVED_HEIGHT - 52;
++        g2.setColor(new Color(10, 16, 14, 225));
++        g2.fillRoundRect(x, y, w, 24, 10, 10);
++        g2.setColor(ACCENT);
++        g2.drawRoundRect(x, y, w, 24, 10, 10);
++        g2.setColor(Color.WHITE);
++        g2.drawString(toastText, x + 12, y + 17);
++    }
++
++    // =====================================================================================
++    //  OVERLAY DUNIA (digambar di dalam transform zoom, lihat GamePanel.drawDevWorld)
++    // =====================================================================================
++
++    public boolean needsWorldPass() {
++        return AVAILABLE && enabled && gp.player != null && (showHitboxes || showGrid || showTriggers);
++    }
++
++    public void drawWorld(Graphics2D g2) {
++        Object aa = g2.getRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING);
++        Stroke oldStroke = g2.getStroke();
++        g2.setStroke(new BasicStroke(1f));
++        if (showGrid) drawGrid(g2);
++        if (showTriggers) drawTriggers(g2);
++        if (showHitboxes) drawHitboxes(g2);
++        g2.setStroke(oldStroke);
++        if (aa != null) g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, aa);
++    }
++
++    private int sx(int worldX) { return worldX - gp.player.x + gp.player.screenX; }
++    private int sy(int worldY) { return worldY - gp.player.y + gp.player.screenY; }
++
++    private void drawGrid(Graphics2D g2) {
++        int ts = gp.tileSize;
++        int offX = gp.player.x - gp.player.screenX, offY = gp.player.y - gp.player.screenY;
++        int c0 = Math.floorDiv(offX + gp.viewMinX(), ts), c1 = Math.floorDiv(offX + gp.viewMaxX(), ts) + 1;
++        int r0 = Math.floorDiv(offY + gp.viewMinY(), ts), r1 = Math.floorDiv(offY + gp.viewMaxY(), ts) + 1;
++        int sx0 = sx(c0 * ts), sx1 = sx(c1 * ts), sy0 = sy(r0 * ts), sy1 = sy(r1 * ts);
++
++        for (int c = c0; c <= c1; c++) {
++            g2.setColor(c % 4 == 0 ? new Color(255, 255, 255, 70) : new Color(255, 255, 255, 26));
++            int x = sx(c * ts);
++            g2.drawLine(x, sy0, x, sy1);
++        }
++        for (int r = r0; r <= r1; r++) {
++            g2.setColor(r % 4 == 0 ? new Color(255, 255, 255, 70) : new Color(255, 255, 255, 26));
++            int y = sy(r * ts);
++            g2.drawLine(sx0, y, sx1, y);
++        }
++        g2.setFont(new Font("Monospaced", Font.PLAIN, 9));
++        g2.setColor(new Color(255, 245, 160, 190));
++        for (int r = r0; r <= r1; r++) {
++            if (r % 4 != 0) continue;
++            for (int c = c0; c <= c1; c++) {
++                if (c % 4 != 0) continue;
++                g2.drawString(c + "," + r, sx(c * ts) + 2, sy(r * ts) + 10);
++            }
++        }
++    }
++
++    private void drawBox(Graphics2D g2, Rectangle worldRect, Color color, String label) {
++        int x = sx(worldRect.x), y = sy(worldRect.y);
++        if (x + worldRect.width < gp.viewMinX() || x > gp.viewMaxX() || y + worldRect.height < gp.viewMinY() || y > gp.viewMaxY()) return;
++        g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 45));
++        g2.fillRect(x, y, worldRect.width, worldRect.height);
++        g2.setColor(color);
++        g2.drawRect(x, y, worldRect.width, worldRect.height);
++        if (label != null) {
++            g2.setFont(new Font("Monospaced", Font.BOLD, 10));
++            g2.drawString(label, x + 2, y - 3);
++        }
++    }
++
++    private static Rectangle hitbox(Entity e) {
++        return new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
++    }
++
++    private void drawHitboxes(Graphics2D g2) {
++        Entitas.player p = gp.player;
++        drawBox(g2, hitbox(p), new Color(80, 255, 120), "player");
++        drawBox(g2, p.getInteractArea(), new Color(80, 220, 255), null);
++        drawBox(g2, p.getAttackArea(), new Color(255, 230, 70), null);
++
++        for (Entity m : liveEnemies()) {
++            drawBox(g2, hitbox(m), new Color(255, 80, 80),
++                    m.getClass().getSimpleName() + " " + m.life + "/" + m.maxLife);
++        }
++        if (gp.inOutsideWorld()) {
++            for (Entity n : gp.npc) {
++                if (n != null) drawBox(g2, hitbox(n), new Color(110, 150, 255), n.name == null || n.name.isEmpty() ? n.getClass().getSimpleName() : n.name);
++            }
++            if (gp.guardians != null) {
++                for (Entitas.Guardian g : gp.guardians) {
++                    if (g != null && !g.isDead) drawBox(g2, g.getBodyBox(), new Color(255, 150, 60), "guardian");
++                }
++            }
++        }
++        if (gp.gameState == GamePanel.GameState.DOMAIN && gp.domainManager.darkMerchant != null) {
++            Entity dm = gp.domainManager.darkMerchant;
++            drawBox(g2, hitbox(dm), new Color(110, 150, 255), "merchant");
++        }
++        if (gp.deathTotemManager != null && gp.deathTotemManager.getMinions() != null) {
++            for (Entity m : gp.deathTotemManager.getMinions()) {
++                if (m != null && m.alive) drawBox(g2, hitbox(m), new Color(190, 120, 255), "minion");
++            }
++        }
++    }
++
++    private void drawTriggers(Graphics2D g2) {
++        Color c = new Color(255, 90, 230);
++        for (Object[] t : gp.houseManager.devTriggers()) drawBox(g2, (Rectangle) t[1], c, (String) t[0]);
++        for (Object[] t : gp.domainManager.devTriggers()) drawBox(g2, (Rectangle) t[1], c, (String) t[0]);
++        if (gp.gameState == GamePanel.GameState.OUTSIDE) {
++            int ts = gp.tileSize;
++            drawBox(g2, new Rectangle(World.StorageChest.WORLD_X, World.StorageChest.WORLD_Y, ts, ts), c, "chest");
++            drawBox(g2, new Rectangle(World.BountyBoard.WORLD_X, World.BountyBoard.WORLD_Y, World.BountyBoard.DRAW_W, World.BountyBoard.DRAW_H), c, "bounty");
++            drawBox(g2, new Rectangle(World.RaceAltar.WORLD_X, World.RaceAltar.WORLD_Y, World.RaceAltar.DRAW_W, World.RaceAltar.DRAW_H), c, "altar");
++        }
++    }
++}
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 060277b..5b50b24 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -184,6 +184,9 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public Entity inspectedNPC = null;
+ 	
+ 	public boolean debugCollision = false; // toggle: F4
++	/** MODE DEVELOPER: teleport, god mode, cheat item, kontrol waktu, overlay debug. Buka lewat F9 (lihat Main/DevMode.java). */
++	public final DevMode devMode = new DevMode(this);
++	public final UI.DevMenu devMenu = new UI.DevMenu(this, devMode);
+ 	RainDrop[] rain;
+ 	
+ 	public final int FPS = 40;
+@@ -304,7 +307,12 @@ public class GamePanel extends JPanel implements Runnable{
+ 		        );
+ 		    }
+ 		});
+-		
++
++		// Dev Menu: scroll daftar menu
++		this.addMouseWheelListener(e -> {
++		    if (devMenu.visible) devMenu.handleWheel(e.getWheelRotation());
++		});
++
+ 		
+ 		rain = new RainDrop[100];
+ 		for (int i = 0; i < rain.length; i++) {
+@@ -335,7 +343,10 @@ public class GamePanel extends JPanel implements Runnable{
+ 
+                 // ── PENGATURAN ── (panel terbuka menangkap semua klik; di menu utama: ikon gerigi)
+                 if (settingsUI.handleMousePressed(e)) return;
+- 
++
++                // ── DEV MENU ── (menu terbuka menelan semua klik)
++                if (devMenu.handleMousePressed(e)) return;
++
+                 // ── DEATH SCREEN ──
+                 // Harus paling atas supaya klik Respawn benar-benar diterima
+                 if (deathScreenUI != null && deathScreenUI.visible) {
+@@ -411,6 +422,11 @@ public class GamePanel extends JPanel implements Runnable{
+                     return;
+                 }
+  
++                // ── DEV MODE ── Ctrl + klik kiri = teleport ke titik yang diklik
++                if (devMode.handleWorldClick(e)) {
++                    return;
++                }
++
+                 // ── MANCING ── (pancingan lagi dipegang: klik = lempar / tarik, bukan nonjok)
+                 if (fishing != null && fishing.handleClick(e)) {
+                     return;
+@@ -535,6 +551,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public boolean canZoom() {
+ 	    if (mainMenu != null && mainMenu.active) return false;
+ 	    if (settingsUI.visible) return false;
++	    if (devMenu.visible) return false;
+ 	    if (isSkillVActive()) return false; // zoom lagi dikendalikan skill
+ 	    if (chatMode || dialogOn || inspectOn) return false;
+ 	    if (backpack != null && backpack.visible) return false;
+@@ -1149,6 +1166,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 		    return;
+ 		}
+ 		if (settingsUI.visible) return; // panel pengaturan terbuka: dunia dijeda
++		if (devMenu.visible) return;    // Dev Menu terbuka: dunia dijeda
+ 
+ 		// B: panggil kapal. Hanya bisa dari dunia luar dan saat tidak ada panel/dialog aktif.
+ 		if (KeyH.boatCallPressed) {
+@@ -1465,6 +1483,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    // 2. UPDATE NORMAL
+ 	    if (fishing != null) fishing.update(); // timer gigitan ikan (berhenti sendiri pas dialog / toko, karena return di atas)
+ 	    if (rowboat != null) rowboat.update();
++	    devMode.update();   // god mode / stamina tak terbatas (kalau Dev Mode nyala)
+ 	    player.update();
+ 	    if (waterPortal != null) waterPortal.update(); // portal Water Domain: pemicu + animasi lompat masuk / keluar
+ 
+@@ -1794,6 +1813,7 @@ private void renderGame(Graphics g) {
+             g2.setTransform(insideTx);
+         }
+         g2.setTransform(noShake);
++        drawDevWorld(g2);
+         houseManager.drawUI(g2);
+         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
+         
+@@ -1870,6 +1890,7 @@ private void renderGame(Graphics g) {
+             g2.setTransform(domainTx);
+         }
+         g2.setTransform(noShake);
++        drawDevWorld(g2);
+         domainManager.drawBackgroundUI(g2);
+         if (waterPortal != null) waterPortal.drawFade(g2);      // layar gelap transisi portal
+         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
+@@ -1943,6 +1964,7 @@ private void renderGame(Graphics g) {
+             drawSunsetOverlay(g2);
+         }
+         g2.setTransform(noShake);
++        drawDevWorld(g2);
+         if (waterPortal != null) waterPortal.drawFade(g2);   // layar gelap transisi portal
+         if (player.skillManager != null) player.skillManager.drawOverlay(g2); // atmosfer SkillV (di bawah UI)
+ 
+@@ -1988,11 +2010,21 @@ private void renderGame(Graphics g) {
+     if (deathScreenUI != null) {
+         deathScreenUI.draw(g2);
+     }
++    devMode.drawHud(g2);   // chip "DEV", panel info, toast (di atas semua UI game)
++    devMenu.draw(g2);
+     settingsUI.draw(g2);
+     gfx.toast(g2);
+     if (mainMenu != null && mainMenu.isFadingIn()) mainMenu.drawFade(g2);
+     g2.dispose();
+ }
++	/** Overlay debug dunia (hitbox, grid, area pemicu) dari Dev Mode; digambar di dalam transform zoom + kamera. */
++	private void drawDevWorld(Graphics2D g2) {
++	    if (!devMode.needsWorldPass()) return;
++	    AffineTransform devTx = applyWorldZoom(g2);
++	    devMode.drawWorld(g2);
++	    g2.setTransform(devTx);
++	}
++
+ 	/** Minimap disembunyikan selagi panel besar terbuka (panelnya sudah menutupi sisi kanan layar). */
+ 	private boolean isMinimapHidden() {
+ 	    return (backpack != null && backpack.visible)
+@@ -2030,6 +2062,12 @@ private void renderGame(Graphics g) {
+ 	
+ 	public void mouseMoved(MouseEvent e) {
+ 
++	    // Dev Menu terbuka: hover cuma buat menu
++	    if (devMenu.visible) {
++	        devMenu.handleMouseMove(e);
++	        return;
++	    }
++
+ 	    // hover hotbar (buat highlight + tooltip nama item)
+ 	    if (hotbar != null) hotbar.handleMouseMoved(e);
+ 
+diff --git a/2DGame/src/Main/KeyHandler.java b/2DGame/src/Main/KeyHandler.java
+index 4c1774f..1dc49ec 100644
+--- a/2DGame/src/Main/KeyHandler.java
++++ b/2DGame/src/Main/KeyHandler.java
+@@ -70,6 +70,13 @@ public class KeyHandler implements KeyListener {
+             gp.mainMenu.handleInput(e.getKeyCode());
+             return;
+         }
++        if (gp != null && DevMode.AVAILABLE) {       // Dev Mode: menu menelan semua tombol selagi terbuka; F9 / ` buka-tutup, F7 balik
++            if (gp.devMenu.visible) {
++                gp.devMenu.handleKey(e);
++                return;
++            }
++            if (gp.devMode.handleHotkey(e)) return;
++        }
+         if (code == KeyEvent.VK_F3 && gp != null) { // toggle koordinat player
+             gp.toggleDebug();
+         }
+diff --git a/2DGame/src/UI/DevMenu.java b/2DGame/src/UI/DevMenu.java
+new file mode 100644
+index 0000000..9febc3c
+--- /dev/null
++++ b/2DGame/src/UI/DevMenu.java
+@@ -0,0 +1,785 @@
++package UI;
++
++import java.awt.BasicStroke;
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.FontMetrics;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++import java.awt.RenderingHints;
++import java.awt.Shape;
++import java.awt.Stroke;
++import java.awt.event.KeyEvent;
++import java.awt.event.MouseEvent;
++import java.util.ArrayDeque;
++import java.util.ArrayList;
++import java.util.Deque;
++import java.util.List;
++import java.util.function.BooleanSupplier;
++import java.util.function.Function;
++import java.util.function.IntConsumer;
++import java.util.function.Supplier;
++
++import Item.ItemManager;
++import Item.PotionType;
++import Main.DevMode;
++import Main.GamePanel;
++
++/**
++ * Menu Developer (tombol F9 atau `). Daftar bertingkat: Teleport, Player, Items, World, Debug overlays.
++ * Selama menu terbuka dunia dijeda (lihat GamePanel.update), semua tombol cuma buat menu.
++ *
++ *  - W / S / panah atas-bawah / scroll  = pindah baris
++ *  - Enter / Spasi / D / panah kanan    = pilih (buka submenu, nyalakan toggle, jalankan aksi)
++ *  - A / panah kiri                     = kurangi nilai (speed, damage) atau kembali
++ *  - Esc / Backspace / klik kanan       = kembali satu tingkat (di tingkat paling atas = tutup menu)
++ *  - F9 / `                             = tutup menu
++ *  - F7                                 = langsung balik ke tempat sebelum teleport terakhir
++ * Logika semua aksi ada di Main/DevMode.java; file ini cuma tampilan + navigasi.
++ */
++public class DevMenu {
++
++    public boolean visible = false;
++
++    private final GamePanel gp;
++    private final DevMode dev;
++
++    // ── tampilan ──
++    private static final int PANEL_X = 10, PANEL_Y = 30, PANEL_W = 346;
++    private static final int HEADER_H = 46, FOOTER_H = 52, ROW_H = 21;
++
++    private static final Color BODY   = new Color(12, 20, 18, 242);
++    private static final Color BORDER = new Color(110, 255, 190);
++    private static final Color TEXT   = new Color(222, 245, 236);
++    private static final Color MUTED  = new Color(140, 170, 158);
++    private static final Color HEADER = new Color(255, 214, 112);
++    private static final Color HOVER  = new Color(34, 78, 64);
++    private static final Color ON     = new Color(120, 255, 150);
++
++    private final Font fTitle = new Font("Monospaced", Font.BOLD, 15);
++    private final Font fRow   = new Font("Monospaced", Font.BOLD, 12);
++    private final Font fSmall = new Font("Monospaced", Font.PLAIN, 10);
++
++    // ── model menu ──
++
++    private static final class Node {
++        final String label;
++        String hint = "";
++        boolean header = false;
++        Supplier<List<Node>> children;        // submenu
++        Supplier<String> action;              // aksi: balikin pesan buat ditampilkan (boleh null)
++        boolean closeAfter = true;            // tutup menu setelah aksi
++        BooleanSupplier toggle;               // != null: baris toggle (action-nya yang membalik nilai)
++        Supplier<String> value;               // != null: baris cycle (nilai di kanan)
++        IntConsumer step;                     // cycle: -1 / +1
++        Function<String, String> onInput;     // != null: baris input teks
++        String prompt = "";
++
++        Node(String label) { this.label = label; }
++
++        Node hint(String h) { this.hint = h; return this; }
++
++        static Node header(String t) {
++            Node n = new Node(t);
++            n.header = true;
++            return n;
++        }
++
++        static Node menu(String label, Supplier<List<Node>> children) {
++            Node n = new Node(label);
++            n.children = children;
++            return n;
++        }
++
++        static Node act(String label, Supplier<String> action, boolean closeAfter) {
++            Node n = new Node(label);
++            n.action = action;
++            n.closeAfter = closeAfter;
++            return n;
++        }
++
++        static Node toggle(String label, BooleanSupplier state, Runnable flip) {
++            Node n = new Node(label);
++            n.toggle = state;
++            n.action = () -> { flip.run(); return null; };
++            n.closeAfter = false;
++            return n;
++        }
++
++        static Node cycle(String label, Supplier<String> value, IntConsumer step) {
++            Node n = new Node(label);
++            n.value = value;
++            n.step = step;
++            return n;
++        }
++
++        static Node input(String label, String prompt, Function<String, String> onInput) {
++            Node n = new Node(label);
++            n.prompt = prompt;
++            n.onInput = onInput;
++            return n;
++        }
++    }
++
++    private static final class Level {
++        final String title;
++        final List<Node> nodes;
++        int sel = 0;
++        int scroll = 0;
++        Level(String title, List<Node> nodes) {
++            this.title = title;
++            this.nodes = nodes;
++            while (sel < nodes.size() && nodes.get(sel).header) sel++;   // mulai di baris yang bisa dipilih
++            if (sel >= nodes.size()) sel = 0;
++        }
++    }
++
++    private final Deque<Level> stack = new ArrayDeque<>();   // peek() = tingkat yang sedang tampil
++
++    // ── input teks ──
++    private Node inputNode = null;
++    private final StringBuilder inputText = new StringBuilder();
++    private String inputError = "";
++
++    private String lastMessage = "";
++
++    public DevMenu(GamePanel gp, DevMode dev) {
++        this.gp = gp;
++        this.dev = dev;
++    }
++
++    // =====================================================================================
++    //  BUKA / TUTUP
++    // =====================================================================================
++
++    public void toggle() {
++        if (visible) close(); else open();
++    }
++
++    public void open() {
++        if (!DevMode.AVAILABLE) return;
++        if (!dev.enabled) {
++            dev.enabled = true;
++            dev.toast("Dev Mode ON  (F9 menu, F7 back, Ctrl+Click teleport)");
++        }
++        closeBlockingPanels();
++        stack.clear();
++        stack.push(new Level("DEV MENU", rootMenu()));
++        inputNode = null;
++        inputError = "";
++        lastMessage = "";
++        visible = true;
++        resetHeldKeys();
++    }
++
++    public void close() {
++        visible = false;
++        inputNode = null;
++        stack.clear();
++        resetHeldKeys();
++    }
++
++    /** Panel modal (shop / peti / bounty) ikut ditutup supaya tidak numpuk dengan Dev Menu. */
++    private void closeBlockingPanels() {
++        if (gp.potionShop != null && gp.potionShop.visible) gp.potionShop.close();
++        if (gp.armorShop != null && gp.armorShop.visible) gp.armorShop.close();
++        if (gp.chestUI != null && gp.chestUI.visible) gp.chestUI.close();
++        if (gp.bountyUI != null && gp.bountyUI.visible) gp.bountyUI.close();
++        if (gp.domainManager != null && gp.domainManager.darkMerchant != null
++                && gp.domainManager.darkMerchant.isShopOpen()) {
++            gp.domainManager.darkMerchant.closeShop();
++        }
++    }
++
++    /** Tombol gerak yang kebetulan lagi ditahan waktu menu buka / tutup dilepas dulu, supaya player tidak jalan sendiri. */
++    private void resetHeldKeys() {
++        if (gp.KeyH == null) return;
++        gp.KeyH.upPressed = gp.KeyH.downPressed = gp.KeyH.leftPressed = gp.KeyH.rightPressed = false;
++        gp.KeyH.interactPressed = false;
++        gp.KeyH.escPressed = false;
++        gp.KeyH.enterPressed = false;
++        gp.KeyH.spacePressed = false;
++        gp.KeyH.shiftPressed = false;
++    }
++
++    private Level cur() { return stack.peek(); }
++
++    private Node selected() {
++        Level l = cur();
++        if (l == null || l.nodes.isEmpty() || l.sel < 0 || l.sel >= l.nodes.size()) return null;
++        return l.nodes.get(l.sel);
++    }
++
++    // =====================================================================================
++    //  ISI MENU
++    // =====================================================================================
++
++    private List<Node> rootMenu() {
++        List<Node> r = new ArrayList<>();
++        r.add(Node.menu("Teleport", this::teleportMenu).hint("Ctrl+Click anywhere (screen or map [M]) = teleport. F7 = back."));
++        r.add(Node.menu("Player", this::playerMenu).hint("God mode, speed, damage, heal, level, race."));
++        r.add(Node.menu("Items", this::itemsMenu).hint("Coins, potions, gear, materials."));
++        r.add(Node.menu("World", this::worldMenu).hint("Time of day, weather, enemies, boss."));
++        r.add(Node.menu("Debug overlays", this::overlayMenu).hint("Hitboxes, tile grid, [E] trigger zones, info panel."));
++        r.add(Node.header(""));
++        r.add(Node.act("Turn Dev Mode OFF (reset all)", () -> { dev.disableAll(); return "Dev Mode OFF"; }, true)
++                .hint("Resets god / noclip / speed / frozen time and hides the HUD."));
++        return r;
++    }
++
++    // ── Teleport ──
++
++    private List<Node> teleportMenu() {
++        List<Node> l = new ArrayList<>();
++        l.add(Node.header("PLACES"));
++        l.add(Node.menu("Landmarks", this::landmarkMenu).hint("Houses, chest, merchants, portal, dungeon entrances."));
++        l.add(Node.menu("Biomes", this::biomeMenu).hint("Nearest ice / desert / cursed land / open sea."));
++        l.add(Node.menu("Domains / dungeons (inside)", this::domainMenu).hint("Jump straight into Tomb, Boss Room, Golem Hide, Water Domain."));
++        l.add(Node.menu("Houses (inside)", this::houseMenu).hint("Jump straight into a house interior."));
++        l.add(Node.header("COORDINATES"));
++        l.add(Node.input("Go to tile (col,row)...", "tile  col,row   e.g. 738,815", s -> {
++            int[] v = parseNumbers(s, 2);
++            return v == null ? "!Type two numbers: col,row" : dev.teleportToTile(v[0], v[1]);
++        }));
++        l.add(Node.input("Go to pixel (x,y)...", "pixel  x,y   e.g. 1100,910", s -> {
++            int[] v = parseNumbers(s, 2);
++            return v == null ? "!Type two numbers: x,y" : dev.teleportOutside(v[0], v[1], "pixel", true);
++        }));
++        l.add(Node.header("HISTORY"));
++        l.add(Node.act("Back to previous place   [F7]", dev::goBack, true).hint("Press again to bounce between the two places."));
++        return l;
++    }
++
++    private List<Node> landmarkMenu() {
++        List<Node> l = new ArrayList<>();
++        for (DevMode.Spot s : dev.landmarks()) {
++            l.add(Node.act(s.label, () -> dev.teleportOutside(s.x, s.y, s.label, false), true));
++        }
++        return l;
++    }
++
++    private List<Node> biomeMenu() {
++        List<Node> l = new ArrayList<>();
++        for (DevMode.Biome b : DevMode.Biome.values()) {
++            l.add(Node.act(b.label, () -> dev.teleportToBiome(b), true).hint("Nearest one from where you stand."));
++        }
++        return l;
++    }
++
++    private List<Node> domainMenu() {
++        List<Node> l = new ArrayList<>();
++        for (String id : gp.domainManager.devDomainIds()) {
++            l.add(Node.act(id, () -> dev.enterDomain(id), true));
++            for (String room : gp.domainManager.devRoomIds(id)) {
++                l.add(Node.act(id + " > " + room, () -> dev.enterRoom(id, room), true));
++            }
++        }
++        return l;
++    }
++
++    private List<Node> houseMenu() {
++        List<Node> l = new ArrayList<>();
++        for (int i = 0; i < gp.houseManager.devHouseCount(); i++) {
++            final int idx = i;
++            l.add(Node.act(gp.houseManager.devHouseId(i), () -> dev.enterHouse(idx), true));
++        }
++        return l;
++    }
++
++    // ── Player ──
++
++    private List<Node> playerMenu() {
++        List<Node> l = new ArrayList<>();
++        l.add(Node.header("CHEATS"));
++        l.add(Node.toggle("God mode", () -> dev.god, () -> dev.god = !dev.god).hint("No damage taken, HP always full."));
++        l.add(Node.toggle("Infinite stamina", () -> dev.infStamina, () -> dev.infStamina = !dev.infStamina));
++        l.add(Node.toggle("Noclip (walk through walls)  [F6]", () -> gp.player.debugNoClip, gp::toggleNoClip));
++        l.add(Node.cycle("Move speed", dev::speedLabel, dev::cycleSpeed).hint("A / D or click to change."));
++        l.add(Node.cycle("Attack damage", dev::damageLabel, dev::cycleDamage).hint("x100 = one-hit kill on almost everything."));
++        l.add(Node.header("STATUS"));
++        l.add(Node.act("Heal HP + stamina", () -> dev.healFull(), false));
++        l.add(Node.act("Revive on the spot", () -> dev.reviveHere(), true).hint("Brings you back right where you died."));
++        l.add(Node.act("Level +1", () -> dev.levelUp(1), false));
++        l.add(Node.act("Level +5", () -> dev.levelUp(5), false));
++        l.add(Node.act("+10 attribute points", () -> dev.addAttributePoints(10), false));
++        l.add(Node.menu("Set race", this::raceMenu).hint("Free race change (no altar, no coins). R = transform."));
++        return l;
++    }
++
++    private List<Node> raceMenu() {
++        List<Node> l = new ArrayList<>();
++        l.add(Node.act("Human", () -> dev.setRace("HUMAN"), true));
++        l.add(Node.act("Skeleton", () -> dev.setRace("SKELETON"), true));
++        l.add(Node.act("Golemite", () -> dev.setRace("GOLEMITE"), true));
++        l.add(Node.act("Golemite (evolved)", () -> dev.setRace("GOLEMITE_EVOLVED"), true));
++        l.add(Node.act("Werewolf", () -> dev.setRace("WEREWOLF"), true).hint("Transform only works at night (World > Midnight)."));
++        return l;
++    }
++
++    // ── Items ──
++
++    private List<Node> itemsMenu() {
++        ItemManager im = ItemManager.get();
++        List<Node> l = new ArrayList<>();
++        l.add(Node.header("COINS"));
++        l.add(Node.act("+100 Coin", () -> dev.giveItem(im.COIN, 100), false));
++        l.add(Node.act("+1000 Coin", () -> dev.giveItem(im.COIN, 1000), false));
++        l.add(Node.act("+10000 Coin", () -> dev.giveItem(im.COIN, 10000), false));
++        l.add(Node.header("CATEGORIES"));
++        l.add(Node.menu("Potions (x10)", this::potionMenu));
++        l.add(Node.menu("Weapons, keys & armor", this::gearMenu));
++        l.add(Node.menu("Materials (x99)", this::materialMenu));
++        l.add(Node.menu("Fish (x10)", this::fishMenu));
++        return l;
++    }
++
++    private List<Node> potionMenu() {
++        List<Node> l = new ArrayList<>();
++        l.add(Node.act("All potions x10", () -> dev.giveAllPotions(10), false));
++        for (PotionType t : PotionType.values()) {
++            l.add(Node.act(t.itemName + " x10", () -> dev.givePotion(t, 10), false));
++        }
++        return l;
++    }
++
++    private List<Node> gearMenu() {
++        ItemManager im = ItemManager.get();
++        List<Node> l = new ArrayList<>();
++        l.add(Node.act("Bone Sword", () -> dev.giveItem(im.BONE_SWORD, 1), false));
++        l.add(Node.act("Skeleton Key x5", () -> dev.giveItem(im.SKELETON_KEY, 5), false));
++        l.add(Node.act("Death Totem x3", () -> dev.giveItem(im.DEATH_TOTEM, 3), false));
++        l.add(Node.act("Fishing Rod", () -> dev.giveItem(im.FISHING_ROD, 1), false));
++        l.add(Node.act("Iron Armor", () -> dev.giveItem(im.IRON_ARMOR, 1), false));
++        l.add(Node.act("Dread Armor", () -> dev.giveItem(im.DREAD_ARMOR, 1), false));
++        l.add(Node.act("Umbral Armor", () -> dev.giveItem(im.UMBRAL_ARMOR, 1), false));
++        return l;
++    }
++
++    private List<Node> materialMenu() {
++        ItemManager im = ItemManager.get();
++        List<Node> l = new ArrayList<>();
++        l.add(Node.act("Log", () -> dev.giveItem(im.LOG, 99), false));
++        l.add(Node.act("Ore", () -> dev.giveItem(im.ORE, 99), false));
++        l.add(Node.act("Slime Gel", () -> dev.giveItem(im.SLIME_GEL, 99), false));
++        l.add(Node.act("Bone", () -> dev.giveItem(im.BONE, 99), false));
++        l.add(Node.act("Skull", () -> dev.giveItem(im.SKULL, 99), false));
++        l.add(Node.act("Soul of Skeleton", () -> dev.giveItem(im.SOUL_OF_SKELETON, 99), false));
++        l.add(Node.act("Drowned Royal Emblem", () -> dev.giveItem(im.DROWNED_EMBLEM, 99), false));
++        return l;
++    }
++
++    private List<Node> fishMenu() {
++        ItemManager im = ItemManager.get();
++        List<Node> l = new ArrayList<>();
++        l.add(Node.act("Small Fish", () -> dev.giveItem(im.FISH_SMALL, 10), false));
++        l.add(Node.act("Big Fish", () -> dev.giveItem(im.FISH_BIG, 10), false));
++        l.add(Node.act("Golden Fish", () -> dev.giveItem(im.FISH_GOLDEN, 10), false));
++        return l;
++    }
++
++    // ── World ──
++
++    private List<Node> worldMenu() {
++        List<Node> l = new ArrayList<>();
++        l.add(Node.header("TIME OF DAY"));
++        l.add(Node.act("Morning  06:00", () -> dev.setTime(6), false));
++        l.add(Node.act("Noon  12:00", () -> dev.setTime(12), false));
++        l.add(Node.act("Dusk  18:00  (wolves come out)", () -> dev.setTime(18), false));
++        l.add(Node.act("Midnight  00:00", () -> dev.setTime(0), false));
++        l.add(Node.act("+1 hour", () -> dev.addHours(1), false));
++        l.add(Node.act("-1 hour", () -> dev.addHours(-1), false));
++        l.add(Node.toggle("Freeze time", dev::isTimeFrozen, dev::toggleTimeFrozen).hint("Normally 1 game minute passes every frame."));
++        l.add(Node.header("WEATHER"));
++        l.add(Node.toggle("Rain", dev::isRaining, dev::toggleRain));
++        l.add(Node.toggle("Freeze weather", dev::isWeatherFrozen, dev::toggleWeatherFrozen).hint("Stops the random rain on/off roll."));
++        l.add(Node.header("ENEMIES"));
++        l.add(Node.act("Kill all enemies here", () -> dev.killAllEnemies(), false).hint("Goes through normal death: drops, EXP and coins still happen."));
++        l.add(Node.act("Gather enemies around me", () -> dev.gatherEnemies(), true).hint("Ring of enemies 4 tiles away: crowd / AI testing."));
++        l.add(Node.act("Clear item drops", () -> dev.clearDrops(), false));
++        l.add(Node.header("BOSS"));
++        l.add(Node.act("Awaken Skeleton King now", () -> dev.spawnBoss(), true).hint("Enters the boss room if needed. No key, no countdown."));
++        return l;
++    }
++
++    // ── Debug overlays ──
++
++    private List<Node> overlayMenu() {
++        List<Node> l = new ArrayList<>();
++        l.add(Node.toggle("Info panel (bottom-left)", () -> dev.showInfo, () -> dev.showInfo = !dev.showInfo));
++        l.add(Node.toggle("Player coords  [F3]", () -> gp.showDebug, gp::toggleDebug));
++        l.add(Node.toggle("Collision boxes + console log  [F4]", () -> gp.debugCollision, gp::toggleCollisionDebug));
++        l.add(Node.toggle("Hitboxes (player / enemies / NPC)", () -> dev.showHitboxes, () -> dev.showHitboxes = !dev.showHitboxes)
++                .hint("Green = you, yellow = attack reach, red = enemies, cyan = [E] reach."));
++        l.add(Node.toggle("Tile grid + col,row labels", () -> dev.showGrid, () -> dev.showGrid = !dev.showGrid));
++        l.add(Node.toggle("Trigger zones ([E] areas)", () -> dev.showTriggers, () -> dev.showTriggers = !dev.showTriggers)
++                .hint("Magenta boxes: house doors, dungeon doors, chest, altar."));
++        return l;
++    }
++
++    // =====================================================================================
++    //  NAVIGASI
++    // =====================================================================================
++
++    private void move(int delta) {
++        Level l = cur();
++        if (l == null || l.nodes.isEmpty()) return;
++        int n = l.nodes.size();
++        int dir = delta >= 0 ? 1 : -1;
++        int i = l.sel;
++        int remaining = Math.abs(delta);
++        int guard = 0;
++        while (remaining > 0 && guard++ < n * 3) {
++            int next = Math.floorMod(i + dir, n);
++            i = next;
++            if (!l.nodes.get(i).header) remaining--;
++        }
++        l.sel = i;
++        keepVisible(l);
++    }
++
++    private int visibleRows() {
++        return (panelHeight() - HEADER_H - FOOTER_H) / ROW_H;
++    }
++
++    private void keepVisible(Level l) {
++        int rows = visibleRows();
++        if (l.sel < l.scroll) l.scroll = l.sel;
++        if (l.sel >= l.scroll + rows) l.scroll = l.sel - rows + 1;
++        // kalau tepat di atas baris terpilih ada judul grup, ikut ditampilkan
++        if (l.sel == l.scroll && l.scroll > 0 && l.nodes.get(l.scroll - 1).header) l.scroll--;
++        l.scroll = Math.max(0, Math.min(l.scroll, Math.max(0, l.nodes.size() - rows)));
++    }
++
++    /** Loncat ke baris pertama (first=true) / terakhir yang bukan judul grup. */
++    private void jumpTo(boolean first) {
++        Level l = cur();
++        if (l == null || l.nodes.isEmpty()) return;
++        int n = l.nodes.size();
++        int i = first ? 0 : n - 1;
++        int step = first ? 1 : -1;
++        while (i >= 0 && i < n && l.nodes.get(i).header) i += step;
++        if (i < 0 || i >= n) return;
++        l.sel = i;
++        if (first) l.scroll = 0;
++        keepVisible(l);
++    }
++
++    private void activate() {
++        Node n = selected();
++        if (n == null || n.header) return;
++        if (n.children != null) {
++            stack.push(new Level(n.label, n.children.get()));
++            return;
++        }
++        if (n.step != null) { n.step.accept(+1); return; }
++        if (n.onInput != null) {
++            inputNode = n;
++            inputText.setLength(0);
++            inputError = "";
++            return;
++        }
++        if (n.action != null) {
++            String msg = n.action.get();
++            if (msg != null) {
++                lastMessage = msg;
++                dev.toast(msg);
++            }
++            if (n.closeAfter) close();
++        }
++    }
++
++    private void left() {
++        Node n = selected();
++        if (n != null && n.step != null) n.step.accept(-1);
++        else back();
++    }
++
++    private void right() {
++        Node n = selected();
++        if (n != null && n.step != null) n.step.accept(+1);
++        else activate();
++    }
++
++    private void back() {
++        if (inputNode != null) { inputNode = null; return; }
++        if (stack.size() > 1) stack.pop();
++        else close();
++    }
++
++    // =====================================================================================
++    //  INPUT
++    // =====================================================================================
++
++    /** Dipanggil KeyHandler untuk SEMUA tombol selagi menu terbuka. True = tombol sudah dipakai menu. */
++    public boolean handleKey(KeyEvent e) {
++        if (!visible) return false;
++        int code = e.getKeyCode();
++
++        if (code == KeyEvent.VK_F9 || code == KeyEvent.VK_BACK_QUOTE) { close(); return true; }
++        if (code == KeyEvent.VK_F7) { dev.toast(dev.goBack()); close(); return true; }
++
++        if (inputNode != null) {
++            handleInputKey(e);
++            return true;
++        }
++
++        switch (code) {
++            case KeyEvent.VK_UP: case KeyEvent.VK_W: move(-1); break;
++            case KeyEvent.VK_DOWN: case KeyEvent.VK_S: move(1); break;
++            case KeyEvent.VK_PAGE_UP: move(-8); break;
++            case KeyEvent.VK_PAGE_DOWN: move(8); break;
++            case KeyEvent.VK_HOME: jumpTo(true); break;
++            case KeyEvent.VK_END: jumpTo(false); break;
++            case KeyEvent.VK_ENTER: case KeyEvent.VK_SPACE: case KeyEvent.VK_E: activate(); break;
++            case KeyEvent.VK_RIGHT: case KeyEvent.VK_D: right(); break;
++            case KeyEvent.VK_LEFT: case KeyEvent.VK_A: left(); break;
++            case KeyEvent.VK_ESCAPE: case KeyEvent.VK_BACK_SPACE: back(); break;
++            default: break;
++        }
++        return true;
++    }
++
++    private void handleInputKey(KeyEvent e) {
++        int code = e.getKeyCode();
++        if (code == KeyEvent.VK_ESCAPE) { inputNode = null; return; }
++        if (code == KeyEvent.VK_ENTER) { submitInput(); return; }
++        if (code == KeyEvent.VK_BACK_SPACE) {
++            if (inputText.length() > 0) inputText.setLength(inputText.length() - 1);
++            inputError = "";
++            return;
++        }
++        char ch = e.getKeyChar();
++        boolean ok = (ch >= '0' && ch <= '9') || ch == ',' || ch == ' ' || ch == '-' || ch == '.' || ch == ';';
++        if (ok && inputText.length() < 24) {
++            inputText.append(ch);
++            inputError = "";
++        }
++    }
++
++    private void submitInput() {
++        Node n = inputNode;
++        if (n == null) return;
++        String msg = n.onInput.apply(inputText.toString());
++        if (msg != null && msg.startsWith("!")) {   // salah format: tetap di kotak input
++            inputError = msg.substring(1);
++            return;
++        }
++        inputNode = null;
++        if (msg != null) {
++            lastMessage = msg;
++            dev.toast(msg);
++        }
++        close();
++    }
++
++    /** "738,815" / "738 815" / "738;815" -> {738, 815}; null kalau jumlah angkanya bukan `count`. */
++    private static int[] parseNumbers(String s, int count) {
++        String[] parts = s.trim().split("[^0-9\\-]+");
++        List<Integer> nums = new ArrayList<>();
++        for (String p : parts) {
++            if (p.isEmpty() || p.equals("-")) continue;
++            try { nums.add(Integer.parseInt(p)); } catch (NumberFormatException ex) { return null; }
++        }
++        if (nums.size() != count) return null;
++        int[] out = new int[count];
++        for (int i = 0; i < count; i++) out[i] = nums.get(i);
++        return out;
++    }
++
++    // ── mouse ──
++
++    private int panelHeight() { return gp.screenHeight - PANEL_Y - 10; }
++
++    private Rectangle panel() { return new Rectangle(PANEL_X, PANEL_Y, PANEL_W, panelHeight()); }
++
++    private int rowAt(int mouseY) {
++        Level l = cur();
++        if (l == null) return -1;
++        int rel = mouseY - (PANEL_Y + HEADER_H);
++        if (rel < 0) return -1;
++        int row = rel / ROW_H;
++        if (row >= visibleRows()) return -1;
++        int idx = l.scroll + row;
++        return idx < l.nodes.size() ? idx : -1;
++    }
++
++    /** Menu menelan semua klik selagi terbuka. */
++    public boolean handleMousePressed(MouseEvent e) {
++        if (!visible) return false;
++        if (inputNode != null) return true;
++        if (e.getButton() == MouseEvent.BUTTON3) { back(); return true; }
++        if (e.getButton() != MouseEvent.BUTTON1) return true;
++        if (!panel().contains(e.getX(), e.getY())) return true;
++        int idx = rowAt(e.getY());
++        Level l = cur();
++        if (l != null && idx >= 0 && !l.nodes.get(idx).header) {
++            l.sel = idx;
++            activate();
++        }
++        return true;
++    }
++
++    public void handleMouseMove(MouseEvent e) {
++        if (!visible || inputNode != null) return;
++        int idx = rowAt(e.getY());
++        Level l = cur();
++        if (l != null && idx >= 0 && panel().contains(e.getX(), e.getY()) && !l.nodes.get(idx).header) l.sel = idx;
++    }
++
++    public void handleWheel(int rotation) {
++        if (!visible || inputNode != null) return;
++        Level l = cur();
++        if (l == null) return;
++        l.scroll = Math.max(0, Math.min(l.scroll + rotation * 2, Math.max(0, l.nodes.size() - visibleRows())));
++        // selection ikut ke dalam jendela yang terlihat
++        int rows = visibleRows();
++        if (l.sel < l.scroll) l.sel = l.scroll;
++        if (l.sel >= l.scroll + rows) l.sel = l.scroll + rows - 1;
++        l.sel = Math.max(0, Math.min(l.sel, l.nodes.size() - 1));
++        if (l.nodes.get(l.sel).header) move(rotation >= 0 ? 1 : -1);
++    }
++
++    // =====================================================================================
++    //  GAMBAR
++    // =====================================================================================
++
++    public void draw(Graphics2D g2) {
++        if (!visible) return;
++        Level l = cur();
++        if (l == null) return;
++
++        Object aa = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
++        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
++        Shape oldClip = g2.getClip();
++        Stroke oldStroke = g2.getStroke();
++
++        // redupkan dunia sedikit supaya menu terbaca, tapi dunia tetap kelihatan (buat lihat hasil toggle)
++        g2.setColor(new Color(0, 0, 0, 60));
++        g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
++
++        Rectangle p = panel();
++        g2.setColor(BODY);
++        g2.fillRoundRect(p.x, p.y, p.width, p.height, 14, 14);
++        g2.setColor(BORDER);
++        g2.setStroke(new BasicStroke(1.5f));
++        g2.drawRoundRect(p.x, p.y, p.width, p.height, 14, 14);
++
++        // header
++        g2.setFont(fTitle);
++        g2.setColor(BORDER);
++        g2.drawString("DEV MENU", p.x + 14, p.y + 22);
++        g2.setFont(fSmall);
++        g2.setColor(MUTED);
++        g2.drawString(breadcrumb(), p.x + 14, p.y + 38);
++        g2.setColor(new Color(110, 255, 190, 70));
++        g2.drawLine(p.x + 10, p.y + HEADER_H - 2, p.x + p.width - 10, p.y + HEADER_H - 2);
++
++        // baris
++        int rows = visibleRows();
++        int listTop = p.y + HEADER_H;
++        g2.setClip(p.x + 4, listTop, p.width - 8, rows * ROW_H);
++        g2.setFont(fRow);
++        FontMetrics fm = g2.getFontMetrics();
++        for (int r = 0; r < rows; r++) {
++            int idx = l.scroll + r;
++            if (idx >= l.nodes.size()) break;
++            Node n = l.nodes.get(idx);
++            int y = listTop + r * ROW_H;
++            if (n.header) {
++                g2.setColor(HEADER);
++                g2.setFont(fSmall);
++                g2.drawString(n.label, p.x + 14, y + 15);
++                g2.setFont(fRow);
++                continue;
++            }
++            boolean sel = idx == l.sel;
++            if (sel) {
++                g2.setColor(HOVER);
++                g2.fillRoundRect(p.x + 6, y + 1, p.width - 12, ROW_H - 2, 8, 8);
++                g2.setColor(BORDER);
++                g2.drawRoundRect(p.x + 6, y + 1, p.width - 12, ROW_H - 2, 8, 8);
++            }
++            g2.setColor(sel ? Color.WHITE : TEXT);
++            g2.drawString(n.label, p.x + 16, y + 15);
++
++            String right = null;
++            Color rc = MUTED;
++            if (n.children != null) { right = ">"; rc = sel ? BORDER : MUTED; }
++            else if (n.toggle != null) { boolean on = n.toggle.getAsBoolean(); right = on ? "ON" : "OFF"; rc = on ? ON : MUTED; }
++            else if (n.value != null) { right = "< " + n.value.get() + " >"; rc = HEADER; }
++            else if (n.onInput != null) { right = "..."; rc = MUTED; }
++            if (right != null) {
++                g2.setColor(rc);
++                g2.drawString(right, p.x + p.width - 16 - fm.stringWidth(right), y + 15);
++            }
++        }
++        g2.setClip(oldClip);
++
++        // scrollbar tipis kalau daftarnya lebih panjang dari jendela
++        if (l.nodes.size() > rows) {
++            int trackH = rows * ROW_H - 8;
++            int thumbH = Math.max(18, trackH * rows / l.nodes.size());
++            int maxScroll = l.nodes.size() - rows;
++            int thumbY = listTop + 4 + (maxScroll == 0 ? 0 : (trackH - thumbH) * l.scroll / maxScroll);
++            g2.setColor(new Color(110, 255, 190, 90));
++            g2.fillRoundRect(p.x + p.width - 8, thumbY, 3, thumbH, 3, 3);
++        }
++
++        drawFooter(g2, p, l);
++
++        g2.setStroke(oldStroke);
++        if (aa != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa);
++    }
++
++    private String breadcrumb() {
++        List<String> titles = new ArrayList<>();
++        for (Level lv : stack) titles.add(0, lv.title);   // stack.iterator() = dari atas -> bawah
++        StringBuilder sb = new StringBuilder();
++        for (int i = 1; i < titles.size(); i++) {
++            if (sb.length() > 0) sb.append("  >  ");
++            sb.append(titles.get(i));
++        }
++        return sb.length() == 0 ? "F9 close  |  F7 back  |  Ctrl+Click teleport" : sb.toString();
++    }
++
++    private void drawFooter(Graphics2D g2, Rectangle p, Level l) {
++        int fy = p.y + p.height - FOOTER_H;
++        g2.setColor(new Color(110, 255, 190, 70));
++        g2.drawLine(p.x + 10, fy + 2, p.x + p.width - 10, fy + 2);
++
++        if (inputNode != null) {
++            g2.setFont(fSmall);
++            g2.setColor(HEADER);
++            g2.drawString(inputNode.prompt, p.x + 14, fy + 16);
++            boolean caret = (System.currentTimeMillis() / 450) % 2 == 0;
++            g2.setFont(new Font("Monospaced", Font.BOLD, 14));
++            g2.setColor(Color.WHITE);
++            g2.drawString("> " + inputText + (caret ? "_" : " "), p.x + 14, fy + 35);
++            g2.setFont(fSmall);
++            g2.setColor(inputError.isEmpty() ? MUTED : new Color(255, 120, 110));
++            g2.drawString(inputError.isEmpty() ? "Enter = go    Esc = cancel" : inputError, p.x + 14, fy + 48);
++            return;
++        }
++
++        Node n = selected();
++        g2.setFont(fSmall);
++        g2.setColor(n != null && !n.hint.isEmpty() ? new Color(214, 255, 238) : MUTED);
++        String hint = n != null && !n.hint.isEmpty() ? n.hint : "W/S move   Enter select   A / Esc back   F9 close";
++        g2.drawString(clip(hint, g2.getFontMetrics(), p.width - 28), p.x + 14, fy + 18);
++        if (!lastMessage.isEmpty()) {
++            g2.setColor(ON);
++            g2.drawString(clip("> " + lastMessage, g2.getFontMetrics(), p.width - 28), p.x + 14, fy + 36);
++        } else {
++            g2.setColor(MUTED);
++            g2.drawString("Ctrl+Click = teleport    F7 = back", p.x + 14, fy + 36);
++        }
++    }
++
++    private static String clip(String s, FontMetrics fm, int maxW) {
++        if (fm.stringWidth(s) <= maxW) return s;
++        String ell = "...";
++        int end = s.length();
++        while (end > 1 && fm.stringWidth(s.substring(0, end) + ell) > maxW) end--;
++        return s.substring(0, end) + ell;
++    }
++}
+diff --git a/2DGame/src/UI/MiniMap.java b/2DGame/src/UI/MiniMap.java
+index a405c7f..d22ec74 100644
+--- a/2DGame/src/UI/MiniMap.java
++++ b/2DGame/src/UI/MiniMap.java
+@@ -461,6 +461,16 @@ public class MiniMap {
+             return true;
+         }
+         if (expandedViewport != null && expandedViewport.contains(x, y)) {
++            if (e.isControlDown() && Main.DevMode.AVAILABLE && gp.devMode.enabled && mapW > 0 && mapH > 0) {
++                // Dev Mode: Ctrl + klik di peta besar = teleport ke titik itu (peta ditutup supaya langsung kelihatan hasilnya)
++                double scale = fitScale() * expandedZoom;
++                int wx = (int) Math.round((x - mapOriginX(scale)) / scale / baseScaleX);
++                int wy = (int) Math.round((y - mapOriginY(scale)) / scale / baseScaleY);
++                expanded = false;
++                dragging = false;
++                gp.devMode.teleportFromMap(wx, wy);
++                return true;
++            }
+             dragging = true;
+             lastDragX = x;
+             lastDragY = y;
+@@ -765,7 +775,8 @@ public class MiniMap {
+         g2.setClip(oldClip);
+         g2.setColor(new Color(255, 235, 200));
+         g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 10));
+-        g2.drawString("ZOOM " + Math.round(expandedZoom * 100) + "%  |  SCROLL TO ZOOM  |  DRAG TO PAN  |  CLICK OUTSIDE TO CLOSE",
++        g2.drawString("ZOOM " + Math.round(expandedZoom * 100) + "%  |  SCROLL TO ZOOM  |  DRAG TO PAN  |  CLICK OUTSIDE TO CLOSE"
++                + (Main.DevMode.AVAILABLE && gp.devMode.enabled ? "  |  CTRL+CLICK = TELEPORT" : ""),
+                 panelX + 16, panelY + panelH - 10);
+ 
+         g2.setComposite(oldComposite);
+diff --git a/2DGame/src/World/DomainManager.java b/2DGame/src/World/DomainManager.java
+index 221396e..a1e16cc 100644
+--- a/2DGame/src/World/DomainManager.java
++++ b/2DGame/src/World/DomainManager.java
+@@ -349,6 +349,113 @@ public class DomainManager {
+         System.out.println("[DomainManager] Domain tidak ketemu: " + domainId);
+     }
+ 
++    // ─────────────────────────────────────────────────────────────────────
++    // DEV MODE (Main/DevMode.java): masuk / keluar domain & room tanpa fade buat debugging
++    // ─────────────────────────────────────────────────────────────────────
++    private DomainData devFindDomain(String id) {
++        for (DomainData d : domains) if (d.id.equals(id)) return d;
++        return null;
++    }
++
++    public List<String> devDomainIds() {
++        List<String> ids = new ArrayList<>();
++        for (DomainData d : domains) ids.add(d.id);
++        return ids;
++    }
++
++    public List<String> devRoomIds(String domainId) {
++        List<String> ids = new ArrayList<>();
++        DomainData d = devFindDomain(domainId);
++        if (d != null) for (RoomData r : d.rooms) ids.add(r.id);
++        return ids;
++    }
++
++    /** Area pemicu masuk domain di dunia luar; null kalau domain ini gak punya pintu di peta (mis. Water Domain). */
++    public Rectangle devTriggerRect(String domainId) {
++        DomainData d = devFindDomain(domainId);
++        if (d == null || d.triggerArea == null || d.triggerArea.x < 0 || d.triggerArea.y < 0) return null;
++        return d.triggerArea;
++    }
++
++    /** Id room yang sedang dimasuki, null kalau lagi di interior utama domain / di luar domain. */
++    public String devActiveRoomId() {
++        return activeRoom != null ? activeRoom.id : null;
++    }
++
++    private void devCancelFade() {
++        fading = false; fadeAlpha = 0; fadeIn = false; onFadeComplete = null;
++        bossSpawnConfirmOpen = false;
++        bossSpawnCountdownActive = false;
++        bossSpawnCountdownTimer = 0;
++        if (darkMerchant != null) darkMerchant.closeShop();
++    }
++
++    /** Masuk domain langsung (tanpa fade), player muncul di titik spawn-nya. False kalau id-nya gak ada. */
++    public boolean devEnterDomain(String domainId) {
++        if (devFindDomain(domainId) == null) return false;
++        devCancelFade();
++        returnWorldX = -1;
++        returnWorldY = -1;
++        forceEnterDomain(domainId);
++        return true;
++    }
++
++    /** Masuk room di dalam domain langsung (tanpa fade). Domain-nya ikut dimasuki dulu kalau belum. */
++    public boolean devEnterRoom(String domainId, String roomId) {
++        DomainData d = devFindDomain(domainId);
++        if (d == null) return false;
++        RoomData room = null;
++        for (RoomData r : d.rooms) if (r.id.equals(roomId)) { room = r; break; }
++        if (room == null) return false;
++        if (insideDomain && activeDomain == d) devCancelFade();
++        else devEnterDomain(domainId);
++        buildRoomInterior(room);
++        activeRoom = room;
++        gp.player.x = room.spawnX;
++        gp.player.y = room.spawnY;
++        return true;
++    }
++
++    /** Keluar dari domain langsung (tanpa fade) ke titik masuknya di dunia luar. Gak ngapa-ngapain kalau lagi di luar domain. */
++    public void devLeaveNow() {
++        devCancelFade();
++        if (activeDomain == null) return;
++        int exitX = returnWorldX >= 0 ? returnWorldX : activeDomain.exitWorldX;
++        int exitY = returnWorldY >= 0 ? returnWorldY : activeDomain.exitWorldY;
++        leaveDomainTo(exitX, exitY);
++    }
++
++    /** Bangunkan Skeleton King sekarang juga (tanpa Skeleton Key dan countdown). Cuma jalan kalau lagi di dalam room. */
++    public void devSpawnBoss() {
++        if (activeRoom == null || bossSkeleton != null) return;
++        bossSpawnConfirmOpen = false;
++        bossSpawnCountdownActive = false;
++        bossSkeleton = new SkeletonKing(gp);
++        bossSkeleton.x = 580;
++        bossSkeleton.y = 250;
++        bossSkeleton.beginSpawnAnimation();
++    }
++
++    /** Area pemicu buat overlay debug: {label, Rectangle} untuk tempat player berada sekarang. */
++    public List<Object[]> devTriggers() {
++        List<Object[]> out = new ArrayList<>();
++        if (activeDomain == null) {
++            for (DomainData d : domains) {
++                Rectangle t = devTriggerRect(d.id);
++                if (t != null) out.add(new Object[] { d.id + " entrance", t });
++            }
++        } else if (activeRoom == null) {
++            for (RoomData r : activeDomain.rooms) out.add(new Object[] { r.id + " door", r.doorTriggerArea });
++            if (activeDomain.hasExitPoint) {
++                int rad = activeDomain.exitPointRadius;
++                out.add(new Object[] { "exit", new Rectangle(activeDomain.exitPointX - rad, activeDomain.exitPointY - rad, rad * 2, rad * 2) });
++            }
++        } else {
++            out.add(new Object[] { "boss altar", bossSpawnAltar });
++        }
++        return out;
++    }
++
+     private void drawCollisionDebug(Graphics2D g2) {
+         if (!showCollisionDebug) return;
+         int camX = gp.player.x, camY = gp.player.y;
+diff --git a/2DGame/src/World/HouseManager.java b/2DGame/src/World/HouseManager.java
+index 1348f8d..94f954b 100644
+--- a/2DGame/src/World/HouseManager.java
++++ b/2DGame/src/World/HouseManager.java
+@@ -111,6 +111,61 @@ public class HouseManager {
+         return activeHouse == null ? null : activeHouse.id;
+     }
+ 
++    // ─────────────────────────────────────────────────────────────────────
++    // DEV MODE (Main/DevMode.java): akses rumah tanpa fade buat debugging
++    // ─────────────────────────────────────────────────────────────────────
++    public int devHouseCount() { return houses.size(); }
++
++    public String devHouseId(int i) { return houses.get(i).id; }
++
++    /** Posisi player (px dunia) saat keluar dari rumah ke-i = tepat di depan pintunya. */
++    public int[] devHouseExit(int i) {
++        HouseData h = houses.get(i);
++        return new int[] { h.exitWorldX, h.exitWorldY };
++    }
++
++    /** Index rumah yang sedang dimasuki, -1 kalau di luar. */
++    public int devCurrentHouse() {
++        return insideHouse && activeHouse != null ? houses.indexOf(activeHouse) : -1;
++    }
++
++    /** Masuk rumah ke-i langsung (tanpa fade). Player ditaruh di titik spawn interior. */
++    public void devEnter(int i) {
++        if (i < 0 || i >= houses.size()) return;
++        HouseData h = houses.get(i);
++        fading = false; fadeAlpha = 0; fadeIn = false; onFadeComplete = null;
++        buildInteriorFor(h);
++        activeHouse = h;
++        insideHouse = true;
++        currentHouseIndex = i;
++        gp.gameState = GamePanel.GameState.INSIDE;
++        gp.player.x = h.spawnX;
++        gp.player.y = h.spawnY;
++    }
++
++    /** Keluar dari rumah langsung (tanpa fade); player ditaruh di depan pintu. Tidak melakukan apa-apa kalau lagi di luar. */
++    public void devLeaveNow() {
++        fading = false; fadeAlpha = 0; fadeIn = false; onFadeComplete = null;
++        if (!insideHouse || activeHouse == null) return;
++        gp.player.x = activeHouse.exitWorldX;
++        gp.player.y = activeHouse.exitWorldY;
++        insideHouse = false;
++        currentHouseIndex = -1;
++        activeHouse = null;
++        gp.gameState = GamePanel.GameState.OUTSIDE;
++    }
++
++    /** Area pemicu buat overlay debug: {label, Rectangle}. Dunia luar = pintu semua rumah; di dalam = zona keluar. */
++    public List<Object[]> devTriggers() {
++        List<Object[]> out = new ArrayList<>();
++        if (insideHouse && activeHouse != null) {
++            if (activeHouse.exitZone != null) out.add(new Object[] { "exit", activeHouse.exitZone });
++        } else {
++            for (HouseData h : houses) out.add(new Object[] { h.id + " door", h.doorArea });
++        }
++        return out;
++    }
++
+     // ─────────────────────────────────────────────────────────────────────
+     // UPDATE
+     // ─────────────────────────────────────────────────────────────────────
+diff --git a/2DGame/src/World/Rowboat.java b/2DGame/src/World/Rowboat.java
+index e220ad8..d71f0ad 100644
+--- a/2DGame/src/World/Rowboat.java
++++ b/2DGame/src/World/Rowboat.java
+@@ -180,6 +180,15 @@ public final class Rowboat {
+         return moving;
+     }
+ 
++    /** DEV MODE (teleport): turunkan player dari perahu seketika dan batalkan panggilan perahu yang sedang jalan. */
++    public void devForceDismount() {
++        mounted = false;
++        moving = false;
++        velocityX = velocityY = 0f;
++        angularVelocity = 0f;
++        summonFinishAt = 0L;
++    }
++
+     /**
+      * True kalau perahu sedang dikemudikan (WASD / Shift), masih meluncur, atau lambungnya masih berputar.
+      * Mancing hanya bisa kalau perahu sudah diam; kalau perahu jalan, tali pancing otomatis ditarik.
+diff --git a/2DGame/src/World/WorldSystem.java b/2DGame/src/World/WorldSystem.java
+index 5d63dfe..d506c8f 100644
+--- a/2DGame/src/World/WorldSystem.java
++++ b/2DGame/src/World/WorldSystem.java
+@@ -13,6 +13,10 @@ public class WorldSystem {
+     private int rainTimer = 0;
+     private final int RAIN_DURATION = 1000; // 30 menit game
+ 
++    // DEV MODE: dibekukan lewat Dev Menu (Main/DevMode.java), buat ngetes malam / siang / hujan terus-terusan
++    public boolean timeFrozen = false;
++    public boolean weatherFrozen = false;
++
+     public int getTargetDarkness() {
+         // SIANG TERANG
+         if (hour >= 6 && hour < 17) {
+@@ -36,7 +40,7 @@ public class WorldSystem {
+     public void update() {
+ 
+         // TIME
+-        secondCounter+=100;
++        if (!timeFrozen) secondCounter+=100;
+         if (secondCounter >= 60) {
+             secondCounter = 0;
+             minute++;
+@@ -52,6 +56,7 @@ public class WorldSystem {
+         }
+ 
+         // HUJAN RANDOM
++        if (weatherFrozen) return;
+         rainTimer++;
+         if (rainTimer >= RAIN_DURATION) {
+             rainTimer = 0;

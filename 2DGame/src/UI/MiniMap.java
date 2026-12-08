@@ -461,6 +461,16 @@ public class MiniMap {
             return true;
         }
         if (expandedViewport != null && expandedViewport.contains(x, y)) {
+            if (e.isControlDown() && Main.DevMode.AVAILABLE && gp.devMode.enabled && mapW > 0 && mapH > 0) {
+                // Dev Mode: Ctrl + klik di peta besar = teleport ke titik itu (peta ditutup supaya langsung kelihatan hasilnya)
+                double scale = fitScale() * expandedZoom;
+                int wx = (int) Math.round((x - mapOriginX(scale)) / scale / baseScaleX);
+                int wy = (int) Math.round((y - mapOriginY(scale)) / scale / baseScaleY);
+                expanded = false;
+                dragging = false;
+                gp.devMode.teleportFromMap(wx, wy);
+                return true;
+            }
             dragging = true;
             lastDragX = x;
             lastDragY = y;
@@ -765,7 +775,8 @@ public class MiniMap {
         g2.setClip(oldClip);
         g2.setColor(new Color(255, 235, 200));
         g2.setFont(new java.awt.Font("Monospaced", java.awt.Font.PLAIN, 10));
-        g2.drawString("ZOOM " + Math.round(expandedZoom * 100) + "%  |  SCROLL TO ZOOM  |  DRAG TO PAN  |  CLICK OUTSIDE TO CLOSE",
+        g2.drawString("ZOOM " + Math.round(expandedZoom * 100) + "%  |  SCROLL TO ZOOM  |  DRAG TO PAN  |  CLICK OUTSIDE TO CLOSE"
+                + (Main.DevMode.AVAILABLE && gp.devMode.enabled ? "  |  CTRL+CLICK = TELEPORT" : ""),
                 panelX + 16, panelY + panelH - 10);
 
         g2.setComposite(oldComposite);

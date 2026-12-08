@@ -349,6 +349,113 @@ public class DomainManager {
         System.out.println("[DomainManager] Domain tidak ketemu: " + domainId);
     }
 
+    // ─────────────────────────────────────────────────────────────────────
+    // DEV MODE (Main/DevMode.java): masuk / keluar domain & room tanpa fade buat debugging
+    // ─────────────────────────────────────────────────────────────────────
+    private DomainData devFindDomain(String id) {
+        for (DomainData d : domains) if (d.id.equals(id)) return d;
+        return null;
+    }
+
+    public List<String> devDomainIds() {
+        List<String> ids = new ArrayList<>();
+        for (DomainData d : domains) ids.add(d.id);
+        return ids;
+    }
+
+    public List<String> devRoomIds(String domainId) {
+        List<String> ids = new ArrayList<>();
+        DomainData d = devFindDomain(domainId);
+        if (d != null) for (RoomData r : d.rooms) ids.add(r.id);
+        return ids;
+    }
+
+    /** Area pemicu masuk domain di dunia luar; null kalau domain ini gak punya pintu di peta (mis. Water Domain). */
+    public Rectangle devTriggerRect(String domainId) {
+        DomainData d = devFindDomain(domainId);
+        if (d == null || d.triggerArea == null || d.triggerArea.x < 0 || d.triggerArea.y < 0) return null;
+        return d.triggerArea;
+    }
+
+    /** Id room yang sedang dimasuki, null kalau lagi di interior utama domain / di luar domain. */
+    public String devActiveRoomId() {
+        return activeRoom != null ? activeRoom.id : null;
+    }
+
+    private void devCancelFade() {
+        fading = false; fadeAlpha = 0; fadeIn = false; onFadeComplete = null;
+        bossSpawnConfirmOpen = false;
+        bossSpawnCountdownActive = false;
+        bossSpawnCountdownTimer = 0;
+        if (darkMerchant != null) darkMerchant.closeShop();
+    }
+
+    /** Masuk domain langsung (tanpa fade), player muncul di titik spawn-nya. False kalau id-nya gak ada. */
+    public boolean devEnterDomain(String domainId) {
+        if (devFindDomain(domainId) == null) return false;
+        devCancelFade();
+        returnWorldX = -1;
+        returnWorldY = -1;
+        forceEnterDomain(domainId);
+        return true;
+    }
+
+    /** Masuk room di dalam domain langsung (tanpa fade). Domain-nya ikut dimasuki dulu kalau belum. */
+    public boolean devEnterRoom(String domainId, String roomId) {
+        DomainData d = devFindDomain(domainId);
+        if (d == null) return false;
+        RoomData room = null;
+        for (RoomData r : d.rooms) if (r.id.equals(roomId)) { room = r; break; }
+        if (room == null) return false;
+        if (insideDomain && activeDomain == d) devCancelFade();
+        else devEnterDomain(domainId);
+        buildRoomInterior(room);
+        activeRoom = room;
+        gp.player.x = room.spawnX;
+        gp.player.y = room.spawnY;
+        return true;
+    }
+
+    /** Keluar dari domain langsung (tanpa fade) ke titik masuknya di dunia luar. Gak ngapa-ngapain kalau lagi di luar domain. */
+    public void devLeaveNow() {
+        devCancelFade();
+        if (activeDomain == null) return;
+        int exitX = returnWorldX >= 0 ? returnWorldX : activeDomain.exitWorldX;
+        int exitY = returnWorldY >= 0 ? returnWorldY : activeDomain.exitWorldY;
+        leaveDomainTo(exitX, exitY);
+    }
+
+    /** Bangunkan Skeleton King sekarang juga (tanpa Skeleton Key dan countdown). Cuma jalan kalau lagi di dalam room. */
+    public void devSpawnBoss() {
+        if (activeRoom == null || bossSkeleton != null) return;
+        bossSpawnConfirmOpen = false;
+        bossSpawnCountdownActive = false;
+        bossSkeleton = new SkeletonKing(gp);
+        bossSkeleton.x = 580;
+        bossSkeleton.y = 250;
+        bossSkeleton.beginSpawnAnimation();
+    }
+
+    /** Area pemicu buat overlay debug: {label, Rectangle} untuk tempat player berada sekarang. */
+    public List<Object[]> devTriggers() {
+        List<Object[]> out = new ArrayList<>();
+        if (activeDomain == null) {
+            for (DomainData d : domains) {
+                Rectangle t = devTriggerRect(d.id);
+                if (t != null) out.add(new Object[] { d.id + " entrance", t });
+            }
+        } else if (activeRoom == null) {
+            for (RoomData r : activeDomain.rooms) out.add(new Object[] { r.id + " door", r.doorTriggerArea });
+            if (activeDomain.hasExitPoint) {
+                int rad = activeDomain.exitPointRadius;
+                out.add(new Object[] { "exit", new Rectangle(activeDomain.exitPointX - rad, activeDomain.exitPointY - rad, rad * 2, rad * 2) });
+            }
+        } else {
+            out.add(new Object[] { "boss altar", bossSpawnAltar });
+        }
+        return out;
+    }
+
     private void drawCollisionDebug(Graphics2D g2) {
         if (!showCollisionDebug) return;
         int camX = gp.player.x, camY = gp.player.y;
