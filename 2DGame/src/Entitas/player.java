@@ -792,7 +792,32 @@ public class player extends Entity {
      */
     public void giveCoinReward(Entity target) {
         // pion summonan boss (noDrop) nggak ngasih koin, biar gak bisa di-farm
-        if (target instanceof Skeleton && ((Skeleton) target).noDrop) return;
+        if (target instanceof Skeleton && ((Skeleton) target).noDrop) {
+            target.guardianKillCredit = null;
+            target.guardianKillWasHired = false;
+            return;
+        }
+
+        // Kill oleh Guardian masuk ke BP Guardian, bukan backpack player. Credit disimpan pada Entity
+        // karena beberapa monster baru mengeluarkan reward setelah animasi kematiannya selesai.
+        Guardian killer = target.guardianKillCredit;
+        if (killer != null || gp.guardianRewardSource != null) {
+            if (killer != null) {
+                boolean wasHired = target.guardianKillWasHired;
+                target.guardianKillCredit = null;
+                target.guardianKillWasHired = false;
+                if (wasHired) {
+                    if (gp.armorEffects != null) gp.armorEffects.onKill(target);
+                    if (gp.quests != null) gp.quests.onKill(target);
+                    killer.recordKillReward(target);
+                }
+            } else if (gp.guardianRewardSource.isHired()) {
+                if (gp.armorEffects != null) gp.armorEffects.onKill(target);
+                if (gp.quests != null) gp.quests.onKill(target);
+                gp.guardianRewardSource.recordKillReward(target);
+            }
+            return;
+        }
 
         // set effect Umbral Armor (Ember Verdict): tiap kill beneran = +1 Ember.
         // Dipasang di sini karena Orc & monster biasa gak lewat killMonster(), tapi semuanya lewat giveCoinReward().

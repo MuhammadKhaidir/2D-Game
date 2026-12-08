@@ -67,4 +67,13 @@ public class SaveData implements Serializable {
     // Area peta yang sudah dijelajahi player (lihat UI.MiniMap.exportExplored: header lebar+tinggi peta, lalu bitset).
     // Field baru dengan serialVersionUID yang sama: save lama tetap kebaca (nilainya null = belum ada yang dijelajahi).
     public byte[] mapExplored;
+
+    // Guardian: posisi/nama, jenis, kontrak berbasis jam nyata, dan Coin yang ditabung.
+    public List<Integer> guardianX = new ArrayList<>();
+    public List<Integer> guardianY = new ArrayList<>();
+    public List<Boolean> guardianHostile = new ArrayList<>();
+    public List<String> guardianNames = new ArrayList<>();
+    public List<Long> guardianHireStartedAt = new ArrayList<>();
+    public List<Long> guardianHireEndsAt = new ArrayList<>();
+    public List<Integer> guardianStoredCoins = new ArrayList<>();
 }

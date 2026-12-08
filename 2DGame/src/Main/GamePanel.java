@@ -71,6 +71,7 @@ public class GamePanel extends JPanel implements Runnable{
 	
 	public DeathTotemManager deathTotemManager;
 	public java.util.List<Entitas.Guardian> guardians = new java.util.ArrayList<>(); // penjaga yang keliling peta (Entitas/Guardian.java)
+	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
@@ -1575,6 +1576,26 @@ public class GamePanel extends JPanel implements Runnable{
 	                }
 	            }
 	        }
+
+	            // Guardian juga bisa diajak bicara dan disewa lewat tombol E.
+	            if (KeyH.interactPressed) {
+	                for (Entitas.Guardian guardian : guardians) {
+	                    if (guardian == null || guardian.isDead) continue;
+	                    if (!playerArea.intersects(guardian.getInteractArea())) continue;
+
+	                    dialogOn = true;
+	                    currentNPC = guardian;
+	                    currentNPC.facePlayer(player);
+	                    currentNPC.currentDialog = guardian.createDialog();
+	                    currentNPC.dialogRoot = currentNPC.currentDialog;
+	                    currentNPC.isTalking = true;
+	                    currentNPC.imgNum = 3;
+	                    currentNPC.animIndex = 0;
+	                    currentNPC.imgCount = 0;
+	                    KeyH.interactPressed = false;
+	                    break;
+	                }
+	            }
 	    }
 
 	    houseManager.update();

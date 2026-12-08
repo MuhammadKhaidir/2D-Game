@@ -43,6 +43,16 @@ public class SaveManager {
         data.skeletonSecondLifeUsed = gp.player.isSkeletonSecondLifeUsed();
         data.golemiteEvolved = gp.player.isGolemiteEvolved();
         data.golemsKilled = gp.player.getGolemsKilled();
+        for (Entitas.Guardian guardian : gp.guardians) {
+            if (guardian == null) continue;
+            data.guardianX.add(guardian.x);
+            data.guardianY.add(guardian.y);
+            data.guardianHostile.add(guardian.isHostile());
+            data.guardianNames.add(guardian.name);
+            data.guardianHireStartedAt.add(guardian.getHireStartedAt());
+            data.guardianHireEndsAt.add(guardian.getHireEndsAt());
+            data.guardianStoredCoins.add(guardian.getStoredCoins());
+        }
 
         // State
         data.gameState = gp.gameState.name();
@@ -173,6 +183,22 @@ public class SaveManager {
             default:
                 gp.gameState = GamePanel.GameState.OUTSIDE;
         }
+    // Save lama belum punya daftar Guardian; kalau field ada, pulihkan roster dan kontraknya.
+    if (data.guardianX != null && data.guardianY != null && data.guardianHostile != null
+            && data.guardianNames != null && data.guardianHireStartedAt != null
+            && data.guardianHireEndsAt != null && data.guardianStoredCoins != null) {
+        gp.guardians.clear();
+        int count = Math.min(data.guardianX.size(), Math.min(data.guardianY.size(),
+                Math.min(data.guardianHostile.size(), Math.min(data.guardianNames.size(),
+                Math.min(data.guardianHireStartedAt.size(), Math.min(data.guardianHireEndsAt.size(), data.guardianStoredCoins.size()))))));
+        for (int i = 0; i < count; i++) {
+            Entitas.Guardian guardian = new Entitas.Guardian(gp, data.guardianX.get(i), data.guardianY.get(i),
+                    Boolean.TRUE.equals(data.guardianHostile.get(i)));
+            guardian.restorePersistentState(data.guardianNames.get(i), data.guardianHireStartedAt.get(i),
+                    data.guardianHireEndsAt.get(i), data.guardianStoredCoins.get(i));
+            gp.guardians.add(guardian);
+        }
+    }
         // Restore world — null-kan objek yang sudah dihapus saat save
         for (int idx : data.removedObjectIndexes) {
             if (idx >= 0 && idx < gp.obj.length) {

@@ -1,0 +1,442 @@
+diff --git a/2DGame/src/Entitas/Entity.java b/2DGame/src/Entitas/Entity.java
+index d74c6c9..b0fa09a 100644
+--- a/2DGame/src/Entitas/Entity.java
++++ b/2DGame/src/Entitas/Entity.java
+@@ -23,6 +23,8 @@ public class Entity {
+ 	public int attributePoints = 0;
+ 	public int getExpValue = 0;
+ 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
++	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan
++	public boolean guardianKillWasHired = false; // status sewa saat pukulan terakhir masuk
+ 
+ 	public int strength = 1;
+ 	public int dexterity = 1;
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index c920bfc..d2e9ae7 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -38,6 +38,15 @@ import bahan.WorldGen;
+  */
+ public class Guardian extends Entity {
+ 
++    private static final String[] FIRST_NAMES = { "Alden", "Bram", "Cedric", "Darian", "Edric", "Gareth", "Hadrian", "Ivar", "Kael", "Lucan", "Marek", "Nolan", "Orin", "Ronan", "Theron", "Ulric", "Varen", "Wystan", "Damon", "Edrin" };
++    private static final String[] FAMILY_NAMES = { "Ashford", "Blackwood", "Crowe", "Duskbane", "Emberfall", "Frostborn", "Grimhart", "Ironwood", "Nightfall", "Oakenshield", "Ravencrest", "Stormvale", "Thorne", "Valeguard", "Wolfram", "Stonehelm", "Dawnwatch", "Greyfell", "Holloway", "Redmont" };
++    private static int nextNameNumber = 1;
++    private static final long HOUR_MS = 60L * 60L * 1000L;
++    private static final long MAX_HIRE_MS = 6L * HOUR_MS;
++    private static final int HIRE_1H_COST = 100;
++    private static final int HIRE_3H_COST = 270;
++    private static final int HIRE_6H_COST = 480;
++    private static final int EXTEND_1H_COST = 100;
+     public static final int COUNT = 10;
+     /** Jumlah tentara musuh (Guardian merah) di daratan selatan sungai. */
+     public static final int HOSTILE_COUNT = 20;
+@@ -121,6 +130,9 @@ public class Guardian extends Entity {
+     private boolean attackHitDone = false;
+     private int attackCooldown = 0;
+     private final int homeX, homeY;
++    private long hireStartedAt = 0L;
++    private long hireEndsAt = 0L;
++    private int storedCoins = 0;
+ 
+     public Guardian(GamePanel gp, int x, int y) {
+         this(gp, x, y, false);
+@@ -138,7 +150,7 @@ public class Guardian extends Entity {
+         this.solidArea = new Rectangle(8, 16, 32, 32);
+         this.solidAreaDefaultX = solidArea.x;
+         this.solidAreaDefaultY = solidArea.y;
+-        this.name = hostile ? "Red Guardian" : "Guardian";
++        this.name = FIRST_NAMES[rnd.nextInt(FIRST_NAMES.length)] + " " + FAMILY_NAMES[rnd.nextInt(FAMILY_NAMES.length)] + " #" + nextNameNumber++;
+         if (hostile) {
+             this.getExpValue = HOSTILE_EXP;
+             this.coinDrop = HOSTILE_COIN;
+@@ -150,6 +162,174 @@ public class Guardian extends Entity {
+     }
+ 
+     public boolean isHostile() { return hostile; }
++    @Override
++    public void facePlayer(player p) {
++        if (p != null) faceToward(p.x - x, p.y - y);
++    }
++
++    /** Kontrak memakai jam nyata, bukan jam dunia game. Koin yang sudah terkumpul tetap tersimpan setelah kontrak habis. */
++    public boolean isHired() {
++        if (hireEndsAt > 0L && System.currentTimeMillis() >= hireEndsAt) {
++            hireStartedAt = 0L;
++            hireEndsAt = 0L;
++            if (hostile) {
++                monsterTarget = null;
++                isAngry = false;
++                attacking = false;
++            }
++        }
++        return hireEndsAt > System.currentTimeMillis();
++    }
++
++    public int getStoredCoins() { return storedCoins; }
++    public long getHireStartedAt() { return hireStartedAt; }
++    public long getHireEndsAt() { return hireEndsAt; }
++
++    /** Dipanggil SaveManager untuk memulihkan identitas, kontrak jam nyata, dan tabungan Guardian. */
++    public void restorePersistentState(String savedName, long startedAt, long endsAt, int coins) {
++        if (savedName != null && !savedName.trim().isEmpty()) name = savedName;
++        hireStartedAt = Math.max(0L, startedAt);
++        hireEndsAt = Math.max(0L, endsAt);
++        storedCoins = Math.max(0, coins);
++        if (hireEndsAt <= System.currentTimeMillis()) {
++            hireStartedAt = 0L;
++            hireEndsAt = 0L;
++        }
++    }
++
++    private boolean takePlayerCoins(int cost) {
++        if (cost <= 0) return true;
++        Item.ItemManager im = Item.ItemManager.get();
++        int available = 0;
++        for (Item.ItemStack stack : Item.ItemManager.inventory) {
++            if (stack != null && stack.item != null && "Coin".equalsIgnoreCase(stack.item.name)) {
++                available += Math.max(0, stack.amount);
++            }
++        }
++        if (available < cost) return false;
++
++        int remaining = cost;
++        java.util.Iterator<Item.ItemStack> it = Item.ItemManager.inventory.iterator();
++        while (it.hasNext() && remaining > 0) {
++            Item.ItemStack stack = it.next();
++            if (stack == null || stack.item == null || !"Coin".equalsIgnoreCase(stack.item.name)) continue;
++            int used = Math.min(remaining, stack.amount);
++            stack.amount -= used;
++            remaining -= used;
++            if (stack.amount <= 0) it.remove();
++        }
++        return remaining == 0;
++    }
++
++    private boolean hireForHours(int hours, int cost) {
++        if (isHired() || hours <= 0 || hours > 6 || !takePlayerCoins(cost)) return false;
++        long now = System.currentTimeMillis();
++        hireStartedAt = now;
++        hireEndsAt = now + Math.min(MAX_HIRE_MS, hours * HOUR_MS);
++        monsterTarget = null;
++        ignoreTarget = null;
++        ignoreTimer = 0;
++        blockedTicks = 0;
++        detourTicks = 0;
++        isAngry = false;
++        attacking = false;
++        startIdle();
++        return true;
++    }
++
++    /** Tambah kontrak per satu jam, tetapi total kontrak sejak pertama disewa tidak pernah melewati 6 jam. */
++    private long extendHireOneHour() {
++        if (!isHired()) return -1L;
++        long cap = hireStartedAt + MAX_HIRE_MS;
++        long add = Math.min(HOUR_MS, cap - hireEndsAt);
++        if (add <= 0L) return 0L;
++        int cost = (int) Math.max(1L, (EXTEND_1H_COST * add + HOUR_MS - 1L) / HOUR_MS);
++        if (!takePlayerCoins(cost)) return -1L;
++        hireEndsAt += add;
++        return add;
++    }
++
++    private String remainingHireText() {
++        long left = Math.max(0L, hireEndsAt - System.currentTimeMillis());
++        long minutes = (left + 59999L) / 60000L;
++        return (minutes / 60L) + " jam " + (minutes % 60L) + " menit";
++    }
++
++    private int collectStoredCoins() {
++        int amount = storedCoins;
++        if (amount <= 0) return 0;
++        storedCoins = 0;
++        Item.ItemManager im = Item.ItemManager.get();
++        im.add(im.COIN, amount);
++        return amount;
++    }
++
++    /** Dipanggil oleh reward player hanya saat Guardian ini menjadi sumber kill langsung. */
++    public void recordKillReward(Entity target) {
++        if (target == null) return;
++        int amount = Math.max(1, target.coinDrop);
++        storedCoins = (int) Math.min(Integer.MAX_VALUE, (long) storedCoins + amount);
++        if (gp.speechBubble != null) gp.speechBubble.show(name + " menyimpan " + amount + " Coin");
++    }
++
++    private void addHireOptions(DialogNode node) {
++        DialogNode one = new DialogNode("");
++        node.addOption("Sewa 1 jam (" + HIRE_1H_COST + " Coin)", one,
++                () -> one.text = hireForHours(1, HIRE_1H_COST)
++                        ? name + " mulai bekerja selama 1 jam waktu nyata. Hasil kill tersimpan di BP-ku."
++                        : "Coin-mu kurang atau aku sedang terikat kontrak.");
++        DialogNode three = new DialogNode("");
++        node.addOption("Sewa 3 jam (" + HIRE_3H_COST + " Coin)", three,
++                () -> three.text = hireForHours(3, HIRE_3H_COST)
++                        ? name + " mulai bekerja selama 3 jam waktu nyata. Hasil kill tersimpan di BP-ku."
++                        : "Coin-mu kurang atau aku sedang terikat kontrak.");
++        DialogNode six = new DialogNode("");
++        node.addOption("Sewa 6 jam (" + HIRE_6H_COST + " Coin)", six,
++                () -> six.text = hireForHours(6, HIRE_6H_COST)
++                        ? name + " mulai bekerja selama 6 jam waktu nyata. Hasil kill tersimpan di BP-ku."
++                        : "Coin-mu kurang atau aku sedang terikat kontrak.");
++    }
++
++    /** Dialog Guardian dibuka lewat tombol E, memakai dialog pilihan yang sama dengan NPC. */
++    public DialogNode createDialog() {
++        boolean hired = isHired();
++        DialogNode root = new DialogNode("Namaku " + name + ". Aku berkeliling wilayah ini dan bisa menerima pekerjaan berburu monster.");
++
++        if (hired) {
++            root.text = "Aku sedang bekerja untukmu. Sisa kontrak: " + remainingHireText()
++                    + ". Koin di BP-ku: " + storedCoins + ".";
++            if (storedCoins > 0) {
++                DialogNode collected = new DialogNode("");
++                root.addOption("Ambil " + storedCoins + " Coin", collected,
++                        () -> collected.text = "Kau mengambil " + collectStoredCoins() + " Coin dari BP-ku.");
++            }
++            DialogNode extended = new DialogNode("");
++            root.addOption("Perpanjang kontrak (maks. 1 jam)", extended, () -> {
++                long added = extendHireOneHour();
++                if (added < 0L) extended.text = "Coin-mu tidak cukup untuk memperpanjang kontrak.";
++                else if (added == 0L) extended.text = "Batas maksimal kontrak 6 jam sudah tercapai.";
++                else extended.text = "Kontrak diperpanjang " + Math.max(1L, (added + 59999L) / 60000L)
++                        + " menit. Sisa kontrak: " + remainingHireText() + ".";
++            });
++            root.addOption("Sampai jumpa.", null);
++            return root;
++        }
++
++        if (storedCoins > 0) {
++            root.text = "Namaku " + name + ". Ada " + storedCoins + " Coin hasil buruanku yang belum kau ambil.";
++            DialogNode collected = new DialogNode("");
++            root.addOption("Ambil " + storedCoins + " Coin", collected,
++                    () -> collected.text = "Kau mengambil " + collectStoredCoins() + " Coin dari BP-ku.");
++            DialogNode hirePage = new DialogNode("Pilih lama kontrak. Waktu dihitung berdasarkan jam nyata dan maksimal 6 jam.");
++            addHireOptions(hirePage);
++            root.addOption("Lihat pilihan sewa", hirePage);
++            root.addOption("Sampai jumpa.", null);
++            return root;
++        }
++
++        addHireOptions(root);
++        return root;
++    }
+ 
+     // =====================================================================  spawn
+ 
+@@ -333,14 +513,14 @@ public class Guardian extends Entity {
+             if (hostile && wasAlive && attacker != null) attacker.killMonster(this);
+             return;
+         }
+-        if (hostile && attacker != null) aggroOn(attacker);
++        if (hostile && !isHired() && attacker != null) aggroOn(attacker);
+         if (fresh && attacker != null) startKnockback(attacker.direction);
+     }
+ 
+     @Override
+     public void takeDamage(int dmg) {
+         applyDamage(dmg);
+-        if (hostile && !isDead) aggroOn(gp.player);
++        if (hostile && !isHired() && !isDead) aggroOn(gp.player);
+     }
+ 
+     /** Guardian merah: kunci player sebagai target, marah, dan lupakan status "dilepas karena terhalang". */
+@@ -361,7 +541,7 @@ public class Guardian extends Entity {
+      */
+     public void takeDamageFromMonster(int dmg, Entity attacker) {
+         applyDamage(dmg);
+-        if (hostile) return;   // tentara merah cuma peduli sama player, nggak membalas monster
++        if (hostile && !isHired()) return;   // tentara merah yang belum disewa cuma peduli sama player
+         if (isDead || attacker == null || attacker.isDead || attacker.life <= 0) return;
+         if (isLockValid(monsterTarget)) return;
+         monsterTarget = attacker;
+@@ -456,7 +636,7 @@ public class Guardian extends Entity {
+ 
+     /** Guardian merah: player yang hidup, ada di dunia luar, dan masuk jarak pandang = target. Guardian biru: monster terdekat. */
+     private Entity findNearestMonster() {
+-        if (hostile) {
++        if (hostile && !isHired()) {
+             player p = gp.player;
+             if (p == null || p.isDead || p == ignoreTarget || p.solidArea == null || !gp.inOutsideWorld()) return null;
+             return distanceToMonster(p) <= HOSTILE_AGGRO_RADIUS ? p : null;
+@@ -598,7 +778,7 @@ public class Guardian extends Entity {
+     private boolean isLockValid(Entity t) {
+         if (t == null || t.isDead || t.life <= 0 || t.solidArea == null) return false;
+         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
+-        if (hostile && !gp.inOutsideWorld()) return false;   // player masuk rumah / domain: tentara merah berhenti mengejar
++        if (hostile && !isHired() && !gp.inOutsideWorld()) return false;   // player masuk rumah / domain: tentara merah berhenti mengejar
+         return distanceToMonster(t) <= (hostile ? HOSTILE_LEASH_RADIUS : MONSTER_LEASH_RADIUS);
+     }
+ 
+@@ -654,10 +834,28 @@ public class Guardian extends Entity {
+             gp.playSE(attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
+             if (target != null && !target.isDead && target.life > 0
+                     && swordBox(attackStyle == 1).intersects(entityBox(target))) {
+-                int base = hostile ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
++                int base = hostile && target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
+                 int damage = attackStyle == 1 ? base * 3 / 2 : base;
+                 if (target instanceof player) ((player) target).takeDamageFrom(damage, this);   // kena DEF / armor / dodge player seperti monster biasa
+-                else target.takeDamageFromGuardian(damage, this);
++                else {
++                    Entitas.Guardian previous = gp.guardianRewardSource;
++                    Entitas.Guardian previousCredit = target.guardianKillCredit;
++                    boolean previousHiredCredit = target.guardianKillWasHired;
++                    if (target.life <= damage) {
++                        target.guardianKillCredit = this;
++                        target.guardianKillWasHired = isHired();
++                    }
++                    gp.guardianRewardSource = this;
++                    try {
++                        target.takeDamageFromGuardian(damage, this);
++                    } finally {
++                        gp.guardianRewardSource = previous;
++                        if (target.life > 0 && !target.isDead) {
++                            target.guardianKillCredit = previousCredit;
++                            target.guardianKillWasHired = previousHiredCredit;
++                        }
++                    }
++                }
+             }
+         }
+         if (attackTimer >= ATTACK_TICKS) {
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index b92427b..8b329ef 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -792,7 +792,32 @@ public class player extends Entity {
+      */
+     public void giveCoinReward(Entity target) {
+         // pion summonan boss (noDrop) nggak ngasih koin, biar gak bisa di-farm
+-        if (target instanceof Skeleton && ((Skeleton) target).noDrop) return;
++        if (target instanceof Skeleton && ((Skeleton) target).noDrop) {
++            target.guardianKillCredit = null;
++            target.guardianKillWasHired = false;
++            return;
++        }
++
++        // Kill oleh Guardian masuk ke BP Guardian, bukan backpack player. Credit disimpan pada Entity
++        // karena beberapa monster baru mengeluarkan reward setelah animasi kematiannya selesai.
++        Guardian killer = target.guardianKillCredit;
++        if (killer != null || gp.guardianRewardSource != null) {
++            if (killer != null) {
++                boolean wasHired = target.guardianKillWasHired;
++                target.guardianKillCredit = null;
++                target.guardianKillWasHired = false;
++                if (wasHired) {
++                    if (gp.armorEffects != null) gp.armorEffects.onKill(target);
++                    if (gp.quests != null) gp.quests.onKill(target);
++                    killer.recordKillReward(target);
++                }
++            } else if (gp.guardianRewardSource.isHired()) {
++                if (gp.armorEffects != null) gp.armorEffects.onKill(target);
++                if (gp.quests != null) gp.quests.onKill(target);
++                gp.guardianRewardSource.recordKillReward(target);
++            }
++            return;
++        }
+ 
+         // set effect Umbral Armor (Ember Verdict): tiap kill beneran = +1 Ember.
+         // Dipasang di sini karena Orc & monster biasa gak lewat killMonster(), tapi semuanya lewat giveCoinReward().
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 5b50b24..691ddaa 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -71,6 +71,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	
+ 	public DeathTotemManager deathTotemManager;
+ 	public java.util.List<Entitas.Guardian> guardians = new java.util.ArrayList<>(); // penjaga yang keliling peta (Entitas/Guardian.java)
++	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
+ 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
+ 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
+ 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
+@@ -1575,6 +1576,26 @@ public class GamePanel extends JPanel implements Runnable{
+ 	                }
+ 	            }
+ 	        }
++
++	            // Guardian juga bisa diajak bicara dan disewa lewat tombol E.
++	            if (KeyH.interactPressed) {
++	                for (Entitas.Guardian guardian : guardians) {
++	                    if (guardian == null || guardian.isDead) continue;
++	                    if (!playerArea.intersects(guardian.getInteractArea())) continue;
++
++	                    dialogOn = true;
++	                    currentNPC = guardian;
++	                    currentNPC.facePlayer(player);
++	                    currentNPC.currentDialog = guardian.createDialog();
++	                    currentNPC.dialogRoot = currentNPC.currentDialog;
++	                    currentNPC.isTalking = true;
++	                    currentNPC.imgNum = 3;
++	                    currentNPC.animIndex = 0;
++	                    currentNPC.imgCount = 0;
++	                    KeyH.interactPressed = false;
++	                    break;
++	                }
++	            }
+ 	    }
+ 
+ 	    houseManager.update();
+diff --git a/2DGame/src/Main/SaveData.java b/2DGame/src/Main/SaveData.java
+index 0d24980..6fc425e 100644
+--- a/2DGame/src/Main/SaveData.java
++++ b/2DGame/src/Main/SaveData.java
+@@ -67,4 +67,13 @@ public class SaveData implements Serializable {
+     // Area peta yang sudah dijelajahi player (lihat UI.MiniMap.exportExplored: header lebar+tinggi peta, lalu bitset).
+     // Field baru dengan serialVersionUID yang sama: save lama tetap kebaca (nilainya null = belum ada yang dijelajahi).
+     public byte[] mapExplored;
++
++    // Guardian: posisi/nama, jenis, kontrak berbasis jam nyata, dan Coin yang ditabung.
++    public List<Integer> guardianX = new ArrayList<>();
++    public List<Integer> guardianY = new ArrayList<>();
++    public List<Boolean> guardianHostile = new ArrayList<>();
++    public List<String> guardianNames = new ArrayList<>();
++    public List<Long> guardianHireStartedAt = new ArrayList<>();
++    public List<Long> guardianHireEndsAt = new ArrayList<>();
++    public List<Integer> guardianStoredCoins = new ArrayList<>();
+ }
+\ No newline at end of file
+diff --git a/2DGame/src/Main/SaveManager.java b/2DGame/src/Main/SaveManager.java
+index a8da65c..79abe7f 100644
+--- a/2DGame/src/Main/SaveManager.java
++++ b/2DGame/src/Main/SaveManager.java
+@@ -43,6 +43,16 @@ public class SaveManager {
+         data.skeletonSecondLifeUsed = gp.player.isSkeletonSecondLifeUsed();
+         data.golemiteEvolved = gp.player.isGolemiteEvolved();
+         data.golemsKilled = gp.player.getGolemsKilled();
++        for (Entitas.Guardian guardian : gp.guardians) {
++            if (guardian == null) continue;
++            data.guardianX.add(guardian.x);
++            data.guardianY.add(guardian.y);
++            data.guardianHostile.add(guardian.isHostile());
++            data.guardianNames.add(guardian.name);
++            data.guardianHireStartedAt.add(guardian.getHireStartedAt());
++            data.guardianHireEndsAt.add(guardian.getHireEndsAt());
++            data.guardianStoredCoins.add(guardian.getStoredCoins());
++        }
+ 
+         // State
+         data.gameState = gp.gameState.name();
+@@ -173,6 +183,22 @@ public class SaveManager {
+             default:
+                 gp.gameState = GamePanel.GameState.OUTSIDE;
+         }
++    // Save lama belum punya daftar Guardian; kalau field ada, pulihkan roster dan kontraknya.
++    if (data.guardianX != null && data.guardianY != null && data.guardianHostile != null
++            && data.guardianNames != null && data.guardianHireStartedAt != null
++            && data.guardianHireEndsAt != null && data.guardianStoredCoins != null) {
++        gp.guardians.clear();
++        int count = Math.min(data.guardianX.size(), Math.min(data.guardianY.size(),
++                Math.min(data.guardianHostile.size(), Math.min(data.guardianNames.size(),
++                Math.min(data.guardianHireStartedAt.size(), Math.min(data.guardianHireEndsAt.size(), data.guardianStoredCoins.size()))))));
++        for (int i = 0; i < count; i++) {
++            Entitas.Guardian guardian = new Entitas.Guardian(gp, data.guardianX.get(i), data.guardianY.get(i),
++                    Boolean.TRUE.equals(data.guardianHostile.get(i)));
++            guardian.restorePersistentState(data.guardianNames.get(i), data.guardianHireStartedAt.get(i),
++                    data.guardianHireEndsAt.get(i), data.guardianStoredCoins.get(i));
++            gp.guardians.add(guardian);
++        }
++    }
+         // Restore world — null-kan objek yang sudah dihapus saat save
+         for (int idx : data.removedObjectIndexes) {
+             if (idx >= 0 && idx < gp.obj.length) {

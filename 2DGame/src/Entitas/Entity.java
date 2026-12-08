@@ -23,6 +23,8 @@ public class Entity {
 	public int attributePoints = 0;
 	public int getExpValue = 0;
 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
+	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan
+	public boolean guardianKillWasHired = false; // status sewa saat pukulan terakhir masuk
 
 	public int strength = 1;
 	public int dexterity = 1;
