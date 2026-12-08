@@ -1,0 +1,97 @@
+diff --git a/2DGame/src/bahan/WorldGen.java b/2DGame/src/bahan/WorldGen.java
+--- a/2DGame/src/bahan/WorldGen.java
++++ b/2DGame/src/bahan/WorldGen.java
+@@ -25,8 +25,10 @@
+     public static final int WORLD_COLS = 980;
+     public static final int WORLD_ROWS = 1180;
+     /** Mulai baris ini, pantai selatan peta lama dibentuk ulang menjadi teluk dan pulau. */
+     private static final int COAST_RESHAPE_START = 164;
++    /** Awal sungai berkelok dari teluk tengah menuju sisi timur dunia. */
++    private static final float CENTRAL_RIVER_START_X = 430f;
+     /** Baris pertama daratan di area utara-baru (timur peta lama). Sambung dengan garis pantai peta lama. */
+     public static final int NORTH_COAST_ROW = 7;
+
+     public static final long SEED = 20261026L;
+@@ -300,8 +302,10 @@
+             return inMainlandCore(c, r) || snowIslandDistance(x, y) <= 0f || inMinorIsland(x, y);
+         }
+
+         float x = c + 0.5f, y = r + 0.5f;
++        // Sungai diproses sebelum biome tepi supaya tetap membelah daratan sampai sisi timur.
++        if (inCentralRiver(x, y)) return false;
+         // pita biome terkutuk di tepi dunia selalu daratan, sampai jurang di ujungnya
+         if (curse(x, y) > CURSE_LAND) return true;
+
+         if (c >= coreCols && r < NORTH_COAST_ROW) return false;
+@@ -310,8 +314,35 @@
+                 || snowIslandDistance(x, y) <= 0f
+                 || inGreenIsland(x, y) || inMinorIsland(x, y) || inBayIsland(x, y);
+     }
+
++    /** Garis tengah sungai dibuat dari beberapa gelombang dan noise, bukan garis lurus. */
++    private float centralRiverY(float x) {
++        float broad = (fbm(x * 0.010f + 19f, 6.4f, S + 171, 3) - 0.5f) * 44f;
++        float bends = 18f * (float) Math.sin(x * 0.015f + 0.8f)
++                    + 10f * (float) Math.sin(x * 0.037f + 2.2f);
++        return 430f + broad + bends;
++    }
++
++    /** Jalur sungai menyatu dengan teluk tengah lalu memotong daratan timur sampai tepi dunia. */
++    private boolean inCentralRiver(float x, float y) {
++        if (x < CENTRAL_RIVER_START_X || y < 345f || y > 520f) return false;
++        float halfWidth = 6.5f + 1.6f * (float) Math.sin(x * 0.026f + 0.7f);
++        return Math.abs(y - centralRiverY(x)) <= halfWidth;
++    }
++
++    /**
++     * Daratan utama bagian utara sungai. Dipakai agar Guardian hanya spawn dan patroli di daratan atas,
++     * bukan pulau kecil atau daratan selatan.
++     */
++    public boolean isUpperMainland(int c, int r) {
++        if (!isLand(c, r) || isVoid(c, r)) return false;
++        float x = c + 0.5f, y = r + 0.5f;
++        if (y >= centralRiverY(x)) return false;
++        if (inCore(c, r)) return r < COAST_RESHAPE_START || inMainlandCore(c, r);
++        return inMainlandExtension(c, r) || inEastLand(c, r);
++    }
++
+     /** Garis pantai utama: beberapa teluk besar dan tanjung, lalu dipecah lagi oleh noise 2D. */
+     private float mainlandSouthEdge(float x) {
+         float broad = (fbm(x * 0.022f + 4f, 12.3f, S + 41, 3) - 0.5f) * 34f;
+         float detail = (vnoise(x * 0.075f + 9f, 3.1f, S + 42) - 0.5f) * 14f;
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -150,9 +150,9 @@
+                 c = 12 + rnd.nextInt(WorldGen.WORLD_COLS - 24);
+                 r = 12 + rnd.nextInt(WorldGen.WORLD_ROWS - 24);
+                 if (Math.abs(c - px) + Math.abs(r - py) < 30) continue;
+             }
+-            if (!solidLand(gen, c, r)) continue;
++            if (!gen.isUpperMainland(c, r) || !solidLand(gen, c, r)) continue;
+             int gap = near ? 50 : 120;
+             boolean tooClose = false;
+             for (Guardian g : list) {
+                 if (Math.abs(g.x / ts - c) + Math.abs(g.y / ts - r) < gap) { tooClose = true; break; }
+@@ -673,9 +673,9 @@
+             int reach = near ? 6 + rnd.nextInt(9) : 15 + rnd.nextInt(31);
+             double a = rnd.nextDouble() * Math.PI * 2;
+             int c = c0 + (int) Math.round(Math.cos(a) * reach), r = r0 + (int) Math.round(Math.sin(a) * reach);
+             if (c < 6 || r < 6 || c >= WorldGen.WORLD_COLS - 6 || r >= WorldGen.WORLD_ROWS - 6) continue;
+-            if (!solidLand(gen, c, r)) continue;
++            if (!gen.isUpperMainland(c, r) || !solidLand(gen, c, r)) continue;
+             targetX = c * ts;
+             targetY = r * ts;
+             state = State.WALK;
+             stuck = 0;
+@@ -690,9 +690,9 @@
+         int ts = gp.tileSize;
+         int c = (px + ts / 2) / ts, r = (py + ts) / ts;
+         if (c < 4 || r < 4 || c >= WorldGen.WORLD_COLS - 4 || r >= WorldGen.WORLD_ROWS - 4) return false;
+-        return gen.isLand(c, r) && !gen.isVoid(c, r);
++        return gen.isUpperMainland(c, r);
+     }
+
+     /** Kalau lagi nabrak sesuatu, geser ke spot kosong terdekat (spiral). */
+     private void unstick() {
+         if (!gp.colision.isBlockedByWorld(solidArea, x, y)) return;
