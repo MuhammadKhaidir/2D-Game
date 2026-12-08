@@ -1580,7 +1580,7 @@ public class GamePanel extends JPanel implements Runnable{
 	            // Guardian juga bisa diajak bicara dan disewa lewat tombol E.
 	            if (KeyH.interactPressed) {
 	                for (Entitas.Guardian guardian : guardians) {
-	                    if (guardian == null || guardian.isDead) continue;
+	                    if (guardian == null || guardian.isDead || guardian.isHostile()) continue;
 	                    if (!playerArea.intersects(guardian.getInteractArea())) continue;
 
 	                    dialogOn = true;

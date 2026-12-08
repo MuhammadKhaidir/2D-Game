@@ -133,6 +133,7 @@ public class Guardian extends Entity {
     private long hireStartedAt = 0L;
     private long hireEndsAt = 0L;
     private int storedCoins = 0;
+    private final List<Item.ItemStack> backpackContents = new ArrayList<>();
 
     public Guardian(GamePanel gp, int x, int y) {
         this(gp, x, y, false);
@@ -169,6 +170,12 @@ public class Guardian extends Entity {
 
     /** Kontrak memakai jam nyata, bukan jam dunia game. Koin yang sudah terkumpul tetap tersimpan setelah kontrak habis. */
     public boolean isHired() {
+        // Guardian merah adalah musuh dan tidak pernah bisa memiliki kontrak sewa.
+        if (hostile) {
+            hireStartedAt = 0L;
+            hireEndsAt = 0L;
+            return false;
+        }
         if (hireEndsAt > 0L && System.currentTimeMillis() >= hireEndsAt) {
             hireStartedAt = 0L;
             hireEndsAt = 0L;
@@ -185,12 +192,42 @@ public class Guardian extends Entity {
     public long getHireStartedAt() { return hireStartedAt; }
     public long getHireEndsAt() { return hireEndsAt; }
 
+    /** Isi backpack untuk UI. Saat ini hasil buruan Guardian berupa Coin. */
+    public List<Item.ItemStack> getBackpackContents() {
+        syncBackpackContents();
+        return backpackContents;
+    }
+
+    /** Ambil barang dari backpack Guardian. Tidak ada operasi deposit ke backpack ini. */
+    public int withdrawBackpack(int index, int amount) {
+        syncBackpackContents();
+        if (index != 0 || amount <= 0 || storedCoins <= 0 || backpackContents.isEmpty()) return 0;
+        int moved = Math.min(storedCoins, amount);
+        if (moved <= 0) return 0;
+        storedCoins -= moved;
+        Item.ItemManager im = Item.ItemManager.get();
+        im.add(im.COIN, moved);
+        syncBackpackContents();
+        return moved;
+    }
+
+    private void syncBackpackContents() {
+        if (storedCoins <= 0) {
+            backpackContents.clear();
+            return;
+        }
+        Item.Item coin = Item.ItemManager.get().COIN;
+        if (backpackContents.isEmpty()) backpackContents.add(new Item.ItemStack(coin, storedCoins));
+        else backpackContents.get(0).amount = storedCoins;
+    }
+
     /** Dipanggil SaveManager untuk memulihkan identitas, kontrak jam nyata, dan tabungan Guardian. */
     public void restorePersistentState(String savedName, long startedAt, long endsAt, int coins) {
         if (savedName != null && !savedName.trim().isEmpty()) name = savedName;
-        hireStartedAt = Math.max(0L, startedAt);
-        hireEndsAt = Math.max(0L, endsAt);
-        storedCoins = Math.max(0, coins);
+        hireStartedAt = hostile ? 0L : Math.max(0L, startedAt);
+        hireEndsAt = hostile ? 0L : Math.max(0L, endsAt);
+        storedCoins = hostile ? 0 : Math.max(0, coins);
+        syncBackpackContents();
         if (hireEndsAt <= System.currentTimeMillis()) {
             hireStartedAt = 0L;
             hireEndsAt = 0L;
@@ -222,7 +259,7 @@ public class Guardian extends Entity {
     }
 
     private boolean hireForHours(int hours, int cost) {
-        if (isHired() || hours <= 0 || hours > 6 || !takePlayerCoins(cost)) return false;
+        if (hostile || isHired() || hours <= 0 || hours > 6 || !takePlayerCoins(cost)) return false;
         long now = System.currentTimeMillis();
         hireStartedAt = now;
         hireEndsAt = now + Math.min(MAX_HIRE_MS, hours * HOUR_MS);
@@ -239,7 +276,7 @@ public class Guardian extends Entity {
 
     /** Tambah kontrak per satu jam, tetapi total kontrak sejak pertama disewa tidak pernah melewati 6 jam. */
     private long extendHireOneHour() {
-        if (!isHired()) return -1L;
+        if (hostile || !isHired()) return -1L;
         long cap = hireStartedAt + MAX_HIRE_MS;
         long add = Math.min(HOUR_MS, cap - hireEndsAt);
         if (add <= 0L) return 0L;
@@ -268,7 +305,9 @@ public class Guardian extends Entity {
     public void recordKillReward(Entity target) {
         if (target == null) return;
         int amount = Math.max(1, target.coinDrop);
+        if (hostile) return;
         storedCoins = (int) Math.min(Integer.MAX_VALUE, (long) storedCoins + amount);
+        syncBackpackContents();
         if (gp.speechBubble != null) gp.speechBubble.show(name + " menyimpan " + amount + " Coin");
     }
 
@@ -292,17 +331,20 @@ public class Guardian extends Entity {
 
     /** Dialog Guardian dibuka lewat tombol E, memakai dialog pilihan yang sama dengan NPC. */
     public DialogNode createDialog() {
+        if (hostile) return null; // Guardian merah jahat: tidak bisa diajak bicara atau disewa.
+
         boolean hired = isHired();
-        DialogNode root = new DialogNode("Namaku " + name + ". Aku berkeliling wilayah ini dan bisa menerima pekerjaan berburu monster.");
+        DialogNode root = new DialogNode(hired
+                ? "Aku sedang bekerja untukmu. Sisa kontrak: " + remainingHireText()
+                    + ". Coin di backpack-ku: " + storedCoins + "."
+                : "Namaku " + name + ". Aku berpatroli di wilayah ini dan bisa menerima pekerjaan berburu monster.");
+
+        root.addOption("Buka backpack (" + storedCoins + " Coin)", null,
+                () -> {
+                    if (gp.chestUI != null) gp.chestUI.openForGuardian(this);
+                });
 
         if (hired) {
-            root.text = "Aku sedang bekerja untukmu. Sisa kontrak: " + remainingHireText()
-                    + ". Koin di BP-ku: " + storedCoins + ".";
-            if (storedCoins > 0) {
-                DialogNode collected = new DialogNode("");
-                root.addOption("Ambil " + storedCoins + " Coin", collected,
-                        () -> collected.text = "Kau mengambil " + collectStoredCoins() + " Coin dari BP-ku.");
-            }
             DialogNode extended = new DialogNode("");
             root.addOption("Perpanjang kontrak (maks. 1 jam)", extended, () -> {
                 long added = extendHireOneHour();
@@ -315,19 +357,10 @@ public class Guardian extends Entity {
             return root;
         }
 
-        if (storedCoins > 0) {
-            root.text = "Namaku " + name + ". Ada " + storedCoins + " Coin hasil buruanku yang belum kau ambil.";
-            DialogNode collected = new DialogNode("");
-            root.addOption("Ambil " + storedCoins + " Coin", collected,
-                    () -> collected.text = "Kau mengambil " + collectStoredCoins() + " Coin dari BP-ku.");
-            DialogNode hirePage = new DialogNode("Pilih lama kontrak. Waktu dihitung berdasarkan jam nyata dan maksimal 6 jam.");
-            addHireOptions(hirePage);
-            root.addOption("Lihat pilihan sewa", hirePage);
-            root.addOption("Sampai jumpa.", null);
-            return root;
-        }
-
-        addHireOptions(root);
+        DialogNode hirePage = new DialogNode("Pilih lama kontrak. Waktu dihitung berdasarkan jam nyata dan maksimal 6 jam.");
+        addHireOptions(hirePage);
+        root.addOption("Sewa Guardian", hirePage);
+        root.addOption("Sampai jumpa.", null);
         return root;
     }
 

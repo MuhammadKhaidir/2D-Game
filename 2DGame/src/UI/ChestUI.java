@@ -67,6 +67,7 @@ public class ChestUI {
 
     private final GamePanel gp;
     private final StorageChest chest;
+    private Entitas.Guardian guardian; // null = chest biasa, non-null = backpack Guardian
 
     private int scrollRow = 0;          // baris pertama backpack yang kelihatan
 
@@ -88,6 +89,7 @@ public class ChestUI {
     // ===================================================================
 
     public void open() {
+        guardian = null;
         visible = true;
         scrollRow = 0;
         hoverSide = -1;
@@ -98,12 +100,20 @@ public class ChestUI {
         gp.KeyH.interactPressed = false;
     }
 
+    /** Membuka panel chest yang sama untuk mengambil barang dari Guardian. */
+    public void openForGuardian(Entitas.Guardian owner) {
+        if (owner == null || owner.isHostile() || owner.isDead) return;
+        open();
+        guardian = owner;
+    }
+
     public void close() {
         if (!visible) return;
         visible = false;
         hoverSide = -1;
         hoverIndex = -1;
-        chest.close(); // animasi tutup peti
+        if (guardian == null) chest.close(); // animasi tutup hanya untuk peti dunia
+        guardian = null;
     }
 
     /** Dipanggil GamePanel.update() tiap frame selama panel terbuka. */
@@ -135,6 +145,10 @@ public class ChestUI {
         int col = n % COLS;
         int row = n / COLS;
         return new Rectangle(gridX(side) + col * (SLOT + GAP), gridY() + row * (SLOT + GAP), SLOT, SLOT);
+    }
+
+    private List<ItemStack> storageList() {
+        return guardian == null ? chest.getContents() : guardian.getBackpackContents();
     }
 
     private List<ItemStack> backpackList() { return ItemManager.inventory; }
@@ -198,15 +212,25 @@ public class ChestUI {
     // ===================================================================
 
     private void takeFromChest(int index, boolean all) {
-        List<ItemStack> list = chest.getContents();
-        if (index >= list.size()) return;
+        List<ItemStack> list = storageList();
+        if (index < 0 || index >= list.size()) return;
         ItemStack s = list.get(index);
+        if (s == null || s.item == null) return;
         String name = s.item.name;
-        int moved = chest.withdraw(index, all ? s.amount : 1);
-        if (moved > 0) showFeedback("Took " + moved + "x " + name, true);
+        int moved = guardian == null
+                ? chest.withdraw(index, all ? s.amount : 1)
+                : guardian.withdrawBackpack(index, all ? s.amount : 1);
+        if (moved > 0) {
+            showFeedback("Took " + moved + "x " + name, true);
+            scrollRow = Math.min(scrollRow, maxScrollRow());
+        }
     }
 
     private void storeFromBackpack(int index, boolean all) {
+        if (guardian != null) {
+            showFeedback("Guardian backpack is take-only.", false);
+            return;
+        }
         List<ItemStack> list = backpackList();
         if (index >= list.size()) return;
         ItemStack s = list.get(index);
@@ -278,7 +302,8 @@ public class ChestUI {
 
         g2.setFont(FONT_TITLE);
         g2.setColor(COL_ACCENT);
-        drawCentered(g2, "Storage Chest", px + PANEL_W / 2, py + 32);
+        drawCentered(g2, guardian == null ? "Storage Chest" : guardian.name + "'s Backpack",
+                px + PANEL_W / 2, py + 32);
 
         g2.setColor(new Color(COL_BORDER.getRed(), COL_BORDER.getGreen(), COL_BORDER.getBlue(), 120));
         g2.drawLine(px + 20, py + 44, px + PANEL_W - 20, py + 44);
@@ -286,23 +311,32 @@ public class ChestUI {
         // judul tiap grid
         g2.setFont(FONT_HEAD);
         g2.setColor(COL_TEXT);
-        g2.drawString("Chest  " + chest.usedSlots() + "/" + StorageChest.CAPACITY, gridX(0), py + 60);
-        g2.drawString("Backpack", gridX(1), py + 60);
+        g2.drawString(guardian == null
+                ? "Chest  " + chest.usedSlots() + "/" + StorageChest.CAPACITY
+                : "Guardian Backpack  " + storageList().size() + " slots", gridX(0), py + 60);
+        g2.drawString("Your Backpack", gridX(1), py + 60);
 
-        // panah dua arah di tengah
         int cx = px + PANEL_W / 2;
         int cy = gridY() + GRID_H / 2;
         g2.setColor(COL_BORDER);
-        g2.fillPolygon(new Polygon(new int[]{cx - 14, cx - 14, cx - 26}, new int[]{cy - 24, cy - 8, cy - 16}, 3));
-        g2.fillPolygon(new Polygon(new int[]{cx + 14, cx + 14, cx + 26}, new int[]{cy + 8, cy + 24, cy + 16}, 3));
-        g2.drawLine(cx - 14, cy - 16, cx + 20, cy - 16);
-        g2.drawLine(cx - 20, cy + 16, cx + 14, cy + 16);
+        if (guardian != null) {
+            // Backpack Guardian hanya mengalir satu arah ke inventory player.
+            g2.drawLine(cx - 24, cy, cx + 12, cy);
+            g2.fillPolygon(new Polygon(new int[]{cx + 24, cx + 10, cx + 10},
+                    new int[]{cy, cy - 10, cy + 10}, 3));
+        } else {
+            // Chest biasa tetap mendukung dua arah.
+            g2.fillPolygon(new Polygon(new int[]{cx - 14, cx - 14, cx - 26}, new int[]{cy - 24, cy - 8, cy - 16}, 3));
+            g2.fillPolygon(new Polygon(new int[]{cx + 14, cx + 14, cx + 26}, new int[]{cy + 8, cy + 24, cy + 16}, 3));
+            g2.drawLine(cx - 14, cy - 16, cx + 20, cy - 16);
+            g2.drawLine(cx - 20, cy + 16, cx + 14, cy + 16);
+        }
 
         CloseButton.draw(g2, CloseButton.rect(px, py, PANEL_W, 12, 8));
     }
 
     private void drawChestGrid(Graphics2D g2) {
-        List<ItemStack> list = chest.getContents();
+        List<ItemStack> list = storageList();
         for (int n = 0; n < PAGE_SLOTS; n++) {
             ItemStack s = n < list.size() ? list.get(n) : null;
             drawSlot(g2, slotRect(0, n), s, hoverSide == 0 && hoverIndex == n, false);
@@ -364,7 +398,7 @@ public class ChestUI {
     /** Nama item di bawah kursor (di tengah bawah grid). */
     private void drawHoverInfo(Graphics2D g2) {
         if (hoverSide < 0 || hoverIndex < 0) return;
-        List<ItemStack> list = hoverSide == 0 ? chest.getContents() : backpackList();
+        List<ItemStack> list = hoverSide == 0 ? storageList() : backpackList();
         if (hoverIndex >= list.size()) return;
         ItemStack s = list.get(hoverIndex);
         if (s == null || s.item == null) return;
@@ -388,7 +422,10 @@ public class ChestUI {
 
         g2.setFont(FONT_SMALL);
         g2.setColor(COL_TEXT_DIM);
-        drawCentered(g2, "Left-click: move all    Right-click: move 1    ESC: close", cx, py + PANEL_H - 16);
+        drawCentered(g2, guardian == null
+                ? "Left-click: move all    Right-click: move 1    ESC: close"
+                : "Left-click: take all    Right-click: take 1    ESC: close",
+                cx, py + PANEL_H - 16);
     }
 
     private void drawCentered(Graphics2D g2, String text, int centerX, int baselineY) {
