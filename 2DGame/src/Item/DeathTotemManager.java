@@ -338,6 +338,7 @@ public class DeathTotemManager {
         if (e instanceof Entitas.Golemite)       return ((Entitas.Golemite) e).isAlive();
         if (e instanceof Entitas.Wolf)           return ((Entitas.Wolf) e).isAlive();
         if (e instanceof Entitas.Werewolf)       return ((Entitas.Werewolf) e).isAlive();
+        if (e instanceof Entitas.Wizard)         return ((Entitas.Wizard) e).isAlive();
         if (e instanceof Entitas.DrownedSoldier) return ((Entitas.DrownedSoldier) e).isAlive();
         return true;
     }

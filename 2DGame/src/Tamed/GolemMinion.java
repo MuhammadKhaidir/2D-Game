@@ -323,6 +323,7 @@ public class GolemMinion extends Entity {
         if (enemy instanceof Golemite) return ((Golemite) enemy).isAlive();
         if (enemy instanceof Wolf) return ((Wolf) enemy).isAlive();
         if (enemy instanceof Werewolf) return ((Werewolf) enemy).isAlive();
+        if (enemy instanceof Entitas.Wizard) return ((Entitas.Wizard) enemy).isAlive();
         if (enemy instanceof DrownedSoldier) return ((DrownedSoldier) enemy).isAlive();
         return true;
     }
@@ -419,6 +420,8 @@ public class GolemMinion extends Entity {
             ((Wolf) target).takeDamage(dmg, (player) null);
         } else if (target instanceof Werewolf) {
             ((Werewolf) target).takeDamage(dmg, (player) null);
+        } else if (target instanceof Entitas.Wizard) {
+            ((Entitas.Wizard) target).takeDamage(dmg, (player) null);
         } else if (target instanceof monster) {
             ((monster) target).takeDamage(dmg, this);
         } else if (target instanceof SkeletonKing) {

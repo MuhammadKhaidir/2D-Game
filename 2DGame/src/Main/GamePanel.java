@@ -338,6 +338,9 @@ public class GamePanel extends JPanel implements Runnable{
         // 3 werewolf penghuni daratan es (slot 6-8, kosong). Muncul sendiri pas player masuk biome es. Lihat Entitas/Werewolf.java.
         spawnWerewolves(6, 3);
 
+        // 3 wizard (penyihir api) penghuni biome terkutuk (slot 9-11, kosong). Muncul sendiri pas player masuk biome terkutuk. Lihat Entitas/Wizard.java.
+        spawnWizards(9, 3);
+
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
@@ -488,6 +491,13 @@ public class GamePanel extends JPanel implements Runnable{
 	private void spawnWerewolves(int startIndex, int count) {
 	    for (int i = 0; i < count; i++) {
 	        monsters[startIndex + i] = new Entitas.Werewolf(this);
+	    }
+	}
+
+	// Wizard: penyihir api penghuni biome terkutuk, muncul sendiri pas player masuk biome terkutuk. Lihat Entitas/Wizard.java.
+	private void spawnWizards(int startIndex, int count) {
+	    for (int i = 0; i < count; i++) {
+	        monsters[startIndex + i] = new Entitas.Wizard(this);
 	    }
 	}
 
@@ -1272,6 +1282,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    	            || monsters[i] instanceof Entitas.Golemite
 		    	            || monsters[i] instanceof Entitas.Wolf
 		    	            || monsters[i] instanceof Entitas.Werewolf
+		    	            || monsters[i] instanceof Entitas.Wizard
 		    	            || (monsters[i] instanceof Entitas.monster && ((Entitas.monster) monsters[i]).isDeathAnimPlaying())) {
 		    	        monsters[i].update();
 		    	    }

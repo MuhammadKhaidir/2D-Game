@@ -241,6 +241,7 @@ public class SkillMaw extends Skill {
         if (m instanceof Entitas.Golemite)     return ((Entitas.Golemite) m).isAlive();
         if (m instanceof Entitas.Golem)        return ((Entitas.Golem) m).isAlive();
         if (m instanceof Entitas.Wolf)         return ((Entitas.Wolf) m).isAlive();
+        if (m instanceof Entitas.Wizard)       return ((Entitas.Wizard) m).isAlive();
         if (m instanceof Entitas.Skeleton)     return ((Entitas.Skeleton) m).alive;
         if (m instanceof Entitas.SkeletonKing) return ((Entitas.SkeletonKing) m).alive;
         return true;

@@ -596,6 +596,7 @@ public class SkillV extends Skill {
         if (m instanceof Golemite)     return ((Golemite) m).isAlive();
         if (m instanceof Entitas.Golem) return ((Entitas.Golem) m).isAlive();
         if (m instanceof Entitas.Wolf) return ((Entitas.Wolf) m).isAlive();
+        if (m instanceof Entitas.Wizard) return ((Entitas.Wizard) m).isAlive();
         if (m instanceof Skeleton)     return ((Skeleton) m).alive;
         if (m instanceof SkeletonKing) return ((SkeletonKing) m).alive;
         if (m instanceof Entitas.DrownedSoldier) return ((Entitas.DrownedSoldier) m).isAlive();
