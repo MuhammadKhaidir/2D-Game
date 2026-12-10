@@ -696,6 +696,14 @@ public class Wizard extends Entity {
 
     private final List<Fireball> balls = new ArrayList<>();
 
+    // ── Efek burn (player kebakar) & tanah terbakar ──
+    private static final int   BURN_FRAMES_MIN = 100, BURN_FRAMES_MAX = 220;   // lama player membara: 2,5 - 5,5 detik
+    private static final int   BURN_DMG_MIN = 1, BURN_DMG_MAX = 4;             // damage api per 0,5 detik (nembus DEF)
+    private static final float GROUND_RADIUS = 0.85f;                          // radius tanah terbakar = 85% radius ledakan
+    private static final int   GROUND_LIFE_MIN = 100, GROUND_LIFE_MAX = 260;   // lama tanah menyala: 2,5 - 6,5 detik
+    private static final int   GROUND_BURN_FRAMES = 60;                        // berdiri di tanah terbakar = kebakar 1,5 detik lagi
+    private static final float GROUND_DMG_FRAC = 0.05f;                        // damage ke sekutu player per 0,5 detik = 5% damage ledakan
+
     /** Sihir dilepas: bola api muncul di telapak tangan dan melesat ke target. */
     private void release(Entity aim) {
         float[] h = handWorld();
@@ -779,6 +787,22 @@ public class Wizard extends Entity {
         return false;
     }
 
+    /** Tanah bekas ledakan ikut menyala. Yang berdiri di dalamnya kebakar terus (player) / kena api (sekutu player). */
+    private void spawnGroundFire(Fireball f) {
+        if (gp.fireGround == null) return;
+        final int tick = Math.max(2, Math.round(f.damage * GROUND_DMG_FRAC));
+        final int burnDmg = BURN_DMG_MIN + Math.round((BURN_DMG_MAX - BURN_DMG_MIN) * f.power);
+        int life = GROUND_LIFE_MIN + Math.round((GROUND_LIFE_MAX - GROUND_LIFE_MIN) * f.power);
+        gp.fireGround.add(f.bx, f.by, f.blastR * GROUND_RADIUS, f.power, life, p -> {
+            for (Entity e : victims()) {
+                Rectangle b = boxOf(e);
+                if (!p.contains((float) b.getCenterX(), (float) b.getCenterY(), 0f)) continue;
+                if (e == gp.player) gp.player.ignite(GROUND_BURN_FRAMES, burnDmg);
+                else MinionTargeting.applyDamage(gp, e, tick, this);
+            }
+        });
+    }
+
     /** Update semua bola api & percikan (jalan terus walau wizardnya lagi mati). */
     private void tickEffects() {
         if (!balls.isEmpty()) {
@@ -849,10 +873,15 @@ public class Wizard extends Entity {
         for (Entity e : vs) {
             Rectangle b = boxOf(e);
             if (Math.hypot(b.getCenterX() - f.bx, b.getCenterY() - f.by) <= f.blastR) {
+                if (e == gp.player) {   // kena ledakan = kebakar (makin kuat tembakannya, makin lama & makin sakit)
+                    gp.player.ignite(BURN_FRAMES_MIN + Math.round((BURN_FRAMES_MAX - BURN_FRAMES_MIN) * f.power),
+                            BURN_DMG_MIN + Math.round((BURN_DMG_MAX - BURN_DMG_MIN) * f.power));
+                }
                 MinionTargeting.applyDamage(gp, e, f.damage, this);   // player kena DEF / armor / dodge seperti serangan monster biasa
             }
         }
 
+        spawnGroundFire(f);   // tanahnya ikut kebakar
         playNear(SFX_IMPACT, 0.6f + 4.4f * f.power);
         float fs = 1f + SIZE_BOOST * f.power;
         int fire = 30 + (int) (60 * f.power);

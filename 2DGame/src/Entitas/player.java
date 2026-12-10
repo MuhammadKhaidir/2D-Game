@@ -45,6 +45,13 @@ public class player extends Entity {
 
 
     private int noDamageTimer = 0;
+
+    // ── Burn (kebakar): kena Fireball Wizard / berdiri di tanah terbakar ──
+    private static final int BURN_TICK_FRAMES = 20;   // damage tiap 0,5 detik (FPS game = 40)
+    private int burnTimer = 0;       // sisa frame membara (0 = nggak kebakar)
+    private int burnTickTimer = 0;
+    private int burnDamage = 0;      // damage per tick
+    private int burnAge = 0;         // umur api di badan, buat animasi
     private int regenTickTimer = 0;
     private static final int REGEN_DELAY_FRAMES = 300; 
     private static final double REGEN_PERCENT_PER_SECOND = 0.02; 
@@ -706,6 +713,79 @@ public class player extends Entity {
         }
     }
     
+    // ───────────────────────── Burn (kebakar) ─────────────────────────
+
+    public boolean isBurning() { return burnTimer > 0; }
+
+    /**
+     * Bakar player: `dmgPerTick` damage tiap 0,5 detik selama `frames`. Kalau udah kebakar, durasi diperpanjang dan
+     * damage ambil yang terbesar (nggak numpuk). Nggak mempan pas mati / berenang / kebal / god mode.
+     */
+    public void ignite(int frames, int dmgPerTick) {
+        if (isDead || scripted || isSwimming()) return;
+        if (gp.devMode != null && gp.devMode.enabled && gp.devMode.god) return;
+        if (skillManager != null && skillManager.skillV.isActive) return;
+        boolean fresh = burnTimer <= 0;
+        burnTimer = Math.max(burnTimer, frames);
+        burnDamage = Math.max(burnDamage, dmgPerTick);
+        if (fresh) {
+            burnTickTimer = 0;
+            burnAge = 0;
+            gp.playSE("FireWhoosh.wav", 0.8f);
+        }
+    }
+
+    public void extinguish() {
+        burnTimer = 0;
+        burnTickTimer = 0;
+        burnDamage = 0;
+    }
+
+    private void updateBurn() {
+        if (burnTimer <= 0) return;
+        if (isDead || scripted || isSwimming()) { extinguish(); return; }   // air memadamkan api
+        burnAge++;
+        burnTimer--;
+        if (++burnTickTimer >= BURN_TICK_FRAMES) {
+            burnTickTimer = 0;
+            takeBurnDamage(burnDamage);
+        }
+        if (burnTimer <= 0) extinguish();
+    }
+
+    /** Damage api: nembus DEF flat (api nggak peduli baju), tapi pengurang persen armor tetap berlaku. */
+    private void takeBurnDamage(int dmg) {
+        if (isDead) return;
+        if (gp.devMode != null && gp.devMode.enabled && gp.devMode.god) return;
+        if (skillManager != null && skillManager.skillV.isActive) return;   // SkillV: kebal (sama kayak takeDamageFrom)
+        double reduction = 1.0 - getArmorDamageReduction() / 100.0;
+        if (gp.armorEffects != null) reduction *= gp.armorEffects.getIncomingDamageMultiplier();
+        int actual = Math.max(1, (int) Math.round(dmg * reduction));
+        life -= actual;
+        if (gp.damagePopups != null) gp.damagePopups.spawn(this, actual, Main.DamagePopup.Type.PLAYER);
+        isHit = true;
+        hitFlashTimer = 4;     // kedip putih singkat tiap kena bakar
+        noDamageTimer = 0;     // regen HP nggak jalan selama kebakar
+        if (life <= 0) {
+            extinguish();
+            if (race == Race.SKELETON && !skeletonSecondLifeUsed) {
+                skeletonSecondLifeUsed = true;
+                life = Math.max(1, (int) Math.ceil(maxLife * 0.20));
+                sayRace("SECOND LIFE! " + life + " HP REMAINING");
+                return;
+            }
+            life = 0;
+            startDying();
+        }
+    }
+
+    /** Cahaya merah di badan: membesar di awal, mengecil pas mau padam. */
+    private void drawBurn(Graphics2D g2) {
+        if (burnTimer <= 0 || isDead) return;
+        float k = Math.min(1f, burnAge / 8f) * Math.min(1f, burnTimer / 30f);
+        Skill.BurnFx.drawBody(g2, screenX + gp.tileSize / 2f, screenY + gp.tileSize - 3f, 30f, 54f, burnAge, k);
+    }
+
     private void startDying() {
         if (isGolemRaceFormActive()) gp.playSE("GolemDead.wav");
         golemFormAttackActive = false;
@@ -888,6 +968,7 @@ public class player extends Entity {
 
     public void update() {
         buffs.update();
+        updateBurn();
         updateRaceState();
         if (raceTransformTimer > 0) raceTransformTimer--;
         transformFx.tick();
@@ -1565,6 +1646,11 @@ public class player extends Entity {
     }
 
     public void draw(Graphics2D g2) {
+        drawCore(g2);
+        drawBurn(g2);   // api di badan (di atas semua pose & efek transformasi)
+    }
+
+    private void drawCore(Graphics2D g2) {
         drawHPBar(g2);
         if (transformFx.isGolemEffect()) {   // Golem+: efek di tanah -> badan -> batu & debu di depan badan
             transformFx.drawBack(g2);

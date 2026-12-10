@@ -1,0 +1,336 @@
+diff --git a/2DGame/src/Entitas/BurnManager.java b/2DGame/src/Entitas/BurnManager.java
+new file mode 100644
+index 0000000..2b57360
+--- /dev/null
++++ b/2DGame/src/Entitas/BurnManager.java
+@@ -0,0 +1,232 @@
++package Entitas;
++
++import java.awt.AlphaComposite;
++import java.awt.Color;
++import java.awt.Composite;
++import java.awt.Graphics2D;
++import java.awt.RadialGradientPaint;
++import java.awt.Rectangle;
++import java.awt.geom.Ellipse2D;
++import java.awt.geom.Path2D;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Random;
++
++import Main.GamePanel;
++
++/**
++ * Efek BURN.
++ *  - Player kena api  -> player kebakar: damage per tick (DoT) beberapa detik + api menempel di badan.
++ *  - Api jatuh ke tanah -> tanah ikut kebakar beberapa detik; berdiri di atasnya bikin player kebakar lagi.
++ * Dipanggil dari Wizard.explode(); update/draw di-hook dari GamePanel (kayak Puddles).
++ */
++public class BurnManager {
++
++    private static final int TICK_FRAMES = 30;     // jeda antar damage burn (frame)
++    private static final int MAX_PATCHES = 24;     // batas api tanah biar nggak numpuk
++    private static final int MAX_EMBERS  = 220;
++
++    private static final Color FIRE_Y = new Color(255, 225, 110);
++    private static final Color FIRE_O = new Color(255, 140, 30);
++    private static final Color FIRE_R = new Color(190, 40, 10);
++
++    private final GamePanel gp;
++    private final Random rand = new Random();
++    private int anim;
++
++    // ── status burn di player ──
++    private int burnTimer, burnDmg, tickTimer;
++
++    // ── api di tanah ──
++    private static final class Patch { float x, y, r; int life, maxLife, dmg; }
++    private final List<Patch> patches = new ArrayList<>();
++
++    // ── percikan bara ──
++    private static final class Ember { float x, y, vx, vy, size; int life, maxLife; }
++    private final List<Ember> embers = new ArrayList<>();
++
++    public BurnManager(GamePanel gp) { this.gp = gp; }
++
++    public boolean isBurning() { return burnTimer > 0; }
++
++    /** Bikin player kebakar (atau perpanjang kalau sudah kebakar; damage ambil yang paling gede). */
++    public void ignitePlayer(int dmgPerTick, int frames) {
++        burnDmg = burnTimer > 0 ? Math.max(burnDmg, dmgPerTick) : dmgPerTick;
++        burnTimer = Math.max(burnTimer, frames);
++    }
++
++    public void extinguish() { burnTimer = 0; tickTimer = 0; }
++
++    /** Bikin tanah kebakar di titik dunia (wx, wy). Nggak nyala di atas air. */
++    public void igniteGround(float wx, float wy, float radius, int frames, int dmgPerTick) {
++        for (Rectangle w : gp.waterBoxes) {
++            if (w.contains((int) wx, (int) wy)) return;
++        }
++        Patch p = new Patch();
++        p.x = wx;
++        p.y = wy;
++        p.r = radius;
++        p.life = p.maxLife = frames;
++        p.dmg = dmgPerTick;
++        patches.add(p);
++        while (patches.size() > MAX_PATCHES) patches.remove(0);
++    }
++
++    // ───────────────────────── Update ─────────────────────────
++
++    public void update() {
++        anim++;
++        player p = gp.player;
++        if (p == null) return;
++
++        // di luar dunia luar (rumah / domain) api padam
++        if (gp.gameState != GamePanel.GameState.OUTSIDE) {
++            extinguish();
++            patches.clear();
++        }
++        if (p.isDead) extinguish();
++
++        if (burnTimer > 0) {
++            burnTimer--;
++            if (++tickTimer >= TICK_FRAMES) {
++                tickTimer = 0;
++                p.takeBurnDamage(burnDmg);
++            }
++            if (burnTimer % 2 == 0) bodyEmber(p);
++        } else {
++            tickTimer = 0;
++        }
++
++        if (!patches.isEmpty() && p.solidArea != null) {
++            double cx = p.x + p.solidArea.x + p.solidArea.width / 2.0;
++            double cy = p.y + p.solidArea.y + p.solidArea.height / 2.0;
++            for (int i = patches.size() - 1; i >= 0; i--) {
++                Patch pt = patches.get(i);
++                if (--pt.life <= 0) { patches.remove(i); continue; }
++                if (!p.isDead && Math.hypot(cx - pt.x, cy - pt.y) <= pt.r) {
++                    ignitePlayer(pt.dmg, 120);            // berdiri di api tanah = kebakar terus
++                }
++                if (rand.nextInt(4) == 0) groundEmber(pt);
++            }
++        }
++
++        for (int i = embers.size() - 1; i >= 0; i--) {
++            Ember e = embers.get(i);
++            e.x += e.vx;
++            e.y += e.vy;
++            e.vy -= 0.015f;
++            if (--e.life <= 0) embers.remove(i);
++        }
++    }
++
++    private void spawnEmber(float x, float y, float vx, float vy, float size, int life) {
++        if (embers.size() >= MAX_EMBERS) return;
++        Ember e = new Ember();
++        e.x = x; e.y = y; e.vx = vx; e.vy = vy; e.size = size;
++        e.life = e.maxLife = life;
++        embers.add(e);
++    }
++
++    private void bodyEmber(player p) {
++        float ts = gp.tileSize;
++        spawnEmber(p.x + ts / 2f + (rand.nextFloat() - .5f) * ts * 0.6f, p.y + ts * 0.7f,
++                (rand.nextFloat() - .5f) * 0.6f, -0.6f - rand.nextFloat() * 0.6f, 2f + rand.nextFloat() * 2f, 16 + rand.nextInt(10));
++    }
++
++    private void groundEmber(Patch pt) {
++        double a = rand.nextDouble() * Math.PI * 2;
++        float d = pt.r * 0.8f * rand.nextFloat();
++        spawnEmber(pt.x + (float) Math.cos(a) * d, pt.y + (float) Math.sin(a) * d * 0.65f,
++                (rand.nextFloat() - .5f) * 0.4f, -0.5f - rand.nextFloat() * 0.6f, 1.5f + rand.nextFloat() * 2f, 18 + rand.nextInt(14));
++    }
++
++    // ───────────────────────── Draw ─────────────────────────
++
++    private float sx(float wx) { return wx - gp.player.x + gp.player.screenX; }
++    private float sy(float wy) { return wy - gp.player.y + gp.player.screenY; }
++
++    /** Api di tanah (rata di bawah objek & pemain). Panggil di dalam transform zoom dunia. */
++    public void drawGround(Graphics2D g2) {
++        if (patches.isEmpty() || gp.player == null) return;
++        Composite old = g2.getComposite();
++        for (Patch pt : patches) {
++            float fade = Math.min(1f, pt.life / (pt.maxLife * 0.25f));   // penuh, lalu memudar di 25% terakhir
++            float cx = sx(pt.x), cy = sy(pt.y);
++
++            // tanah gosong
++            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f * fade));
++            g2.setColor(new Color(25, 15, 10));
++            g2.fill(new Ellipse2D.Float(cx - pt.r, cy - pt.r * 0.65f, pt.r * 2, pt.r * 1.3f));
++            glow(g2, cx, cy, pt.r, FIRE_R, 0.35f * fade);
++
++            // lidah api (posisi stabil, goyang pelan)
++            int n = Math.max(5, (int) (pt.r / 7f));
++            for (int i = 0; i < n; i++) {
++                double a = i * 2.399963;
++                float d = pt.r * 0.85f * (float) Math.sqrt((i + 0.5) / n);
++                float fx = cx + (float) Math.cos(a) * d;
++                float fy = cy + (float) Math.sin(a) * d * 0.65f;
++                float flick = 0.7f + 0.3f * (float) Math.sin(anim * 0.25 + i * 1.7);
++                flame(g2, fx, fy, 7f + (i % 2) * 3f, (14f + (i % 3) * 6f) * flick, 0.9f * fade);
++            }
++        }
++        g2.setComposite(old);
++    }
++
++    /** Api yang nempel di badan player + percikan bara (di atas entity). */
++    public void drawFront(Graphics2D g2) {
++        player p = gp.player;
++        if (p == null) return;
++        Composite old = g2.getComposite();
++
++        if (burnTimer > 0 && !p.isDead) {
++            float ts = gp.tileSize;
++            float bx = p.screenX + ts / 2f;
++            float by = p.screenY + ts * 0.85f;
++            glow(g2, bx, p.screenY + ts * 0.55f, ts * 0.9f, FIRE_O, 0.35f);
++            for (int i = 0; i < 5; i++) {
++                float flick = 0.7f + 0.3f * (float) Math.sin(anim * 0.4 + i * 1.9);
++                float h = ts * (0.45f + 0.12f * (i % 2)) * flick * (i == 2 ? 1.25f : 1f);
++                flame(g2, bx + (i - 2) * ts * 0.16f, by - ts * 0.05f * (i % 3), ts * 0.14f, h, 0.9f);
++            }
++        }
++
++        for (Ember e : embers) {
++            float age = 1f - e.life / (float) e.maxLife;
++            float r = e.size * (1f - 0.5f * age);
++            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, 1f - age * age)));
++            g2.setColor(age < 0.5f ? FIRE_Y : FIRE_O);
++            g2.fill(new Ellipse2D.Float(sx(e.x) - r, sy(e.y) - r, r * 2, r * 2));
++        }
++        g2.setComposite(old);
++    }
++
++    // ── helper gambar ──
++
++    private void flame(Graphics2D g2, float x, float y, float w, float h, float a) {
++        tear(g2, x, y, w, h, FIRE_R, a * 0.85f);
++        tear(g2, x, y, w * 0.65f, h * 0.75f, FIRE_O, a);
++        tear(g2, x, y, w * 0.35f, h * 0.5f, FIRE_Y, a);
++    }
++
++    private void tear(Graphics2D g2, float x, float y, float w, float h, Color c, float a) {
++        Path2D.Float path = new Path2D.Float();
++        path.moveTo(x, y - h);
++        path.quadTo(x + w, y - h * 0.35f, x + w * 0.6f, y);
++        path.quadTo(x, y + w * 0.35f, x - w * 0.6f, y);
++        path.quadTo(x - w, y - h * 0.35f, x, y - h);
++        path.closePath();
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, a))));
++        g2.setColor(c);
++        g2.fill(path);
++    }
++
++    private void glow(Graphics2D g2, float cx, float cy, float r, Color c, float a) {
++        if (r < 1f || a <= 0f) return;
++        Color c0 = new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.min(255, Math.round(255 * a)));
++        Color c1 = new Color(c.getRed(), c.getGreen(), c.getBlue(), 0);
++        g2.setComposite(AlphaComposite.SrcOver);
++        g2.setPaint(new RadialGradientPaint(cx, cy, r, new float[] { 0f, 1f }, new Color[] { c0, c1 }));
++        g2.fill(new Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2));
++    }
++}
+diff --git a/2DGame/src/Entitas/Wizard.java b/2DGame/src/Entitas/Wizard.java
+index 2a6528c..7e31f34 100644
+--- a/2DGame/src/Entitas/Wizard.java
++++ b/2DGame/src/Entitas/Wizard.java
+@@ -853,6 +853,18 @@ public class Wizard extends Entity {
+             }
+         }
+ 
++        // BURN: kena ledakan -> player kebakar (DoT); jatuh di tanah -> tanah ikut kebakar beberapa detik
++        if (gp.burn != null) {
++            int burnDmg = 3 + Math.round(5f * f.power);
++            for (Entity e : vs) {
++                Rectangle bb = boxOf(e);
++                if (e instanceof player && Math.hypot(bb.getCenterX() - f.bx, bb.getCenterY() - f.by) <= f.blastR) {
++                    gp.burn.ignitePlayer(burnDmg, 150 + (int) (90 * f.power));
++                }
++            }
++            gp.burn.igniteGround(f.bx, f.by, f.blastR * 0.6f, 360 + (int) (240 * f.power), burnDmg);
++        }
++
+         playNear(SFX_IMPACT, 0.6f + 4.4f * f.power);
+         float fs = 1f + SIZE_BOOST * f.power;
+         int fire = 30 + (int) (60 * f.power);
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index 901dff0..07429c3 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -669,6 +669,32 @@ public class player extends Entity {
+         takeDamageFrom(dmg, null);
+     }
+ 
++    /**
++     * Damage dari efek BURN (lihat BurnManager): nembus DEF flat biar damage kecil nggak selalu jadi 1,
++     * tapi tetap dikurangi persen armor. Tetap hormat ke god mode / kebal SkillV / scripted.
++     */
++    public void takeBurnDamage(int dmg) {
++        if (isDead || dmg <= 0) return;
++        if (gp.devMode != null && gp.devMode.enabled && gp.devMode.god) return;
++        if (scripted) return;
++        if (skillManager != null && skillManager.skillV.isActive) return;
++        int actualDmg = Math.max(1, (int) Math.round(dmg * (1.0 - getArmorDamageReduction() / 100.0)));
++        life -= actualDmg;
++        if (gp.damagePopups != null) gp.damagePopups.spawn(this, actualDmg, Main.DamagePopup.Type.PLAYER);
++        noDamageTimer = 0;
++        if (life <= 0) {
++            if (race == Race.SKELETON && !skeletonSecondLifeUsed) {
++                skeletonSecondLifeUsed = true;
++                life = Math.max(1, (int) Math.ceil(maxLife * 0.20));
++                sayRace("SECOND LIFE! " + life + " HP REMAINING");
++                if (gp.burn != null) gp.burn.extinguish();
++                return;
++            }
++            life = 0;
++            startDying();
++        }
++    }
++
+     /** Sama kayak takeDamage(int), tapi tau siapa yang mukul (dipakai set effect Dread Guardian). attacker boleh null. */
+     public void takeDamageFrom(int dmg, Entity attacker) {
+         if (isDead) return;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 31825a5..1140dfe 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -147,6 +147,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	// mesin grafis 2.5D: pencahayaan, bayangan, air, cuaca (F8 ganti mode)
+ 	public final Gfx.Renderer gfx = new Gfx.Renderer(this);
+ 	public final Gfx.Puddles puddles = new Gfx.Puddles(this);   // genangan air + cipratan saat hujan
++	public final Entitas.BurnManager burn = new Entitas.BurnManager(this);   // efek burn (player kebakar + tanah kebakar)
+ 
+ 	// Atmosper
+ 	public boolean darkMode = true;
+@@ -1624,6 +1625,9 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    if (armorEffects != null && !isWorldFrozen()) {
+ 	        armorEffects.update();
+ 	    }
++	    if (burn != null && !isWorldFrozen()) {
++	        burn.update();
++	    }
+ 	    if (damagePopups != null && !isWorldFrozen()) {
+ 	        damagePopups.update();
+ 	    }
+@@ -1961,6 +1965,7 @@ private void renderGame(Graphics g) {
+         gfx.water(g2);       // tebing tepi air, kilau, pantulan
+         if (rowboat != null) rowboat.draw(g2);
+         puddles.drawGround(g2);   // genangan hujan + riak (rata di tanah)
++        burn.drawGround(g2);       // api di tanah (efek burn)
+         if (waterPortal != null) waterPortal.drawOutsidePool(g2);   // kolam portal Water Domain (rata di tanah, di bawah objek & pemain)
+         g2.setTransform(baseTx);
+         
+@@ -1974,6 +1979,7 @@ private void renderGame(Graphics g) {
+         }
+         tileM.drawYSorted(g2, player, npc, monsters);
+         puddles.drawSplash(g2);   // tetesan cipratan di atas entity
++        burn.drawFront(g2);        // api di badan player + bara (efek burn)
+         if (dreadGuardian != null) dreadGuardian.draw(g2); // bayangan Dread Guardian (dunia luar)
+         if (!gfx.enabled()) drawOutsideOverlays(g2);
+         g2.setTransform(baseTx);

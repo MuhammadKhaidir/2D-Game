@@ -34,7 +34,13 @@ public class SkillFire extends SkillSpell {
     private static final float MAX_ATK_MULT  = 9f;     // ...sampai charge penuh
     private static final float SIZE_BOOST    = 1.1f;   // bola api +110% di charge penuh
     private static final float BLAST_BOOST    = 1.0f;  // radius ledakan +100% di charge penuh (84 -> 168 px)
-    private static final int   BAR_OFFSET    = 28;     // posisi bar di bawah player (sama kayak bar cooldown)
+    private static final int   BAR_OFFSET    = 28;
+
+    // ── Tanah terbakar (bekas ledakan) ──
+    private static final float GROUND_RADIUS    = 0.85f;   // radius api tanah = 85% radius ledakan
+    private static final int   GROUND_LIFE_MIN  = 100;     // lama menyala pas tap: 2,5 detik...
+    private static final int   GROUND_LIFE_MAX  = 240;     // ...sampai charge penuh: 6 detik
+    private static final float GROUND_DMG_FRAC  = 0.06f;   // damage ke musuh di tanah terbakar tiap 0,5 detik = 6% damage tembakan     // posisi bar di bawah player (sama kayak bar cooldown)
 
     private static final float SPEED = 9f;            // px per frame
     private static final float RANGE_TILES = 9f;      // jarak maksimal (tile)
@@ -237,6 +243,7 @@ public class SkillFire extends SkillSpell {
             if (Math.hypot(c[0] - bx, c[1] - by) <= blastR) hurt(e, damage);
         }
 
+        spawnGroundFire();   // tanahnya ikut kebakar
         gp.playSE(SFX_IMPACT, 0.6f + 4.4f * power);
         float fs = fireScale();
         int fire = 30 + (int) (60 * power);
@@ -252,6 +259,19 @@ public class SkillFire extends SkillSpell {
             spawnSpark(bx, by, (float) Math.cos(a) * 1.2f * fs, (float) Math.sin(a) * 1.2f * fs - 0.4f,
                     (5f + rng.nextFloat() * 3f) * fs, 28 + rng.nextInt(10), SMOKE, SMOKE, 0.94f);
         }
+    }
+
+    /** Tanah di titik ledakan menyala; musuh yang berdiri di dalamnya kena api tiap 0,5 detik. Player sendiri aman. */
+    private void spawnGroundFire() {
+        if (gp.fireGround == null) return;
+        final int tick = Math.max(2, Math.round(damage * GROUND_DMG_FRAC));
+        int life = Math.round(GROUND_LIFE_MIN + (GROUND_LIFE_MAX - GROUND_LIFE_MIN) * power);
+        gp.fireGround.add(bx, by, blastR * GROUND_RADIUS, power, life, p -> {
+            for (Entity e : targets()) {
+                float[] c = centerOf(e);
+                if (p.contains(c[0], c[1], 0f)) hurt(e, tick);
+            }
+        });
     }
 
     @Override

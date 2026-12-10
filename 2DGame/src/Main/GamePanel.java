@@ -74,6 +74,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
+	public Skill.FireGround fireGround;  // tanah terbakar bekas ledakan Fireball (player & Wizard)
 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
 	public Entitas.PlayerSpeechBubble speechBubble;
 	
@@ -258,6 +259,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    this.dreadGuardian = new DreadGuardian(this);
 	    this.armorEffects = new ArmorSetEffects(this);
 	    this.damagePopups = new DamagePopup(this);
+	    this.fireGround = new Skill.FireGround(this);
 		world = new WorldSystem();
 		world.hour = 6; // sore ke malam
 		mainMenu = new UI.MainMenu(this); 
@@ -1627,6 +1629,9 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (damagePopups != null && !isWorldFrozen()) {
 	        damagePopups.update();
 	    }
+	    if (fireGround != null && !isWorldFrozen()) {
+	        fireGround.update();   // jam & damage tanah terbakar
+	    }
 	    if (speechBubble != null) {
             speechBubble.update();
         }
@@ -1830,6 +1835,7 @@ private void renderGame(Graphics g) {
         g2 = gfx.begin(screen);
         houseManager.draw(g2);   // zoom dunia rumah di-handle di dalam HouseManager.draw
         AffineTransform insideTx = applyWorldZoom(g2);
+        if (fireGround != null) fireGround.draw(g2);   // tanah terbakar (rata di lantai, di bawah pemain)
         gfx.shadows(g2);
         player.draw(g2);
         if (!gfx.enabled()) player.transformFx.drawGlow(g2);
@@ -1905,6 +1911,7 @@ private void renderGame(Graphics g) {
 
         sortList.sort((a, b) -> a.getSortY() - b.getSortY());
         AffineTransform domainTx = applyWorldZoom(g2);
+        if (fireGround != null) fireGround.draw(g2);   // tanah terbakar (rata di lantai, di bawah entity)
         gfx.shadows(g2);
         for (Entity e : sortList) {
             e.draw(g2);
@@ -1961,7 +1968,8 @@ private void renderGame(Graphics g) {
         gfx.water(g2);       // tebing tepi air, kilau, pantulan
         if (rowboat != null) rowboat.draw(g2);
         puddles.drawGround(g2);   // genangan hujan + riak (rata di tanah)
-        if (waterPortal != null) waterPortal.drawOutsidePool(g2);   // kolam portal Water Domain (rata di tanah, di bawah objek & pemain)
+        if (waterPortal != null) waterPortal.drawOutsidePool(g2);
+        if (fireGround != null) fireGround.draw(g2);   // tanah terbakar (rata di tanah, di bawah objek & entity)   // kolam portal Water Domain (rata di tanah, di bawah objek & pemain)
         g2.setTransform(baseTx);
         
         if (!gfx.enabled() && world.isRaining && snow.intensity() < 0.5f) { // di tengah biome es hujan diganti badai salju
