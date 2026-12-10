@@ -27,7 +27,7 @@ public class SkillFire extends SkillSpell {
     private static final String SFX_IMPACT = "FireExplosion.wav";
 
     // ── Charge ──
-    private static final int   MAX_CHARGE    = 80;     // frame sampai tenaga penuh (2 detik di 40 FPS); ditahan lebih lama nggak nambah lagi
+    private static final int   MAX_CHARGE    = 100;     // frame sampai tenaga penuh (2 detik di 40 FPS); ditahan lebih lama nggak nambah lagi
     private static final int   MIN_DAMAGE    = 30;     // damage minimum pas tap...
     private static final int   MAX_DAMAGE    = 120;    // ...sampai charge penuh
     private static final float MIN_ATK_MULT  = 3f;     // pengali ATK player pas tap...
