@@ -35,10 +35,12 @@ public class SoundManager {
     private Clip multiplePunchClip;  // SkillV: tiap player pindah tempat mukul
     private Clip lastPunchClip;      // SkillV: pukulan terakhir
     private Clip leviathanRoarClip;  // Leviathan Fang (R): raungan pas skill mulai (5 detik)
-    private Clip leviathanBiteClip;  // Leviathan Fang (R): gigitan pas skill selesai
+    private Clip leviathanBiteClip;
+    private Clip FireExplosion;// Leviathan Fang (R): gigitan pas skill selesai
     public SoundManager() {
-        wooshClip = loadClip("/SFX/ribhavagrawal-woosh-230554.wav");  // whoosh sfx
+        wooshClip = loadClip("/SFX/FireWhoosh.wav");  // whoosh sfx
         punchClip = loadClip("/SFX/freesound_community-punch-2-37333.wav"); // punch sfx
+        FireExplosion = loadClip("/SFX/FireExplosion.wav");
         swingClip = loadClip("/SFX/SwordSfx1.wav");
         kingAttackClip = loadClip("/SFX/KingSkeletonAttack.wav");   
         spawnSkillClip = loadClip("/SFX/SkeletonSpawningSkill.wav"); 
@@ -158,6 +160,10 @@ public class SoundManager {
     /** Mainkan suara woosh (ayunan tanpa kena) */
     public void playWoosh() {
         playClip(wooshClip);
+    }
+    
+    public void FireExplosion() {
+        playClip(FireExplosion);
     }
     
     public void swingSound() {

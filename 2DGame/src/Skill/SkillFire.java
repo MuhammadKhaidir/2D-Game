@@ -23,8 +23,8 @@ import Main.GamePanel;
  */
 public class SkillFire extends SkillSpell {
 
-    private static final String SFX_CAST   = "ribhavagrawal-woosh-230554.wav";
-    private static final String SFX_IMPACT = "GolemSmash.wav";
+    private static final String SFX_CAST   = "FireWhoosh.wav";
+    private static final String SFX_IMPACT = "FireExplosion.wav";
 
     // ── Charge ──
     private static final int   MAX_CHARGE    = 80;     // frame sampai tenaga penuh (2 detik di 40 FPS); ditahan lebih lama nggak nambah lagi

@@ -74,8 +74,8 @@ public class Wizard extends Entity {
     private static final int    PROVOKED_TICKS  = 300;    // abis dipukul, tetap ngincar walau agak jauh
 
     // ── Sihir api (konstanta bola api sama dengan SkillFire player) ──
-    private static final String SFX_CAST   = "ribhavagrawal-woosh-230554.wav";
-    private static final String SFX_IMPACT = "GolemSmash.wav";
+    private static final String SFX_CAST   = "FireWhoosh.wav";
+    private static final String SFX_IMPACT = "FireExplosion.wav";
     private static final int   CAST_LOCK       = 16;      // lama pose cast (sama kayak SkillSpell.castLockFrames)
     private static final int   CAST_RELEASE    = 9;       // frame sihir dilepas (sama kayak SkillSpell.castReleaseAt)
     private static final int   CHARGE_TICKS    = 36;      // ngumpulin tenaga sebelum nembak (pose ditahan, bola api membesar di tangan)
