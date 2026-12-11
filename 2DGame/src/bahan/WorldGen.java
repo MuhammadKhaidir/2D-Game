@@ -312,6 +312,9 @@ public final class WorldGen {
         }
 
         float x = c + 0.5f, y = r + 0.5f;
+        // Istana Kerajaan: pulau + parit keliling + jembatan (menimpa aturan di bawah)
+        int castle = RoyalCastle.land(x, y);
+        if (castle >= 0) return castle == 1;
         // Sungai diproses sebelum biome tepi supaya tetap membelah daratan sampai sisi timur.
         // Pulau-pulau teluk tidak ikut terhapus oleh mulut sungai yang lebar (mereka bagian dari teluk di kirinya).
         if (inCentralRiver(x, y) && !inBayIsland(x, y)) return false;
@@ -591,7 +594,11 @@ public final class WorldGen {
     /** Tile dasar sel di luar peta lama: rumput (varian acak) atau air + tepi pantainya. */
     public int groundTile(int c, int r) {
         if (c >= WORLD_COLS || r >= WORLD_ROWS) return 2;
-        if (isLand(c, r)) return isVoid(c, r) ? TILE_VOID : GRASS[(h2(c, r, 7) >>> 4) % 3];
+        if (isLand(c, r)) {
+            if (isVoid(c, r)) return TILE_VOID;
+            int castle = RoyalCastle.ground(c, r);
+            return castle >= 0 ? castle : GRASS[(h2(c, r, 7) >>> 4) % 3];
+        }
         return waterTile(c, r);
     }
 
@@ -665,6 +672,8 @@ public final class WorldGen {
         if (mc >= col0 && mc < col0 + size && mr >= row0 && mr < row0 + size) {
             out.add(new Spawn(K_TEMPLE, TEMPLE_COL * tileSize, TEMPLE_ROW * tileSize, TEMPLE_COLS * tileSize, TEMPLE_ROWS * tileSize, 0, 0));
         }
+        // Istana Kerajaan: bersihkan pohon di pulau & jalan utama, lalu taruh bangunan-bangunannya
+        RoyalCastle.populate(out, col0, row0, size, tileSize);
         return out;
     }
 

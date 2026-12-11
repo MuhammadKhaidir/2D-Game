@@ -1,0 +1,535 @@
+diff --git a/2DGame/src/Entitas/Necromancer.java b/2DGame/src/Entitas/Necromancer.java
+new file mode 100644
+index 0000000..0d9e6e8
+--- /dev/null
++++ b/2DGame/src/Entitas/Necromancer.java
+@@ -0,0 +1,237 @@
++package Entitas;
++
++import java.awt.AlphaComposite;
++import java.awt.Color;
++import java.awt.Composite;
++import java.awt.Font;
++import java.awt.Graphics2D;
++import java.awt.RadialGradientPaint;
++import java.awt.Rectangle;
++import java.awt.geom.Ellipse2D;
++import java.awt.image.BufferedImage;
++import java.util.Random;
++
++import Main.GamePanel;
++
++/**
++ * Necromancer: penyihir tulang berjubah hitam-hijau.
++ *
++ * TAHAP 1: cuma jalan-jalan santai di sekitar "sarangnya". Belum ada collision (nembus tembok / pohon / air),
++ * belum bisa dipukul, belum nyerang, belum ada HP bar. Tidak masuk array monsters[] jadi tidak disentuh sistem
++ * monster / skill / minion. Disimpan di GamePanel.necromancers, di-update bareng Guardian, digambar di TileM
++ * (Y-sort, type 11).
++ *
++ * Sprite: lihat NecromancerLook (diambil dari aset player, nggak ada file gambar baru).
++ * Gerak & animasi dibuat sama kayak Wizard.wander() supaya kecepatan jalannya terasa seragam.
++ */
++public class Necromancer extends Entity {
++
++    // ── Stat (angka gampang diubah di sini) ──
++    private static final double WANDER_SPEED = 0.8;       // px per tick (player jalan 2.0)
++    private static final int    HOME_RADIUS  = 260;       // jalan-jalan santai di sekitar sarang sejauh ini
++
++    // ── Animasi (1 tick = 1/40 detik, sama kayak player: jalan 8 tick per frame) ──
++    private static final int WALK_FRAME_TICKS = 8;
++    private static final int IDLE_BOB_TICKS   = 24;
++
++    private final NecromancerLook look = NecromancerLook.get();
++
++    private int dir = NecromancerLook.DOWN;   // arah hadap: NecromancerLook.DOWN / UP / LEFT / RIGHT
++    private boolean moving = false;
++    private int walkFrame = 0, walkTick = 0;
++    private int idleTick = 0;
++    private int animTick = 0;                 // buat denyut cahaya hijau di kaki
++
++    // ── Gerak ──
++    private double accX = 0, accY = 0;        // sisa gerak pecahan (speed bukan bilangan bulat)
++    private double wanderDX = 0, wanderDY = 1;
++    private int wanderTimer = 0, pauseTimer = 0;
++    private final int homeX, homeY;           // titik tengah "sarang" (koordinat dunia, titik tengah badan)
++
++    private final Random rand = new Random();
++
++    /** (homeX, homeY) = titik tengah sarang di dunia; necromancer muncul di situ. */
++    public Necromancer(GamePanel gp, int homeX, int homeY) {
++        super(gp);
++
++        name      = "necromancer";
++        showName  = true;
++        speed     = WANDER_SPEED;
++        direction = "down";
++
++        // hitbox sama kayak player / Wizard (8, 16, 32, 32). Belum dipakai buat collision.
++        solidArea = new Rectangle(8, 16, 32, 32);
++        solidAreaDefaultX = solidArea.x;
++        solidAreaDefaultY = solidArea.y;
++
++        this.homeX = homeX;
++        this.homeY = homeY;
++        this.x = homeX - gp.tileSize / 2;
++        this.y = homeY - gp.tileSize / 2;
++        this.spawnX = x;
++        this.spawnY = y;
++
++        pauseTimer = 20 + rand.nextInt(60);
++    }
++
++    /** Frame buat ikon daftar mob (nanti). */
++    public static BufferedImage getIconFrame() {
++        return NecromancerLook.get().icon();
++    }
++
++    // ───────────────────────── Update ─────────────────────────
++
++    private int cx() { return x + gp.tileSize / 2; }
++    private int cy() { return y + gp.tileSize / 2; }
++
++    @Override
++    public void update() {
++        animTick++;
++        moving = false;
++        wander();
++        tickAnimation();
++    }
++
++    /** Jalan acak ke satu arah beberapa saat, kadang berhenti dulu. Kejauhan dari sarang = balik ke arah sarang. */
++    private void wander() {
++        if (pauseTimer > 0) {              // lagi diam
++            pauseTimer--;
++            return;
++        }
++
++        wanderTimer--;
++        if (wanderTimer <= 0) {
++            wanderTimer = 70 + rand.nextInt(110);
++            if (rand.nextInt(3) == 0) {    // kadang berhenti dulu
++                pauseTimer = 50 + rand.nextInt(100);
++                return;
++            }
++            pickWanderDirection();
++        }
++
++        step(wanderDX, wanderDY, WANDER_SPEED);
++        moving = true;
++        faceVector(wanderDX, wanderDY);
++    }
++
++    private void pickWanderDirection() {
++        double a;
++        double toHome = Math.hypot(homeX - cx(), homeY - cy());
++        if (toHome > HOME_RADIUS) {
++            // kejauhan dari sarang: balik ke arah sarang, melenceng sedikit
++            a = Math.atan2(homeY - cy(), homeX - cx()) + (rand.nextDouble() - 0.5) * 1.2;
++        } else {
++            a = rand.nextDouble() * Math.PI * 2;
++        }
++        wanderDX = Math.cos(a);
++        wanderDY = Math.sin(a);
++    }
++
++    /** Geser badan. Belum ada cek tabrakan sama sekali (tahap berikutnya). */
++    private void step(double ux, double uy, double spd) {
++        accX += ux * spd;
++        accY += uy * spd;
++        int dx = (int) accX, dy = (int) accY;   // dibulatkan ke 0, sisanya disimpan buat frame berikutnya
++        accX -= dx;
++        accY -= dy;
++        x += dx;
++        y += dy;
++    }
++
++    private void setDir(int d) {
++        dir = d;
++        switch (d) {
++            case NecromancerLook.UP:    direction = "up";    break;
++            case NecromancerLook.LEFT:  direction = "left";  break;
++            case NecromancerLook.RIGHT: direction = "right"; break;
++            default:                    direction = "down";  break;
++        }
++    }
++
++    /**
++     * Pilih arah hadap dari arah gerak. Sumbu yang sedang dipakai dipertahankan sampai sumbu lainnya jelas lebih
++     * dominan (1,5x), supaya gak kedip-kedip atas<->kanan pas arahnya nyaris diagonal.
++     */
++    private void faceVector(double dx, double dy) {
++        double ax = Math.abs(dx), ay = Math.abs(dy);
++        if (ax + ay < 1e-6) return;
++        boolean horizontal = (dir == NecromancerLook.RIGHT || dir == NecromancerLook.LEFT);
++        boolean switchAxis = horizontal ? ay > ax * 1.5 : ax > ay * 1.5;
++        boolean useHorizontal = switchAxis ? !horizontal : horizontal;
++        if (useHorizontal) setDir(dx >= 0 ? NecromancerLook.RIGHT : NecromancerLook.LEFT);
++        else               setDir(dy >= 0 ? NecromancerLook.DOWN  : NecromancerLook.UP);
++    }
++
++    private void tickAnimation() {
++        if (moving) {
++            walkTick++;
++            if (walkTick >= WALK_FRAME_TICKS) {
++                walkTick = 0;
++                walkFrame = (walkFrame + 1) % NecromancerLook.WALK_FRAMES;
++            }
++            idleTick = 0;
++        } else {
++            idleTick++;
++            walkTick = 0;
++            walkFrame = 0;
++        }
++    }
++
++    private BufferedImage currentFrame() {
++        if (moving) return look.walk[dir][walkFrame % NecromancerLook.WALK_FRAMES];
++        return look.idle[dir];
++    }
++
++    // ───────────────────────── Gambar ─────────────────────────
++
++    @Override
++    public int getSortY() {
++        return y + gp.tileSize;   // sama kayak Guardian / Wizard: diurutkan dari kakinya
++    }
++
++    /** Dipakai TileM buat nentuin perlu digambar atau nggak (ikut area pandang saat zoom). */
++    public boolean isOnScreen() {
++        int ts = gp.tileSize;
++        int ix = x - gp.player.x + gp.player.screenX - ts / 2;
++        int iy = y - gp.player.y + gp.player.screenY - ts / 3;
++        int size = ts * 2;
++        return !(ix + size < gp.viewMinX() - 50 || iy + size < gp.viewMinY() - 50
++              || ix > gp.viewMaxX() + 50 || iy > gp.viewMaxY() + 50);
++    }
++
++    @Override
++    public void draw(Graphics2D g2) {
++        int ts = gp.tileSize;
++        int size = ts * 2;
++        int ex = x - gp.player.x + gp.player.screenX;   // pojok kiri-atas sel di layar (kayak screenX / screenY player)
++        int ey = y - gp.player.y + gp.player.screenY;
++        int ix = ex - ts / 2;                           // sprite player digambar 2 x tileSize, digeser persis begini
++        int iy = ey - ts / 3;
++
++        Composite old = g2.getComposite();
++
++        // cahaya hijau tipis berdenyut di tanah, di bawah kaki
++        float pulse = 0.85f + 0.15f * (float) Math.sin(animTick * 0.08f);
++        float gr = ts * 0.95f * pulse;
++        float gcx = ex + ts / 2f, gcy = ey + ts - 4f;
++        g2.setPaint(new RadialGradientPaint(gcx, gcy, gr, new float[] { 0f, 1f },
++                new Color[] { new Color(90, 255, 70, 70), new Color(90, 255, 70, 0) }));
++        g2.fill(new Ellipse2D.Float(gcx - gr, gcy - gr * 0.5f, gr * 2f, gr));
++
++        // bayangan di bawah kaki (sama kayak bayangan player)
++        int shadowW = ts - 20, shadowH = ts / 4;
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.39f));
++        g2.setColor(Color.BLACK);
++        Gfx.Fx.oval(g2, ix + (size - shadowW) / 2, (ey + ts) - shadowH / 2, shadowW, shadowH);
++
++        int bob = (!moving && (idleTick / IDLE_BOB_TICKS) % 2 == 1) ? 1 : 0;   // tarikan napas: turun 1 piksel
++        g2.setComposite(old);
++        Gfx.Fx.sprite(g2, currentFrame(), ix, iy + bob, size, size);
++
++        if (showName) {   // nama di atas kepala (belum ada HP bar)
++            g2.setFont(new Font("Dialog", Font.BOLD, 11));
++            g2.setColor(Color.WHITE);
++            g2.drawString(name, ix + (size - g2.getFontMetrics().stringWidth(name)) / 2, iy + 4);
++        }
++    }
++}
+diff --git a/2DGame/src/Entitas/NecromancerLook.java b/2DGame/src/Entitas/NecromancerLook.java
+new file mode 100644
+index 0000000..6e3757a
+--- /dev/null
++++ b/2DGame/src/Entitas/NecromancerLook.java
+@@ -0,0 +1,227 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.image.BufferedImage;
++import java.io.IOException;
++import java.io.InputStream;
++import javax.imageio.ImageIO;
++
++/**
++ * Tampilan Necromancer: jubah hitam-hijau berkerudung, kulit pucat kehijauan, mata hijau menyala.
++ *
++ * Sama kayak WizardLook, sprite TIDAK digambar ulang dari nol: badan (FrontWalk1.., FrontIdle1) dan baju
++ * (ClothFrontWalk (1).., ClothFrontIdle) diambil PERSIS dari aset player, jadi pose dan ukuran 64x64 sama dengan player.
++ * Yang beda cuma warna (ditukar lewat kode) dan kerudung yang digambar di atas kepala. Semuanya dibuat saat game
++ * jalan, nggak ada file gambar baru.
++ *
++ * Tahap awal: cuma frame jalan dan diam. Belum ada frame serang / mati.
++ *
++ * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan (sama dengan WizardLook / GuardianLook).
++ */
++final class NecromancerLook {
++
++    static final int DOWN = 0, UP = 1, LEFT = 2, RIGHT = 3;
++    static final int WALK_FRAMES = 6;
++    /** Ukuran frame sumber (px). Digambar 2 x tileSize, sama kayak sprite player. */
++    static final int SRC = 64;
++
++    private static NecromancerLook instance;
++
++    final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
++    final BufferedImage[] idle = new BufferedImage[4];
++
++    static synchronized NecromancerLook get() {
++        if (instance == null) instance = new NecromancerLook();
++        return instance;
++    }
++
++    private NecromancerLook() {
++        String[] body = { "Front", "Back", "Left", "Right" };
++        for (int d = 0; d < 4; d++) {
++            String b = body[d];
++            for (int i = 0; i < WALK_FRAMES; i++)
++                walk[d][i] = compose(load("/Aset/" + b + "Walk" + (i + 1) + ".png"),
++                        load("/Aset/Cloth" + b + "Walk (" + (i + 1) + ").png"), d);
++            idle[d] = compose(load("/Aset/" + b + "Idle1.png"), load("/Aset/Cloth" + b + "Idle.png"), d);
++        }
++    }
++
++    /** Frame buat ikon: necromancer menghadap kanan, diam. */
++    BufferedImage icon() {
++        return idle[RIGHT];
++    }
++
++    private static BufferedImage load(String path) {
++        try (InputStream is = NecromancerLook.class.getResourceAsStream(path)) {
++            if (is == null) throw new IOException("tidak ada");
++            return ImageIO.read(is);
++        } catch (IOException | RuntimeException e) {
++            System.err.println("[Necromancer] sprite player nggak ketemu: " + path);
++            return new BufferedImage(SRC, SRC, BufferedImage.TYPE_INT_ARGB);
++        }
++    }
++
++    // =====================================================================  komposisi
++
++    /** Badan player (kulit pucat, mata hijau) + baju yang sudah ditukar warnanya + kerudung. */
++    private static BufferedImage compose(BufferedImage body, BufferedImage cloth, int dir) {
++        int w = body.getWidth(), h = body.getHeight();
++        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++        int[] src = body.getRGB(0, 0, w, h, null, 0, w);
++        int[] px = new int[w * h];
++        for (int i = 0; i < px.length; i++) {
++            if ((src[i] >>> 24) == 0) continue;
++            px[i] = skin(src[i]);
++        }
++        if (cloth != null) {
++            int cw = Math.min(w, cloth.getWidth()), ch = Math.min(h, cloth.getHeight());
++            for (int y = 0; y < ch; y++) {
++                for (int x = 0; x < cw; x++) {
++                    int c = cloth.getRGB(x, y);
++                    if ((c >>> 24) == 0) continue;
++                    px[y * w + x] = robe(c);
++                }
++            }
++        }
++        out.setRGB(0, 0, w, h, px, 0, w);
++        drawHood(out, src, w, h, dir);
++        return out;
++    }
++
++    // =====================================================================  warna
++
++    private static final int OUT = 0x070B09;
++
++    private static final int[] ROBE  = { 0x0E1411, 0x18221C, 0x24352B, 0x35503F };   // jubah: gelap -> terang
++    private static final int[] TRIM  = { 0x1B1613, 0x3F372F, 0x8B8472 };             // sabuk & sepatu: kulit gelap -> tulang lapuk
++    private static final int[] ASH   = { 0x56654F, 0x8A9A82, 0xB9C4AE };             // kulit pucat: gelap -> terang
++    private static final int EYE = 0x7CFF4A;
++
++    /** Warna badan player: kulit jadi pucat kehijauan, mata putih jadi hijau menyala, outline dibiarkan. */
++    private static int skin(int argb) {
++        int a = argb & 0xFF000000;
++        int rgb = argb & 0xFFFFFF;
++        switch (rgb) {
++            case 0xF8F8F8: return a | EYE;
++            case 0xF8D8B8: return a | ASH[2];
++            case 0xD89878: return a | ASH[1];
++            case 0x885848: return a | ASH[0];
++            default:       return argb;
++        }
++    }
++
++    /**
++     * Tukar warna satu piksel baju player: yang berwarna (merah baju, biru celana) jadi hitam-hijau dengan tingkat
++     * terang-gelap yang sama; yang krem / abu (sabuk, rompi, sepatu) jadi kulit gelap / tulang lapuk; outline dibiarkan.
++     */
++    private static int robe(int argb) {
++        int a = argb >>> 24;
++        int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
++        float[] hsb = Color.RGBtoHSB(r, g, b, null);
++        float s = hsb[1], v = hsb[2];
++        if (v < 0.14f) return argb;                       // outline
++        int to;
++        if (s < 0.30f) {                                  // krem / abu
++            to = v < 0.50f ? TRIM[0] : v < 0.72f ? TRIM[1] : TRIM[2];
++        } else {                                          // merah / biru
++            to = v < 0.30f ? ROBE[0] : v < 0.47f ? ROBE[1] : v < 0.66f ? ROBE[2] : ROBE[3];
++        }
++        return (a << 24) | to;
++    }
++
++    // =====================================================================  kerudung
++
++    private static final int HOOD_D = 0x0E1411, HOOD_M = 0x18221C, HOOD_L = 0x2A4033;
++
++    private static boolean opaque(int[] px, int w, int h, int x, int y) {
++        return x >= 0 && y >= 0 && x < w && y < h && (px[y * w + x] >>> 24) != 0;
++    }
++
++    private static void put(BufferedImage img, int x, int y, int rgb) {
++        if (x < 0 || y < 0 || x >= img.getWidth() || y >= img.getHeight()) return;
++        img.setRGB(x, y, 0xFF000000 | rgb);
++    }
++
++    /** Jumlah baris kepala (dari ubun-ubun) yang ditutup penuh: dahi sampai atas mata. Mata ada di baris 8-9. */
++    private static final int FOREHEAD_ROWS = 7;
++    /** Jumlah baris kepala sebelum bahu (ubun-ubun sampai dagu). */
++    private static final int HEAD_ROWS = 12;
++
++    /**
++     * Kerudung di kepala: menutup dahi, pinggir wajah (atau seluruh kepala kalau dilihat dari belakang), dan ujungnya
++     * runcing menekuk ke belakang. Titik kepala dicari dari piksel badan paling atas di frame itu (badan polos, tanpa
++     * baju), jadi pas di tiap pose dan ikut naik-turun pas jalan.
++     */
++    private static void drawHood(BufferedImage img, int[] body, int w, int h, int dir) {
++        int top = -1;
++        for (int y = 0; y < h && top < 0; y++)
++            for (int x = 0; x < w; x++)
++                if (opaque(body, w, h, x, y)) { top = y; break; }
++        if (top < 0) return;
++
++        // lebar kepala per baris
++        int[] mn = new int[HEAD_ROWS], mx = new int[HEAD_ROWS];
++        for (int r = 0; r < HEAD_ROWS; r++) {
++            mn[r] = Integer.MAX_VALUE;
++            mx[r] = Integer.MIN_VALUE;
++            for (int x = 0; x < w; x++) {
++                if (opaque(body, w, h, x, top + r)) { mn[r] = Math.min(mn[r], x); mx[r] = Math.max(mx[r], x); }
++            }
++        }
++        int cx = (mn[2] + mx[2]) / 2;
++
++        // ── kerudung: tiap baris kepala ──
++        for (int r = 0; r < HEAD_ROWS; r++) {
++            if (mn[r] > mx[r]) continue;
++            int y = top + r;
++            int x0 = mn[r] - 1, x1 = mx[r] + 1;           // kerudung 1 piksel lebih besar dari kepala
++            int a0, a1, b0, b1;                            // dua rentang yang ditutup (b kosong kalau b0 > b1)
++            if (r < FOREHEAD_ROWS || dir == UP) {          // dahi (atau belakang kepala): tutup penuh
++                a0 = x0; a1 = x1; b0 = 1; b1 = 0;
++            } else if (dir == DOWN) {                      // pinggir wajah kiri & kanan, wajah tetap kelihatan
++                a0 = x0; a1 = mn[r] + 1; b0 = mx[r] - 1; b1 = x1;
++            } else if (dir == LEFT) {                      // wajah di kiri, belakang kepala di kanan
++                a0 = cx + 1; a1 = x1; b0 = 1; b1 = 0;
++            } else {                                       // RIGHT: wajah di kanan, belakang kepala di kiri
++                a0 = x0; a1 = cx - 1; b0 = 1; b1 = 0;
++            }
++            for (int x = a0; x <= a1; x++) hoodPixel(img, body, w, h, x, y, x0, x1, a0, a1, r, dir);
++            for (int x = b0; x <= b1; x++) hoodPixel(img, body, w, h, x, y, x0, x1, b0, b1, r, dir);
++        }
++
++        // ── ujung kerudung: kerucut pendek menekuk ke belakang ──
++        int lean = dir == RIGHT ? -1 : 1;
++        final int H = 6;
++        final double HALF = 4.0;
++        for (int k = 0; k < H; k++) {
++            int y = top - 1 - k + 1;
++            double t = k / (double) H;
++            int half = (int) Math.round(HALF * (1.0 - t));
++            int off = (int) Math.round(lean * t * t * 5.0);
++            int c0 = cx + off;
++            for (int x = c0 - half; x <= c0 + half; x++) {
++                boolean edge = x == c0 - half || x == c0 + half;
++                put(img, x, y, edge ? OUT : (x < c0 ? HOOD_L : (x == c0 ? HOOD_M : HOOD_D)));
++            }
++            if (half == 0) put(img, c0, y - 1, OUT);
++        }
++    }
++
++    /** Satu piksel kerudung. Tepi luar (dan tepi lubang wajah) diberi outline gelap, sisanya shading kiri-terang kanan-gelap. */
++    private static void hoodPixel(BufferedImage img, int[] body, int w, int h, int x, int y,
++                                  int x0, int x1, int s0, int s1, int r, int dir) {
++        boolean outerTop = r == 0;
++        boolean outerSide = x == x0 || x == x1;
++        boolean faceEdge = (dir != UP && r >= FOREHEAD_ROWS) && ((dir == DOWN && (x == s0 || x == s1))
++                || (dir == LEFT && x == s0) || (dir == RIGHT && x == s1));
++        boolean browEdge = r == FOREHEAD_ROWS - 1 && dir != UP;       // garis bayangan tepat di atas mata
++        int col;
++        if (outerTop || (outerSide && !faceEdge)) col = OUT;
++        else if (faceEdge || browEdge) col = 0x050806;
++        else {
++            int rel = x - (x0 + x1) / 2;
++            col = rel < -2 ? HOOD_L : (rel > 2 ? HOOD_D : HOOD_M);
++        }
++        put(img, x, y, col);
++    }
++}
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 81025d9..af78276 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -71,6 +71,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	
+ 	public DeathTotemManager deathTotemManager;
+ 	public java.util.List<Entitas.Guardian> guardians = new java.util.ArrayList<>(); // penjaga yang keliling peta (Entitas/Guardian.java)
++	public java.util.List<Entitas.Necromancer> necromancers = new java.util.ArrayList<>(); // necromancer, tahap awal cuma jalan-jalan (Entitas/Necromancer.java)
+ 	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
+ 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
+ 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
+@@ -541,6 +542,8 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    World.DesertTemple.registerCollisions(this); // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
+ 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
+ 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
++	    necromancers.clear();
++	    necromancers.add(new Entitas.Necromancer(this, 900, 1000)); // titik tengah sarang (koordinat dunia); ubah angkanya kalau mau pindah
+ 
+ 	    setupDialogs();
+ 
+@@ -1622,6 +1625,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    }
+ 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
+ 	        for (Entitas.Guardian g : guardians) g.update();
++	        for (Entitas.Necromancer n : necromancers) n.update();
+ 	    }
+ 	    if (armorEffects != null && !isWorldFrozen()) {
+ 	        armorEffects.update();
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 9a55657..b7dc4a5 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1108,6 +1108,14 @@ public TileM(GamePanel gp) {
+ 			    }
+ 			}
+ 
++			// Necromancer
++			if (gp.necromancers != null) {
++			    for (int i = 0; i < gp.necromancers.size(); i++) {
++			        Entitas.Necromancer nc = gp.necromancers.get(i);
++			        if (nc.isOnScreen()) drawList.add(new int[]{nc.getSortY(), 11, i});
++			    }
++			}
++
+ 			// Player
+ 			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
+ 			
+@@ -1192,6 +1200,10 @@ public TileM(GamePanel gp) {
+ 			    gp.guardians.get(index).draw(g2);
+ 			    break;
+ 			}
++			case 11: { // Necromancer
++			    gp.necromancers.get(index).draw(g2);
++			    break;
++			}
+ 			case 7: { // hiasan chunk (semak hutan / semak salju)
+ 			    chunks.drawDecor(g2, index, fCamX, fCamY);
+ 			    break;

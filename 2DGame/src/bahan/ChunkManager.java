@@ -47,6 +47,7 @@ public final class ChunkManager {
     private final IceSprites spr;
     private final CursedSprites csp;
     private final DesertSprites dsp;
+    private final CastleArt cas;
     private final int ts;
     private final int ncx, ncy;
     private final Chunk[] chunks;
@@ -120,6 +121,7 @@ public final class ChunkManager {
         this.spr = spr;
         this.csp = new CursedSprites(oakIdle, oakHit, oakDown);
         this.dsp = new DesertSprites();
+        this.cas = new CastleArt();
         this.ts = gp.tileSize;
         this.ncx = (WorldGen.WORLD_COLS + CH - 1) / CH;
         this.ncy = (WorldGen.WORLD_ROWS + CH - 1) / CH;
@@ -311,12 +313,13 @@ public final class ChunkManager {
             || (kind >= WorldGen.K_TUFT && kind <= WorldGen.K_DRIFT)
             || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES
             || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
-            || kind == WorldGen.K_TEMPLE;
+            || kind == WorldGen.K_TEMPLE || RoyalCastle.isKind(kind);
     }
 
     /** hiasan datar di tanah (digambar rata, selalu di bawah objek berdiri) */
     private static boolean isFlatDecor(int kind) {
-        return kind == WorldGen.K_DRIFT || kind == WorldGen.K_BONES || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL;
+        return kind == WorldGen.K_DRIFT || kind == WorldGen.K_BONES || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
+            || kind == RoyalCastle.K_BRIDGE;
     }
 
     /** hiasan datar yang bersinar (digambar di tanah, di bawah semua objek, dengan denyut pelan) */
@@ -325,6 +328,7 @@ public final class ChunkManager {
     }
 
     private BufferedImage decorImage(WorldGen.Spawn s) {
+        if (RoyalCastle.isKind(s.kind)) return cas.image(s.kind, s.variant);
         switch (s.kind) {
             case WorldGen.K_CGLOW: return csp.glow;
             case WorldGen.K_THORN: return csp.thorn[s.variant & 1];
@@ -467,7 +471,8 @@ public final class ChunkManager {
                 int sx = d.x[i] + sxOff, sy = d.y[i] + syOff;
                 if (sx + d.w[i] < vx0 || sx > vx1 || sy + d.h[i] < vy0 || sy > vy1) continue;
                 int k = d.kind[i];
-                int sortY = (k == WorldGen.K_BUSH || k == WorldGen.K_BUSH_SNOW) ? d.y[i] + d.h[i] - 40
+                int sortY = k == RoyalCastle.K_BRIDGE ? -1_000_000                      // jembatan istana: lantai, selalu paling bawah
+                          : (k == WorldGen.K_BUSH || k == WorldGen.K_BUSH_SNOW) ? d.y[i] + d.h[i] - 40
                           : (isFlatDecor(k) ? d.y[i] + d.h[i] - 400 : d.y[i] + d.h[i]);   // gundukan salju / pasir & tulang selalu di bawah objek berdiri
                 drawList.add(new int[] {sortY, 7, ci * 4096 + i});
             }
@@ -488,7 +493,7 @@ public final class ChunkManager {
         int sx = d.x[i] - camX + gp.player.screenX, sy = d.y[i] - camY + gp.player.screenY;
         if (sx + d.w[i] < gp.viewMinX() || sx > gp.viewMaxX() || sy + d.h[i] < gp.viewMinY() || sy > gp.viewMaxY()) return;
         Gfx.Fx.flat(isFlatDecor(kind));
-        Gfx.Fx.prop(g2, d.img[i], sx, sy, d.w[i], d.h[i]);
+        Gfx.Fx.prop(g2, kind == RoyalCastle.K_FOUNTAIN ? cas.fountainFrame() : d.img[i], sx, sy, d.w[i], d.h[i]);
         Gfx.Fx.flat(false);
     }
 

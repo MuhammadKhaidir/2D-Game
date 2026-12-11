@@ -335,6 +335,20 @@ public class MiniMap {
         g2.fillPolygon(xi, yi, 4);
     }
 
+    /** Marker Istana Kerajaan: mahkota emas di tengah pulau istana, muncul setelah pernah dihampiri. */
+    private void drawCastle(Graphics2D g2, int mx, int my, double sx, double sy) {
+        double wx = (bahan.RoyalCastle.X0 + bahan.RoyalCastle.X1) / 2.0 * gp.tileSize;
+        double wy = (bahan.RoyalCastle.Y0 + bahan.RoyalCastle.Y1) / 2.0 * gp.tileSize;
+        if (!isExploredAt(wx, wy)) return;
+        int cx = mx + (int) Math.round(wx * sx), cy = my + (int) Math.round(wy * sy);
+        int[] xs = {cx - 6, cx - 6, cx - 3, cx, cx + 3, cx + 6, cx + 6}, ys = {cy + 4, cy - 4, cy - 1, cy - 5, cy - 1, cy - 4, cy + 4};
+        g2.setColor(BUILDING_O);
+        g2.fillPolygon(xs, ys, 7);
+        int[] xi = {cx - 4, cx - 4, cx - 2, cx, cx + 2, cx + 4, cx + 4}, yi = {cy + 2, cy - 1, cy + 1, cy - 2, cy + 1, cy - 1, cy + 2};
+        g2.setColor(new Color(245, 200, 70));
+        g2.fillPolygon(xi, yi, 7);
+    }
+
     /** Marker player: titik merah berbingkai putih + cincin berdenyut biar gampang dicari. */
     private void drawPlayer(Graphics2D g2, int mx, int my, double sx, double sy, int viewW, int viewH) {
         // pusat sprite player (player.x/y = pojok kiri-atas kotak 1 tile)
@@ -770,6 +784,7 @@ public class MiniMap {
         drawBreakables(g2, mapX, mapY, markerScale, markerScale);
         drawChest(g2, mapX, mapY, markerScale, markerScale);
         drawTemple(g2, mapX, mapY, markerScale, markerScale);
+        drawCastle(g2, mapX, mapY, markerScale, markerScale);
         drawPlayer(g2, mapX, mapY, markerScale, markerScale, drawW, drawH);
 
         g2.setClip(oldClip);

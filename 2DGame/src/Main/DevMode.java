@@ -203,7 +203,7 @@ public class DevMode {
 
     /** Biome yang bisa dicari lewat menu. */
     public enum Biome {
-        ICE("Ice Land"), DESERT("Sand Desert"), CURSED("Cursed Land"), SEA("Open Sea");
+        ICE("Ice Land"), DESERT("Sand Desert"), CURSED("Cursed Land"), SEA("Open Sea"), CASTLE("Royal Castle");
         public final String label;
         Biome(String label) { this.label = label; }
     }
@@ -493,6 +493,7 @@ public class DevMode {
         switch (b) {
             case ICE:    return gen.isLand(c, r) && gen.ice(x, y) >= 0.8f;
             case DESERT: return gen.isLand(c, r) && gen.desert(x, y) >= 0.8f;
+            case CASTLE: return Math.abs(c - 700) <= 2 && Math.abs(r - 222) <= 2;   // jalan di depan jembatan istana
             case CURSED: return gen.isLand(c, r) && !gen.isVoid(c, r) && gen.curse(x, y) >= 0.8f;
             case SEA:
                 for (int dy = -4; dy <= 4; dy += 2)

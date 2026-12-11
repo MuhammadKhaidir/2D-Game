@@ -30,7 +30,7 @@ import World.DomainManager;
 public class AreaBanner {
 
     /** Area di dunia luar. Dipakai juga buat memilih musik. */
-    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT }
+    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT, CASTLE }
 
     // ── Deteksi ──
     private static final int   CHECK_EVERY   = 10;      // game jalan 40 FPS -> cek posisi 4x per detik
@@ -135,6 +135,7 @@ public class AreaBanner {
             case "ICE":              return new Object[] { "ICE LAND",     new Color(200, 238, 255) };
             case "CURSED":           return new Object[] { "CURSED LAND",  new Color(190, 90, 255) };
             case "DESERT":           return new Object[] { "SAND DESERT",  new Color(238, 202, 122) };
+            case "CASTLE":           return new Object[] { "ROYAL CASTLE", new Color(245, 205, 90) };
             case "DOMAIN:Tomb":      return new Object[] { "THE TOMB",     new Color(190, 130, 255) };
             case "DOMAIN:GolemHide": return new Object[] { "GOLEM HIDE",   new Color(235, 170, 80) };
             default:
@@ -158,6 +159,8 @@ public class AreaBanner {
         // biome terkutuk (tepi dunia) diperiksa paling dulu: di sana tidak ada es / laut yang perlu dibedakan
         float curseLimit = (outdoor == Area.CURSED) ? CURSE_LEAVE : CURSE_ENTER;
         if (g.isLand(col, row) && g.curse(tx, ty) >= curseLimit) return Area.CURSED;
+
+        if (bahan.RoyalCastle.inGrounds(tx, ty)) return Area.CASTLE;
 
         if (!g.isLand(col, row)) {
             float need = (outdoor == Area.SEA) ? SEA_LEAVE : SEA_ENTER;
