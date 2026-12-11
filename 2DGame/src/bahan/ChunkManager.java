@@ -91,9 +91,9 @@ public final class ChunkManager {
      */
     /** Hasil bake satu chunk: kulit salju / es, pasir gurun, dan tanah terkutuk (masing-masing boleh null). */
     private static final class Baked {
-        final IceGround.Result ice, desert, cursed;
-        Baked(IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed) {
-            this.ice = ice; this.desert = desert; this.cursed = cursed;
+        final IceGround.Result ice, desert, cursed, castle;
+        Baked(IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed, IceGround.Result castle) {
+            this.ice = ice; this.desert = desert; this.cursed = cursed; this.castle = castle;
         }
     }
 
@@ -222,7 +222,8 @@ public final class ChunkManager {
                 IceGround.Result ice = IceGround.bake(gen, col0, row0, CH);
                 IceGround.Result desert = DesertGround.bake(gen, col0, row0, CH);
                 IceGround.Result cursed = CursedGround.bake(gen, col0, row0, CH);
-                return (ice == null && desert == null && cursed == null) ? null : new Baked(ice, desert, cursed);
+                IceGround.Result castle = CastleGround.bake(gen, col0, row0, CH);
+                return (ice == null && desert == null && cursed == null && castle == null) ? null : new Baked(ice, desert, cursed, castle);
             } catch (Throwable t) {
                 t.printStackTrace();
                 return null;
@@ -423,7 +424,7 @@ public final class ChunkManager {
         if (b == null) return false;
         int i = (row - c.row0) * CH + (col - c.col0);
         return (b.ice != null && b.ice.covered[i]) || (b.desert != null && b.desert.covered[i])
-            || (b.cursed != null && b.cursed.covered[i]);
+            || (b.cursed != null && b.cursed.covered[i]) || (b.castle != null && b.castle.covered[i]);
     }
 
     /** Salju / es dan cahaya kristal: digambar tepat di atas tile dasar, di bawah semua objek. */
@@ -440,6 +441,7 @@ public final class ChunkManager {
             if (b.ice != null) g2.drawImage(b.ice.image, sx, sy, size, size, null);
             if (b.desert != null) g2.drawImage(b.desert.image, sx, sy, size, size, null);
             if (b.cursed != null) g2.drawImage(b.cursed.image, sx, sy, size, size, null);
+            if (b.castle != null) g2.drawImage(b.castle.image, sx, sy, size, size, null);
         }
         // cahaya kristal berdenyut pelan
         Composite old = null;

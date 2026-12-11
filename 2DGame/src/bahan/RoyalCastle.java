@@ -27,9 +27,9 @@ public final class RoyalCastle {
     public static final int MOAT = 14;                                // lebar parit (lebar, biar benar-benar dikelilingi air)
     public static final int BRIDGE_ROWS = MOAT + 5;                   // tinggi jembatan (tile), dari tepi pulau sampai seberang parit
     public static final int AVE0 = 697, AVE1 = 704;                   // jalan utama (kolom, eksklusif di kanan)
-    private static final int ROAD_ROW0 = 240, ROAD_ROW1 = 247, ROAD_WEST = 455;  // jalan utama ke barat
-    private static final float PLAZA_X = 700.5f, PLAZA_Y = 150.5f, PLAZA_R = 10.5f;
-    private static final float RING_X = 733.5f, RING_Y = 176.5f, RING_R = 6f;
+    static final int ROAD_ROW0 = 240, ROAD_ROW1 = 247, ROAD_WEST = 455;  // jalan utama ke barat
+    static final float PLAZA_X = 700.5f, PLAZA_Y = 150.5f, PLAZA_R = 10.5f;
+    static final float RING_X = 733.5f, RING_Y = 176.5f, RING_R = 6f;
 
     // ------------------------------------------------------------------ tile lantai
     public static final int TILE_PAVE = 170, TILE_ROAD = 171, TILE_DIRT = 172, TILE_CURB = 173, TILE_PLAZA = 174;
@@ -142,29 +142,12 @@ public final class RoyalCastle {
         return c >= c0 && c < c1 && r >= r0 && r < r1;
     }
 
-    /** Tile lantai istana di sel darat (c, r), atau -1 kalau rumput biasa. */
+    /**
+     * Tile lantai istana di sel darat (c, r). Sekarang selalu -1 (rumput biasa): jalan, paving, alun-alun, dan lapangan
+     * latihan digambar per piksel oleh {@link CastleGround} supaya tepinya tidak kotak-kotak. Aturan wilayahnya
+     * (kotak jalan / pasar / lapangan, lingkaran alun-alun & arena) ada di {@link CastleGround#classify}.
+     */
     static int ground(int c, int r) {
-        if (inRoad(c, r)) return TILE_ROAD;
-        if (!inRect(c, r, X0, Y0, X1, Y1)) return -1;
-        float x = c + 0.5f, y = r + 0.5f;
-        float pd = (float) Math.hypot(x - PLAZA_X, y - PLAZA_Y);
-        if (pd <= PLAZA_R) return TILE_PLAZA;
-        if (pd <= PLAZA_R + 1f) return TILE_CURB;
-        if (c >= AVE0 && c < AVE1 && r >= 112) return TILE_ROAD;
-        if ((c == AVE0 - 1 || c == AVE1) && r >= 132 && r < 194) return TILE_CURB;
-        if (inRect(c, r, 672, 112, 729, 132) || inRect(c, r, 652, 121, 749, 132)) return TILE_PAVE;   // halaman depan + galeri
-        if (inRect(c, r, 662, 132, 666, 138) || inRect(c, r, 734, 132, 738, 138)) return TILE_PAVE;   // lorong lengkung
-        if (inRect(c, r, 646, 138, 691, 194)) {                                                       // pasar
-            return (c == 646 || c == 690 || r == 193) ? TILE_CURB : TILE_PAVE;
-        }
-        if (inRect(c, r, 711, 138, 756, 194)) {                                                       // lapangan latihan
-            if (c == 711 || c == 755 || r == 193) return TILE_CURB;
-            float rd = (float) Math.hypot(x - RING_X, y - RING_Y);
-            if (rd <= RING_R) return TILE_PAVE;
-            if (rd <= RING_R + 1f) return TILE_CURB;
-            return TILE_DIRT;
-        }
-        if (inRect(c, r, 690, 194, 711, 205)) return TILE_PAVE;                                       // halaman gerbang
         return -1;
     }
 
