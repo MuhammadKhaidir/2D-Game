@@ -231,12 +231,17 @@ public final class RoyalCastle {
                 int n = (WorldGen.h2(x, y, id * 31) >>> 8) & 0xFF;          // noise per piksel 0..255
                 int rgb;
                 switch (id) {
-                    case TILE_PAVE: {   // ubin batu krem, 8 x 8 berselang
+                    case TILE_PAVE: {   // ubin batu krem, 8 x 8 berselang, tiap ubin menonjol (tepi kiri-atas terang, kanan-bawah gelap)
                         int ox = (y / 8) % 2 == 0 ? 0 : 4;
-                        boolean mortar = y % 8 == 7 || (x + ox) % 8 == 7;
+                        int lx = (x + ox) % 8, ly = y % 8;
+                        boolean mortar = ly == 7 || lx == 7;
                         int slab = ((x + ox) / 8 + (y / 8) * 3) % 3;
-                        rgb = mortar ? 0x9C927F : shade(slab == 0 ? 0xD6CDB9 : slab == 1 ? 0xCDC3AE : 0xDCD4C2, n, 10);
-                        if (!mortar && (x + ox) % 8 == 0) rgb = 0xE6DFCF;
+                        int base = slab == 0 ? 0xD6CDB9 : slab == 1 ? 0xCDC3AE : 0xDCD4C2;
+                        if (mortar) { rgb = ly == 7 && lx != 7 ? 0x7F7664 : 0x9C927F; break; }
+                        rgb = shade(base, n, 10);
+                        if (lx == 0 || ly == 0) rgb = lighten(rgb, 22);
+                        else if (lx == 6 || ly == 6) rgb = lighten(rgb, -20);
+                        else if (lx == 1 && ly == 1) rgb = lighten(rgb, 10);
                         break;
                     }
                     case TILE_ROAD: {   // batu bulat (cobblestone) abu kecokelatan
@@ -251,18 +256,25 @@ public final class RoyalCastle {
                     case TILE_DIRT:     // tanah padat lapangan latihan
                         rgb = n < 30 ? 0x8F6A3E : n > 230 ? 0xC9A26C : shade(0xB08A5A, n, 14);
                         break;
-                    case TILE_CURB: {   // batu tepi gelap
-                        boolean mortar = y % 8 == 7 || (x + ((y / 8) % 2) * 5) % 10 == 9;
+                    case TILE_CURB: {   // batu tepi gelap, bibir atas terang dan sisi bawah gelap
+                        int lx = (x + ((y / 8) % 2) * 5) % 10, ly = y % 8;
+                        boolean mortar = ly == 7 || lx == 9;
                         rgb = mortar ? 0x4E4A44 : shade(0x857E72, n, 12);
-                        if (!mortar && y % 8 == 0) rgb = 0x9C958A;
+                        if (!mortar && ly == 0) rgb = 0xA8A196;
+                        else if (!mortar && ly == 1) rgb = 0x9C958A;
+                        else if (!mortar && ly == 6) rgb = lighten(rgb, -22);
+                        else if (!mortar && lx == 0) rgb = lighten(rgb, 12);
                         break;
                     }
-                    default: {          // alun-alun: belah ketupat krem / biru
+                    default: {          // alun-alun: belah ketupat krem / biru, tiap keping bertepi timbul
                         int dx = Math.abs(x - 8), dy = Math.abs(y - 8);
                         int d = dx + dy;
                         if (d == 7 || d == 8) rgb = 0x8F8675;
-                        else if (d < 7) rgb = d < 3 ? 0x5C7FB8 : shade(0xE0D7C3, n, 8);
-                        else rgb = shade(0xC9BEA6, n, 8);
+                        else if (d < 7) {
+                            rgb = d < 3 ? 0x5C7FB8 : shade(0xE0D7C3, n, 8);
+                            if (d == 6) rgb = lighten(rgb, (x < 8 ? 14 : -18));
+                            else if (d == 2) rgb = lighten(rgb, (x < 8 ? 18 : -14));
+                        } else rgb = shade(0xC9BEA6, n, 8);
                     }
                 }
                 im.setRGB(x, y, 0xFF000000 | rgb);
