@@ -73,6 +73,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public java.util.List<Entitas.Guardian> guardians = new java.util.ArrayList<>(); // penjaga yang keliling peta (Entitas/Guardian.java)
 	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
+	public Entitas.RoyalWizard royalWizard; // penyihir baik yang patroli di jalan utama istana, air mancur sampai gerbang (Entitas/RoyalWizard.java)
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
 	public Skill.FireGround fireGround;  // tanah terbakar bekas ledakan Fireball (player & Wizard)
 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
@@ -543,6 +544,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
+	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
 
 	    setupDialogs();
 
@@ -1624,6 +1626,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    }
 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
 	        for (Entitas.Guardian g : guardians) g.update();
+	        if (royalWizard != null) royalWizard.update();
 	    }
 	    if (armorEffects != null && !isWorldFrozen()) {
 	        armorEffects.update();

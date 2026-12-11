@@ -1113,6 +1113,11 @@ public TileM(GamePanel gp) {
 			}
 
 			// Player
+			// Royal Wizard (penyihir baik patroli istana)
+			if (gp.royalWizard != null && gp.royalWizard.isOnScreen()) {
+			    drawList.add(new int[]{gp.royalWizard.getSortY(), 11, 0});
+			}
+
 			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
 			
 			// ── Sort by Y ascending ──
@@ -1194,6 +1199,10 @@ public TileM(GamePanel gp) {
 			}
 			case 10: { // Guardian
 			    gp.guardians.get(index).draw(g2);
+			    break;
+			}
+			case 11: { // Royal Wizard
+			    gp.royalWizard.draw(g2);
 			    break;
 			}
 			case 7: { // hiasan chunk (semak hutan / semak salju)

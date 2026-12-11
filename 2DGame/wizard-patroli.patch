@@ -1,0 +1,704 @@
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+new file mode 100644
+index 0000000..dff0703
+--- /dev/null
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -0,0 +1,332 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.FontMetrics;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++import java.awt.image.BufferedImage;
++import java.util.Random;
++
++import Main.GamePanel;
++
++/**
++ * Royal Wizard: penyihir BAIK penjaga Istana Kerajaan. Dia tidak menyerang dan tidak bisa dipukul, kerjanya cuma patroli
++ * bolak-balik di jalan utama istana: dari sisi selatan air mancur di alun-alun sampai gerbang / awal jembatan, berhenti
++ * sebentar di tiap ujung (memandangi air mancur, memandangi parit dan jembatan), lalu jalan lagi.
++ *
++ * Tampilan: jubah biru kerajaan, topi lancip biru, janggut putih panjang. Semua frame dibuat dari frame badan player lewat
++ * kode, lihat {@link RoyalWizardLook}. Bukan Wizard api musuh di biome terkutuk ({@link Wizard}): ini kelas terpisah.
++ *
++ * Badannya padat: player dan monster nggak bisa menembusnya (lihat Collision.blockedByRoyalWizard). Sebaliknya dia nggak
++ * menembus player / Guardian / monster: kalau ada yang menghalangi dia berdiri diam (animasi IDLE, bukan jalan di tempat),
++ * kalau masih terhalang dia geser ke lajur lain di jalan yang lebar itu, lalu balik ke tengah jalan setelah lewat.
++ *
++ * Bukan Entity biasa (nggak masuk monsters[] / npc[]), jadi nggak ikut hitungan quest dan nggak disimpan di save: selalu
++ * dibuat ulang di ujung air mancur lewat gp.setupGame(). Dirender lewat TileM (tipe 11) dan diupdate di GamePanel.update().
++ */
++public class RoyalWizard extends Entity {
++
++    // ---- rute patroli (tile). Lurus di tengah jalan utama istana (kolom 697..703 => tengahnya 700).
++    /** Kolom tengah jalan utama. */
++    public static final int ROUTE_COL = (bahan.RoyalCastle.AVE0 + bahan.RoyalCastle.AVE1) / 2;
++    /** Ujung utara rute: tepat di sisi selatan air mancur (air mancur menempati baris 148..153). */
++    public static final int FOUNTAIN_ROW = 154;
++    /** Ujung selatan rute: di atas jembatan, sedikit setelah gerbang (gerbang selesai di baris Y1, jembatan mulai di Y1 - 1). */
++    public static final int GATE_ROW = bahan.RoyalCastle.Y1 + 1;
++
++    // ---- angka gampang diubah di sini
++    private static final double WALK_SPEED = 1.5;     // piksel per tick (60 tick = 1 detik), pelan karena dia cuma jalan-jalan
++    private static final int PAUSE_FOUNTAIN = 420;    // berhenti di air mancur: 7 detik
++    private static final int PAUSE_GATE = 300;        // berhenti di gerbang: 5 detik
++    private static final int BLOCK_WAIT = 45;         // terhalang segini tick = coba geser lajur
++    private static final int BLOCK_GIVEUP = 600;      // terhalang segini tick (10 detik) = putar balik
++    private static final int RETURN_DELAY = 150;      // jalan lancar segini tick di lajur samping = balik ke tengah jalan
++    private static final int LANE_SHIFT = 2;          // lajur samping: 2 tile di kiri / kanan tengah jalan (jalan lebarnya 7 tile)
++    private static final int NEAR_TILES = 36;         // lebih dekat dari ini = collision dunia dicek; jauh = cukup ikuti rute lurus
++    private static final int TAG_TILES = 5;           // nama muncul kalau player sedekat ini
++    private static final int STILL_GRACE = 4;         // posisi nggak bergeser lebih dari segini tick = animasi IDLE
++    // Hadap 8 arah kayak player (sama kayak Guardian): serong = hadap kiri / kanan, atas / bawah cuma kalau hampir lurus vertikal.
++    private static final double FACE_VERT_ENTER = 0.35;
++    private static final double FACE_VERT_LEAVE = 0.5;
++
++    private enum State { PAUSE, WALK }
++
++    private final Random rnd = new Random();
++    private final RoyalWizardLook look = RoyalWizardLook.get();
++
++    private State state = State.PAUSE;
++    private boolean toGate = true;          // arah patroli: true = menuju gerbang (selatan), false = balik ke air mancur (utara)
++    private int pauseTimer = 120;
++    private int laneOffset = 0;             // 0 = tengah jalan, +-LANE_SHIFT = lagi menghindari yang menghalangi
++    private int blockedTicks = 0;           // berturut-turut: ingin jalan tapi mentok
++    private int clearTicks = 0;             // berturut-turut: jalan lancar
++    private int stillTicks = 0;             // berturut-turut: posisi nggak bergeser sama sekali
++    private int dir = 1;                    // 0 = bawah, 1 = atas, 2 = kiri, 3 = kanan (indeks look)
++    private boolean moving = false;
++    private int animTick = 0;
++    private double accX = 0, accY = 0;      // sisa pecahan piksel (kecepatan 1.5 px/tick)
++    private double slideAcc = 0;            // sisa pecahan piksel waktu meluncur di samping benda yang menghalangi
++
++    public RoyalWizard(GamePanel gp) {
++        super(gp);
++        int ts = gp.tileSize;
++        this.name = "Eldrin the Wise";
++        this.x = ROUTE_COL * ts;
++        this.y = FOUNTAIN_ROW * ts;
++        this.solidArea = new Rectangle(8, 16, 32, 32);
++        this.solidAreaDefaultX = solidArea.x;
++        this.solidAreaDefaultY = solidArea.y;
++    }
++
++    /** Satu Royal Wizard, mulai di ujung air mancur. Cara pakainya: gp.royalWizard = RoyalWizard.spawn(gp). */
++    public static RoyalWizard spawn(GamePanel gp) {
++        RoyalWizard w = new RoyalWizard(gp);
++        System.out.println("[RoyalWizard] patroli di kolom " + ROUTE_COL + ", baris " + FOUNTAIN_ROW + " (air mancur) sampai " + GATE_ROW + " (gerbang / jembatan)");
++        return w;
++    }
++
++    // =====================================================================  logika
++
++    public void update() {
++        int ox = x, oy = y;
++        animTick++;
++        updateLogic();
++        // Animasi jalan cuma kalau posisinya benar-benar bergeser. Menabrak / nyangkut / diam di tempat = IDLE, bukan jalan di tempat.
++        stillTicks = (x != ox || y != oy) ? 0 : stillTicks + 1;
++        if (stillTicks > STILL_GRACE) moving = false;
++    }
++
++    private void updateLogic() {
++        int ts = gp.tileSize;
++        boolean near = Math.abs(x - gp.player.x) < NEAR_TILES * ts && Math.abs(y - gp.player.y) < NEAR_TILES * ts;
++
++        if (state == State.PAUSE) {
++            moving = false;
++            if (--pauseTimer <= 0) { state = State.WALK; blockedTicks = 0; clearTicks = 0; }
++            return;
++        }
++
++        // Jauh dari player nggak ada yang bisa menghalangi, jadi selalu di tengah jalan.
++        if (!near) laneOffset = 0;
++
++        int targetX = (ROUTE_COL + laneOffset) * ts;
++        int targetY = (toGate ? GATE_ROW : FOUNTAIN_ROW) * ts;
++        int tx = targetX - x, ty = targetY - y;
++        if (Math.abs(tx) <= 2 && Math.abs(ty) <= 2) { arrive(); return; }
++
++        moving = moveToward(tx, ty, WALK_SPEED, near);
++        if (moving) {
++            blockedTicks = 0;
++            if (laneOffset != 0 && ++clearTicks > RETURN_DELAY) { laneOffset = 0; clearTicks = 0; }
++            return;
++        }
++
++        clearTicks = 0;
++        blockedTicks++;
++        if (blockedTicks >= BLOCK_GIVEUP) {        // buntu lama (misal ada benda baru yang menutup jalan): putar balik saja
++            toGate = !toGate;
++            laneOffset = 0;
++            blockedTicks = 0;
++        } else if (blockedTicks >= BLOCK_WAIT && (blockedTicks - BLOCK_WAIT) % 30 == 0) {
++            pickLane();                            // kalau dua lajur samping penuh, dicoba lagi tiap setengah detik
++        }
++    }
++
++    /** Sampai di ujung rute: berdiri, hadap ke air mancur (utara) atau ke jembatan (selatan), lalu nanti balik. */
++    private void arrive() {
++        state = State.PAUSE;
++        moving = false;
++        accX = 0;
++        accY = 0;
++        pauseTimer = toGate ? PAUSE_GATE : PAUSE_FOUNTAIN;
++        dir = toGate ? 0 : 1;
++        toGate = !toGate;
++    }
++
++    /** Ada yang menghalangi cukup lama: geser ke lajur samping (atau balik ke tengah) yang kosong. */
++    private void pickLane() {
++        int[] options = laneOffset == 0
++                ? (rnd.nextBoolean() ? new int[] { -LANE_SHIFT, LANE_SHIFT } : new int[] { LANE_SHIFT, -LANE_SHIFT })
++                : new int[] { 0, -laneOffset };
++        for (int off : options) {
++            int lx = (ROUTE_COL + off) * gp.tileSize;
++            if (!blockedAt(lx, y, true)) {
++                laneOffset = off;
++                blockedTicks = 0;
++                return;
++            }
++        }
++        // dua sisi sama-sama penuh: tunggu dulu, nanti dicoba lagi
++    }
++
++    // =====================================================================  gerak + collision
++
++    /** Kotak badan (solidArea di posisi dunia), dipakai Collision supaya player dan monster nggak bisa menembusnya. */
++    public Rectangle getBodyBox() {
++        return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
++    }
++
++    /** True kalau Royal Wizard nggak bisa berdiri di (nx, ny): dekat player = collision dunia + badan player / Guardian / monster. */
++    private boolean blockedAt(int nx, int ny, boolean near) {
++        if (!near) return false;
++        return gp.colision.isBlockedByWorld(solidArea, nx, ny) || blockedByBodies(nx, ny);
++    }
++
++    private boolean blockedByBodies(int nx, int ny) {
++        if (!gp.inOutsideWorld()) return false;
++        Rectangle cur = getBodyBox();
++        Rectangle next = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
++        if (!gp.player.isDead && bodyHits(cur, next, boxOf(gp.player))) return true;
++        if (gp.guardians != null) {
++            for (Guardian g : gp.guardians) {
++                if (g == null || g.isDead) continue;
++                if (bodyHits(cur, next, g.getBodyBox())) return true;
++            }
++        }
++        if (gp.monsters != null) {
++            for (Entity m : gp.monsters) {
++                if (m == null || m.isDead || m.life <= 0 || m.solidArea == null) continue;
++                if (m instanceof Golem && !((Golem) m).isAlive()) continue;
++                if (bodyHits(cur, next, boxOf(m))) return true;
++            }
++        }
++        return false;
++    }
++
++    private static Rectangle boxOf(Entity e) {
++        return new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
++    }
++
++    /** Menabrak kalau kotak berikutnya numpuk dengan `other`. Kalau sudah terlanjur numpuk, boleh gerak asal menjauh (nggak pernah nyangkut). */
++    private static boolean bodyHits(Rectangle cur, Rectangle next, Rectangle other) {
++        if (!next.intersects(other)) return false;
++        if (!cur.intersects(other)) return true;
++        double dn = Math.hypot(next.getCenterX() - other.getCenterX(), next.getCenterY() - other.getCenterY());
++        double dc = Math.hypot(cur.getCenterX() - other.getCenterX(), cur.getCenterY() - other.getCenterY());
++        return dn < dc;
++    }
++
++    /**
++     * Satu tick jalan ke arah (tx, ty) dengan kecepatan `speed` px/tick. Lurus ke tujuan (serong kalau pindah lajur), sisa
++     * pecahan piksel ditabung di accX / accY. Tiap sumbu dicek sendiri, jadi kalau satu sumbu mentok dia tetap meluncur di
++     * sumbu satunya. Return false = mentok total.
++     */
++    private boolean moveToward(int tx, int ty, double speed, boolean near) {
++        double len = Math.hypot(tx, ty);
++        if (len < 1) return false;
++        double step = Math.min(speed, len);
++        accX += tx / len * step;
++        accY += ty / len * step;
++        int mx = (int) accX, my = (int) accY;     // dibulatkan ke arah nol, jadi nggak pernah kebablasan
++        accX -= mx;
++        accY -= my;
++        if (mx == 0 && my == 0) {                 // belum genap 1 piksel: bukan mentok, KECUALI piksel berikutnya memang buntu
++            boolean free = (tx != 0 && !blockedAt(x + Integer.signum(tx), y, near))
++                    || (ty != 0 && !blockedAt(x, y + Integer.signum(ty), near));
++            if (!free) {
++                accX = 0;
++                accY = 0;
++                return false;
++            }
++            faceToward(tx, ty);
++            return true;
++        }
++        int movedX = stepAxis(mx, true, near), movedY = stepAxis(my, false, near);
++        boolean blockedX = mx != 0 && movedX == 0, blockedY = my != 0 && movedY == 0;
++        if (blockedX != blockedY) {
++            // Satu sumbu mentok (misal player berdiri tepat di depan): luncur di sumbu satunya dengan kecepatan PENUH, bukan
++            // cuma sebesar komponen serongnya, kalau nggak sisa pecahan pikselnya nggak pernah genap dan dia nggak bakal geser.
++            boolean horizontal = blockedY;
++            int rest = horizontal ? tx : ty;
++            if (rest != 0) {
++                slideAcc += speed;
++                int whole = (int) slideAcc;
++                slideAcc -= whole;
++                int got = stepAxis(Integer.signum(rest) * Math.min(whole, Math.abs(rest)), horizontal, near);
++                if (horizontal) movedX += got; else movedY += got;
++            }
++        }
++        if (blockedX) accX = 0;
++        if (blockedY) accY = 0;
++        if (movedX == 0 && movedY == 0) {
++            accX = 0;
++            accY = 0;
++            return false;
++        }
++        // Hadap ikut ARAH TUJUAN, bukan piksel yang kebetulan bergerak di tick ini (supaya jalan serong nggak kedip-kedip).
++        // Cuma kalau satu sumbu benar-benar mentok, hadap ikut sumbu yang jalan (sama kayak player.moveWithCollision()).
++        if (blockedX && !blockedY) faceToward(0, ty);
++        else if (blockedY && !blockedX) faceToward(tx, 0);
++        else faceToward(tx, ty);
++        return true;
++    }
++
++    /** Geser satu sumbu `amount` piksel, satu per satu, berhenti di piksel terakhir yang masih bebas. Return jarak yang berhasil. */
++    private int stepAxis(int amount, boolean horizontal, boolean near) {
++        int sign = Integer.signum(amount), moved = 0;
++        for (int i = 0; i < Math.abs(amount); i++) {
++            int nx = horizontal ? x + sign : x, ny = horizontal ? y : y + sign;
++            if (blockedAt(nx, ny, near)) break;
++            x = nx;
++            y = ny;
++            moved += sign;
++        }
++        return moved;
++    }
++
++    /** Hadap ke arah vektor (vx, vy) dengan aturan 8 arah kayak player, dengan histeresis di batas sektor. */
++    private void faceToward(double vx, double vy) {
++        double ax = Math.abs(vx), ay = Math.abs(vy);
++        if (ax == 0 && ay == 0) return;
++        boolean vertical = dir < 2;
++        if (vertical) {
++            if (ax > ay * FACE_VERT_LEAVE) vertical = false;
++        } else if (ax < ay * FACE_VERT_ENTER) {
++            vertical = true;
++        }
++        if (vertical) dir = vy > 0 ? 0 : 1;
++        else dir = vx > 0 ? 3 : 2;
++    }
++
++    // =====================================================================  gambar
++
++    public int getSortY() { return y + gp.tileSize; }
++
++    public boolean isOnScreen() {
++        int ts = gp.tileSize;
++        int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
++        return sx > -2 * ts && sx < gp.screenWidth + 2 * ts && sy > -2 * ts && sy < gp.screenHeight + 2 * ts;
++    }
++
++    public void draw(Graphics2D g2) {
++        int ts = gp.tileSize;
++        int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
++        int size = ts * 2, drawX = sx - ts / 2, drawY = sy - ts / 3;   // persis kayak player.draw()
++
++        int shadowW = ts - 20, shadowH = ts / 4;
++        g2.setColor(new Color(0, 0, 0, 100));
++        Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
++
++        BufferedImage img;
++        int bob = 0;
++        if (moving) {
++            img = look.walk[dir][(animTick / 7) % RoyalWizardLook.WALK_FRAMES];
++        } else {
++            img = look.idle[dir];
++            bob = (animTick / 24) % 2;   // tarikan napas: naik-turun 1 piksel
++        }
++        Gfx.Fx.sprite(g2, img, drawX, drawY + bob, size, size);
++
++        int dx = x - gp.player.x, dy = y - gp.player.y;
++        if (Math.abs(dx) < TAG_TILES * ts && Math.abs(dy) < TAG_TILES * ts) {
++            g2.setFont(new Font("Monospaced", Font.BOLD, 12));
++            FontMetrics fm = g2.getFontMetrics();
++            int tx = drawX + (size - fm.stringWidth(name)) / 2, ty = drawY - 2;   // di atas ujung topi
++            g2.setColor(new Color(0, 0, 0, 170));
++            g2.drawString(name, tx + 1, ty + 1);
++            g2.setColor(new Color(160, 215, 255));
++            g2.drawString(name, tx, ty);
++        }
++    }
++}
+diff --git a/2DGame/src/Entitas/RoyalWizardLook.java b/2DGame/src/Entitas/RoyalWizardLook.java
+new file mode 100644
+index 0000000..9fc2921
+--- /dev/null
++++ b/2DGame/src/Entitas/RoyalWizardLook.java
+@@ -0,0 +1,262 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.image.BufferedImage;
++import java.io.IOException;
++import java.io.InputStream;
++import javax.imageio.ImageIO;
++
++/**
++ * Tampilan Royal Wizard (penyihir BAIK penjaga istana): jubah biru kerajaan, topi lancip biru berpita putih dengan bintang
++ * emas, janggut dan rambut putih panjang, mata biru muda. Kebalikan dari Wizard api yang ungu-oranye di biome terkutuk.
++ *
++ * Sama kayak {@link WizardLook}: nggak ada file gambar baru. Badan dan baju diambil PERSIS dari aset player (pose, ukuran
++ * 64x64, dan animasi jalannya sama), lalu warnanya ditukar lewat kode dan topi + janggut digambar di atas kepala. Posisi
++ * topi / janggut dihitung dari kepala tiap frame, jadi ikut naik-turun pas jalan.
++ *
++ * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan (sama dengan GuardianLook / WizardLook).
++ */
++final class RoyalWizardLook {
++
++    static final int DOWN = 0, UP = 1, LEFT = 2, RIGHT = 3;
++    static final int WALK_FRAMES = 6;
++    /** Ukuran frame sumber (px). Digambar 2 x tileSize, sama kayak sprite player. */
++    static final int SRC = 64;
++
++    private static RoyalWizardLook instance;
++
++    final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
++    final BufferedImage[] idle = new BufferedImage[4];
++
++    static synchronized RoyalWizardLook get() {
++        if (instance == null) instance = new RoyalWizardLook();
++        return instance;
++    }
++
++    private RoyalWizardLook() {
++        String[] body = { "Front", "Back", "Left", "Right" };
++        for (int d = 0; d < 4; d++) {
++            String b = body[d];
++            for (int i = 0; i < WALK_FRAMES; i++)
++                walk[d][i] = compose(load("/Aset/" + b + "Walk" + (i + 1) + ".png"),
++                        load("/Aset/Cloth" + b + "Walk (" + (i + 1) + ").png"), d);
++            idle[d] = compose(load("/Aset/" + b + "Idle1.png"), load("/Aset/Cloth" + b + "Idle.png"), d);
++        }
++    }
++
++    private static BufferedImage load(String path) {
++        try (InputStream is = RoyalWizardLook.class.getResourceAsStream(path)) {
++            if (is == null) throw new IOException("tidak ada");
++            return ImageIO.read(is);
++        } catch (IOException | RuntimeException e) {
++            System.err.println("[RoyalWizard] sprite player nggak ketemu: " + path);
++            return new BufferedImage(SRC, SRC, BufferedImage.TYPE_INT_ARGB);
++        }
++    }
++
++    // =====================================================================  komposisi
++
++    /** Badan player + baju yang sudah ditukar warnanya + rambut, janggut, dan topi. */
++    private static BufferedImage compose(BufferedImage body, BufferedImage cloth, int dir) {
++        int w = body.getWidth(), h = body.getHeight();
++        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++        int[] src = body.getRGB(0, 0, w, h, null, 0, w);
++        int[] px = new int[w * h];
++        for (int i = 0; i < px.length; i++) {
++            if ((src[i] >>> 24) == 0) continue;
++            px[i] = eyes(src[i]);
++        }
++        if (cloth != null) {
++            int cw = Math.min(w, cloth.getWidth()), ch = Math.min(h, cloth.getHeight());
++            for (int y = 0; y < ch; y++) {
++                for (int x = 0; x < cw; x++) {
++                    int c = cloth.getRGB(x, y);
++                    if ((c >>> 24) == 0) continue;
++                    px[y * w + x] = robe(c);
++                }
++            }
++        }
++        out.setRGB(0, 0, w, h, px, 0, w);
++        dress(out, src, w, h, dir);
++        return out;
++    }
++
++    // =====================================================================  warna
++
++    private static final int[] BLUE = { 0x14295C, 0x2349A0, 0x3F76DB, 0x8CBDFF };   // jubah: gelap -> terang
++    private static final int[] TRIM = { 0x4D3B20, 0xC9A74A, 0xF4F0E4 };            // sepatu / sabuk emas / rompi krem
++
++    private static final int WHITE = 0xF3F6FB, GREY = 0xC4CFE0, SHADE = 0x8E9DB8;   // rambut & janggut
++    private static final int OUT = 0x0E1A38;
++    private static final int HAT_DARK = 0x1D3A82, HAT_MID = 0x2F5BC0, HAT_LIGHT = 0x6FA0F0;
++    private static final int GOLD = 0xE8B830, GOLD_L = 0xFFE27A;
++
++    /** Mata putih badan player jadi biru muda bercahaya. */
++    private static int eyes(int argb) {
++        if ((argb & 0xFFFFFF) == 0xF8F8F8) return (argb & 0xFF000000) | 0x6FD0FF;
++        return argb;
++    }
++
++    /** Tukar warna satu piksel baju player: yang berwarna (merah baju, biru celana) jadi biru kerajaan, krem / abu jadi emas-krem. */
++    private static int robe(int argb) {
++        int a = argb >>> 24;
++        int r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
++        float[] hsb = Color.RGBtoHSB(r, g, b, null);
++        float s = hsb[1], v = hsb[2];
++        if (v < 0.14f) return argb;                       // outline
++        int to;
++        if (s < 0.30f) {                                  // krem / abu
++            to = v < 0.50f ? TRIM[0] : v < 0.72f ? TRIM[1] : TRIM[2];
++        } else {                                          // merah / biru
++            to = v < 0.30f ? BLUE[0] : v < 0.47f ? BLUE[1] : v < 0.66f ? BLUE[2] : BLUE[3];
++        }
++        return (a << 24) | to;
++    }
++
++    // =====================================================================  rambut, janggut, topi
++
++    private static boolean opaque(int[] px, int w, int h, int x, int y) {
++        return x >= 0 && y >= 0 && x < w && y < h && (px[y * w + x] >>> 24) != 0;
++    }
++
++    private static void put(BufferedImage img, int x, int y, int rgb) {
++        if (x < 0 || y < 0 || x >= img.getWidth() || y >= img.getHeight()) return;
++        img.setRGB(x, y, 0xFF000000 | rgb);
++    }
++
++    /** Baris-baris kepala dihitung dari piksel badan paling atas, jadi pas di tiap pose (badan polos, tanpa baju). */
++    private static void dress(BufferedImage img, int[] body, int w, int h, int dir) {
++        int top = -1;
++        for (int y = 0; y < h && top < 0; y++)
++            for (int x = 0; x < w; x++)
++                if (opaque(body, w, h, x, y)) { top = y; break; }
++        if (top < 0) return;
++
++        long sum = 0;
++        int n = 0;
++        for (int y = top; y <= Math.min(h - 1, top + 2); y++)
++            for (int x = 0; x < w; x++)
++                if (opaque(body, w, h, x, y)) { sum += x; n++; }
++        int cx = (int) Math.round(sum / (double) Math.max(1, n));
++
++        drawHair(img, body, w, h, dir, top, cx);
++        drawBeard(img, body, w, h, dir, top);
++        drawHat(img, dir, top, cx);
++    }
++
++    /** Ujung kiri / kanan badan di baris y (-1 kalau kosong). */
++    private static int edge(int[] body, int w, int h, int y, boolean right) {
++        if (right) { for (int x = w - 1; x >= 0; x--) if (opaque(body, w, h, x, y)) return x; }
++        else       { for (int x = 0; x < w; x++)      if (opaque(body, w, h, x, y)) return x; }
++        return -1;
++    }
++
++    /**
++     * Rambut putih panjang: pelipis di depan, seluruh belakang kepala, dan ekornya yang jatuh ke punggung. Kepala player cuma
++     * 10 baris (top..top+9) dan matanya di baris top+8 / top+9, jadi rambut dan janggut dijaga di luar titik mata.
++     */
++    private static void drawHair(BufferedImage img, int[] body, int w, int h, int dir, int top, int cx) {
++        for (int r = top + 4; r <= top + 9; r++) {
++            int l = edge(body, w, h, r, false), rt = edge(body, w, h, r, true);
++            if (l < 0) continue;
++            for (int x = l; x <= rt; x++) {
++                if (!opaque(body, w, h, x, r)) continue;
++                boolean hair;
++                if (dir == UP) hair = true;                              // belakang kepala: semua rambut
++                else if (dir == DOWN) hair = x - l < 2 || rt - x < 2;    // depan: cuma pelipis kiri-kanan
++                else if (dir == RIGHT) hair = x < cx - 1;                // samping: bagian belakang kepala
++                else hair = x > cx + 1;
++                if (hair) put(img, x, r, (x + r) % 5 == 0 ? GREY : WHITE);
++            }
++        }
++        if (dir == DOWN) return;                                         // dari depan, ekornya tertutup badan
++        int[] tail = { 8, 8, 6, 6, 4, 2 };
++        int mid = dir == UP ? cx : dir == RIGHT ? cx - 4 : cx + 4;
++        for (int i = 0; i < tail.length; i++) {
++            int r = top + 10 + i, x0 = mid - tail[i] / 2;
++            for (int x = x0; x < x0 + tail[i]; x++)
++                put(img, x, r, (x == x0 + tail[i] - 1 || i == tail.length - 1) ? SHADE : ((x + r) % 3 == 0 ? GREY : WHITE));
++        }
++    }
++
++    /** Kumis + janggut putih panjang yang jatuh ke dada, mulai tepat di bawah mata. Dari belakang nggak kelihatan. */
++    private static void drawBeard(BufferedImage img, int[] body, int w, int h, int dir, int top) {
++        if (dir == UP) return;
++        int r0 = top + 9;                                           // baris kumis (baris mata kedua), janggut mulai di bawahnya
++        if (dir == DOWN) {
++            int l = edge(body, w, h, top + 7, false), rt = edge(body, w, h, top + 7, true);
++            if (l < 0) return;
++            int mid2 = l + rt + 1;                                  // 2 x titik tengah, supaya lebar genap tetap simetris
++            int[] widths = { 4, 8, 8, 6, 6, 4, 4, 2, 2 };           // kumis sempit di antara dua mata, lalu mengerucut ke bawah
++            for (int i = 0; i < widths.length; i++) {
++                int r = r0 + i, wd = widths[i];
++                int x0 = (mid2 - wd) / 2;
++                for (int x = x0; x < x0 + wd; x++) {
++                    int rgb = WHITE;
++                    if (x == x0 + wd - 1 || i == widths.length - 1) rgb = SHADE;
++                    else if (x == x0 + wd - 2 || (x + r) % 4 == 0) rgb = GREY;
++                    put(img, x, r, rgb);
++                }
++            }
++            return;
++        }
++        boolean right = dir == RIGHT;
++        int fe = edge(body, w, h, top + 7, right);                  // tepi depan wajah
++        if (fe < 0) return;
++        int[] widths = { 3, 5, 5, 4, 4, 3, 2, 1 };
++        int[] inset  = { 0, 0, 0, 0, 1, 1, 2, 2 };
++        for (int i = 0; i < widths.length; i++) {
++            int r = r0 + i, wd = widths[i], in = inset[i];
++            for (int k = 0; k < wd; k++) {
++                int x = right ? fe - in - k : fe + in + k;          // k = 0 di tepi depan
++                int rgb = k == wd - 1 || i == widths.length - 1 ? SHADE : (k == wd - 2 || (x + r) % 4 == 0 ? GREY : WHITE);
++                put(img, x, r, rgb);
++            }
++        }
++    }
++
++    /**
++     * Topi lancip: kerucut biru menekuk ke belakang + pinggiran lebar + pita putih + bintang emas di tengah kerucut.
++     */
++    private static void drawHat(BufferedImage img, int dir, int top, int cx) {
++        int face = dir == RIGHT ? 1 : dir == LEFT ? -1 : 0;     // arah hadap menyamping
++        int lean = dir == RIGHT ? -1 : 1;                       // ujung topi menekuk ke belakang (depan / belakang: ke kanan layar)
++        int base = top + 3;                                     // baris atas pinggiran topi (menutup dahi)
++        final int H = 14;                                       // tinggi kerucut
++        final double HALF = 5.2;                                // setengah lebar kerucut di dasar
++
++        for (int k = 0; k < H; k++) {
++            int y = base - 1 - k;
++            double t = k / (double) H;
++            int half = (int) Math.round(HALF * (1.0 - t));
++            int off = (int) Math.round(lean * t * t * 6.0) + face;
++            int c0 = cx + off;
++            for (int x = c0 - half; x <= c0 + half; x++) {
++                int rel = x - c0;
++                int col;
++                if (x == c0 - half || x == c0 + half) col = OUT;
++                else if (k == 1 || k == 2) col = rel < 0 ? WHITE : (rel == 0 ? GREY : SHADE);           // pita putih
++                else if (rel < -half / 3) col = HAT_LIGHT;
++                else if (rel > half / 3) col = HAT_DARK;
++                else col = HAT_MID;
++                // bintang emas kecil (plus 3x3) di tengah kerucut
++                if (k == 7 && Math.abs(rel) <= 1 && x > c0 - half && x < c0 + half) col = rel == 0 ? GOLD_L : GOLD;
++                if ((k == 6 || k == 8) && rel == 0 && half > 1) col = GOLD;
++                put(img, x, y, col);
++            }
++            if (half == 0) put(img, c0, y - 1, OUT);
++            if (k == H - 1) { for (int x = c0 - 1; x <= c0 + 1; x++) put(img, x, y - 1, OUT); }
++        }
++
++        // ── pinggiran lebar ──
++        final int brim = 8;
++        int bc = cx + face;
++        for (int x = bc - brim; x <= bc + brim; x++) {
++            int rel = x - bc;
++            boolean edge = Math.abs(rel) == brim;
++            put(img, x, base, edge ? OUT : (rel < 0 ? HAT_LIGHT : HAT_MID));
++            put(img, x, base + 1, edge ? OUT : HAT_DARK);
++        }
++        for (int x = bc - brim + 1; x <= bc + brim - 1; x++) put(img, x, base + 2, OUT);   // garis bawah pinggiran
++    }
++}
+diff --git a/2DGame/src/Main/Collision.java b/2DGame/src/Main/Collision.java
+index 3f564db..c844b7a 100644
+--- a/2DGame/src/Main/Collision.java
++++ b/2DGame/src/Main/Collision.java
+@@ -105,7 +105,7 @@ public class Collision {
+      * gak ikut dicek di sini. Dipakai buat skill gerak cepat kayak dash Z.
+      */
+     public boolean isBlockedByWorld(Entity e, int worldX, int worldY) {
+-        if (blockedByGuardian(e, worldX, worldY)) return true;   // Guardian itu solid: dash / lompat / knockback juga berhenti di badannya
++        if (blockedByGuardian(e, worldX, worldY) || blockedByRoyalWizard(e, worldX, worldY)) return true;   // Guardian itu solid: dash / lompat / knockback juga berhenti di badannya
+         if (e == gp.player && gp.gameState != GamePanel.GameState.INSIDE && gp.gameState != GamePanel.GameState.DOMAIN) {
+             // player bisa berenang: tile air tidak menghalangi
+             Rectangle box = new Rectangle(worldX + e.solidArea.x, worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+@@ -164,13 +164,28 @@ public class Collision {
+         return false;
+     }
+ 
++    /**
++     * True kalau entity `e`, andai berdiri di (nx, ny), bakal nabrak badan Royal Wizard (penyihir baik patroli istana).
++     * Aturannya sama kayak blockedByGuardian: kalau sudah terlanjur numpuk, `e` tetap boleh gerak asal menjauh.
++     */
++    public boolean blockedByRoyalWizard(Entity e, int nx, int ny) {
++        if (e == null || e instanceof Entitas.RoyalWizard || e.solidArea == null) return false;
++        if (gp.royalWizard == null || !gp.inOutsideWorld()) return false;
++        Rectangle body = gp.royalWizard.getBodyBox();
++        Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
++        Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
++        if (!next.intersects(body)) return false;
++        if (!cur.intersects(body)) return true;                           // mau masuk ke badan Royal Wizard
++        return centerDistance(next, body) < centerDistance(cur, body);    // sudah numpuk: cuma boleh menjauh
++    }
++
+     private static double centerDistance(Rectangle a, Rectangle b) {
+         return Math.hypot(a.getCenterX() - b.getCenterX(), a.getCenterY() - b.getCenterY());
+     }
+ 
+     public void checkObject(Entity e, int dx, int dy) {
+ 
+-        if (blockedByGuardian(e, e.x + dx, e.y + dy)) {
++        if (blockedByGuardian(e, e.x + dx, e.y + dy) || blockedByRoyalWizard(e, e.x + dx, e.y + dy)) {
+             e.collisionOn = true;
+             return;
+         }
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index d31d2ab..809ee0c 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -73,6 +73,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public java.util.List<Entitas.Guardian> guardians = new java.util.ArrayList<>(); // penjaga yang keliling peta (Entitas/Guardian.java)
+ 	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
+ 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
++	public Entitas.RoyalWizard royalWizard; // penyihir baik yang patroli di jalan utama istana, air mancur sampai gerbang (Entitas/RoyalWizard.java)
+ 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
+ 	public Skill.FireGround fireGround;  // tanah terbakar bekas ledakan Fireball (player & Wizard)
+ 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
+@@ -543,6 +544,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
+ 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
+ 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
++	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
+ 
+ 	    setupDialogs();
+ 
+@@ -1624,6 +1626,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    }
+ 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
+ 	        for (Entitas.Guardian g : guardians) g.update();
++	        if (royalWizard != null) royalWizard.update();
+ 	    }
+ 	    if (armorEffects != null && !isWorldFrozen()) {
+ 	        armorEffects.update();
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index d3b502e..5c6b3ba 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1113,6 +1113,11 @@ public TileM(GamePanel gp) {
+ 			}
+ 
+ 			// Player
++			// Royal Wizard (penyihir baik patroli istana)
++			if (gp.royalWizard != null && gp.royalWizard.isOnScreen()) {
++			    drawList.add(new int[]{gp.royalWizard.getSortY(), 11, 0});
++			}
++
+ 			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
+ 			
+ 			// ── Sort by Y ascending ──
+@@ -1196,6 +1201,10 @@ public TileM(GamePanel gp) {
+ 			    gp.guardians.get(index).draw(g2);
+ 			    break;
+ 			}
++			case 11: { // Royal Wizard
++			    gp.royalWizard.draw(g2);
++			    break;
++			}
+ 			case 7: { // hiasan chunk (semak hutan / semak salju)
+ 			    chunks.drawDecor(g2, index, fCamX, fCamY);
+ 			    break;
