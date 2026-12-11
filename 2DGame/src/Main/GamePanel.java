@@ -542,6 +542,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    bahan.RoyalCastle.registerCollisions(this); // Istana Kerajaan: tembok istana, kios, menara, pagar jembatan // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
+	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 
 	    setupDialogs();
 

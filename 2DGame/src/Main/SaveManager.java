@@ -44,7 +44,7 @@ public class SaveManager {
         data.golemiteEvolved = gp.player.isGolemiteEvolved();
         data.golemsKilled = gp.player.getGolemsKilled();
         for (Entitas.Guardian guardian : gp.guardians) {
-            if (guardian == null) continue;
+            if (guardian == null || guardian.isStationed()) continue;   // pengawal istana selalu dibuat ulang di posnya
             data.guardianX.add(guardian.x);
             data.guardianY.add(guardian.y);
             data.guardianHostile.add(guardian.isHostile());
@@ -198,6 +198,7 @@ public class SaveManager {
                     data.guardianHireEndsAt.get(i), data.guardianStoredCoins.get(i));
             gp.guardians.add(guardian);
         }
+        gp.guardians.addAll(Entitas.Guardian.spawnCastle(gp));   // pengawal istana tidak disimpan: pasang lagi di posnya
     }
         // Restore world — null-kan objek yang sudah dihapus saat save
         for (int idx : data.removedObjectIndexes) {

@@ -130,6 +130,9 @@ public class Guardian extends Entity {
     private boolean attackHitDone = false;
     private int attackCooldown = 0;
     private final int homeX, homeY;
+    private boolean stationed = false;       // pengawal istana: berdiri diam di pos (homeX, homeY) menghadap postDir, nggak patroli
+    private int postDir = 0;
+    private static final int POST_LEASH_TILES = 7;   // pengawal cuma meladeni monster yang masuk sejauh ini dari posnya
     private long hireStartedAt = 0L;
     private long hireEndsAt = 0L;
     private int storedCoins = 0;
@@ -163,6 +166,7 @@ public class Guardian extends Entity {
     }
 
     public boolean isHostile() { return hostile; }
+    public boolean isStationed() { return stationed; }
     @Override
     public void facePlayer(player p) {
         if (p != null) faceToward(p.x - x, p.y - y);
@@ -332,6 +336,12 @@ public class Guardian extends Entity {
     /** Dialog Guardian dibuka lewat tombol E, memakai dialog pilihan yang sama dengan NPC. */
     public DialogNode createDialog() {
         if (hostile) return null; // Guardian merah jahat: tidak bisa diajak bicara atau disewa.
+        if (stationed) {          // pengawal istana: terikat sumpah jaga, nggak bisa disewa
+            DialogNode post = new DialogNode("Namaku " + name + ", Pengawal Istana. Aku berjaga di pos ini. "
+                    + "Monster yang berani mendekat akan kuhadapi!");
+            post.addOption("Semangat berjaga!", null);
+            return post;
+        }
 
         boolean hired = isHired();
         DialogNode root = new DialogNode(hired
@@ -438,6 +448,25 @@ public class Guardian extends Entity {
         return list;
     }
 
+    /**
+     * Pengawal Istana: satu Guardian biru di tiap pos {@link bahan.RoyalCastle#GUARD_POSTS}. Mereka berdiri diam menghadap arah
+     * posnya, maju cuma kalau ada monster di dekat pos, lalu balik lagi ke tempat dan hadap semula. Tidak ikut disimpan di save
+     * (selalu dibuat ulang di posnya). Cara pakainya: gp.guardians.addAll(Guardian.spawnCastle(gp)).
+     */
+    public static List<Guardian> spawnCastle(GamePanel gp) {
+        List<Guardian> list = new ArrayList<>();
+        int ts = gp.tileSize;
+        for (int[] p : bahan.RoyalCastle.GUARD_POSTS) {
+            Guardian g = new Guardian(gp, p[0] * ts, p[1] * ts);
+            g.stationed = true;
+            g.postDir = p[2];
+            g.dir = p[2];
+            list.add(g);
+        }
+        System.out.println("[Guardian] " + list.size() + " pengawal istana berjaga di posnya");
+        return list;
+    }
+
     /** Tile daratan dengan 8 tetangganya juga daratan (bukan tepi pantai / void). */
     private static boolean solidLand(WorldGen gen, int c, int r) {
         for (int dr = -1; dr <= 1; dr++)
@@ -478,6 +507,12 @@ public class Guardian extends Entity {
             return;
         }
 
+        // pengawal istana yang jauh dari player (collision dunia belum dimuat): diparkir rapi di posnya
+        if (stationed && !near) {
+            parkAtPost();
+            return;
+        }
+
         // Guardian biru hanya mengunci monster, bukan player. Kalau player memukulnya, dia tetap tidak membalas.
         // Guardian merah (hostile) kebalikannya: yang dikunci player (lihat findNearestMonster), dan nggak peduli sama monster.
         // TARGET LOCK: begitu mengunci satu monster, dia tetap di monster itu sampai mati, kabur lewat batas leash, atau terhalang
@@ -510,6 +545,12 @@ public class Guardian extends Entity {
 
         // lagi tenang: HP pulih pelan
         if (life < maxLife && ++regenTimer >= REGEN_DELAY) life = Math.min(maxLife, life + REGEN_RATE);
+
+        // pengawal istana: nggak patroli, balik ke pos lalu berdiri tegak
+        if (stationed) {
+            returnToPost();
+            return;
+        }
 
         // patroli. Player lewat dekat nggak berpengaruh apa-apa: nggak berhenti, nggak menoleh.
         if (state == State.IDLE) {
@@ -656,6 +697,48 @@ public class Guardian extends Entity {
         return Math.hypot(gp.player.x - homeX, gp.player.y - homeY) >= HOSTILE_RESPAWN_CLEAR;
     }
 
+    /** Jarak titik tengah badan target ke pos pengawal (piksel). */
+    private double distanceToPost(Entity t) {
+        int bx = t.x + t.solidArea.x + t.solidArea.width / 2, by = t.y + t.solidArea.y + t.solidArea.height / 2;
+        return Math.hypot(bx - (homeX + solidArea.x + solidArea.width / 2), by - (homeY + solidArea.y + solidArea.height / 2));
+    }
+
+    private void parkAtPost() {
+        monsterTarget = null;
+        attacking = false;
+        isAngry = false;
+        moving = false;
+        x = homeX;
+        y = homeY;
+        accX = 0;
+        accY = 0;
+        dir = postDir;
+        state = State.IDLE;
+    }
+
+    /** Jalan balik ke pos (memutari kios / pilar seperti waktu ngejar), sampai di sana berdiri diam menghadap arah posnya. */
+    private void returnToPost() {
+        state = State.IDLE;
+        int tx = homeX - x, ty = homeY - y;
+        if (Math.abs(tx) <= 2 && Math.abs(ty) <= 2) {
+            x = homeX;
+            y = homeY;
+            moving = false;
+            stuck = 0;
+            detourTicks = 0;
+            if (!isTalking) dir = postDir;
+            return;
+        }
+        faceToward(tx, ty);
+        moving = chaseStep(tx, ty, true);
+        if (moving) stuck = 0;
+        else if (++stuck > 120) {                 // buntu total lama: langsung kembali ke pos
+            x = homeX;
+            y = homeY;
+            stuck = 0;
+        }
+    }
+
     private void calm() {
         isAngry = false;
         angryTimer = 0;
@@ -681,6 +764,7 @@ public class Guardian extends Entity {
             if (candidate == null || candidate == this || candidate == ignoreTarget || candidate.isDead || candidate.life <= 0
                     || candidate.solidArea == null) continue;
             if (candidate instanceof Golem && !((Golem) candidate).isAlive()) continue;
+            if (stationed && distanceToPost(candidate) > POST_LEASH_TILES * gp.tileSize) continue;   // di luar wilayah pos
             double distance = distanceToMonster(candidate);
             if (distance < best) {
                 best = distance;
@@ -812,6 +896,7 @@ public class Guardian extends Entity {
         if (t == null || t.isDead || t.life <= 0 || t.solidArea == null) return false;
         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
         if (hostile && !isHired() && !gp.inOutsideWorld()) return false;   // player masuk rumah / domain: tentara merah berhenti mengejar
+        if (stationed && distanceToPost(t) > (POST_LEASH_TILES + 2) * gp.tileSize) return false;   // monster kabur dari pos: biarkan, balik jaga
         return distanceToMonster(t) <= (hostile ? HOSTILE_LEASH_RADIUS : MONSTER_LEASH_RADIUS);
     }
 

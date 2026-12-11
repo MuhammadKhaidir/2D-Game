@@ -41,6 +41,25 @@ public final class RoyalCastle {
 
     public static boolean isKind(int k) { return k >= K_CASTLE && k <= K_BRIDGE; }
 
+    /**
+     * Pos Pengawal Istana {kolom, baris, arah hadap}: arah 0 = bawah, 1 = atas, 2 = kiri, 3 = kanan (urutan Guardian.DIRS).
+     * Tiap pos sudah dicek tidak menempel tembok / pilar / kios (lihat solids()).
+     */
+    public static final int[][] GUARD_POSTS = {
+        {696, 120, 0}, {704, 120, 0},                       // kaki tangga istana, mengapit karpet merah
+        {681, 119, 0}, {719, 119, 0},                       // samping pos jaga di sisi istana
+        {696, 124, 3}, {704, 124, 2}, {696, 134, 3}, {704, 134, 2},   // barisan kehormatan di jalan utama
+        {693, 151, 0}, {707, 151, 0},                       // alun-alun / air mancur
+        {661, 138, 0}, {738, 138, 0},                       // ujung lorong lengkung
+        {687, 158, 2}, {687, 176, 2},                       // pasar
+        {726, 146, 1}, {745, 150, 3}, {733, 176, 0},        // lapangan latihan: orang-orangan, panahan, ring tanding
+        {697, 190, 0}, {703, 190, 0},                       // di balik gerbang
+        {697, 203, 0}, {703, 203, 0},                       // depan gerbang
+        {697, 221, 0}, {703, 221, 0},                       // ujung jembatan
+        {696, 226, 0}, {704, 226, 0},                       // pos jaga di seberang parit
+        {644, 103, 0}, {756, 103, 0}, {644, 203, 0}, {756, 203, 0},   // pintu menara sudut
+    };
+
     // ================================================================== layout: {kind, col, row, w, h, variant}
 
     private static final List<int[]> LAYOUT = new ArrayList<>();
