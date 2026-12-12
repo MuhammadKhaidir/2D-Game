@@ -48,6 +48,8 @@ public class monster extends Entity {
     // ===== ATTACK SYSTEM =====
     private int attackCooldown = 0;
     private final int ATTACK_COOLDOWN_MAX = 180;
+    private boolean castleRaider = false;
+    private boolean noRespawn = false;
 
     // Kunci posisi ketika slime sudah berada dalam jarak serang.
     // Slime tidak akan mengejar lagi sampai target keluar dari jarak serang.
@@ -396,7 +398,7 @@ public class monster extends Entity {
         holdingAttackPosition = true;
         attackFrame = 0;
         attackTick = 0;
-        attackCooldown = ATTACK_COOLDOWN_MAX;
+        attackCooldown = castleRaider ? 60 : ATTACK_COOLDOWN_MAX;
     }
 
     private void updateAttack() {
@@ -469,7 +471,7 @@ public class monster extends Entity {
      */
     public boolean isDeathAnimPlaying() {
         return state == MonsterState.DEAD
-            && (!deathDone || respawnTick < RESPAWN_DELAY_TICKS);
+            && (!deathDone || (!noRespawn && respawnTick < RESPAWN_DELAY_TICKS));
     }
 
     // Panggil dari kode spawn setelah koordinat slime ditentukan.
@@ -480,6 +482,24 @@ public class monster extends Entity {
         this.y = spawnY;
         this.spawnPositionInitialized = true;
     }
+
+    public void configureCastleRaid(int worldX, int worldY) {
+        castleRaider = true;
+        noRespawn = true;
+        setSpawnPosition(worldX, worldY);
+        maxLife = life = 650;
+        speed = 1.35;
+        attackDamage = 70;
+        attackRange = 72;
+        aggroRadius = gp.tileSize * 200;
+        wanderArea = null;
+        state = MonsterState.CHASE;
+        coinDrop = 1;
+        getExpValue = 10;
+    }
+
+    public boolean isCastleRaidRaider() { return castleRaider; }
+    public boolean isCastleRaidAnimationDone() { return castleRaider && state == MonsterState.DEAD && deathDone; }
 
     private void respawnMonster() {
         x = spawnX;
@@ -515,6 +535,18 @@ public class monster extends Entity {
 
     /** Target slime adalah entity/Guardian terdekat yang bisa diserang. */
     private Entity findNearestThreat() {
+        if (castleRaider) {
+            if (gp.guardians == null) return null;
+            Entity nearest = null;
+            double best = Double.MAX_VALUE;
+            for (Guardian guard : gp.guardians) {
+                if (guard == null || !guard.isStationed() || guard.isHostile()
+                        || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
+                double d = MinionTargeting.distance(this, guard);
+                if (d < best) { best = d; nearest = guard; }
+            }
+            return nearest;
+        }
         return MinionTargeting.findNearestTarget(gp, this);
     }
 
@@ -607,7 +639,7 @@ public class monster extends Entity {
         if (state == MonsterState.DEAD) {
             if (!deathDone) {
                 updateDeath();
-            } else {
+            } else if (!noRespawn) {
                 respawnTick++;
                 if (respawnTick >= RESPAWN_DELAY_TICKS) {
                     respawnMonster();

@@ -1,0 +1,356 @@
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -160,4 +160,5 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public WorldSystem world;
++	public World.CastleNightRaid castleNightRaid;
+ 
+ 	// ===================== ZOOM =====================
+ 	// Scroll mouse / tombol  +  -  buat zoom, tombol 0 buat reset ke 100%.
+@@ -211,5 +212,5 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public Barang obj[]= new Barang[10];
+ 	public Entity npc [] = new Entity[10];
+-	public Entity monsters [] = new Entity[50];
++	public Entity monsters [] = new Entity[80];
+ 	
+ 	//UI Field Death totem aka sung jin woo
+@@ -545,5 +546,6 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
+ 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
+ 	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
++	    castleNightRaid = new World.CastleNightRaid(this);
+ 
+ 	    setupDialogs();
+@@ -1282,5 +1284,6 @@ public class GamePanel extends JPanel implements Runnable{
+ 		// UPDATE MONSTER (HANYA SAAT OUTSIDE, dan gak lagi di-freeze SkillV)
+ 		if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
++		    if (castleNightRaid != null) castleNightRaid.update();
+ 		    for (int i = 0; i < monsters.length; i++) {
+ 		    	if (monsters[i] != null) {
+ 		    	    if (!monsters[i].isDead
+
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -489,6 +489,7 @@ public class Guardian extends Entity {
+         int ts = gp.tileSize;
+         int dx = x - gp.player.x, dy = y - gp.player.y;
+         boolean near = Math.abs(dx) < NEAR_TILES * ts && Math.abs(dy) < NEAR_TILES * ts;
++        if (stationed && !near && findNearestMonster() != null) near = true; // pengawal tetap aktif saat kastil diserang jauh dari player
+         if (near && !wasNear) unstick();   // baru masuk jangkauan: pastikan nggak nyangkut di pohon / batu yang baru dimuat
+         wasNear = near;
+         animTick++;
+
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -148,6 +148,7 @@ public class Skeleton extends Entity {
+     public boolean alive = true;   // public agar DeathTotemManager bisa cek
+     public boolean noRespawn = false;
+     public boolean noDrop = false; // NEW: true kalau ini pion summonan boss
++    private boolean castleRaider = false;
+ 
+     public Rectangle wanderArea;
+     int wanderTimer = 0;
+@@ -170,5 +171,41 @@ public class Skeleton extends Entity {
+         this.attackDamage = 15;
+     }
++
++    /** Dipakai gelombang penyerbuan kastil; targetnya hanya Guardian pos istana. */
++    public void configureCastleRaid(int worldX, int worldY) {
++        castleRaider = true;
++        noRespawn = true;
++        noDrop = true;
++        x = spawnX = worldX;
++        y = spawnY = worldY;
++        isSpawnPointSet = true;
++        maxLife = life = 900;
++        speed = 2.0;
++        attackDamage = 90;
++        coinDrop = 1;
++        getExpValue = 10;
++        detectionRange = gp.tileSize * 200;
++        attackRange = 50;
++    }
++
++    public boolean isCastleRaidRaider() { return castleRaider; }
++
++    public boolean isCastleRaidAnimationDone() {
++        return castleRaider && skState == SkeletonState.DEATH && deathAnimDone;
++    }
++
++    private Entity findNearestCastleGuard() {
++        if (gp.guardians == null) return null;
++        Entity nearest = null;
++        double best = Double.MAX_VALUE;
++        for (Guardian guard : gp.guardians) {
++            if (guard == null || !guard.isStationed() || guard.isHostile()
++                    || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
++            double d = Tamed.MinionTargeting.distance(this, guard);
++            if (d < best) { best = d; nearest = guard; }
++        }
++        return nearest;
++    }
+ 
+     public int getSortY() {
+         return this.y + solidArea.y + solidArea.height;
+@@ -273,12 +316,27 @@ public class Skeleton extends Entity {
++
++        // Penyerbu kastil mengabaikan player/minion dan terus mencari Guardian pos yang masih hidup.
++        if (castleRaider) {
++            target = findNearestCastleGuard();
++            if (target == null) return;
++            int tx = target.x + target.solidArea.x + target.solidArea.width / 2;
++            int ty = target.y + target.solidArea.y + target.solidArea.height / 2;
++            distX = tx - skCX;
++            distY = ty - skCY;
++            minDist = Math.hypot(distX, distY);
++        }
+         
+         double dist = minDist; 
+         // ───────────────────────────────────────────────────────────────────
+ 
+-        if (dist <= attackRange && attackCooldown == 0) {
++        if (dist <= attackRange && (attackCooldown == 0 || castleRaider)) {
+             if (Math.abs(distX) > Math.abs(distY)) direction = distX > 0 ? "right" : "left";
+             else direction = distY > 0 ? "down" : "up";
+ 
+             if (skState != SkeletonState.ATTACK1 && skState != SkeletonState.ATTACK2) {
+-                skState = SkeletonState.ATTACK1; attackFrameIndex = 0; attackTimer = 0;
++                if (attackCooldown == 0) {
++                    skState = SkeletonState.ATTACK1; attackFrameIndex = 0; attackTimer = 0;
++                } else if (castleRaider) {
++                    skState = SkeletonState.IDLE;
++                }
+             }
+         } 
+@@ -296,14 +352,21 @@ public class Skeleton extends Entity {
+             
+             this.collisionOn = false;
+             Rectangle nextBox = new Rectangle(x + solidArea.x + dx, y + solidArea.y + dy, solidArea.width, solidArea.height);
+-            boolean tileCollision = gp.domainManager.checkCollision(nextBox);
+-            if (gp.colision != null) gp.colision.checkPlayer(this);
++            boolean raidMode = castleRaider && gp.inOutsideWorld();
++            boolean tileCollision = raidMode
++                    ? gp.colision.isBlockedByWorld(this, x + dx, y + dy)
++                    : gp.domainManager.checkCollision(nextBox);
++            if (!raidMode && gp.colision != null) gp.colision.checkPlayer(this);
+             
+             // Perbaikan Utama: Cek tabrakan dengan minion saat mengejar target
+-            boolean minionCollision = checkMinionCollision(dx, dy, target);
++            boolean minionCollision = !raidMode && checkMinionCollision(dx, dy, target);
+             
+             if (!tileCollision && !this.collisionOn && !minionCollision) { 
+                 x += dx; 
+                 y += dy; 
++            } else if (raidMode) {
++                // Geser di sumbu yang masih bebas supaya penyerbu bisa melewati sudut bangunan kastil.
++                if (dx != 0 && !gp.colision.isBlockedByWorld(this, x + dx, y)) x += dx;
++                if (dy != 0 && !gp.colision.isBlockedByWorld(this, x, y + dy)) y += dy;
+             }
+         } 
+@@ -599,5 +662,10 @@ public class Skeleton extends Entity {
+         }
+     }
++
++    @Override
++    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
++        takeDamage(dmg);
++    }
+ 
+     // ══════════════════════════════════════════════════════
+     //  KNOCKBACK
+
+diff --git a/2DGame/src/Entitas/monster.java b/2DGame/src/Entitas/monster.java
+--- a/2DGame/src/Entitas/monster.java
++++ b/2DGame/src/Entitas/monster.java
+@@ -49,5 +49,7 @@ public class monster extends Entity {
+     // ===== ATTACK SYSTEM =====
+     private int attackCooldown = 0;
+     private final int ATTACK_COOLDOWN_MAX = 180;
++    private boolean castleRaider = false;
++    private boolean noRespawn = false;
+ 
+     // Kunci posisi ketika slime sudah berada dalam jarak serang.
+@@ -395,6 +397,6 @@ public class monster extends Entity {
+         state = MonsterState.ATTACK;
+         holdingAttackPosition = true;
+         attackFrame = 0;
+         attackTick = 0;
+-        attackCooldown = ATTACK_COOLDOWN_MAX;
++        attackCooldown = castleRaider ? 60 : ATTACK_COOLDOWN_MAX;
+     }
+@@ -470,4 +472,4 @@ public class monster extends Entity {
+     public boolean isDeathAnimPlaying() {
+         return state == MonsterState.DEAD
+-            && (!deathDone || respawnTick < RESPAWN_DELAY_TICKS);
++            && (!deathDone || (!noRespawn && respawnTick < RESPAWN_DELAY_TICKS));
+     }
+@@ -481,4 +483,22 @@ public class monster extends Entity {
+         this.spawnPositionInitialized = true;
+     }
++
++    public void configureCastleRaid(int worldX, int worldY) {
++        castleRaider = true;
++        noRespawn = true;
++        setSpawnPosition(worldX, worldY);
++        maxLife = life = 650;
++        speed = 1.35;
++        attackDamage = 70;
++        attackRange = 72;
++        aggroRadius = gp.tileSize * 200;
++        wanderArea = null;
++        state = MonsterState.CHASE;
++        coinDrop = 1;
++        getExpValue = 10;
++    }
++
++    public boolean isCastleRaidRaider() { return castleRaider; }
++    public boolean isCastleRaidAnimationDone() { return castleRaider && state == MonsterState.DEAD && deathDone; }
+ 
+     private void respawnMonster() {
+@@ -516,4 +535,16 @@ public class monster extends Entity {
+     /** Target slime adalah entity/Guardian terdekat yang bisa diserang. */
+     private Entity findNearestThreat() {
++        if (castleRaider) {
++            if (gp.guardians == null) return null;
++            Entity nearest = null;
++            double best = Double.MAX_VALUE;
++            for (Guardian guard : gp.guardians) {
++                if (guard == null || !guard.isStationed() || guard.isHostile()
++                        || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
++                double d = MinionTargeting.distance(this, guard);
++                if (d < best) { best = d; nearest = guard; }
++            }
++            return nearest;
++        }
+         return MinionTargeting.findNearestTarget(gp, this);
+     }
+@@ -606,10 +637,10 @@ public class monster extends Entity {
+ 
+         if (state == MonsterState.DEAD) {
+             if (!deathDone) {
+                 updateDeath();
+-            } else {
++            } else if (!noRespawn) {
+                 respawnTick++;
+                 if (respawnTick >= RESPAWN_DELAY_TICKS) {
+                     respawnMonster();
+     }
+ }
+
+diff --git a/2DGame/src/World/CastleNightRaid.java b/2DGame/src/World/CastleNightRaid.java
+new file mode 100644
+--- /dev/null
++++ b/2DGame/src/World/CastleNightRaid.java
+@@ -0,0 +1,110 @@
++package World;
++
++import Entitas.Entity;
++import Entitas.Guardian;
++import Entitas.Skeleton;
++import Entitas.monster;
++import Main.GamePanel;
++
++/** Serangan malam: Skeleton dan Slime masuk lewat pendekatan selatan kastil. */
++public final class CastleNightRaid {
++
++    private static final int WAVE_INTERVAL = 120; // 3 detik pada 40 FPS
++    private static final int[][] SPAWN_TILES = {
++        {699, 234}, {702, 237}, {698, 240}, {703, 243}, {700, 246}
++    };
++
++    private final GamePanel gp;
++    private boolean active = false;
++    private int waveTimer = 0;
++    private int waveNumber = 0;
++
++    public CastleNightRaid(GamePanel gp) {
++        this.gp = gp;
++    }
++
++    public void update() {
++        if (gp == null || gp.world == null || !gp.inOutsideWorld()) return;
++
++        boolean night = gp.world.hour >= 18 || gp.world.hour < 6;
++        if (!night) {
++            active = false;
++            waveTimer = 0;
++            removeRaiders();
++            return;
++        }
++
++        if (!hasLivingCastleGuard()) {
++            removeRaiders();
++            waveTimer = WAVE_INTERVAL;
++            return;
++        }
++
++        cleanupFinishedRaiders();
++        if (!active) {
++            active = true;
++            waveTimer = 0;
++            waveNumber = 0;
++        }
++        if (waveTimer > 0) {
++            waveTimer--;
++            return;
++        }
++
++        spawnWave();
++        waveNumber++;
++        waveTimer = WAVE_INTERVAL;
++    }
++
++    private boolean hasLivingCastleGuard() {
++        if (gp.guardians == null) return false;
++        for (Guardian g : gp.guardians) {
++            if (g != null && g.isStationed() && !g.isHostile() && !g.isDead && g.life > 0) return true;
++        }
++        return false;
++    }
++
++    private int findFreeSlot() {
++        for (int i = 0; i < gp.monsters.length; i++) if (gp.monsters[i] == null) return i;
++        return -1;
++    }
++
++    private void spawnWave() {
++        for (int i = 0; i < SPAWN_TILES.length; i++) {
++            int slot = findFreeSlot();
++            if (slot < 0) return; // slot dipakai mob lain atau gelombang sebelumnya
++
++            int wx = SPAWN_TILES[i][0] * gp.tileSize;
++            int wy = SPAWN_TILES[i][1] * gp.tileSize;
++            Entity raider;
++            if (((waveNumber + i) & 1) == 0) {
++                Skeleton skeleton = new Skeleton(gp);
++                skeleton.configureCastleRaid(wx, wy);
++                raider = skeleton;
++            } else {
++                monster slime = new monster(gp);
++                slime.configureCastleRaid(wx, wy);
++                raider = slime;
++            }
++
++            if (gp.colision != null && gp.colision.isBlockedByWorld(raider, wx, wy)) continue;
++            gp.monsters[slot] = raider;
++        }
++    }
++
++    private void cleanupFinishedRaiders() {
++        for (int i = 0; i < gp.monsters.length; i++) {
++            Entity e = gp.monsters[i];
++            if (e instanceof Skeleton && ((Skeleton) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
++            else if (e instanceof monster && ((monster) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
++        }
++    }
++
++    private void removeRaiders() {
++        for (int i = 0; i < gp.monsters.length; i++) {
++            Entity e = gp.monsters[i];
++            if (e instanceof Skeleton && ((Skeleton) e).isCastleRaidRaider()) gp.monsters[i] = null;
++            else if (e instanceof monster && ((monster) e).isCastleRaidRaider()) gp.monsters[i] = null;
++        }
++    }
++}

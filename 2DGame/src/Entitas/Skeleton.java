@@ -148,6 +148,7 @@ public class Skeleton extends Entity {
     public boolean alive = true;   // public agar DeathTotemManager bisa cek
     public boolean noRespawn = false;
     public boolean noDrop = false; // NEW: true kalau ini pion summonan boss
+    private boolean castleRaider = false;
 
     public Rectangle wanderArea;
     int wanderTimer = 0;
@@ -168,6 +169,42 @@ public class Skeleton extends Entity {
         this.solidAreaDefaultY = solidArea.y;
         this.getExpValue = 30;
         this.attackDamage = 15;
+    }
+
+    /** Dipakai gelombang penyerbuan kastil; targetnya hanya Guardian pos istana. */
+    public void configureCastleRaid(int worldX, int worldY) {
+        castleRaider = true;
+        noRespawn = true;
+        noDrop = true;
+        x = spawnX = worldX;
+        y = spawnY = worldY;
+        isSpawnPointSet = true;
+        maxLife = life = 900;
+        speed = 2.0;
+        attackDamage = 90;
+        coinDrop = 1;
+        getExpValue = 10;
+        detectionRange = gp.tileSize * 200;
+        attackRange = 50;
+    }
+
+    public boolean isCastleRaidRaider() { return castleRaider; }
+
+    public boolean isCastleRaidAnimationDone() {
+        return castleRaider && skState == SkeletonState.DEATH && deathAnimDone;
+    }
+
+    private Entity findNearestCastleGuard() {
+        if (gp.guardians == null) return null;
+        Entity nearest = null;
+        double best = Double.MAX_VALUE;
+        for (Guardian guard : gp.guardians) {
+            if (guard == null || !guard.isStationed() || guard.isHostile()
+                    || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
+            double d = Tamed.MinionTargeting.distance(this, guard);
+            if (d < best) { best = d; nearest = guard; }
+        }
+        return nearest;
     }
 
     public int getSortY() {
@@ -269,16 +306,31 @@ public class Skeleton extends Entity {
         	    }
         	}
         }
+
+        // Penyerbu kastil mengabaikan player/minion dan terus mencari Guardian pos yang masih hidup.
+        if (castleRaider) {
+            target = findNearestCastleGuard();
+            if (target == null) return;
+            int tx = target.x + target.solidArea.x + target.solidArea.width / 2;
+            int ty = target.y + target.solidArea.y + target.solidArea.height / 2;
+            distX = tx - skCX;
+            distY = ty - skCY;
+            minDist = Math.hypot(distX, distY);
+        }
         
         double dist = minDist; 
         // ───────────────────────────────────────────────────────────────────
 
-        if (dist <= attackRange && attackCooldown == 0) {
+        if (dist <= attackRange && (attackCooldown == 0 || castleRaider)) {
             if (Math.abs(distX) > Math.abs(distY)) direction = distX > 0 ? "right" : "left";
             else direction = distY > 0 ? "down" : "up";
 
             if (skState != SkeletonState.ATTACK1 && skState != SkeletonState.ATTACK2) {
-                skState = SkeletonState.ATTACK1; attackFrameIndex = 0; attackTimer = 0;
+                if (attackCooldown == 0) {
+                    skState = SkeletonState.ATTACK1; attackFrameIndex = 0; attackTimer = 0;
+                } else if (castleRaider) {
+                    skState = SkeletonState.IDLE;
+                }
             }
         } 
         else if (dist <= detectionRange) {
@@ -295,15 +347,22 @@ public class Skeleton extends Entity {
             
             this.collisionOn = false;
             Rectangle nextBox = new Rectangle(x + solidArea.x + dx, y + solidArea.y + dy, solidArea.width, solidArea.height);
-            boolean tileCollision = gp.domainManager.checkCollision(nextBox);
-            if (gp.colision != null) gp.colision.checkPlayer(this);
+            boolean raidMode = castleRaider && gp.inOutsideWorld();
+            boolean tileCollision = raidMode
+                    ? gp.colision.isBlockedByWorld(this, x + dx, y + dy)
+                    : gp.domainManager.checkCollision(nextBox);
+            if (!raidMode && gp.colision != null) gp.colision.checkPlayer(this);
             
             // Perbaikan Utama: Cek tabrakan dengan minion saat mengejar target
-            boolean minionCollision = checkMinionCollision(dx, dy, target);
+            boolean minionCollision = !raidMode && checkMinionCollision(dx, dy, target);
             
             if (!tileCollision && !this.collisionOn && !minionCollision) { 
                 x += dx; 
                 y += dy; 
+            } else if (raidMode) {
+                // Geser di sumbu yang masih bebas supaya penyerbu bisa melewati sudut bangunan kastil.
+                if (dx != 0 && !gp.colision.isBlockedByWorld(this, x + dx, y)) x += dx;
+                if (dy != 0 && !gp.colision.isBlockedByWorld(this, x, y + dy)) y += dy;
             }
         } 
         else {
@@ -597,6 +656,11 @@ public class Skeleton extends Entity {
             skState = SkeletonState.HURT; hurtTimer = HURT_DURATION;
             attackFrameIndex = 0; attackTimer = 0;
         }
+    }
+
+    @Override
+    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+        takeDamage(dmg);
     }
 
     // ══════════════════════════════════════════════════════

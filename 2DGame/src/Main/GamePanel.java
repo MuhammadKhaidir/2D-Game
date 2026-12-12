@@ -158,6 +158,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public PlayerStatUI statUI;
 	
 	public WorldSystem world;
+	public World.CastleNightRaid castleNightRaid;
 
 	// ===================== ZOOM =====================
 	// Scroll mouse / tombol  +  -  buat zoom, tombol 0 buat reset ke 100%.
@@ -210,7 +211,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	public Barang obj[]= new Barang[10];
 	public Entity npc [] = new Entity[10];
-	public Entity monsters [] = new Entity[50];
+	public Entity monsters [] = new Entity[80];
 	
 	//UI Field Death totem aka sung jin woo
 	public UI.TotemUI totemUI;
@@ -545,6 +546,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
+	    castleNightRaid = new World.CastleNightRaid(this);
 
 	    setupDialogs();
 
@@ -1281,6 +1283,7 @@ public class GamePanel extends JPanel implements Runnable{
 		
 		// UPDATE MONSTER (HANYA SAAT OUTSIDE, dan gak lagi di-freeze SkillV)
 		if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
+		    if (castleNightRaid != null) castleNightRaid.update();
 		    for (int i = 0; i < monsters.length; i++) {
 		    	if (monsters[i] != null) {
 		    	    if (!monsters[i].isDead

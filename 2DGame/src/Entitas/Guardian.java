@@ -489,6 +489,7 @@ public class Guardian extends Entity {
         int ts = gp.tileSize;
         int dx = x - gp.player.x, dy = y - gp.player.y;
         boolean near = Math.abs(dx) < NEAR_TILES * ts && Math.abs(dy) < NEAR_TILES * ts;
+        if (stationed && !near && findNearestMonster() != null) near = true; // pengawal tetap aktif saat kastil diserang jauh dari player
         if (near && !wasNear) unstick();   // baru masuk jangkauan: pastikan nggak nyangkut di pohon / batu yang baru dimuat
         wasNear = near;
         animTick++;
