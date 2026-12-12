@@ -6,6 +6,8 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 import Main.GamePanel;
@@ -15,6 +17,8 @@ import Main.GamePanel;
  * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Waktu pertama kali melihat musuh dia
  * melompat ke arahnya, dan hantaman waktu mendarat melukai semua musuh di sekitarnya (JUMP_DAMAGE). Pukulan biasa
  * juga memberi damage kecil pada setiap hantaman. Juggernaut memiliki 5.000 HP dan menerima 30% lebih sedikit damage.
+ * Kapaknya bisa dilempar (lihat JuggernautAxe): berputar, menyapu musuh dengan damage area + knockback (kecuali boss), lalu
+ * balik ke tangannya. Dilempar kalau musuh di luar jangkauan pukul, atau kalau lagi dikepung lebih dari SURROUND_COUNT musuh.
  * Badannya padat (lihat Collision.blockedByJuggernaut).
  *
  * Bukan bagian monsters[] / npc[], dan tidak disimpan di save: selalu dibuat ulang lewat gp.setupGame().
@@ -47,13 +51,32 @@ public class Juggernaut extends Entity {
     private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
     private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
-    private static final double SCALE = 1.2;                 // 1.0 = seukuran player
+    static final double SCALE = 1.2;                         // 1.0 = seukuran player (dipakai JuggernautAxe buat ukuran kapak)
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
+
+    // ---- kapak lempar (damage, kecepatan, dll ada di JuggernautAxe)
+    private static final int AXE_COOLDOWN = 160;             // jeda sejak kapak balik ke tangan sampai boleh lempar lagi (40 tick = 1 detik)
+    private static final double AXE_FAR_TILES = 1.5;         // musuh di luar jangkauan pukul DAN lebih jauh dari ini (diukur ke tepi badan) = lempar
+    private static final int SURROUND_COUNT = 5;             // dikepung LEBIH dari ini musuh = lempar walau musuhnya dekat
+    private static final double SURROUND_TILES = 2.5;        // musuh sedekat ini (ke tepi badan) dihitung mengepung
+    private static final double AXE_MIN_TILES = 4.0;         // jarak lempar ke satu musuh: minimal ...
+    private static final double AXE_MAX_TILES = 7.5;         // ... maksimal (jarak musuh + 2 tile, biar kapak menembus)
+    private static final double AXE_CROWD_TILES = 4.5;       // jarak lempar waktu dikepung
+    private static final int THROW_FRAME_TICKS = 3;          // lama tiap frame ayunan lempar
+    private static final int THROW_FRAMES = 4;               // pakai frame pukulan ke-3 player (4 frame pertama)
+    private static final int THROW_RELEASE_TICK = THROW_FRAME_TICKS * 2 + 1;   // kapak lepas dari tangan di frame ke-3
 
     private final Random rnd = new Random();
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
     private int recoverTimer = 0;                            // > 0 = masih di pose mendarat
     private final JuggernautLook look = JuggernautLook.get();
+    private final JuggernautAxe axe;
+    private int axeCooldown = 0;                             // > 0 = belum boleh lempar lagi (jalan terus kalau kapak sudah di tangan)
+    private int throwTick = 0;                               // > 0 = lagi mengayun buat melempar kapak
+    private double throwDirX, throwDirY, throwRange;         // arah lempar (vektor satuan) dan jaraknya (px)
+    private Entity throwAim;                                 // musuh yang dibidik; null = lempar ke arah kerumunan
+    private int crowd = 0;                                   // jumlah musuh yang mengepung (dihitung ulang tiap 8 tick)
+    private final List<Entity> enemyBuf = new ArrayList<>();
 
     private enum State { POST, FOLLOW, RETURN }
 
@@ -87,6 +110,7 @@ public class Juggernaut extends Entity {
         this.solidAreaDefaultX = solidArea.x;
         this.solidAreaDefaultY = solidArea.y;
         this.path = new RaiderPathing(gp, this);
+        this.axe = new JuggernautAxe(gp);
     }
 
     /** Semua sumber serangan biasa melewati pengurangan damage yang sama. */
@@ -121,6 +145,8 @@ public class Juggernaut extends Entity {
         moving = false;
         jumpTick = 0;
         punchTick = 0;
+        throwTick = 0;
+        axe.cancel();
     }
 
     @Override
@@ -137,6 +163,10 @@ public class Juggernaut extends Entity {
         jumpTick = 0;
         punchTick = 0;
         punchCooldown = 0;
+        throwTick = 0;
+        axeCooldown = 0;
+        crowd = 0;
+        axe.cancel();
         moving = false;
         bestDist = Double.MAX_VALUE;
         stuckTicks = 0;
@@ -202,6 +232,8 @@ public class Juggernaut extends Entity {
         if (puffTimer > 0) puffTimer--;
         impact.tick();
         if (punchCooldown > 0) punchCooldown--;
+        if (axeCooldown > 0 && !axe.isActive()) axeCooldown--;     // cooldown baru jalan setelah kapaknya balik
+        if (axe.update(this)) axeCooldown = AXE_COOLDOWN;          // true = kapak baru saja kembali ke tangan
         if (jumpTick > 0) {
             animTick++;
             updateJump();
@@ -218,22 +250,31 @@ public class Juggernaut extends Entity {
         if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts && !raidActive) return;
         animTick++;
 
+        if (throwTick > 0) {                     // lagi mengayun buat melempar kapak: diam di tempat sampai ayunannya selesai
+            moving = false;
+            updateThrow();
+            return;
+        }
         if (animTick % 8 == 0) lookForEnemy();
         if (jumpTick > 0) return;
         if (enemy != null && (state == State.POST || (state == State.FOLLOW && distToPlayer() <= HOLD_TILES * ts))) {
             if (!RoyalWizard.isLive(enemy)) {
                 enemy = null;
                 punchTick = 0;
-            } else if (!inPunchReach(enemy)) {
-                // Jangan berhenti di radius pukul yang lama: dekati musuh dulu, baru ayunkan kapak.
-                punchTick = 0;
-                moving = walk(enemy.x - x, enemy.y - y, RUSH_SPEED);
             } else {
-                moving = false;
-                bestDist = Double.MAX_VALUE;
-                stuckTicks = 0;
-                if (punchTick == 0) face(enemy.x - x, enemy.y - y);
-                updatePunch();
+                boolean inReach = inPunchReach(enemy);
+                if (punchTick == 0 && tryStartThrow(inReach)) return;   // musuh di luar jangkauan / lagi dikepung: lempar kapak
+                if (!inReach) {
+                    // Jangan berhenti di radius pukul yang lama: dekati musuh dulu, baru ayunkan kapak.
+                    punchTick = 0;
+                    moving = walk(enemy.x - x, enemy.y - y, RUSH_SPEED);
+                } else {
+                    moving = false;
+                    bestDist = Double.MAX_VALUE;
+                    stuckTicks = 0;
+                    if (punchTick == 0) face(enemy.x - x, enemy.y - y);
+                    updatePunch();
+                }
             }
             return;
         }
@@ -252,6 +293,7 @@ public class Juggernaut extends Entity {
     // =====================================================================  lihat musuh + lompat
 
     private void lookForEnemy() {
+        crowd = countCrowd();
         Entity seen = findEnemy();                 // selalu dicari ulang: yang mati / sudah dihapus otomatis lepas
         if (seen != null) {
             enemy = seen;
@@ -323,6 +365,7 @@ public class Juggernaut extends Entity {
             jumpLength = 20 + (int) (Math.hypot(nx - x, ny - y) / ts * 2);
             jumpTick = 1;
             punchTick = 0;
+            throwTick = 0;
             moving = false;
             face(e.x - x, e.y - y);
             return;
@@ -404,6 +447,138 @@ public class Juggernaut extends Entity {
         int nx = Math.max(left, Math.min(cx, left + e.solidArea.width));
         int ny = Math.max(top, Math.min(cy, top + e.solidArea.height));
         return Math.hypot(nx - cx, ny - cy) <= PUNCH_TILES * gp.tileSize;
+    }
+
+    // =====================================================================  kapak lempar
+
+    /** Titik tengah badan di tanah: tempat kapak dilepas dan tujuan kapak waktu balik ke tangan. */
+    int bodyCenterX() { return x + solidArea.x + solidArea.width / 2; }
+
+    int bodyCenterY() { return y + solidArea.y + solidArea.height / 2; }
+
+    /** Monster hidup + tentara musuh. Daftarnya dipakai ulang tiap panggilan: jangan disimpan, langsung dipakai. */
+    List<Entity> liveEnemies() {
+        enemyBuf.clear();
+        if (gp.monsters != null)
+            for (Entity m : gp.monsters) if (m != null && RoyalWizard.isLive(m)) enemyBuf.add(m);
+        if (gp.guardians != null)
+            for (Guardian g : gp.guardians) if (g != null && g.isHostile() && RoyalWizard.isLive(g)) enemyBuf.add(g);
+        return enemyBuf;
+    }
+
+    /** Kapak mengenai musuh: lewat jalur damage yang sama dengan hantaman lain, jadi kill-nya tanpa reward. */
+    void axeHurt(Entity e, int damage) {
+        hurt(e, damage);
+    }
+
+    /** Jarak dari tengah badan Juggernaut ke tepi badan musuh. */
+    private double edgeDistanceTo(Entity e) {
+        int cx = bodyCenterX(), cy = bodyCenterY();
+        int left = e.x + e.solidArea.x, top = e.y + e.solidArea.y;
+        int nx = Math.max(left, Math.min(cx, left + e.solidArea.width));
+        int ny = Math.max(top, Math.min(cy, top + e.solidArea.height));
+        return Math.hypot(nx - cx, ny - cy);
+    }
+
+    /** Jumlah musuh hidup yang tepi badannya dalam SURROUND_TILES dari Juggernaut. */
+    private int countCrowd() {
+        double reach = SURROUND_TILES * gp.tileSize;
+        int n = 0;
+        for (Entity e : liveEnemies()) if (edgeDistanceTo(e) <= reach) n++;
+        return n;
+    }
+
+    /**
+     * Lempar kapak kalau (a) musuh terdekat di luar jangkauan pukul (dan nggak mepet banget), atau (b) lagi dikepung
+     * lebih dari SURROUND_COUNT musuh. Syaratnya kapak ada di tangan (nggak lagi terbang dan cooldown habis).
+     * True = ayunan lempar dimulai; kapaknya lepas dari tangan di THROW_RELEASE_TICK (lihat updateThrow).
+     */
+    private boolean tryStartThrow(boolean inReach) {
+        if (axeCooldown > 0 || axe.isActive() || !RoyalWizard.isLive(enemy)) return false;
+        boolean surrounded = crowd > SURROUND_COUNT;
+        boolean tooFar = !inReach && edgeDistanceTo(enemy) >= AXE_FAR_TILES * gp.tileSize;
+        if (!surrounded && !tooFar) return false;
+        if (surrounded) aimAtCrowd();
+        else aimAt(enemy);
+        throwAim = surrounded ? null : enemy;
+        throwTick = 1;
+        punchTick = 0;
+        moving = false;
+        bestDist = Double.MAX_VALUE;
+        stuckTicks = 0;
+        faceThrow();
+        return true;
+    }
+
+    /** Bidik tengah badan musuh. Jaraknya musuh + 2 tile supaya kapak menembus, dibatasi AXE_MIN_TILES..AXE_MAX_TILES. */
+    private void aimAt(Entity e) {
+        double dx = e.x + e.solidArea.x + e.solidArea.width / 2.0 - bodyCenterX();
+        double dy = e.y + e.solidArea.y + e.solidArea.height / 2.0 - bodyCenterY();
+        double len = Math.hypot(dx, dy);
+        if (len < 1) {                                       // tepat di atas badan: lempar ke arah hadap
+            dx = facing == 2 ? -1 : facing == 3 ? 1 : 0;
+            dy = facing == 0 ? 1 : facing == 1 ? -1 : 0;
+            len = 1;
+        }
+        int ts = gp.tileSize;
+        throwDirX = dx / len;
+        throwDirY = dy / len;
+        throwRange = Math.max(AXE_MIN_TILES * ts, Math.min(AXE_MAX_TILES * ts, len + 2 * ts));
+    }
+
+    /** Waktu dikepung: coba arah ke tiap musuh dekat, pilih koridor kapak yang menyapu musuh terbanyak. */
+    private void aimAtCrowd() {
+        int ts = gp.tileSize;
+        double cx = bodyCenterX(), cy = bodyCenterY();
+        double reach = AXE_CROWD_TILES * ts, half = JuggernautAxe.HIT_TILES * ts;
+        List<Entity> all = liveEnemies();
+        double bestScore = -1, bestX = 0, bestY = 0;
+        for (Entity c : all) {
+            double dx = c.x + c.solidArea.x + c.solidArea.width / 2.0 - cx;
+            double dy = c.y + c.solidArea.y + c.solidArea.height / 2.0 - cy;
+            double len = Math.hypot(dx, dy);
+            if (len < 1 || len > reach) continue;
+            dx /= len;
+            dy /= len;
+            int hits = 0;
+            for (Entity e : all) {
+                double ex = e.x + e.solidArea.x + e.solidArea.width / 2.0 - cx;
+                double ey = e.y + e.solidArea.y + e.solidArea.height / 2.0 - cy;
+                double along = ex * dx + ey * dy, side = Math.abs(ey * dx - ex * dy);
+                if (along >= -ts / 2.0 && along <= reach && side <= half) hits++;
+            }
+            double score = hits - len / (reach * 100);       // sama banyak: pilih yang lebih dekat
+            if (score > bestScore) {
+                bestScore = score;
+                bestX = dx;
+                bestY = dy;
+            }
+        }
+        if (bestScore < 0) {                                 // nggak ada yang terjangkau: bidik musuh terdekat saja
+            aimAt(enemy);
+            return;
+        }
+        throwDirX = bestX;
+        throwDirY = bestY;
+        throwRange = reach;
+    }
+
+    private void faceThrow() {
+        face((int) Math.round(throwDirX * 100), (int) Math.round(throwDirY * 100));
+    }
+
+    /** Ayunan lempar (frame pukulan ke-3 player). Kapaknya lepas di THROW_RELEASE_TICK, sisanya ayunan selesai. */
+    private void updateThrow() {
+        throwTick++;
+        if (throwTick == THROW_RELEASE_TICK) {
+            if (throwAim != null && RoyalWizard.isLive(throwAim)) {   // bidik ulang: musuhnya sudah bergerak
+                aimAt(throwAim);
+                faceThrow();
+            }
+            axe.launch(bodyCenterX() + throwDirX * gp.tileSize * 0.4, bodyCenterY() + throwDirY * gp.tileSize * 0.4,
+                    throwDirX, throwDirY, throwRange);
+        }
+        if (throwTick > THROW_FRAME_TICKS * THROW_FRAMES) throwTick = 0;
     }
 
     /** Kekuatan getaran layar saat ini: kecil waktu lepas landas, besar waktu mendarat. Makin jauh makin lemah. */
@@ -517,6 +692,7 @@ public class Juggernaut extends Entity {
                 puffTimer = 24;
                 jumpTick = 0;
                 punchTick = 0;
+                throwTick = 0;
                 return;
             }
         }
@@ -618,7 +794,8 @@ public class Juggernaut extends Entity {
     public boolean isOnScreen() {
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
-        return sx > -3 * ts && sx < gp.screenWidth + 3 * ts && sy > -3 * ts && sy < gp.screenHeight + 3 * ts;
+        return sx > -3 * ts && sx < gp.screenWidth + 3 * ts && sy > -3 * ts && sy < gp.screenHeight + 3 * ts
+                || axe.isVisible();                                  // badannya di luar layar tapi kapaknya masih kelihatan
     }
 
     public void draw(Graphics2D g2) {
@@ -657,6 +834,9 @@ public class Juggernaut extends Entity {
             size -= (int) (size * 0.12f * squash);
             drawX = sx + ts / 2 - width / 2;
             drawY = foot - 45 * size / 64;
+        } else if (throwTick > 0) {
+            img = look.punch[facing][Math.min(THROW_FRAMES - 1, (throwTick - 1) / THROW_FRAME_TICKS)];   // ayunan lempar
+            bob = 0;
         } else if (punchTick > 0) {
             img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
             bob = 0;
@@ -666,6 +846,7 @@ public class Juggernaut extends Entity {
         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
         impact.drawAir(g2, impact.worldX - gp.player.x + gp.player.screenX,
                 impact.worldY - gp.player.y + gp.player.screenY, ts);
+        axe.draw(g2);
 
         if (life < maxLife) {
             int barWidth = 58, barHeight = 5;
