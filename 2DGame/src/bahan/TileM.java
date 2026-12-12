@@ -1128,6 +1128,8 @@ public TileM(GamePanel gp) {
 			// ── Sort by Y ascending ──
 			drawList.sort((a, b) -> Integer.compare(a[0], b[0]));
 			
+			if (gp.juggernaut != null) gp.juggernaut.drawGroundFx(g2);   // tanah retak di bawah semua karakter
+
 			// ── PASS 3: Draw sesuai urutan Y ──
 			for (int[] entry : drawList) {
 			int type  = entry[1];

@@ -44,11 +44,15 @@ public class Juggernaut extends Entity {
     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
     private static final int PUNCH_FRAME_TICKS = 4;          // ayunan kapak berat dan lambat (FPS 40)
     private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
+    private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
+    private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
     private static final double SCALE = 1.2;                 // 1.0 = seukuran player
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
 
     private final Random rnd = new Random();
+    private final JuggernautImpactFx impact = new JuggernautImpactFx();
+    private int recoverTimer = 0;                            // > 0 = masih di pose mendarat
     private final JuggernautLook look = JuggernautLook.get();
 
     private enum State { POST, FOLLOW, RETURN }
@@ -196,10 +200,17 @@ public class Juggernaut extends Entity {
         int ts = gp.tileSize;
         if (messageTimer > 0) messageTimer--;
         if (puffTimer > 0) puffTimer--;
+        impact.tick();
         if (punchCooldown > 0) punchCooldown--;
         if (jumpTick > 0) {
             animTick++;
             updateJump();
+            return;
+        }
+        if (recoverTimer > 0) {                  // hero landing: diam sebentar, baru bergerak / mukul lagi
+            recoverTimer--;
+            animTick++;
+            moving = false;
             return;
         }
         if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
@@ -326,7 +337,9 @@ public class Juggernaut extends Entity {
         y = (int) Math.round(fromY + (toY - fromY) * t);
         if (t >= 1) {
             jumpTick = 0;
-            puffTimer = 24;                                     // cincin waktu mendarat
+            recoverTimer = RECOVER_TICKS;
+            impact.start(x + gp.tileSize / 2, y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64);
+            gp.playSE("GolemSmash.wav");
             slam();
         }
     }
@@ -391,6 +404,30 @@ public class Juggernaut extends Entity {
         int nx = Math.max(left, Math.min(cx, left + e.solidArea.width));
         int ny = Math.max(top, Math.min(cy, top + e.solidArea.height));
         return Math.hypot(nx - cx, ny - cy) <= PUNCH_TILES * gp.tileSize;
+    }
+
+    /** Kekuatan getaran layar saat ini: kecil waktu lepas landas, besar waktu mendarat. Makin jauh makin lemah. */
+    public float shake() {
+        if (isDead || !gp.inOutsideWorld()) return 0;
+        float amp = 0;
+        int sinceTakeoff = jumpTick - CROUCH_TICKS;
+        if (jumpTick > 0 && sinceTakeoff >= 0 && sinceTakeoff < 8) amp = 3.5f * (1 - sinceTakeoff / 8f);
+        if (recoverTimer > 0) {
+            float left = 1 - (RECOVER_TICKS - recoverTimer) / (float) RECOVER_TICKS;
+            amp = SHAKE_LAND * left * left;
+        }
+        double tiles = distToPlayer() / gp.tileSize;
+        return amp * (float) Math.max(0, Math.min(1, (13 - tiles) / 8));
+    }
+
+    public int shakeX() { return Math.round((float) Math.sin(animTick * 2.9) * shake()); }
+    public int shakeY() { return Math.round((float) Math.cos(animTick * 4.3) * shake() * 0.8f); }
+
+    /** Retakan & gelombang kejut di tanah. Dipanggil sebelum karakter digambar. */
+    public void drawGroundFx(Graphics2D g2) {
+        if (isDead) return;
+        impact.drawGround(g2, impact.worldX - gp.player.x + gp.player.screenX,
+                impact.worldY - gp.player.y + gp.player.screenY, gp.tileSize, SLAM_TILES);
     }
 
     public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
@@ -612,6 +649,14 @@ public class Juggernaut extends Entity {
             img = look.jump[facing][isAirborne() && t < 0.85 ? 1 : 0];   // jongkok - terbang - mendarat
             bob = 0;
             drawY -= lift;
+        } else if (recoverTimer > 0) {
+            img = look.jump[facing][0];                              // jongkok habis menghantam
+            bob = 0;
+            float squash = Math.max(0, recoverTimer - (RECOVER_TICKS - 8)) / 8f;
+            width += (int) (width * 0.16f * squash);
+            size -= (int) (size * 0.12f * squash);
+            drawX = sx + ts / 2 - width / 2;
+            drawY = foot - 45 * size / 64;
         } else if (punchTick > 0) {
             img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
             bob = 0;
@@ -619,6 +664,8 @@ public class Juggernaut extends Entity {
         int eyeMode = life * 5 < maxLife ? 2 : life * 2 < maxLife ? 1 : 0;
         img = look.withEyeMode(img, eyeMode, animTick / 5);
         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
+        impact.drawAir(g2, impact.worldX - gp.player.x + gp.player.screenX,
+                impact.worldY - gp.player.y + gp.player.screenY, ts);
 
         if (life < maxLife) {
             int barWidth = 58, barHeight = 5;

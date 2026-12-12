@@ -1,0 +1,272 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index 89d24dc..a90f989 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -44,11 +44,15 @@ public class Juggernaut extends Entity {
+     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
+     private static final int PUNCH_FRAME_TICKS = 4;          // ayunan kapak berat dan lambat (FPS 40)
+     private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
++    private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
++    private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
+     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
+     private static final double SCALE = 1.2;                 // 1.0 = seukuran player
+     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
+ 
+     private final Random rnd = new Random();
++    private final JuggernautImpactFx impact = new JuggernautImpactFx();
++    private int recoverTimer = 0;                            // > 0 = masih di pose mendarat
+     private final JuggernautLook look = JuggernautLook.get();
+ 
+     private enum State { POST, FOLLOW, RETURN }
+@@ -196,12 +200,19 @@ public class Juggernaut extends Entity {
+         int ts = gp.tileSize;
+         if (messageTimer > 0) messageTimer--;
+         if (puffTimer > 0) puffTimer--;
++        impact.tick();
+         if (punchCooldown > 0) punchCooldown--;
+         if (jumpTick > 0) {
+             animTick++;
+             updateJump();
+             return;
+         }
++        if (recoverTimer > 0) {                  // hero landing: diam sebentar, baru bergerak / mukul lagi
++            recoverTimer--;
++            animTick++;
++            moving = false;
++            return;
++        }
+         if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
+         boolean raidActive = gp.castleNightRaid != null && gp.castleNightRaid.isActive();
+         if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts && !raidActive) return;
+@@ -326,7 +337,9 @@ public class Juggernaut extends Entity {
+         y = (int) Math.round(fromY + (toY - fromY) * t);
+         if (t >= 1) {
+             jumpTick = 0;
+-            puffTimer = 24;                                     // cincin waktu mendarat
++            recoverTimer = RECOVER_TICKS;
++            impact.start(x + gp.tileSize / 2, y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64);
++            gp.playSE("GolemSmash.wav");
+             slam();
+         }
+     }
+@@ -393,6 +406,30 @@ public class Juggernaut extends Entity {
+         return Math.hypot(nx - cx, ny - cy) <= PUNCH_TILES * gp.tileSize;
+     }
+ 
++    /** Kekuatan getaran layar saat ini: kecil waktu lepas landas, besar waktu mendarat. Makin jauh makin lemah. */
++    public float shake() {
++        if (isDead || !gp.inOutsideWorld()) return 0;
++        float amp = 0;
++        int sinceTakeoff = jumpTick - CROUCH_TICKS;
++        if (jumpTick > 0 && sinceTakeoff >= 0 && sinceTakeoff < 8) amp = 3.5f * (1 - sinceTakeoff / 8f);
++        if (recoverTimer > 0) {
++            float left = 1 - (RECOVER_TICKS - recoverTimer) / (float) RECOVER_TICKS;
++            amp = SHAKE_LAND * left * left;
++        }
++        double tiles = distToPlayer() / gp.tileSize;
++        return amp * (float) Math.max(0, Math.min(1, (13 - tiles) / 8));
++    }
++
++    public int shakeX() { return Math.round((float) Math.sin(animTick * 2.9) * shake()); }
++    public int shakeY() { return Math.round((float) Math.cos(animTick * 4.3) * shake() * 0.8f); }
++
++    /** Retakan & gelombang kejut di tanah. Dipanggil sebelum karakter digambar. */
++    public void drawGroundFx(Graphics2D g2) {
++        if (isDead) return;
++        impact.drawGround(g2, impact.worldX - gp.player.x + gp.player.screenX,
++                impact.worldY - gp.player.y + gp.player.screenY, gp.tileSize, SLAM_TILES);
++    }
++
+     public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
+ 
+     private double jumpProgress() { return Math.max(0, jumpTick - CROUCH_TICKS) / (double) jumpLength; }
+@@ -612,6 +649,14 @@ public class Juggernaut extends Entity {
+             img = look.jump[facing][isAirborne() && t < 0.85 ? 1 : 0];   // jongkok - terbang - mendarat
+             bob = 0;
+             drawY -= lift;
++        } else if (recoverTimer > 0) {
++            img = look.jump[facing][0];                              // jongkok habis menghantam
++            bob = 0;
++            float squash = Math.max(0, recoverTimer - (RECOVER_TICKS - 8)) / 8f;
++            width += (int) (width * 0.16f * squash);
++            size -= (int) (size * 0.12f * squash);
++            drawX = sx + ts / 2 - width / 2;
++            drawY = foot - 45 * size / 64;
+         } else if (punchTick > 0) {
+             img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
+             bob = 0;
+@@ -619,6 +664,8 @@ public class Juggernaut extends Entity {
+         int eyeMode = life * 5 < maxLife ? 2 : life * 2 < maxLife ? 1 : 0;
+         img = look.withEyeMode(img, eyeMode, animTick / 5);
+         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
++        impact.drawAir(g2, impact.worldX - gp.player.x + gp.player.screenX,
++                impact.worldY - gp.player.y + gp.player.screenY, ts);
+ 
+         if (life < maxLife) {
+             int barWidth = 58, barHeight = 5;
+diff --git a/2DGame/src/Entitas/JuggernautImpactFx.java b/2DGame/src/Entitas/JuggernautImpactFx.java
+new file mode 100644
+index 0000000..dc28b71
+--- /dev/null
++++ b/2DGame/src/Entitas/JuggernautImpactFx.java
+@@ -0,0 +1,129 @@
++package Entitas;
++
++import java.awt.BasicStroke;
++import java.awt.Color;
++import java.awt.Graphics2D;
++import java.awt.Stroke;
++import java.util.Random;
++
++/**
++ * Efek hantaman Juggernaut waktu mendarat: kilatan, gelombang kejut, tanah retak, batu terlempar, dan debu.
++ * Posisinya dikunci di titik mendarat (koordinat dunia), jadi nggak ikut jalan kalau dia sudah pindah.
++ */
++final class JuggernautImpactFx {
++
++    static final int LIFE = 80;                  // tick (40 = 1 detik)
++    private static final int CRACKS = 7, SEGMENTS = 5, ROCKS = 16, PUFFS = 14;
++
++    private final Random rnd = new Random();
++    private final double[][][] crack = new double[CRACKS][SEGMENTS + 1][2];   // satuan tile
++    private final double[][] rock = new double[ROCKS][5];                     // sudut, laju, lompat, ukuran, -
++    private int age = LIFE;
++    int worldX, worldY;
++
++    boolean active() { return age < LIFE; }
++
++    void start(int wx, int wy) {
++        worldX = wx;
++        worldY = wy;
++        age = 0;
++        for (int i = 0; i < CRACKS; i++) {
++            double a = i * Math.PI * 2 / CRACKS + rnd.nextDouble() * 0.5, len = 0.4;
++            for (int p = 0; p <= SEGMENTS; p++) {                            // zigzag pendek-pendek, mulai di luar badan
++                double side = (p % 2 == 0 ? 1 : -1) * (0.05 + rnd.nextDouble() * 0.09);
++                crack[i][p][0] = Math.cos(a) * len - Math.sin(a) * side;
++                crack[i][p][1] = (Math.sin(a) * len + Math.cos(a) * side) * 0.55;   // dipipihkan: kesan di tanah
++                len += 0.16 + rnd.nextDouble() * 0.14;
++            }
++        }
++        for (double[] r : rock) {
++            r[0] = rnd.nextDouble() * Math.PI * 2;
++            r[1] = 0.03 + rnd.nextDouble() * 0.07;                            // tile per tick
++            r[2] = 0.09 + rnd.nextDouble() * 0.11;                            // laju ke atas
++            r[3] = 3 + rnd.nextInt(5);
++        }
++    }
++
++    void tick() { if (age < LIFE) age++; }
++
++    /** Lapisan tanah (digambar sebelum semua karakter). (cx, cy) = titik mendarat di layar. */
++    void drawGround(Graphics2D g2, int cx, int cy, int ts, double radiusTiles) {
++        if (!active()) return;
++        Stroke old = g2.getStroke();
++        float fade = age < 45 ? 1f : (LIFE - age) / (float) (LIFE - 45);
++
++        g2.setColor(new Color(35, 24, 16, (int) (120 * fade)));               // kawah
++        g2.fillOval(cx - ts * 3 / 4, cy - ts / 3, ts * 3 / 2, ts * 2 / 3);
++
++        int shown = Math.min(SEGMENTS, age + 1);                              // retakan menjalar cepat
++        for (int i = 0; i < CRACKS; i++) {
++            for (int p = 0; p < Math.min(shown, i % 2 == 0 ? SEGMENTS : SEGMENTS - 2); p++) {
++                int x1 = cx + (int) (crack[i][p][0] * ts), y1 = cy + (int) (crack[i][p][1] * ts);
++                int x2 = cx + (int) (crack[i][p + 1][0] * ts), y2 = cy + (int) (crack[i][p + 1][1] * ts);
++                g2.setStroke(new BasicStroke(p < 2 ? 3f : p < 4 ? 2f : 1f));
++                g2.setColor(new Color(58, 38, 24, (int) (215 * fade)));
++                g2.drawLine(x1, y1, x2, y2);
++                if (age < 30 && p < 3) {                                      // bara emas di dalam retakan
++                    g2.setStroke(new BasicStroke(1f));
++                    g2.setColor(new Color(255, 180, 40, 250 - age * 8));
++                    g2.drawLine(x1, y1, x2, y2);
++                }
++                if (p == 2) {                                                 // cabang kecil
++                    g2.setStroke(new BasicStroke(1f));
++                    g2.setColor(new Color(58, 38, 24, (int) (190 * fade)));
++                    g2.drawLine(x1, y1, x1 + (x2 - x1) / 2 + (y2 - y1), y1 + (y2 - y1) / 2 - (x2 - x1) / 2);
++                }
++            }
++        }
++
++        for (int ring = 0; ring < 2; ring++) {                                // dua gelombang kejut
++            int a = age - ring * 5;
++            if (a < 0 || a >= 18) continue;
++            double p = 1 - Math.pow(1 - a / 18.0, 2);
++            int rx = (int) (p * radiusTiles * ts), ry = rx / 2, alpha = 255 - a * 12;
++            g2.setStroke(new BasicStroke(12 - a / 2f));                       // tepi gelap biar kelihatan di lantai terang
++            g2.setColor(new Color(90, 55, 20, alpha / 2));
++            g2.drawOval(cx - rx, cy - ry, rx * 2, ry * 2);
++            g2.setStroke(new BasicStroke(7 - a / 3f));
++            g2.setColor(ring == 0 ? new Color(255, 196, 50, alpha) : new Color(255, 255, 255, alpha));
++            g2.drawOval(cx - rx, cy - ry, rx * 2, ry * 2);
++        }
++        g2.setStroke(old);
++    }
++
++    /** Lapisan udara (digambar setelah Juggernaut): kilatan, debu, batu. */
++    void drawAir(Graphics2D g2, int cx, int cy, int ts) {
++        if (!active()) return;
++        if (age < 6) {
++            for (int i = 3; i >= 1; i--) {
++                int r = ts * i / 2 + age * 6;
++                g2.setColor(new Color(255, 240, 190, Math.max(0, 75 - age * 12)));
++                g2.fillOval(cx - r, cy - r * 2 / 3, r * 2, r * 4 / 3);
++            }
++        }
++        if (age < 32) {
++            double p = 1 - Math.pow(1 - age / 32.0, 2);
++            for (int i = 0; i < PUFFS; i++) {
++                double a = i * Math.PI * 2 / PUFFS;
++                int px = cx + (int) (Math.cos(a) * (0.5 + p * 1.8) * ts);
++                int py = cy + (int) (Math.sin(a) * (0.25 + p * 0.9) * ts) - age / 3;
++                int r = (int) (ts * (0.14 + p * 0.22));
++                g2.setColor(new Color(176, 154, 122, 170 - age * 5));
++                g2.fillOval(px - r, py - r * 3 / 4, r * 2, r * 3 / 2);
++            }
++        }
++        int alpha = age < 55 ? 255 : 255 * (LIFE - age) / (LIFE - 55);
++        for (double[] r : rock) {
++            double airTime = 2 * r[2] / 0.012;                                // batu berhenti begitu jatuh
++            double t = Math.min(age, airTime);
++            double dist = 0.35 + r[1] * t, height = r[2] * t - 0.006 * t * t;
++            int px = cx + (int) (Math.cos(r[0]) * dist * ts);
++            int py = cy + (int) (Math.sin(r[0]) * dist * 0.5 * ts - height * ts);
++            int s = (int) r[3];
++            g2.setColor(new Color(58, 46, 36, alpha));
++            g2.fillRect(px - s / 2, py - s / 2, s, s);
++            g2.setColor(new Color(138, 116, 92, alpha));
++            g2.fillRect(px - s / 2, py - s / 2, s, Math.max(1, s / 3));
++        }
++    }
++}
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index de97202..7e06dd2 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1762,9 +1762,12 @@ private AffineTransform applyShake(Graphics2D g2) {
+     AffineTransform before = g2.getTransform();
+     float amp = player.transformFx.shake();
+     float punch = player.transformFx.punch();   // zoom sentakan (kebangkitan Golem)
++    float slam = juggernaut != null ? juggernaut.shake() : 0;   // hantaman lompat Juggernaut
++    int slamX = slam > 0 ? juggernaut.shakeX() : 0, slamY = slam > 0 ? juggernaut.shakeY() : 0;
++    amp += slam;
+     if (amp > 0.3f || punch > 0) {
+         double grow = (1 + 2.0 * (amp + 1) / Math.min(screenWidth, screenHeight)) * (1 + punch);   // diperbesar sedikit supaya pinggir tidak bolong
+-        g2.translate(screenWidth / 2.0 + player.transformFx.shakeX(), screenHeight / 2.0 + player.transformFx.shakeY());
++        g2.translate(screenWidth / 2.0 + player.transformFx.shakeX() + slamX, screenHeight / 2.0 + player.transformFx.shakeY() + slamY);
+         g2.scale(grow, grow);
+         g2.translate(-screenWidth / 2.0, -screenHeight / 2.0);
+     }
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index aeb9f06..ad18582 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1128,6 +1128,8 @@ public TileM(GamePanel gp) {
+ 			// ── Sort by Y ascending ──
+ 			drawList.sort((a, b) -> Integer.compare(a[0], b[0]));
+ 			
++			if (gp.juggernaut != null) gp.juggernaut.drawGroundFx(g2);   // tanah retak di bawah semua karakter
++
+ 			// ── PASS 3: Draw sesuai urutan Y ──
+ 			for (int[] entry : drawList) {
+ 			int type  = entry[1];

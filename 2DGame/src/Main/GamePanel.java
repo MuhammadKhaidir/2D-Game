@@ -1762,9 +1762,12 @@ private AffineTransform applyShake(Graphics2D g2) {
     AffineTransform before = g2.getTransform();
     float amp = player.transformFx.shake();
     float punch = player.transformFx.punch();   // zoom sentakan (kebangkitan Golem)
+    float slam = juggernaut != null ? juggernaut.shake() : 0;   // hantaman lompat Juggernaut
+    int slamX = slam > 0 ? juggernaut.shakeX() : 0, slamY = slam > 0 ? juggernaut.shakeY() : 0;
+    amp += slam;
     if (amp > 0.3f || punch > 0) {
         double grow = (1 + 2.0 * (amp + 1) / Math.min(screenWidth, screenHeight)) * (1 + punch);   // diperbesar sedikit supaya pinggir tidak bolong
-        g2.translate(screenWidth / 2.0 + player.transformFx.shakeX(), screenHeight / 2.0 + player.transformFx.shakeY());
+        g2.translate(screenWidth / 2.0 + player.transformFx.shakeX() + slamX, screenHeight / 2.0 + player.transformFx.shakeY() + slamY);
         g2.scale(grow, grow);
         g2.translate(-screenWidth / 2.0, -screenHeight / 2.0);
     }
