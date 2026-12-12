@@ -1,0 +1,345 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index acb1bab..123eec9 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -11,24 +11,37 @@ import java.util.Random;
+ import Main.GamePanel;
+ 
+ /**
+- * Juggernaut BAIK: raksasa berzirah yang berjalan santai di sekitar titik spawn player. Baru entitasnya saja:
+- * belum ada combat maupun HP. Badannya padat (lihat Collision.blockedByJuggernaut), dan kalau player mendekat
+- * dia berhenti lalu menoleh.
++ * Juggernaut BAIK penjaga Istana Kerajaan: berjaga di alun-alun dekat air mancur, dan bisa dipanggil player (tombol J)
++ * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Belum ada combat maupun HP.
++ * Badannya padat (lihat Collision.blockedByJuggernaut).
+  *
+  * Bukan bagian monsters[] / npc[], dan tidak disimpan di save: selalu dibuat ulang lewat gp.setupGame().
+  */
+ public class Juggernaut extends Entity {
+ 
+     // ---- angka gampang diubah di sini
+-    private static final int HOME_COL = 18, HOME_ROW = 22;   // player mulai di (13, 20)
+-    private static final int ROAM_TILES = 4;                 // radius jalan-jalan dari titik asal
++    private static final int HOME_COL = 693, HOME_ROW = 157; // alun-alun istana, sebelah barat jalan utama
++    private static final int ROAM_TILES = 2;                 // radius mondar-mandir di pos
+     private static final double WALK_SPEED = 1.2;            // px per tick
++    private static final double RUSH_SPEED = 3.5;            // waktu dipanggil (minimal; ikut naik kalau player lebih cepat)
++    private static final int FAR_TILES = 14;                 // lebih jauh dari ini = muncul di dekat player / langsung di pos
++    private static final int STOP_TILES = 2;                 // berhenti sedekat ini dari player
++    private static final int STUCK_TICKS = 100;              // segini tick nggak makin dekat = pindah langsung
+     private static final double SCALE = 1.4;                 // 1.0 = seukuran player
+     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
+ 
+     private final Random rnd = new Random();
+     private final JuggernautLook look = JuggernautLook.get();
+ 
++    private enum State { POST, FOLLOW, RETURN }
++
++    private final RaiderPathing path;
++    private State state = State.POST;
++    private double bestDist = Double.MAX_VALUE;             // jarak terdekat ke tujuan sejauh ini (deteksi nyangkut)
++    private int stuckTicks = 0;
++    private int puffTimer = 0;                               // efek muncul
++    private String message = "";
++    private int messageTimer = 0;
+     private int homeX, homeY;
+     private int targetX, targetY;
+     private int waitTimer = 90;
+@@ -36,7 +49,6 @@ public class Juggernaut extends Entity {
+     private int facing = 0;                                  // 0 bawah, 1 atas, 2 kiri, 3 kanan
+     private boolean moving = false;
+     private int animTick = 0;
+-    private double accX = 0, accY = 0;
+ 
+     public Juggernaut(GamePanel gp) {
+         super(gp);
+@@ -44,6 +56,7 @@ public class Juggernaut extends Entity {
+         this.solidArea = new Rectangle(6, 14, 36, 34);
+         this.solidAreaDefaultX = solidArea.x;
+         this.solidAreaDefaultY = solidArea.y;
++        this.path = new RaiderPathing(gp, this);
+     }
+ 
+     /** Cari petak kosong terdekat dari (HOME_COL, HOME_ROW). Cara pakai: gp.juggernaut = Juggernaut.spawn(gp). */
+@@ -70,13 +83,76 @@ public class Juggernaut extends Entity {
+         return j;
+     }
+ 
++    /** Tombol J: panggil dia, atau suruh pulang kalau lagi ikut. */
++    public void toggleCall() {
++        if (!gp.inOutsideWorld()) return;
++        bestDist = Double.MAX_VALUE;
++        stuckTicks = 0;
++        walkTicks = 0;
++        if (state == State.FOLLOW) {
++            state = State.RETURN;
++            say("Juggernaut kembali ke pos.  [J] panggil lagi");
++        } else {
++            state = State.FOLLOW;
++            if (distToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
++            say("Juggernaut datang!  [J] suruh pulang");
++        }
++    }
++
++    private void say(String text) {
++        message = text;
++        messageTimer = 100;
++    }
++
++    private double distToPlayer() { return Math.hypot(gp.player.x - x, gp.player.y - y); }
++
+     public void update() {
+         int ts = gp.tileSize;
+-        int px = gp.player.x - x, py = gp.player.y - y;
+-        if (Math.abs(px) > ACTIVE_TILES * ts || Math.abs(py) > ACTIVE_TILES * ts) return;
++        if (messageTimer > 0) messageTimer--;
++        if (puffTimer > 0) puffTimer--;
++        if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
++        if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts) return;
+         animTick++;
+ 
+-        if (Math.hypot(px, py) < ts * 1.6) {        // player dekat: berhenti dan menoleh
++        if (state == State.FOLLOW) updateFollow();
++        else if (state == State.RETURN) updateReturn();
++        else updatePost();
++    }
++
++    private void updateFollow() {
++        int ts = gp.tileSize;
++        double d = distToPlayer();
++        if (d <= STOP_TILES * ts) {                 // sudah sampai: berdiri di dekat player
++            moving = false;
++            bestDist = Double.MAX_VALUE;
++            stuckTicks = 0;
++            face(gp.player.x - x, gp.player.y - y);
++            return;
++        }
++        if (d > FAR_TILES * ts || (d > 3 * ts && stuck(d))) {
++            warpNearPlayer();
++            return;
++        }
++        walk(gp.player.x - x, gp.player.y - y, Math.max(RUSH_SPEED, gp.player.speed));
++    }
++
++    private void updateReturn() {
++        int ts = gp.tileSize;
++        double d = Math.hypot(homeX - x, homeY - y);
++        if (d <= ts / 2 || (distToPlayer() > FAR_TILES * ts) || stuck(d)) {
++            if (d > ts / 2) { x = homeX; y = homeY; }
++            state = State.POST;
++            targetX = x;
++            targetY = y;
++            rest();
++            return;
++        }
++        walk(homeX - x, homeY - y, RUSH_SPEED * 0.7);
++    }
++
++    private void updatePost() {
++        int px = gp.player.x - x, py = gp.player.y - y;
++        if (distToPlayer() < gp.tileSize * 1.6) {   // player dekat: berhenti dan menoleh
+             moving = false;
+             face(px, py);
+             return;
+@@ -86,29 +162,74 @@ public class Juggernaut extends Entity {
+             if (--waitTimer == 0) pickTarget();
+             return;
+         }
+-
+         int tx = targetX - x, ty = targetY - y;
+-        double len = Math.hypot(tx, ty);
+-        if (len <= 2 || ++walkTicks > 400) { rest(); return; }
+-
+-        accX += tx / len * WALK_SPEED;
+-        accY += ty / len * WALK_SPEED;
+-        int mx = (int) accX, my = (int) accY;       // sisa pecahan ditabung
+-        accX -= mx;
+-        accY -= my;
+-        if (mx == 0 && my == 0) return;
++        if (Math.hypot(tx, ty) <= 2 || ++walkTicks > 400) { rest(); return; }
++        if (!walk(tx, ty, WALK_SPEED)) rest();      // mentok: diam dulu, nanti cari tujuan lain
++    }
+ 
++    /** Satu langkah (memutari halangan kalau perlu). Animasi jalan cuma kalau posisinya benar-benar bergeser. */
++    private boolean walk(int tx, int ty, double speed) {
+         int ox = x, oy = y;
+-        if (mx != 0 && !blocked(x + mx, y)) x += mx;    // tiap sumbu dicek sendiri, jadi bisa meluncur
+-        if (my != 0 && !blocked(x, y + my)) y += my;
++        boolean ok = path.step(tx, ty, speed);
+         moving = x != ox || y != oy;
+-        if (moving) face(tx, ty);
+-        else rest();                                    // mentok: diam dulu, nanti cari tujuan lain
++        if (moving) face(path.faceDX, path.faceDY);
++        return ok;
++    }
++
++    /** True kalau sudah lama nggak makin dekat ke tujuan. */
++    private boolean stuck(double d) {
++        if (d < bestDist - gp.tileSize / 2.0) {
++            bestDist = d;
++            stuckTicks = 0;
++            return false;
++        }
++        return ++stuckTicks > STUCK_TICKS;
++    }
++
++    /** Muncul di petak kosong dekat player, lebih diutamakan yang garis lurusnya ke player nggak terhalang. */
++    private void warpNearPlayer() {
++        int ts = gp.tileSize;
++        int[] rings = { 4, 3, 2 };
++        for (int ring : rings) {
++            for (int k = 0; k < 16; k++) {
++                double a = k * Math.PI / 8;
++                int nx = gp.player.x + (int) (Math.cos(a) * ring * ts), ny = gp.player.y + (int) (Math.sin(a) * ring * ts);
++                if (!clearLine(nx, ny)) continue;
++                x = nx;
++                y = ny;
++                bestDist = Double.MAX_VALUE;
++                stuckTicks = 0;
++                puffTimer = 24;
++                return;
++            }
++        }
++    }
++
++    private boolean clearLine(int nx, int ny) {
++        for (int i = 0; i <= 8; i++) {
++            int sx = nx + (gp.player.x - nx) * i / 8, sy = ny + (gp.player.y - ny) * i / 8;
++            if (gp.colision.isBlockedByWorld(solidArea, sx, sy) || bodyAt(sx, sy)) return false;
++        }
++        return true;
++    }
++
++    /** Ada badan lain di petak itu? */
++    private boolean bodyAt(int nx, int ny) {
++        Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
++        if (gp.monsters != null)
++            for (Entity m : gp.monsters) if (m != null && !m.isDead && overlaps(box, m)) return true;
++        if (gp.guardians != null)
++            for (Guardian g : gp.guardians) if (g != null && !g.isDead && overlaps(box, g)) return true;
++        return gp.royalWizard != null && gp.royalWizard.isAlive() && overlaps(box, gp.royalWizard);
++    }
++
++    private static boolean overlaps(Rectangle box, Entity e) {
++        return e.solidArea != null
++                && box.intersects(new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height));
+     }
+ 
+     private void rest() {
+         moving = false;
+-        accX = accY = 0;
+         waitTimer = 60 + rnd.nextInt(150);
+     }
+ 
+@@ -120,6 +241,29 @@ public class Juggernaut extends Entity {
+         if (gp.colision.isBlockedByWorld(solidArea, targetX, targetY)) waitTimer = 10;   // tujuan di tembok: undi lagi
+     }
+ 
++    /** Pesan di tengah atas layar: hasil panggilan, atau pengingat tombol J waktu kastil diserang. */
++    public void drawHud(Graphics2D g2) {
++        String text = messageTimer > 0 ? message : null;
++        if (text == null && state != State.FOLLOW && gp.castleNightRaid != null && gp.castleNightRaid.isActive()
++                && playerInCastle()) {
++            text = "Kastil diserang!  Tekan [J] untuk panggil Juggernaut";
++        }
++        if (text == null) return;
++        g2.setFont(new Font("Arial", Font.BOLD, 14));
++        int w = g2.getFontMetrics().stringWidth(text);
++        int tx = (gp.screenWidth - w) / 2, ty = 62;
++        g2.setColor(new Color(0, 0, 0, 175));
++        g2.fillRoundRect(tx - 12, ty - 18, w + 24, 27, 12, 12);
++        g2.setColor(new Color(255, 214, 107));
++        g2.drawString(text, tx, ty);
++    }
++
++    private boolean playerInCastle() {
++        int col = gp.player.x / gp.tileSize, row = gp.player.y / gp.tileSize;
++        return col >= bahan.RoyalCastle.X0 && col <= bahan.RoyalCastle.X1
++                && row >= bahan.RoyalCastle.Y0 && row <= bahan.RoyalCastle.Y1 + 45;   // termasuk jembatan selatan
++    }
++
+     /** Serong = hadap kiri / kanan (seperti player), atas / bawah hanya kalau hampir lurus vertikal. */
+     private void face(int dx, int dy) {
+         if (Math.abs(dy) > Math.abs(dx) * 2) facing = dy < 0 ? 1 : 0;
+@@ -171,6 +315,12 @@ public class Juggernaut extends Entity {
+ 
+         g2.setColor(new Color(0, 0, 0, 100));
+         Gfx.Fx.oval(g2, sx + 4, foot - ts / 6, ts - 8, ts / 3);
++        if (puffTimer > 0) {                                  // cincin emas waktu muncul
++            int r = (24 - puffTimer) * 3 + 8;
++            g2.setColor(new Color(255, 214, 107, puffTimer * 9));
++            g2.drawOval(sx + ts / 2 - r, foot - r / 3, r * 2, r * 2 / 3);
++            g2.drawOval(sx + ts / 2 - r + 2, foot - r / 3 + 1, r * 2 - 4, r * 2 / 3 - 2);
++        }
+ 
+         BufferedImage img = moving ? look.walk[facing][(animTick / 9) % JuggernautLook.WALK_FRAMES] : look.idle[facing];
+         int bob = !moving ? (animTick / 30) % 2 : 0;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 28aae3c..de97202 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1632,8 +1632,12 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
+ 	        for (Entitas.Guardian g : guardians) g.update();
+ 	        if (royalWizard != null) royalWizard.update();
+-	        if (juggernaut != null) juggernaut.update();
++	        if (juggernaut != null) {
++	            if (KeyH.juggernautCallPressed) juggernaut.toggleCall();
++	            juggernaut.update();
++	        }
+ 	    }
++	    KeyH.juggernautCallPressed = false;   // ditekan di menu / dalam rumah = diabaikan
+ 	    if (armorEffects != null && !isWorldFrozen()) {
+ 	        armorEffects.update();
+ 	    }
+@@ -2046,6 +2050,7 @@ private void renderGame(Graphics g) {
+ 
+         drawLeftHud(g2, true);   // koordinat + jam + cuaca, semuanya di kiri (kanan khusus minimap)
+         drawZoomHint(g2);
++        if (juggernaut != null) juggernaut.drawHud(g2);
+         if (chestUI != null) chestUI.draw(g2);       // panel peti
+         if (bountyUI != null) bountyUI.draw(g2);     // panel papan bounty
+         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
+diff --git a/2DGame/src/Main/KeyHandler.java b/2DGame/src/Main/KeyHandler.java
+index e99305d..ee402f4 100644
+--- a/2DGame/src/Main/KeyHandler.java
++++ b/2DGame/src/Main/KeyHandler.java
+@@ -40,6 +40,8 @@ public class KeyHandler implements KeyListener {
+ 	public boolean mPressed;
+     private boolean mHeld;
+     public boolean boatCallPressed;
++    public boolean juggernautCallPressed;   // J: panggil / pulangkan Juggernaut
++    private boolean juggernautCallHeld;
+     private boolean boatCallHeld;
+     
+     /** VK_1..VK_5 (atau numpad 1..5) → 0..4, selain itu -1. */
+@@ -105,6 +107,7 @@ public class KeyHandler implements KeyListener {
+         }
+         // skill player, human btw
+         if (code == KeyEvent.VK_M && !mHeld) { mPressed = true; mHeld = true; }
++        if (code == KeyEvent.VK_J && !juggernautCallHeld) { juggernautCallPressed = true; juggernautCallHeld = true; }
+         if (code == KeyEvent.VK_B && !boatCallHeld) { boatCallPressed = true; boatCallHeld = true; }
+         if (code == KeyEvent.VK_Z) zPressed = true;
+         if (code == KeyEvent.VK_X) xPressed = true;
+@@ -176,6 +179,7 @@ public class KeyHandler implements KeyListener {
+         if (code == KeyEvent.VK_F6) f6Held = false;
+         if (code == KeyEvent.VK_M) mHeld = false;
+         if (code == KeyEvent.VK_B) boatCallHeld = false;
++        if (code == KeyEvent.VK_J) juggernautCallHeld = false;
+         if (code == KeyEvent.VK_Z) zPressed = false;
+         if (code == KeyEvent.VK_X) xPressed = false;
+         if (code == KeyEvent.VK_C) cPressed = false;
+diff --git a/2DGame/src/World/CastleNightRaid.java b/2DGame/src/World/CastleNightRaid.java
+index f166eb4..af3d824 100644
+--- a/2DGame/src/World/CastleNightRaid.java
++++ b/2DGame/src/World/CastleNightRaid.java
+@@ -25,6 +25,9 @@ public final class CastleNightRaid {
+         this.gp = gp;
+     }
+ 
++    /** True selama serangan malam berlangsung. */
++    public boolean isActive() { return active; }
++
+     public void update() {
+         if (gp == null || gp.world == null || !gp.inOutsideWorld()) return;
+ 

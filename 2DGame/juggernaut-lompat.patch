@@ -1,0 +1,248 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index 338925e..6f71920 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -12,7 +12,8 @@ import Main.GamePanel;
+ 
+ /**
+  * Juggernaut BAIK penjaga Istana Kerajaan: berjaga di alun-alun dekat air mancur, dan bisa dipanggil player (tombol J)
+- * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Belum ada combat maupun HP.
++ * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Waktu pertama kali melihat musuh dia
++ * melompat ke arahnya. Belum ada combat maupun HP.
+  * Badannya padat (lihat Collision.blockedByJuggernaut).
+  *
+  * Bukan bagian monsters[] / npc[], dan tidak disimpan di save: selalu dibuat ulang lewat gp.setupGame().
+@@ -27,6 +28,12 @@ public class Juggernaut extends Entity {
+     private static final int FAR_TILES = 14;                 // lebih jauh dari ini = muncul di dekat player / langsung di pos
+     private static final int STOP_TILES = 2;                 // berhenti sedekat ini dari player
+     private static final int STUCK_TICKS = 100;              // segini tick nggak makin dekat = pindah langsung
++    private static final int SIGHT_TILES = 7;                // jarak pandang ke musuh
++    private static final int HOLD_TILES = 8;                 // lagi ikut: tetap hadapi musuh selama player sedekat ini
++    private static final int CALM_TICKS = 120;               // 3 detik tanpa musuh = siaga lagi (boleh lompat lagi)
++    private static final int CROUCH_TICKS = 6;               // ancang-ancang sebelum lompat
++    private static final double JUMP_HEIGHT = 1.6;           // tinggi lompatan (tile)
++    private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
+     private static final double SCALE = 1.4;                 // 1.0 = seukuran player
+     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
+ 
+@@ -39,7 +46,12 @@ public class Juggernaut extends Entity {
+     private State state = State.POST;
+     private double bestDist = Double.MAX_VALUE;             // jarak terdekat ke tujuan sejauh ini (deteksi nyangkut)
+     private int stuckTicks = 0;
+-    private int puffTimer = 0;                               // efek muncul
++    private int puffTimer = 0;                               // efek muncul / mendarat
++    private Entity enemy;                                    // musuh yang sedang dilihat
++    private boolean alerted = false;                         // sudah melihat musuh pertama (nggak lompat lagi sampai tenang)
++    private int calmTicks = 0;
++    private int jumpTick = 0, jumpLength = 1;                // jumpTick > 0 = lagi lompat
++    private int fromX, fromY, toX, toY;
+     private String message = "";
+     private int messageTimer = 0;
+     private int homeX, homeY;
+@@ -110,15 +122,125 @@ public class Juggernaut extends Entity {
+         int ts = gp.tileSize;
+         if (messageTimer > 0) messageTimer--;
+         if (puffTimer > 0) puffTimer--;
++        if (jumpTick > 0) {
++            animTick++;
++            updateJump();
++            return;
++        }
+         if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
+         if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts) return;
+         animTick++;
+ 
++        if (animTick % 8 == 0) lookForEnemy();
++        if (jumpTick > 0) return;
++        if (enemy != null && (state == State.POST || (state == State.FOLLOW && distToPlayer() <= HOLD_TILES * ts))) {
++            moving = false;                          // berdiri menghadapi musuh
++            bestDist = Double.MAX_VALUE;
++            stuckTicks = 0;
++            face(enemy.x - x, enemy.y - y);
++            return;
++        }
++
+         if (state == State.FOLLOW) updateFollow();
+         else if (state == State.RETURN) updateReturn();
+         else updatePost();
+     }
+ 
++    // =====================================================================  lihat musuh + lompat
++
++    private void lookForEnemy() {
++        Entity seen = findEnemy();                 // selalu dicari ulang: yang mati / sudah dihapus otomatis lepas
++        if (seen != null) {
++            enemy = seen;
++            calmTicks = 0;
++            if (!alerted) {                                  // musuh pertama: lompat ke sana
++                alerted = true;
++                startJump(seen);
++            }
++            return;
++        }
++        enemy = null;
++        if (alerted && (calmTicks += 8) >= CALM_TICKS) {
++            alerted = false;
++            if (state == State.POST && Math.hypot(homeX - x, homeY - y) > ROAM_TILES * gp.tileSize) {
++                state = State.RETURN;
++                bestDist = Double.MAX_VALUE;
++                stuckTicks = 0;
++            }
++        }
++    }
++
++    /** Monster hidup atau tentara musuh terdekat yang kelihatan. */
++    private Entity findEnemy() {
++        Entity best = null;
++        double bestD = Double.MAX_VALUE;
++        if (gp.monsters != null)
++            for (Entity m : gp.monsters) {
++                if (m == null) continue;
++                double d = Math.hypot(m.x - x, m.y - y);
++                if (d < bestD && canSee(m)) { best = m; bestD = d; }
++            }
++        if (gp.guardians != null)
++            for (Guardian g : gp.guardians) {
++                if (g == null || !g.isHostile()) continue;
++                double d = Math.hypot(g.x - x, g.y - y);
++                if (d < bestD && canSee(g)) { best = g; bestD = d; }
++            }
++        return best;
++    }
++
++    /** Masih hidup, dalam jarak pandang, dan nggak terhalang tembok. */
++    private boolean canSee(Entity e) {
++        if (!RoyalWizard.isLive(e)) return false;
++        double d = Math.hypot(e.x - x, e.y - y);
++        if (d > SIGHT_TILES * gp.tileSize) return false;
++        int x0 = x + solidArea.x + solidArea.width / 2, y0 = y + solidArea.y + solidArea.height / 2;
++        int x1 = e.x + e.solidArea.x + e.solidArea.width / 2, y1 = e.y + e.solidArea.y + e.solidArea.height / 2;
++        int steps = Math.max(1, (int) (d / 12));
++        for (int i = 1; i < steps; i++)
++            if (gp.colision.isBlockedByWorld(SIGHT_BOX, x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)) return false;
++        return true;
++    }
++
++    /** Cari petak mendarat di samping musuh (sisi terdekat dulu), lalu lompat. */
++    private void startJump(Entity e) {
++        int ts = gp.tileSize;
++        if (state == State.RETURN) state = State.POST;
++        if (Math.hypot(e.x - x, e.y - y) < 2 * ts) return;      // sudah di depan hidung
++        double base = Math.atan2(y - e.y, x - e.x);
++        for (int k = 0; k < 8; k++) {
++            double a = base + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 4;
++            int nx = e.x + (int) (Math.cos(a) * ts * 1.3), ny = e.y + (int) (Math.sin(a) * ts * 1.3);
++            Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
++            if (gp.colision.isBlockedByWorld(solidArea, nx, ny) || bodyAt(nx, ny) || overlaps(box, gp.player)) continue;
++            fromX = x;
++            fromY = y;
++            toX = nx;
++            toY = ny;
++            jumpLength = 20 + (int) (Math.hypot(nx - x, ny - y) / ts * 2);
++            jumpTick = 1;
++            moving = false;
++            face(e.x - x, e.y - y);
++            return;
++        }
++    }
++
++    private void updateJump() {
++        int air = ++jumpTick - CROUCH_TICKS;
++        if (air <= 0) return;
++        double t = Math.min(1.0, air / (double) jumpLength);
++        x = (int) Math.round(fromX + (toX - fromX) * t);
++        y = (int) Math.round(fromY + (toY - fromY) * t);
++        if (t >= 1) {
++            jumpTick = 0;
++            puffTimer = 24;                                     // cincin waktu mendarat
++        }
++    }
++
++    public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
++
++    private double jumpProgress() { return Math.max(0, jumpTick - CROUCH_TICKS) / (double) jumpLength; }
++
+     private void updateFollow() {
+         int ts = gp.tileSize;
+         double d = distToPlayer();
+@@ -200,6 +322,7 @@ public class Juggernaut extends Entity {
+                 bestDist = Double.MAX_VALUE;
+                 stuckTicks = 0;
+                 puffTimer = 24;
++                jumpTick = 0;
+                 return;
+             }
+         }
+@@ -313,8 +436,11 @@ public class Juggernaut extends Entity {
+         int width = size * 6 / 5;                   // sedikit dilebarkan biar kelihatan gempal
+         int drawX = sx + ts / 2 - width / 2, drawY = foot - 45 * size / 64;
+ 
++        double t = jumpProgress();
++        int lift = (int) (4 * JUMP_HEIGHT * ts * t * (1 - t));
++        int shrink = lift / 8;                                  // bayangan mengecil waktu di udara
+         g2.setColor(new Color(0, 0, 0, 100));
+-        Gfx.Fx.oval(g2, sx + 4, foot - ts / 6, ts - 8, ts / 3);
++        Gfx.Fx.oval(g2, sx + 4 + shrink, foot - ts / 6 + shrink / 3, ts - 8 - shrink * 2, ts / 3 - shrink * 2 / 3);
+         if (puffTimer > 0) {                                  // cincin emas waktu muncul
+             int r = (24 - puffTimer) * 3 + 8;
+             g2.setColor(new Color(255, 214, 107, puffTimer * 9));
+@@ -324,6 +450,11 @@ public class Juggernaut extends Entity {
+ 
+         BufferedImage img = moving ? look.walk[facing][(animTick / 9) % JuggernautLook.WALK_FRAMES] : look.idle[facing];
+         int bob = !moving ? (animTick / 30) % 2 : 0;
++        if (jumpTick > 0) {
++            img = look.jump[facing][isAirborne() && t < 0.85 ? 1 : 0];   // jongkok - terbang - mendarat
++            bob = 0;
++            drawY -= lift;
++        }
+         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
+ 
+         if (Math.abs(x - gp.player.x) < 5 * ts && Math.abs(y - gp.player.y) < 5 * ts) {
+diff --git a/2DGame/src/Entitas/JuggernautLook.java b/2DGame/src/Entitas/JuggernautLook.java
+index 28a688b..1d40df0 100644
+--- a/2DGame/src/Entitas/JuggernautLook.java
++++ b/2DGame/src/Entitas/JuggernautLook.java
+@@ -24,6 +24,7 @@ final class JuggernautLook {
+ 
+     final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
+     final BufferedImage[] idle = new BufferedImage[4];
++    final BufferedImage[][] jump = new BufferedImage[4][2];
+ 
+     static synchronized JuggernautLook get() {
+         if (instance == null) instance = new JuggernautLook();
+@@ -37,6 +38,9 @@ final class JuggernautLook {
+             for (int i = 0; i < WALK_FRAMES; i++)
+                 walk[d][i] = compose(load("/Aset/" + s + "Walk" + (i + 1) + ".png"),
+                         load("/Aset/Cloth" + s + "Walk (" + (i + 1) + ").png"), d);
++            for (int i = 0; i < 2; i++)                                 // frame lompat player
++                jump[d][i] = compose(load("/Aset/Jump" + s + (i + 1) + ".png"),   // 0 = jongkok, 1 = di udara; nomor file bajunya kebalik
++                        load("/Aset/Cloth" + s + "Jump (" + (2 - i) + ").png"), d);
+             idle[d] = compose(load("/Aset/" + s + "Idle1.png"), load("/Aset/Cloth" + s + "Idle.png"), d);
+         }
+     }
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 95e464a..fd01ccb 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -268,7 +268,7 @@ public class RoyalWizard extends Entity {
+     private double distTo(Entity e) { return Math.hypot(cx(e) - centerX(), cy(e) - centerY()); }
+ 
+     /** Monster ini hidup dan bisa kena sihir? Pola sama kayak DeathTotemManager.isLive. */
+-    private static boolean isLive(Entity e) {
++    static boolean isLive(Entity e) {   // dipakai juga oleh Juggernaut
+         if (e.isDead || e.life <= 0 || e.solidArea == null) return false;
+         if (e instanceof Skeleton)               return ((Skeleton) e).alive;
+         if (e instanceof SkeletonKing)           return ((SkeletonKing) e).alive;
+diff --git a/2DGame/src/Main/Collision.java b/2DGame/src/Main/Collision.java
+index 86c3a7c..3140d04 100644
+--- a/2DGame/src/Main/Collision.java
++++ b/2DGame/src/Main/Collision.java
+@@ -183,7 +183,7 @@ public class Collision {
+     /** Badan Juggernaut padat. Sama aturannya dengan Guardian: kalau sudah numpuk, `e` boleh gerak asal menjauh. */
+     public boolean blockedByJuggernaut(Entity e, int nx, int ny) {
+         if (e == null || e instanceof Entitas.Juggernaut || e.solidArea == null) return false;
+-        if (gp.juggernaut == null || !gp.inOutsideWorld()) return false;
++        if (gp.juggernaut == null || gp.juggernaut.isAirborne() || !gp.inOutsideWorld()) return false;
+         Rectangle body = gp.juggernaut.getBodyBox();
+         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+         Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);

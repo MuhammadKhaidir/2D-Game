@@ -40,6 +40,8 @@ public class KeyHandler implements KeyListener {
 	public boolean mPressed;
     private boolean mHeld;
     public boolean boatCallPressed;
+    public boolean juggernautCallPressed;   // J: panggil / pulangkan Juggernaut
+    private boolean juggernautCallHeld;
     private boolean boatCallHeld;
     
     /** VK_1..VK_5 (atau numpad 1..5) → 0..4, selain itu -1. */
@@ -105,6 +107,7 @@ public class KeyHandler implements KeyListener {
         }
         // skill player, human btw
         if (code == KeyEvent.VK_M && !mHeld) { mPressed = true; mHeld = true; }
+        if (code == KeyEvent.VK_J && !juggernautCallHeld) { juggernautCallPressed = true; juggernautCallHeld = true; }
         if (code == KeyEvent.VK_B && !boatCallHeld) { boatCallPressed = true; boatCallHeld = true; }
         if (code == KeyEvent.VK_Z) zPressed = true;
         if (code == KeyEvent.VK_X) xPressed = true;
@@ -176,6 +179,7 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_F6) f6Held = false;
         if (code == KeyEvent.VK_M) mHeld = false;
         if (code == KeyEvent.VK_B) boatCallHeld = false;
+        if (code == KeyEvent.VK_J) juggernautCallHeld = false;
         if (code == KeyEvent.VK_Z) zPressed = false;
         if (code == KeyEvent.VK_X) xPressed = false;
         if (code == KeyEvent.VK_C) cPressed = false;

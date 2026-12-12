@@ -1113,6 +1113,11 @@ public TileM(GamePanel gp) {
 			}
 
 			// Player
+			// Juggernaut
+			if (gp.juggernaut != null && gp.juggernaut.isOnScreen()) {
+			    drawList.add(new int[]{gp.juggernaut.getSortY(), 12, 0});
+			}
+
 			// Royal Wizard (penyihir baik patroli istana)
 			if (gp.royalWizard != null && gp.royalWizard.isOnScreen()) {
 			    drawList.add(new int[]{gp.royalWizard.getSortY(), 11, 0});
@@ -1199,6 +1204,10 @@ public TileM(GamePanel gp) {
 			}
 			case 10: { // Guardian
 			    gp.guardians.get(index).draw(g2);
+			    break;
+			}
+			case 12: { // Juggernaut
+			    gp.juggernaut.draw(g2);
 			    break;
 			}
 			case 11: { // Royal Wizard

@@ -150,6 +150,7 @@ public class Collision {
      * jadi nggak pernah nyangkut selamanya.
      */
     public boolean blockedByGuardian(Entity e, int nx, int ny) {
+        if (blockedByJuggernaut(e, nx, ny)) return true;   // dicek di sini supaya semua pemanggil (player & monster) ikut kena
         if (e == null || e instanceof Guardian || e.solidArea == null) return false;
         if (gp.guardians == null || gp.guardians.isEmpty() || !gp.inOutsideWorld()) return false;
         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
@@ -177,6 +178,18 @@ public class Collision {
         if (!next.intersects(body)) return false;
         if (!cur.intersects(body)) return true;                           // mau masuk ke badan Royal Wizard
         return centerDistance(next, body) < centerDistance(cur, body);    // sudah numpuk: cuma boleh menjauh
+    }
+
+    /** Badan Juggernaut padat. Sama aturannya dengan Guardian: kalau sudah numpuk, `e` boleh gerak asal menjauh. */
+    public boolean blockedByJuggernaut(Entity e, int nx, int ny) {
+        if (e == null || e instanceof Entitas.Juggernaut || e.solidArea == null) return false;
+        if (gp.juggernaut == null || gp.juggernaut.isAirborne() || !gp.inOutsideWorld()) return false;
+        Rectangle body = gp.juggernaut.getBodyBox();
+        Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        if (!next.intersects(body)) return false;
+        if (!cur.intersects(body)) return true;
+        return centerDistance(next, body) < centerDistance(cur, body);
     }
 
     private static double centerDistance(Rectangle a, Rectangle b) {

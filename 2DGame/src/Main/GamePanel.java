@@ -74,6 +74,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
 	public Entitas.RoyalWizard royalWizard; // penyihir baik yang patroli di jalan utama istana, air mancur sampai gerbang (Entitas/RoyalWizard.java)
+	public Entitas.Juggernaut juggernaut; // raksasa berzirah yang baik, jalan-jalan dekat spawn (Entitas/Juggernaut.java)
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
 	public Skill.FireGround fireGround;  // tanah terbakar bekas ledakan Fireball (player & Wizard)
 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
@@ -546,6 +547,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
+	    juggernaut = Entitas.Juggernaut.spawn(this);
 	    castleNightRaid = new World.CastleNightRaid(this);
 
 	    setupDialogs();
@@ -1630,7 +1632,12 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
 	        for (Entitas.Guardian g : guardians) g.update();
 	        if (royalWizard != null) royalWizard.update();
+	        if (juggernaut != null) {
+	            if (KeyH.juggernautCallPressed) juggernaut.toggleCall();
+	            juggernaut.update();
+	        }
 	    }
+	    KeyH.juggernautCallPressed = false;   // ditekan di menu / dalam rumah = diabaikan
 	    if (armorEffects != null && !isWorldFrozen()) {
 	        armorEffects.update();
 	    }
@@ -2043,6 +2050,7 @@ private void renderGame(Graphics g) {
 
         drawLeftHud(g2, true);   // koordinat + jam + cuaca, semuanya di kiri (kanan khusus minimap)
         drawZoomHint(g2);
+        if (juggernaut != null) juggernaut.drawHud(g2);
         if (chestUI != null) chestUI.draw(g2);       // panel peti
         if (bountyUI != null) bountyUI.draw(g2);     // panel papan bounty
         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya

@@ -25,6 +25,9 @@ public final class CastleNightRaid {
         this.gp = gp;
     }
 
+    /** True selama serangan malam berlangsung. */
+    public boolean isActive() { return active; }
+
     public void update() {
         if (gp == null || gp.world == null || !gp.inOutsideWorld()) return;
 

@@ -268,7 +268,7 @@ public class RoyalWizard extends Entity {
     private double distTo(Entity e) { return Math.hypot(cx(e) - centerX(), cy(e) - centerY()); }
 
     /** Monster ini hidup dan bisa kena sihir? Pola sama kayak DeathTotemManager.isLive. */
-    private static boolean isLive(Entity e) {
+    static boolean isLive(Entity e) {   // dipakai juga oleh Juggernaut
         if (e.isDead || e.life <= 0 || e.solidArea == null) return false;
         if (e instanceof Skeleton)               return ((Skeleton) e).alive;
         if (e instanceof SkeletonKing)           return ((SkeletonKing) e).alive;

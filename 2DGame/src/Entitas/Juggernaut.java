@@ -1,0 +1,470 @@
+package Entitas;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.util.Random;
+
+import Main.GamePanel;
+
+/**
+ * Juggernaut BAIK penjaga Istana Kerajaan: berjaga di alun-alun dekat air mancur, dan bisa dipanggil player (tombol J)
+ * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Waktu pertama kali melihat musuh dia
+ * melompat ke arahnya. Belum ada combat maupun HP.
+ * Badannya padat (lihat Collision.blockedByJuggernaut).
+ *
+ * Bukan bagian monsters[] / npc[], dan tidak disimpan di save: selalu dibuat ulang lewat gp.setupGame().
+ */
+public class Juggernaut extends Entity {
+
+    // ---- angka gampang diubah di sini
+    private static final int HOME_COL = 693, HOME_ROW = 157; // alun-alun istana, sebelah barat jalan utama
+    private static final int ROAM_TILES = 2;                 // radius mondar-mandir di pos
+    private static final double WALK_SPEED = 1.2;            // px per tick
+    private static final double RUSH_SPEED = 3.5;            // waktu dipanggil (minimal; ikut naik kalau player lebih cepat)
+    private static final int FAR_TILES = 14;                 // lebih jauh dari ini = muncul di dekat player / langsung di pos
+    private static final int STOP_TILES = 2;                 // berhenti sedekat ini dari player
+    private static final int STUCK_TICKS = 100;              // segini tick nggak makin dekat = pindah langsung
+    private static final int SIGHT_TILES = 7;                // jarak pandang ke musuh
+    private static final int HOLD_TILES = 8;                 // lagi ikut: tetap hadapi musuh selama player sedekat ini
+    private static final int CALM_TICKS = 120;               // 3 detik tanpa musuh = siaga lagi (boleh lompat lagi)
+    private static final int CROUCH_TICKS = 6;               // ancang-ancang sebelum lompat
+    private static final double JUMP_HEIGHT = 1.6;           // tinggi lompatan (tile)
+    private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
+    private static final double SCALE = 1.4;                 // 1.0 = seukuran player
+    private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
+
+    private final Random rnd = new Random();
+    private final JuggernautLook look = JuggernautLook.get();
+
+    private enum State { POST, FOLLOW, RETURN }
+
+    private final RaiderPathing path;
+    private State state = State.POST;
+    private double bestDist = Double.MAX_VALUE;             // jarak terdekat ke tujuan sejauh ini (deteksi nyangkut)
+    private int stuckTicks = 0;
+    private int puffTimer = 0;                               // efek muncul / mendarat
+    private Entity enemy;                                    // musuh yang sedang dilihat
+    private boolean alerted = false;                         // sudah melihat musuh pertama (nggak lompat lagi sampai tenang)
+    private int calmTicks = 0;
+    private int jumpTick = 0, jumpLength = 1;                // jumpTick > 0 = lagi lompat
+    private int fromX, fromY, toX, toY;
+    private String message = "";
+    private int messageTimer = 0;
+    private int homeX, homeY;
+    private int targetX, targetY;
+    private int waitTimer = 90;
+    private int walkTicks = 0;
+    private int facing = 0;                                  // 0 bawah, 1 atas, 2 kiri, 3 kanan
+    private boolean moving = false;
+    private int animTick = 0;
+
+    public Juggernaut(GamePanel gp) {
+        super(gp);
+        this.name = "Juggernaut";
+        this.solidArea = new Rectangle(6, 14, 36, 34);
+        this.solidAreaDefaultX = solidArea.x;
+        this.solidAreaDefaultY = solidArea.y;
+        this.path = new RaiderPathing(gp, this);
+    }
+
+    /** Cari petak kosong terdekat dari (HOME_COL, HOME_ROW). Cara pakai: gp.juggernaut = Juggernaut.spawn(gp). */
+    public static Juggernaut spawn(GamePanel gp) {
+        Juggernaut j = new Juggernaut(gp);
+        int ts = gp.tileSize;
+        j.x = HOME_COL * ts;
+        j.y = HOME_ROW * ts;
+        search:
+        for (int r = 0; r <= 10; r++) {
+            for (int dy = -r; dy <= r; dy++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    int px = (HOME_COL + dx) * ts, py = (HOME_ROW + dy) * ts;
+                    if (!gp.colision.isBlockedByWorld(j.solidArea, px, py)) {
+                        j.x = px;
+                        j.y = py;
+                        break search;
+                    }
+                }
+            }
+        }
+        j.homeX = j.targetX = j.x;
+        j.homeY = j.targetY = j.y;
+        return j;
+    }
+
+    /** Tombol J: panggil dia, atau suruh pulang kalau lagi ikut. */
+    public void toggleCall() {
+        if (!gp.inOutsideWorld()) return;
+        bestDist = Double.MAX_VALUE;
+        stuckTicks = 0;
+        walkTicks = 0;
+        if (state == State.FOLLOW) {
+            state = State.RETURN;
+            say("Juggernaut kembali ke pos.  [J] panggil lagi");
+        } else {
+            state = State.FOLLOW;
+            if (distToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
+            say("Juggernaut datang!  [J] suruh pulang");
+        }
+    }
+
+    private void say(String text) {
+        message = text;
+        messageTimer = 100;
+    }
+
+    private double distToPlayer() { return Math.hypot(gp.player.x - x, gp.player.y - y); }
+
+    public void update() {
+        int ts = gp.tileSize;
+        if (messageTimer > 0) messageTimer--;
+        if (puffTimer > 0) puffTimer--;
+        if (jumpTick > 0) {
+            animTick++;
+            updateJump();
+            return;
+        }
+        if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
+        if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts) return;
+        animTick++;
+
+        if (animTick % 8 == 0) lookForEnemy();
+        if (jumpTick > 0) return;
+        if (enemy != null && (state == State.POST || (state == State.FOLLOW && distToPlayer() <= HOLD_TILES * ts))) {
+            moving = false;                          // berdiri menghadapi musuh
+            bestDist = Double.MAX_VALUE;
+            stuckTicks = 0;
+            face(enemy.x - x, enemy.y - y);
+            return;
+        }
+
+        if (state == State.FOLLOW) updateFollow();
+        else if (state == State.RETURN) updateReturn();
+        else updatePost();
+    }
+
+    // =====================================================================  lihat musuh + lompat
+
+    private void lookForEnemy() {
+        Entity seen = findEnemy();                 // selalu dicari ulang: yang mati / sudah dihapus otomatis lepas
+        if (seen != null) {
+            enemy = seen;
+            calmTicks = 0;
+            if (!alerted) {                                  // musuh pertama: lompat ke sana
+                alerted = true;
+                startJump(seen);
+            }
+            return;
+        }
+        enemy = null;
+        if (alerted && (calmTicks += 8) >= CALM_TICKS) {
+            alerted = false;
+            if (state == State.POST && Math.hypot(homeX - x, homeY - y) > ROAM_TILES * gp.tileSize) {
+                state = State.RETURN;
+                bestDist = Double.MAX_VALUE;
+                stuckTicks = 0;
+            }
+        }
+    }
+
+    /** Monster hidup atau tentara musuh terdekat yang kelihatan. */
+    private Entity findEnemy() {
+        Entity best = null;
+        double bestD = Double.MAX_VALUE;
+        if (gp.monsters != null)
+            for (Entity m : gp.monsters) {
+                if (m == null) continue;
+                double d = Math.hypot(m.x - x, m.y - y);
+                if (d < bestD && canSee(m)) { best = m; bestD = d; }
+            }
+        if (gp.guardians != null)
+            for (Guardian g : gp.guardians) {
+                if (g == null || !g.isHostile()) continue;
+                double d = Math.hypot(g.x - x, g.y - y);
+                if (d < bestD && canSee(g)) { best = g; bestD = d; }
+            }
+        return best;
+    }
+
+    /** Masih hidup, dalam jarak pandang, dan nggak terhalang tembok. */
+    private boolean canSee(Entity e) {
+        if (!RoyalWizard.isLive(e)) return false;
+        double d = Math.hypot(e.x - x, e.y - y);
+        if (d > SIGHT_TILES * gp.tileSize) return false;
+        int x0 = x + solidArea.x + solidArea.width / 2, y0 = y + solidArea.y + solidArea.height / 2;
+        int x1 = e.x + e.solidArea.x + e.solidArea.width / 2, y1 = e.y + e.solidArea.y + e.solidArea.height / 2;
+        int steps = Math.max(1, (int) (d / 12));
+        for (int i = 1; i < steps; i++)
+            if (gp.colision.isBlockedByWorld(SIGHT_BOX, x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)) return false;
+        return true;
+    }
+
+    /** Cari petak mendarat di samping musuh (sisi terdekat dulu), lalu lompat. */
+    private void startJump(Entity e) {
+        int ts = gp.tileSize;
+        if (state == State.RETURN) state = State.POST;
+        if (Math.hypot(e.x - x, e.y - y) < 2 * ts) return;      // sudah di depan hidung
+        double base = Math.atan2(y - e.y, x - e.x);
+        for (int k = 0; k < 8; k++) {
+            double a = base + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 4;
+            int nx = e.x + (int) (Math.cos(a) * ts * 1.3), ny = e.y + (int) (Math.sin(a) * ts * 1.3);
+            Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+            if (gp.colision.isBlockedByWorld(solidArea, nx, ny) || bodyAt(nx, ny) || overlaps(box, gp.player)) continue;
+            fromX = x;
+            fromY = y;
+            toX = nx;
+            toY = ny;
+            jumpLength = 20 + (int) (Math.hypot(nx - x, ny - y) / ts * 2);
+            jumpTick = 1;
+            moving = false;
+            face(e.x - x, e.y - y);
+            return;
+        }
+    }
+
+    private void updateJump() {
+        int air = ++jumpTick - CROUCH_TICKS;
+        if (air <= 0) return;
+        double t = Math.min(1.0, air / (double) jumpLength);
+        x = (int) Math.round(fromX + (toX - fromX) * t);
+        y = (int) Math.round(fromY + (toY - fromY) * t);
+        if (t >= 1) {
+            jumpTick = 0;
+            puffTimer = 24;                                     // cincin waktu mendarat
+        }
+    }
+
+    public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
+
+    private double jumpProgress() { return Math.max(0, jumpTick - CROUCH_TICKS) / (double) jumpLength; }
+
+    private void updateFollow() {
+        int ts = gp.tileSize;
+        double d = distToPlayer();
+        if (d <= STOP_TILES * ts) {                 // sudah sampai: berdiri di dekat player
+            moving = false;
+            bestDist = Double.MAX_VALUE;
+            stuckTicks = 0;
+            face(gp.player.x - x, gp.player.y - y);
+            return;
+        }
+        if (d > FAR_TILES * ts || (d > 3 * ts && stuck(d))) {
+            warpNearPlayer();
+            return;
+        }
+        walk(gp.player.x - x, gp.player.y - y, Math.max(RUSH_SPEED, gp.player.speed));
+    }
+
+    private void updateReturn() {
+        int ts = gp.tileSize;
+        double d = Math.hypot(homeX - x, homeY - y);
+        if (d <= ts / 2 || (distToPlayer() > FAR_TILES * ts) || stuck(d)) {
+            if (d > ts / 2) { x = homeX; y = homeY; }
+            state = State.POST;
+            targetX = x;
+            targetY = y;
+            rest();
+            return;
+        }
+        walk(homeX - x, homeY - y, RUSH_SPEED * 0.7);
+    }
+
+    private void updatePost() {
+        int px = gp.player.x - x, py = gp.player.y - y;
+        if (distToPlayer() < gp.tileSize * 1.6) {   // player dekat: berhenti dan menoleh
+            moving = false;
+            face(px, py);
+            return;
+        }
+        if (waitTimer > 0) {
+            moving = false;
+            if (--waitTimer == 0) pickTarget();
+            return;
+        }
+        int tx = targetX - x, ty = targetY - y;
+        if (Math.hypot(tx, ty) <= 2 || ++walkTicks > 400) { rest(); return; }
+        if (!walk(tx, ty, WALK_SPEED)) rest();      // mentok: diam dulu, nanti cari tujuan lain
+    }
+
+    /** Satu langkah (memutari halangan kalau perlu). Animasi jalan cuma kalau posisinya benar-benar bergeser. */
+    private boolean walk(int tx, int ty, double speed) {
+        int ox = x, oy = y;
+        boolean ok = path.step(tx, ty, speed);
+        moving = x != ox || y != oy;
+        if (moving) face(path.faceDX, path.faceDY);
+        return ok;
+    }
+
+    /** True kalau sudah lama nggak makin dekat ke tujuan. */
+    private boolean stuck(double d) {
+        if (d < bestDist - gp.tileSize / 2.0) {
+            bestDist = d;
+            stuckTicks = 0;
+            return false;
+        }
+        return ++stuckTicks > STUCK_TICKS;
+    }
+
+    /** Muncul di petak kosong dekat player, lebih diutamakan yang garis lurusnya ke player nggak terhalang. */
+    private void warpNearPlayer() {
+        int ts = gp.tileSize;
+        int[] rings = { 4, 3, 2 };
+        for (int ring : rings) {
+            for (int k = 0; k < 16; k++) {
+                double a = k * Math.PI / 8;
+                int nx = gp.player.x + (int) (Math.cos(a) * ring * ts), ny = gp.player.y + (int) (Math.sin(a) * ring * ts);
+                if (!clearLine(nx, ny)) continue;
+                x = nx;
+                y = ny;
+                bestDist = Double.MAX_VALUE;
+                stuckTicks = 0;
+                puffTimer = 24;
+                jumpTick = 0;
+                return;
+            }
+        }
+    }
+
+    private boolean clearLine(int nx, int ny) {
+        for (int i = 0; i <= 8; i++) {
+            int sx = nx + (gp.player.x - nx) * i / 8, sy = ny + (gp.player.y - ny) * i / 8;
+            if (gp.colision.isBlockedByWorld(solidArea, sx, sy) || bodyAt(sx, sy)) return false;
+        }
+        return true;
+    }
+
+    /** Ada badan lain di petak itu? */
+    private boolean bodyAt(int nx, int ny) {
+        Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+        if (gp.monsters != null)
+            for (Entity m : gp.monsters) if (m != null && !m.isDead && overlaps(box, m)) return true;
+        if (gp.guardians != null)
+            for (Guardian g : gp.guardians) if (g != null && !g.isDead && overlaps(box, g)) return true;
+        return gp.royalWizard != null && gp.royalWizard.isAlive() && overlaps(box, gp.royalWizard);
+    }
+
+    private static boolean overlaps(Rectangle box, Entity e) {
+        return e.solidArea != null
+                && box.intersects(new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height));
+    }
+
+    private void rest() {
+        moving = false;
+        waitTimer = 60 + rnd.nextInt(150);
+    }
+
+    private void pickTarget() {
+        int r = ROAM_TILES * gp.tileSize;
+        targetX = homeX + rnd.nextInt(2 * r + 1) - r;
+        targetY = homeY + rnd.nextInt(2 * r + 1) - r;
+        walkTicks = 0;
+        if (gp.colision.isBlockedByWorld(solidArea, targetX, targetY)) waitTimer = 10;   // tujuan di tembok: undi lagi
+    }
+
+    /** Pesan di tengah atas layar: hasil panggilan, atau pengingat tombol J waktu kastil diserang. */
+    public void drawHud(Graphics2D g2) {
+        String text = messageTimer > 0 ? message : null;
+        if (text == null && state != State.FOLLOW && gp.castleNightRaid != null && gp.castleNightRaid.isActive()
+                && playerInCastle()) {
+            text = "Kastil diserang!  Tekan [J] untuk panggil Juggernaut";
+        }
+        if (text == null) return;
+        g2.setFont(new Font("Arial", Font.BOLD, 14));
+        int w = g2.getFontMetrics().stringWidth(text);
+        int tx = (gp.screenWidth - w) / 2, ty = 62;
+        g2.setColor(new Color(0, 0, 0, 175));
+        g2.fillRoundRect(tx - 12, ty - 18, w + 24, 27, 12, 12);
+        g2.setColor(new Color(255, 214, 107));
+        g2.drawString(text, tx, ty);
+    }
+
+    private boolean playerInCastle() {
+        int col = gp.player.x / gp.tileSize, row = gp.player.y / gp.tileSize;
+        return col >= bahan.RoyalCastle.X0 && col <= bahan.RoyalCastle.X1
+                && row >= bahan.RoyalCastle.Y0 && row <= bahan.RoyalCastle.Y1 + 45;   // termasuk jembatan selatan
+    }
+
+    /** Serong = hadap kiri / kanan (seperti player), atas / bawah hanya kalau hampir lurus vertikal. */
+    private void face(int dx, int dy) {
+        if (Math.abs(dy) > Math.abs(dx) * 2) facing = dy < 0 ? 1 : 0;
+        else facing = dx < 0 ? 2 : 3;
+    }
+
+    private boolean blocked(int nx, int ny) {
+        if (gp.colision.isBlockedByWorld(solidArea, nx, ny)) return true;
+        Rectangle cur = getBodyBox();
+        Rectangle next = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+        if (hits(cur, next, gp.player)) return true;
+        if (gp.guardians != null)
+            for (Guardian g : gp.guardians) if (g != null && !g.isDead && hits(cur, next, g)) return true;
+        if (gp.monsters != null)
+            for (Entity m : gp.monsters) if (m != null && !m.isDead && m.life > 0 && hits(cur, next, m)) return true;
+        return gp.royalWizard != null && gp.royalWizard.isAlive() && hits(cur, next, gp.royalWizard);
+    }
+
+    /** Menabrak badan `e`? Kalau sudah terlanjur numpuk, boleh gerak asal menjauh. */
+    private static boolean hits(Rectangle cur, Rectangle next, Entity e) {
+        if (e.solidArea == null) return false;
+        Rectangle other = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        if (!next.intersects(other)) return false;
+        if (!cur.intersects(other)) return true;
+        return Math.hypot(next.getCenterX() - other.getCenterX(), next.getCenterY() - other.getCenterY())
+                < Math.hypot(cur.getCenterX() - other.getCenterX(), cur.getCenterY() - other.getCenterY());
+    }
+
+    public Rectangle getBodyBox() {
+        return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
+    }
+
+    public int getSortY() { return y + gp.tileSize; }
+
+    public boolean isOnScreen() {
+        int ts = gp.tileSize;
+        int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+        return sx > -3 * ts && sx < gp.screenWidth + 3 * ts && sy > -3 * ts && sy < gp.screenHeight + 3 * ts;
+    }
+
+    public void draw(Graphics2D g2) {
+        int ts = gp.tileSize;
+        int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+        int size = (int) Math.round(ts * 2 * SCALE);
+        // kaki sprite (baris 45 dari 64) dibuat sejajar dengan kaki player
+        int foot = sy - ts / 3 + 45 * (ts * 2) / 64;
+        int width = size * 6 / 5;                   // sedikit dilebarkan biar kelihatan gempal
+        int drawX = sx + ts / 2 - width / 2, drawY = foot - 45 * size / 64;
+
+        double t = jumpProgress();
+        int lift = (int) (4 * JUMP_HEIGHT * ts * t * (1 - t));
+        int shrink = lift / 8;                                  // bayangan mengecil waktu di udara
+        g2.setColor(new Color(0, 0, 0, 100));
+        Gfx.Fx.oval(g2, sx + 4 + shrink, foot - ts / 6 + shrink / 3, ts - 8 - shrink * 2, ts / 3 - shrink * 2 / 3);
+        if (puffTimer > 0) {                                  // cincin emas waktu muncul
+            int r = (24 - puffTimer) * 3 + 8;
+            g2.setColor(new Color(255, 214, 107, puffTimer * 9));
+            g2.drawOval(sx + ts / 2 - r, foot - r / 3, r * 2, r * 2 / 3);
+            g2.drawOval(sx + ts / 2 - r + 2, foot - r / 3 + 1, r * 2 - 4, r * 2 / 3 - 2);
+        }
+
+        BufferedImage img = moving ? look.walk[facing][(animTick / 9) % JuggernautLook.WALK_FRAMES] : look.idle[facing];
+        int bob = !moving ? (animTick / 30) % 2 : 0;
+        if (jumpTick > 0) {
+            img = look.jump[facing][isAirborne() && t < 0.85 ? 1 : 0];   // jongkok - terbang - mendarat
+            bob = 0;
+            drawY -= lift;
+        }
+        Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
+
+        if (Math.abs(x - gp.player.x) < 5 * ts && Math.abs(y - gp.player.y) < 5 * ts) {
+            g2.setFont(new Font("Monospaced", Font.BOLD, 12));
+            FontMetrics fm = g2.getFontMetrics();
+            int tx = sx + ts / 2 - fm.stringWidth(name) / 2, ty = drawY + 11 * size / 64;
+            g2.setColor(new Color(0, 0, 0, 170));
+            g2.drawString(name, tx + 1, ty + 1);
+            g2.setColor(new Color(255, 214, 107));
+            g2.drawString(name, tx, ty);
+        }
+    }
+}
