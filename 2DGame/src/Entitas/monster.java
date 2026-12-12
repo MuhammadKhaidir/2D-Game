@@ -50,6 +50,7 @@ public class monster extends Entity {
     private final int ATTACK_COOLDOWN_MAX = 180;
     private boolean castleRaider = false;
     private boolean noRespawn = false;
+    private RaiderPathing raidPath;
 
     // Kunci posisi ketika slime sudah berada dalam jarak serang.
     // Slime tidak akan mengejar lagi sampai target keluar dari jarak serang.
@@ -323,6 +324,13 @@ public class monster extends Entity {
             (target.y + target.solidArea.y + target.solidArea.height / 2)
             - (y + solidArea.y + solidArea.height / 2);
 
+        if (castleRaider) {
+            // Penyerbu kastil: lurus ke Guardian, nyusur halangan, dan belok serong kalau buntu (RaiderPathing).
+            if (raidPath.step(dx, dy, speed)) setFacingFromVector(Integer.signum(raidPath.faceDX), Integer.signum(raidPath.faceDY));
+            else setFacingFromVector(Integer.signum(dx), Integer.signum(dy));
+            return;
+        }
+
         int stepX = (int) Math.round(Integer.signum(dx) * speed);
         int stepY = (int) Math.round(Integer.signum(dy) * speed);
         setFacingFromVector(Integer.signum(dx), Integer.signum(dy));
@@ -398,7 +406,7 @@ public class monster extends Entity {
         holdingAttackPosition = true;
         attackFrame = 0;
         attackTick = 0;
-        attackCooldown = castleRaider ? 60 : ATTACK_COOLDOWN_MAX;
+        attackCooldown = ATTACK_COOLDOWN_MAX;
     }
 
     private void updateAttack() {
@@ -487,15 +495,12 @@ public class monster extends Entity {
         castleRaider = true;
         noRespawn = true;
         setSpawnPosition(worldX, worldY);
-        maxLife = life = 650;
-        speed = 1.35;
-        attackDamage = 70;
-        attackRange = 72;
-        aggroRadius = gp.tileSize * 200;
+        aggroRadius = gp.tileSize * 200;   // cuma jarak incar; HP, speed, damage, range, cooldown = bawaan Slime asli
         wanderArea = null;
         state = MonsterState.CHASE;
-        coinDrop = 1;
+        coinDrop = 1;                          // hadiah dikecilkan (gelombang nggak ada habisnya)
         getExpValue = 10;
+        raidPath = new RaiderPathing(gp, this);
     }
 
     public boolean isCastleRaidRaider() { return castleRaider; }

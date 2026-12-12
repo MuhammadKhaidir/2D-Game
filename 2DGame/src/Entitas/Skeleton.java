@@ -149,6 +149,7 @@ public class Skeleton extends Entity {
     public boolean noRespawn = false;
     public boolean noDrop = false; // NEW: true kalau ini pion summonan boss
     private boolean castleRaider = false;
+    private RaiderPathing raidPath;
 
     public Rectangle wanderArea;
     int wanderTimer = 0;
@@ -179,13 +180,10 @@ public class Skeleton extends Entity {
         x = spawnX = worldX;
         y = spawnY = worldY;
         isSpawnPointSet = true;
-        maxLife = life = 900;
-        speed = 2.0;
-        attackDamage = 90;
-        coinDrop = 1;
+        coinDrop = 1;        // HP, speed, damage, range = bawaan Skeleton asli; cuma hadiah dikecilkan (gelombang nggak ada habisnya)
         getExpValue = 10;
-        detectionRange = gp.tileSize * 200;
-        attackRange = 50;
+        detectionRange = gp.tileSize * 200;   // cuma jarak incar: penyerbu harus bisa nemu Guardian dari titik spawn
+        raidPath = new RaiderPathing(gp, this);
     }
 
     public boolean isCastleRaidRaider() { return castleRaider; }
@@ -333,6 +331,14 @@ public class Skeleton extends Entity {
                 }
             }
         } 
+        else if (castleRaider && gp.inOutsideWorld() && dist <= detectionRange) {
+            // Penyerbu kastil: lurus ke Guardian, nyusur halangan, dan belok serong kalau buntu (RaiderPathing, sama kayak Guardian ngejar musuh).
+            boolean moved = raidPath.step(distX, distY, speed);
+            skState = moved ? SkeletonState.WALK : SkeletonState.IDLE;
+            int fx = moved ? raidPath.faceDX : distX, fy = moved ? raidPath.faceDY : distY;
+            if (Math.abs(fx) > Math.abs(fy)) direction = fx > 0 ? "right" : "left";
+            else direction = fy > 0 ? "down" : "up";
+        }
         else if (dist <= detectionRange) {
             if (Math.abs(distX) > Math.abs(distY)) direction = distX > 0 ? "right" : "left";
             else direction = distY > 0 ? "down" : "up";
@@ -347,22 +353,15 @@ public class Skeleton extends Entity {
             
             this.collisionOn = false;
             Rectangle nextBox = new Rectangle(x + solidArea.x + dx, y + solidArea.y + dy, solidArea.width, solidArea.height);
-            boolean raidMode = castleRaider && gp.inOutsideWorld();
-            boolean tileCollision = raidMode
-                    ? gp.colision.isBlockedByWorld(this, x + dx, y + dy)
-                    : gp.domainManager.checkCollision(nextBox);
-            if (!raidMode && gp.colision != null) gp.colision.checkPlayer(this);
+            boolean tileCollision = gp.domainManager.checkCollision(nextBox);
+            if (gp.colision != null) gp.colision.checkPlayer(this);
             
             // Perbaikan Utama: Cek tabrakan dengan minion saat mengejar target
-            boolean minionCollision = !raidMode && checkMinionCollision(dx, dy, target);
+            boolean minionCollision = checkMinionCollision(dx, dy, target);
             
             if (!tileCollision && !this.collisionOn && !minionCollision) { 
                 x += dx; 
                 y += dy; 
-            } else if (raidMode) {
-                // Geser di sumbu yang masih bebas supaya penyerbu bisa melewati sudut bangunan kastil.
-                if (dx != 0 && !gp.colision.isBlockedByWorld(this, x + dx, y)) x += dx;
-                if (dy != 0 && !gp.colision.isBlockedByWorld(this, x, y + dy)) y += dy;
             }
         } 
         else {
