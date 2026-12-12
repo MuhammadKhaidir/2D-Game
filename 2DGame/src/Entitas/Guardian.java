@@ -754,9 +754,24 @@ public class Guardian extends Entity {
     /** Guardian merah: player yang hidup, ada di dunia luar, dan masuk jarak pandang = target. Guardian biru: monster terdekat. */
     private Entity findNearestMonster() {
         if (hostile && !isHired()) {
+            if (!gp.inOutsideWorld()) return null;
             player p = gp.player;
-            if (p == null || p.isDead || p == ignoreTarget || p.solidArea == null || !gp.inOutsideWorld()) return null;
-            return distanceToMonster(p) <= HOSTILE_AGGRO_RADIUS ? p : null;
+            Entity nearest = null;
+            double best = HOSTILE_AGGRO_RADIUS;
+            if (p != null && !p.isDead && p != ignoreTarget && p.solidArea != null) {
+                double d = distanceToMonster(p);
+                if (d <= best) {
+                    best = d;
+                    nearest = p;
+                }
+            }
+            Juggernaut juggernaut = gp.juggernaut;
+            if (juggernaut != null && juggernaut.isAlive() && juggernaut != ignoreTarget
+                    && juggernaut.solidArea != null) {
+                double d = distanceToMonster(juggernaut);
+                if (d < best) nearest = juggernaut;
+            }
+            return nearest;
         }
         if (gp.monsters == null) return null;
         Entity nearest = null;

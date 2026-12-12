@@ -1,6 +1,7 @@
 package Tamed;
 
 import Entitas.Entity;
+import Entitas.Juggernaut;
 import Entitas.Guardian;
 import Entitas.RoyalWizard;
 import Entitas.player;
@@ -19,6 +20,16 @@ public final class MinionTargeting {
         if (gp.player != null && !gp.player.isDead && gp.player.solidArea != null) {
             nearest = gp.player;
             bestDistance = distance(hunter, nearest);
+        }
+
+        // Juggernaut ikut menjadi sasaran supaya monster bisa benar-benar menguji HP dan defense tank-nya.
+        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut != hunter
+                && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) {
+            double d = distance(hunter, gp.juggernaut);
+            if (d < bestDistance) {
+                bestDistance = d;
+                nearest = gp.juggernaut;
+            }
         }
 
         if (gp.guardians != null) {
@@ -86,6 +97,8 @@ public final class MinionTargeting {
             ((player) target).takeDamageFrom(damage, attacker);
         } else if (target instanceof GolemMinion) {
             ((GolemMinion) target).takeDamage(damage);
+        } else if (target instanceof Juggernaut) {
+            ((Juggernaut) target).takeDamageFromMonster(damage, attacker);
         }
     }
 }

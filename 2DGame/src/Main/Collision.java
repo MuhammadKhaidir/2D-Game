@@ -183,7 +183,8 @@ public class Collision {
     /** Badan Juggernaut padat. Sama aturannya dengan Guardian: kalau sudah numpuk, `e` boleh gerak asal menjauh. */
     public boolean blockedByJuggernaut(Entity e, int nx, int ny) {
         if (e == null || e instanceof Entitas.Juggernaut || e.solidArea == null) return false;
-        if (gp.juggernaut == null || gp.juggernaut.isAirborne() || !gp.inOutsideWorld()) return false;
+        if (gp.juggernaut == null || gp.juggernaut.isDead || gp.juggernaut.life <= 0
+                || gp.juggernaut.isAirborne() || !gp.inOutsideWorld()) return false;
         Rectangle body = gp.juggernaut.getBodyBox();
         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
         Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
