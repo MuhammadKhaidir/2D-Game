@@ -40,7 +40,7 @@ public class WorldSystem {
     public void update() {
 
         // TIME
-        if (!timeFrozen) secondCounter+=100;
+        if (!timeFrozen) secondCounter+=1;
         if (secondCounter >= 60) {
             secondCounter = 0;
             minute++;

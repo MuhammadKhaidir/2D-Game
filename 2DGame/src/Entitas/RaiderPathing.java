@@ -163,7 +163,8 @@ public final class RaiderPathing {
 
     private static boolean isRaider(Entity e) {
         return (e instanceof Skeleton && ((Skeleton) e).isCastleRaidRaider())
-                || (e instanceof monster && ((monster) e).isCastleRaidRaider());
+                || (e instanceof monster && ((monster) e).isCastleRaidRaider())
+                || (e instanceof SkeletonKing && ((SkeletonKing) e).isCastleRaidRaider());
     }
 
     private static Rectangle box(Entity e, int worldX, int worldY) {

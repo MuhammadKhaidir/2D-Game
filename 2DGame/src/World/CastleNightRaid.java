@@ -3,6 +3,7 @@ package World;
 import Entitas.Entity;
 import Entitas.Guardian;
 import Entitas.Skeleton;
+import Entitas.SkeletonKing;
 import Entitas.monster;
 import Main.GamePanel;
 
@@ -18,6 +19,7 @@ public final class CastleNightRaid {
     private boolean active = false;
     private int waveTimer = 0;
     private int waveNumber = 0;
+    private boolean bossSpawned = false;   // 1 boss per raid (per malam)
 
     public CastleNightRaid(GamePanel gp) {
         this.gp = gp;
@@ -45,7 +47,9 @@ public final class CastleNightRaid {
             active = true;
             waveTimer = 0;
             waveNumber = 0;
+            bossSpawned = false;
         }
+        if (!bossSpawned) bossSpawned = spawnBoss();
         if (waveTimer > 0) {
             waveTimer--;
             return;
@@ -67,6 +71,23 @@ public final class CastleNightRaid {
     private int findFreeSlot() {
         for (int i = 0; i < gp.monsters.length; i++) if (gp.monsters[i] == null) return i;
         return -1;
+    }
+
+    /** Return false kalau slot penuh / semua titik ketutup, dicoba lagi tick berikutnya. */
+    private boolean spawnBoss() {
+        int slot = findFreeSlot();
+        if (slot < 0) return false;
+        for (int[] tile : SPAWN_TILES) {
+            int wx = tile[0] * gp.tileSize;
+            int wy = tile[1] * gp.tileSize;
+            SkeletonKing boss = new SkeletonKing(gp);
+            boss.configureCastleRaid(wx, wy);
+            if (gp.colision != null && gp.colision.isBlockedByWorld(boss, wx, wy)) continue;
+            boss.beginSpawnAnimation();
+            gp.monsters[slot] = boss;
+            return true;
+        }
+        return false;
     }
 
     private void spawnWave() {
@@ -97,6 +118,7 @@ public final class CastleNightRaid {
             Entity e = gp.monsters[i];
             if (e instanceof Skeleton && ((Skeleton) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
             else if (e instanceof monster && ((monster) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
+            else if (e instanceof SkeletonKing && ((SkeletonKing) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
         }
     }
 
@@ -105,6 +127,7 @@ public final class CastleNightRaid {
             Entity e = gp.monsters[i];
             if (e instanceof Skeleton && ((Skeleton) e).isCastleRaidRaider()) gp.monsters[i] = null;
             else if (e instanceof monster && ((monster) e).isCastleRaidRaider()) gp.monsters[i] = null;
+            else if (e instanceof SkeletonKing && ((SkeletonKing) e).isCastleRaidRaider()) gp.monsters[i] = null;
         }
     }
 }
