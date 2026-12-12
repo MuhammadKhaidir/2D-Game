@@ -13,7 +13,7 @@ import Main.GamePanel;
 /**
  * Juggernaut BAIK penjaga Istana Kerajaan: berjaga di alun-alun dekat air mancur, dan bisa dipanggil player (tombol J)
  * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Waktu pertama kali melihat musuh dia
- * melompat ke arahnya. Belum ada combat maupun HP.
+ * melompat ke arahnya, dan hantaman waktu mendarat melukai semua musuh di sekitarnya (JUMP_DAMAGE). Belum punya HP.
  * Badannya padat (lihat Collision.blockedByJuggernaut).
  *
  * Bukan bagian monsters[] / npc[], dan tidak disimpan di save: selalu dibuat ulang lewat gp.setupGame().
@@ -33,6 +33,8 @@ public class Juggernaut extends Entity {
     private static final int CALM_TICKS = 120;               // 3 detik tanpa musuh = siaga lagi (boleh lompat lagi)
     private static final int CROUCH_TICKS = 6;               // ancang-ancang sebelum lompat
     private static final double JUMP_HEIGHT = 1.6;           // tinggi lompatan (tile)
+    private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
+    private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
     private static final double SCALE = 1.4;                 // 1.0 = seukuran player
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
@@ -234,7 +236,33 @@ public class Juggernaut extends Entity {
         if (t >= 1) {
             jumpTick = 0;
             puffTimer = 24;                                     // cincin waktu mendarat
+            slam();
         }
+    }
+
+    /** Hantaman mendarat: semua monster & tentara musuh di sekitar kaki Juggernaut kena JUMP_DAMAGE. */
+    private void slam() {
+        if (gp.monsters != null)
+            for (Entity m : gp.monsters) if (inSlam(m)) hurt(m);
+        if (gp.guardians != null)
+            for (Guardian g : gp.guardians) if (g != null && g.isHostile() && inSlam(g)) hurt(g);
+    }
+
+    /** Diukur ke tepi badan musuh (bukan titik tengahnya), jadi boss yang badannya besar tetap kena. */
+    private boolean inSlam(Entity e) {
+        if (e == null || !RoyalWizard.isLive(e)) return false;
+        int cx = x + solidArea.x + solidArea.width / 2, cy = y + solidArea.y + solidArea.height / 2;
+        int left = e.x + e.solidArea.x, top = e.y + e.solidArea.y;
+        int nx = Math.max(left, Math.min(cx, left + e.solidArea.width));
+        int ny = Math.max(top, Math.min(cy, top + e.solidArea.height));
+        return Math.hypot(nx - cx, ny - cy) <= SLAM_TILES * gp.tileSize;
+    }
+
+    /** Sama kayak Royal Wizard: kalau pukulan ini mematikan, player nggak dapat koin / bounty. */
+    private void hurt(Entity e) {
+        if (e.life <= JUMP_DAMAGE) e.noRewardKill = true;
+        e.takeDamageFromGuardian(JUMP_DAMAGE, null);
+        if (e.life > 0 && !e.isDead) e.noRewardKill = false;
     }
 
     public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
