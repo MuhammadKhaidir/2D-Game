@@ -40,7 +40,7 @@ public class Juggernaut extends Entity {
     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
-    private static final int PUNCH_FRAME_TICKS = 6;          // lama tiap frame pukulan (FPS 40; player 5)
+    private static final int PUNCH_FRAME_TICKS = 3;          // animasi kapak lebih responsif (FPS 40)
     private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
     private static final double SCALE = 1.2;                 // 1.0 = seukuran player
@@ -368,6 +368,7 @@ public class Juggernaut extends Entity {
         if ((punchTick == PUNCH_FRAME_TICKS * 2 + 1 || punchTick == PUNCH_FRAME_TICKS * 6 + 1)
                 && inPunchReach(enemy)) {
             hurt(enemy, PUNCH_DAMAGE);
+            gp.playSE("AxeSlash.wav");
         }
         if (punchTick == PUNCH_FRAME_TICKS * (JuggernautLook.PUNCH_FRAMES / 2) + 1 && enemy != null && RoyalWizard.isLive(enemy))
             face(enemy.x - x, enemy.y - y);                  // pukulan ke-4: bidik ulang musuh

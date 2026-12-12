@@ -1,0 +1,15 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -41,4 +41,4 @@
+     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
+     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
+-    private static final int PUNCH_FRAME_TICKS = 6;          // lama tiap frame pukulan (FPS 40; player 5)
++    private static final int PUNCH_FRAME_TICKS = 3;          // animasi kapak lebih responsif (FPS 40)
+     private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
+@@ -368,4 +368,5 @@
+         if ((punchTick == PUNCH_FRAME_TICKS * 2 + 1 || punchTick == PUNCH_FRAME_TICKS * 6 + 1)
+                 && inPunchReach(enemy)) {
+             hurt(enemy, PUNCH_DAMAGE);
++            gp.playSE("AxeSlash.wav");
+         }
