@@ -13,7 +13,9 @@ import Main.GamePanel;
 /**
  * Juggernaut BAIK penjaga Istana Kerajaan: berjaga di alun-alun dekat air mancur, dan bisa dipanggil player (tombol J)
  * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Waktu pertama kali melihat musuh dia
- * melompat ke arahnya, dan hantaman waktu mendarat melukai semua musuh di sekitarnya (JUMP_DAMAGE). Belum punya HP.
+ * melompat ke arahnya, dan hantaman waktu mendarat melukai semua musuh di sekitarnya (JUMP_DAMAGE). Kalau ada musuh
+ * dekat dia memutar animasi mukul (pukulan ke-3 + ke-4 player, tangan kosong) - cuma tampilan, damage-nya tetap
+ * cuma dari hantaman lompat. Belum punya HP.
  * Badannya padat (lihat Collision.blockedByJuggernaut).
  *
  * Bukan bagian monsters[] / npc[], dan tidak disimpan di save: selalu dibuat ulang lewat gp.setupGame().
@@ -23,20 +25,23 @@ public class Juggernaut extends Entity {
     // ---- angka gampang diubah di sini
     private static final int HOME_COL = 693, HOME_ROW = 157; // alun-alun istana, sebelah barat jalan utama
     private static final int ROAM_TILES = 2;                 // radius mondar-mandir di pos
-    private static final double WALK_SPEED = 1.2;            // px per tick
-    private static final double RUSH_SPEED = 3.5;            // waktu dipanggil (minimal; ikut naik kalau player lebih cepat)
+    private static final double WALK_SPEED = 0.5;            // px per tick
+    private static final double RUSH_SPEED = 1.5;            // waktu dipanggil (minimal; ikut naik kalau player lebih cepat)
     private static final int FAR_TILES = 14;                 // lebih jauh dari ini = muncul di dekat player / langsung di pos
     private static final int STOP_TILES = 2;                 // berhenti sedekat ini dari player
     private static final int STUCK_TICKS = 100;              // segini tick nggak makin dekat = pindah langsung
     private static final int SIGHT_TILES = 7;                // jarak pandang ke musuh
     private static final int HOLD_TILES = 8;                 // lagi ikut: tetap hadapi musuh selama player sedekat ini
     private static final int CALM_TICKS = 120;               // 3 detik tanpa musuh = siaga lagi (boleh lompat lagi)
-    private static final int CROUCH_TICKS = 6;               // ancang-ancang sebelum lompat
-    private static final double JUMP_HEIGHT = 1.6;           // tinggi lompatan (tile)
+    private static final int CROUCH_TICKS = 20;               // ancang-ancang sebelum lompat
+    private static final double JUMP_HEIGHT = 2.0;           // tinggi lompatan (tile)
     private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
+    private static final double PUNCH_TILES = 1.6;           // musuh sedekat ini (ke tepi badannya) = mukul (animasi saja)
+    private static final int PUNCH_FRAME_TICKS = 6;          // lama tiap frame pukulan (FPS 40; player 5)
+    private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
-    private static final double SCALE = 1.4;                 // 1.0 = seukuran player
+    private static final double SCALE = 1.2;                 // 1.0 = seukuran player
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
 
     private final Random rnd = new Random();
@@ -54,6 +59,7 @@ public class Juggernaut extends Entity {
     private int calmTicks = 0;
     private int jumpTick = 0, jumpLength = 1;                // jumpTick > 0 = lagi lompat
     private int fromX, fromY, toX, toY;
+    private int punchTick = 0, punchCooldown = 0;            // punchTick > 0 = lagi mukul (8 frame: pukulan ke-3 lalu ke-4)
     private String message = "";
     private int messageTimer = 0;
     private int homeX, homeY;
@@ -124,6 +130,7 @@ public class Juggernaut extends Entity {
         int ts = gp.tileSize;
         if (messageTimer > 0) messageTimer--;
         if (puffTimer > 0) puffTimer--;
+        if (punchCooldown > 0) punchCooldown--;
         if (jumpTick > 0) {
             animTick++;
             updateJump();
@@ -139,9 +146,16 @@ public class Juggernaut extends Entity {
             moving = false;                          // berdiri menghadapi musuh
             bestDist = Double.MAX_VALUE;
             stuckTicks = 0;
-            face(enemy.x - x, enemy.y - y);
+            if (punchTick == 0) face(enemy.x - x, enemy.y - y);   // lagi mukul: arah dikunci sampai putaran selesai
+            updatePunch();
             return;
         }
+        if (punchTick > 0 && state == State.POST) {  // musuh keburu hilang / mati: selesaikan pukulannya dulu
+            moving = false;
+            updatePunch();
+            return;
+        }
+        punchTick = 0;                               // harus jalan (ikut player / pulang): pukulan dibatalkan
 
         if (state == State.FOLLOW) updateFollow();
         else if (state == State.RETURN) updateReturn();
@@ -221,6 +235,7 @@ public class Juggernaut extends Entity {
             toY = ny;
             jumpLength = 20 + (int) (Math.hypot(nx - x, ny - y) / ts * 2);
             jumpTick = 1;
+            punchTick = 0;
             moving = false;
             face(e.x - x, e.y - y);
             return;
@@ -263,6 +278,34 @@ public class Juggernaut extends Entity {
         if (e.life <= JUMP_DAMAGE) e.noRewardKill = true;
         e.takeDamageFromGuardian(JUMP_DAMAGE, null);
         if (e.life > 0 && !e.isDead) e.noRewardKill = false;
+    }
+
+    /**
+     * Mukul kalau musuh dalam jangkauan: satu putaran = frame pukulan ke-3 player lalu ke-4, habis itu jeda sebentar.
+     * Cuma animasi: nggak ada damage di sini (damage Juggernaut tetap cuma dari hantaman lompat).
+     */
+    private void updatePunch() {
+        if (punchTick == 0) {
+            if (punchCooldown == 0 && inPunchReach(enemy)) punchTick = 1;
+            return;
+        }
+        punchTick++;
+        if (punchTick == PUNCH_FRAME_TICKS * (JuggernautLook.PUNCH_FRAMES / 2) + 1 && enemy != null && RoyalWizard.isLive(enemy))
+            face(enemy.x - x, enemy.y - y);                  // pukulan ke-4: bidik ulang musuh
+        if (punchTick > PUNCH_FRAME_TICKS * JuggernautLook.PUNCH_FRAMES) {
+            punchTick = 0;
+            punchCooldown = PUNCH_COOLDOWN;
+        }
+    }
+
+    /** Musuh masih hidup dan tepi badannya dalam PUNCH_TILES dari tengah badan Juggernaut. */
+    private boolean inPunchReach(Entity e) {
+        if (e == null || !RoyalWizard.isLive(e)) return false;
+        int cx = x + solidArea.x + solidArea.width / 2, cy = y + solidArea.y + solidArea.height / 2;
+        int left = e.x + e.solidArea.x, top = e.y + e.solidArea.y;
+        int nx = Math.max(left, Math.min(cx, left + e.solidArea.width));
+        int ny = Math.max(top, Math.min(cy, top + e.solidArea.height));
+        return Math.hypot(nx - cx, ny - cy) <= PUNCH_TILES * gp.tileSize;
     }
 
     public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
@@ -351,6 +394,7 @@ public class Juggernaut extends Entity {
                 stuckTicks = 0;
                 puffTimer = 24;
                 jumpTick = 0;
+                punchTick = 0;
                 return;
             }
         }
@@ -482,6 +526,9 @@ public class Juggernaut extends Entity {
             img = look.jump[facing][isAirborne() && t < 0.85 ? 1 : 0];   // jongkok - terbang - mendarat
             bob = 0;
             drawY -= lift;
+        } else if (punchTick > 0) {
+            img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
+            bob = 0;
         }
         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
 

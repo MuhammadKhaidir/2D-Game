@@ -14,6 +14,7 @@ import javax.imageio.ImageIO;
 final class JuggernautLook {
 
     static final int WALK_FRAMES = 6;
+    static final int PUNCH_FRAMES = 8;                  // 4 frame pukulan ke-3 + 4 frame pukulan ke-4 player
     private static final int SRC = 64;
     private static final int DOWN = 0, UP = 1, LEFT = 2, RIGHT = 3;
 
@@ -25,6 +26,7 @@ final class JuggernautLook {
     final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
     final BufferedImage[] idle = new BufferedImage[4];
     final BufferedImage[][] jump = new BufferedImage[4][2];
+    final BufferedImage[][] punch = new BufferedImage[4][PUNCH_FRAMES];
 
     static synchronized JuggernautLook get() {
         if (instance == null) instance = new JuggernautLook();
@@ -41,6 +43,9 @@ final class JuggernautLook {
             for (int i = 0; i < 2; i++)                                 // frame lompat player
                 jump[d][i] = compose(load("/Aset/Jump" + s + (i + 1) + ".png"),   // 0 = jongkok, 1 = di udara; nomor file bajunya kebalik
                         load("/Aset/Cloth" + s + "Jump (" + (2 - i) + ").png"), d);
+            for (int i = 0; i < PUNCH_FRAMES; i++)                      // pose pukulan ke-3 & ke-4 player waktu pegang pedang,
+                punch[d][i] = compose(load("/Aset/" + s + " (" + (i + 1) + ").png"),   // tapi tangan kosong (overlay pedangnya nggak dipakai)
+                        load("/Aset/BaseCloth" + s + " (" + (i + 1) + ").png"), d);
             idle[d] = compose(load("/Aset/" + s + "Idle1.png"), load("/Aset/Cloth" + s + "Idle.png"), d);
         }
     }

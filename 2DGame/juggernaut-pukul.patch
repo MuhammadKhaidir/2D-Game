@@ -1,0 +1,150 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index 8d82d4e..086b673 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -13,7 +13,9 @@ import Main.GamePanel;
+ /**
+  * Juggernaut BAIK penjaga Istana Kerajaan: berjaga di alun-alun dekat air mancur, dan bisa dipanggil player (tombol J)
+  * kalau ada keributan / kastil diserang. Tekan J lagi = dia pulang ke pos. Waktu pertama kali melihat musuh dia
+- * melompat ke arahnya, dan hantaman waktu mendarat melukai semua musuh di sekitarnya (JUMP_DAMAGE). Belum punya HP.
++ * melompat ke arahnya, dan hantaman waktu mendarat melukai semua musuh di sekitarnya (JUMP_DAMAGE). Kalau ada musuh
++ * dekat dia memutar animasi mukul (pukulan ke-3 + ke-4 player, tangan kosong) - cuma tampilan, damage-nya tetap
++ * cuma dari hantaman lompat. Belum punya HP.
+  * Badannya padat (lihat Collision.blockedByJuggernaut).
+  *
+  * Bukan bagian monsters[] / npc[], dan tidak disimpan di save: selalu dibuat ulang lewat gp.setupGame().
+@@ -35,6 +37,9 @@ public class Juggernaut extends Entity {
+     private static final double JUMP_HEIGHT = 1.6;           // tinggi lompatan (tile)
+     private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
+     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
++    private static final double PUNCH_TILES = 1.6;           // musuh sedekat ini (ke tepi badannya) = mukul (animasi saja)
++    private static final int PUNCH_FRAME_TICKS = 6;          // lama tiap frame pukulan (FPS 40; player 5)
++    private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
+     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
+     private static final double SCALE = 1.4;                 // 1.0 = seukuran player
+     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
+@@ -54,6 +59,7 @@ public class Juggernaut extends Entity {
+     private int calmTicks = 0;
+     private int jumpTick = 0, jumpLength = 1;                // jumpTick > 0 = lagi lompat
+     private int fromX, fromY, toX, toY;
++    private int punchTick = 0, punchCooldown = 0;            // punchTick > 0 = lagi mukul (8 frame: pukulan ke-3 lalu ke-4)
+     private String message = "";
+     private int messageTimer = 0;
+     private int homeX, homeY;
+@@ -124,6 +130,7 @@ public class Juggernaut extends Entity {
+         int ts = gp.tileSize;
+         if (messageTimer > 0) messageTimer--;
+         if (puffTimer > 0) puffTimer--;
++        if (punchCooldown > 0) punchCooldown--;
+         if (jumpTick > 0) {
+             animTick++;
+             updateJump();
+@@ -139,9 +146,16 @@ public class Juggernaut extends Entity {
+             moving = false;                          // berdiri menghadapi musuh
+             bestDist = Double.MAX_VALUE;
+             stuckTicks = 0;
+-            face(enemy.x - x, enemy.y - y);
++            if (punchTick == 0) face(enemy.x - x, enemy.y - y);   // lagi mukul: arah dikunci sampai putaran selesai
++            updatePunch();
+             return;
+         }
++        if (punchTick > 0 && state == State.POST) {  // musuh keburu hilang / mati: selesaikan pukulannya dulu
++            moving = false;
++            updatePunch();
++            return;
++        }
++        punchTick = 0;                               // harus jalan (ikut player / pulang): pukulan dibatalkan
+ 
+         if (state == State.FOLLOW) updateFollow();
+         else if (state == State.RETURN) updateReturn();
+@@ -221,6 +235,7 @@ public class Juggernaut extends Entity {
+             toY = ny;
+             jumpLength = 20 + (int) (Math.hypot(nx - x, ny - y) / ts * 2);
+             jumpTick = 1;
++            punchTick = 0;
+             moving = false;
+             face(e.x - x, e.y - y);
+             return;
+@@ -265,6 +280,34 @@ public class Juggernaut extends Entity {
+         if (e.life > 0 && !e.isDead) e.noRewardKill = false;
+     }
+ 
++    /**
++     * Mukul kalau musuh dalam jangkauan: satu putaran = frame pukulan ke-3 player lalu ke-4, habis itu jeda sebentar.
++     * Cuma animasi: nggak ada damage di sini (damage Juggernaut tetap cuma dari hantaman lompat).
++     */
++    private void updatePunch() {
++        if (punchTick == 0) {
++            if (punchCooldown == 0 && inPunchReach(enemy)) punchTick = 1;
++            return;
++        }
++        punchTick++;
++        if (punchTick == PUNCH_FRAME_TICKS * (JuggernautLook.PUNCH_FRAMES / 2) + 1 && enemy != null && RoyalWizard.isLive(enemy))
++            face(enemy.x - x, enemy.y - y);                  // pukulan ke-4: bidik ulang musuh
++        if (punchTick > PUNCH_FRAME_TICKS * JuggernautLook.PUNCH_FRAMES) {
++            punchTick = 0;
++            punchCooldown = PUNCH_COOLDOWN;
++        }
++    }
++
++    /** Musuh masih hidup dan tepi badannya dalam PUNCH_TILES dari tengah badan Juggernaut. */
++    private boolean inPunchReach(Entity e) {
++        if (e == null || !RoyalWizard.isLive(e)) return false;
++        int cx = x + solidArea.x + solidArea.width / 2, cy = y + solidArea.y + solidArea.height / 2;
++        int left = e.x + e.solidArea.x, top = e.y + e.solidArea.y;
++        int nx = Math.max(left, Math.min(cx, left + e.solidArea.width));
++        int ny = Math.max(top, Math.min(cy, top + e.solidArea.height));
++        return Math.hypot(nx - cx, ny - cy) <= PUNCH_TILES * gp.tileSize;
++    }
++
+     public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
+ 
+     private double jumpProgress() { return Math.max(0, jumpTick - CROUCH_TICKS) / (double) jumpLength; }
+@@ -351,6 +394,7 @@ public class Juggernaut extends Entity {
+                 stuckTicks = 0;
+                 puffTimer = 24;
+                 jumpTick = 0;
++                punchTick = 0;
+                 return;
+             }
+         }
+@@ -482,6 +526,9 @@ public class Juggernaut extends Entity {
+             img = look.jump[facing][isAirborne() && t < 0.85 ? 1 : 0];   // jongkok - terbang - mendarat
+             bob = 0;
+             drawY -= lift;
++        } else if (punchTick > 0) {
++            img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
++            bob = 0;
+         }
+         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
+ 
+diff --git a/2DGame/src/Entitas/JuggernautLook.java b/2DGame/src/Entitas/JuggernautLook.java
+index 1d40df0..912469f 100644
+--- a/2DGame/src/Entitas/JuggernautLook.java
++++ b/2DGame/src/Entitas/JuggernautLook.java
+@@ -14,6 +14,7 @@ import javax.imageio.ImageIO;
+ final class JuggernautLook {
+ 
+     static final int WALK_FRAMES = 6;
++    static final int PUNCH_FRAMES = 8;                  // 4 frame pukulan ke-3 + 4 frame pukulan ke-4 player
+     private static final int SRC = 64;
+     private static final int DOWN = 0, UP = 1, LEFT = 2, RIGHT = 3;
+ 
+@@ -25,6 +26,7 @@ final class JuggernautLook {
+     final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
+     final BufferedImage[] idle = new BufferedImage[4];
+     final BufferedImage[][] jump = new BufferedImage[4][2];
++    final BufferedImage[][] punch = new BufferedImage[4][PUNCH_FRAMES];
+ 
+     static synchronized JuggernautLook get() {
+         if (instance == null) instance = new JuggernautLook();
+@@ -41,6 +43,9 @@ final class JuggernautLook {
+             for (int i = 0; i < 2; i++)                                 // frame lompat player
+                 jump[d][i] = compose(load("/Aset/Jump" + s + (i + 1) + ".png"),   // 0 = jongkok, 1 = di udara; nomor file bajunya kebalik
+                         load("/Aset/Cloth" + s + "Jump (" + (2 - i) + ").png"), d);
++            for (int i = 0; i < PUNCH_FRAMES; i++)                      // pose pukulan ke-3 & ke-4 player waktu pegang pedang,
++                punch[d][i] = compose(load("/Aset/" + s + " (" + (i + 1) + ").png"),   // tapi tangan kosong (overlay pedangnya nggak dipakai)
++                        load("/Aset/BaseCloth" + s + " (" + (i + 1) + ").png"), d);
+             idle[d] = compose(load("/Aset/" + s + "Idle1.png"), load("/Aset/Cloth" + s + "Idle.png"), d);
+         }
+     }
