@@ -77,6 +77,13 @@ final class SpriteCache {
     static BufferedImage volume(BufferedImage img, int drawWidth) {
         BufferedImage out = volumes.get(img);
         if (out != null) return out;
+        out = shade(img, drawWidth);
+        volumes.put(img, out);
+        return out;
+    }
+
+    /** Versi tanpa cache dari volume() (dipakai Scaled: shading dihitung di gambar yang sudah diperkecil). */
+    static BufferedImage shade(BufferedImage img, int drawWidth) {
         int w = img.getWidth(), h = img.getHeight();
         int[] px = img.getRGB(0, 0, w, h, null, 0, w);
         int left = w, right = 0, top = h, bottom = 0;
@@ -111,9 +118,8 @@ final class SpriteCache {
                 res[y * w + x] = (a << 24) | (r << 16) | (g << 8) | b;
             }
         }
-        out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         out.setRGB(0, 0, w, h, res, 0, w);
-        volumes.put(img, out);
         return out;
     }
 

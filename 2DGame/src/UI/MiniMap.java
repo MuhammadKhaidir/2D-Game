@@ -75,6 +75,8 @@ public class MiniMap {
     private int lastRevealX = Integer.MIN_VALUE, lastRevealY = Integer.MIN_VALUE;
     private int mapW, mapH;              // ukuran cache dalam tile/pixel
     private int previewW, previewH;      // ukuran minimap kecil di layar
+    private BufferedImage preview, previewOf;   // base yang sudah diperkecil ke ukuran tampil
+    private boolean previewDirty = true;
     private double baseScaleX, baseScaleY;
     private double previewScaleX, previewScaleY;
 
@@ -134,6 +136,22 @@ public class MiniMap {
         }
     }
 
+    /** Peta kecil: diperkecil ulang hanya kalau isinya berubah atau ukuran jendela berubah. */
+    private void drawPreview(Graphics2D g2, int mx, int my) {
+        int w = Math.max(1, (int) Math.round(previewW * g2.getTransform().getScaleX()));
+        int h = Math.max(1, (int) Math.round(previewH * g2.getTransform().getScaleY()));
+        BufferedImage source = base;
+        if (preview == null || previewDirty || previewOf != source || preview.getWidth() != w || preview.getHeight() != h) {
+            previewDirty = false;
+            previewOf = source;
+            preview = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = preview.createGraphics();
+            g.drawImage(source, 0, 0, w, h, null);
+            g.dispose();
+        }
+        g2.drawImage(preview, mx, my, previewW, previewH, null);
+    }
+
     /** Tandai lingkaran di sekitar (cx, cy) sebagai sudah dijelajahi dan terangkan piksel yang baru terbuka. */
     private void reveal(int cx, int cy) {
         if (explored == null || base == null) return;
@@ -149,6 +167,7 @@ public class MiniMap {
                 if (explored[i]) continue;
                 explored[i] = true;
                 base.setRGB(x, y, pixelAt(i));
+                previewDirty = true;
             }
         }
     }
@@ -274,7 +293,7 @@ public class MiniMap {
         // isi peta (dipotong sesuai sudut bingkai)
         g2.setClip(new RoundRectangle2D.Float(mx, my, previewW, previewH, 4, 4));
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        g2.drawImage(base, mx, my, previewW, previewH, null);
+        drawPreview(g2, mx, my);
 
         drawBreakables(g2, mx, my, previewScaleX, previewScaleY);
         drawChest(g2, mx, my, previewScaleX, previewScaleY);

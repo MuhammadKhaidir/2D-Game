@@ -38,10 +38,25 @@ public class AnimatedObject {
         }
     }
 
+    private java.awt.image.BufferedImage[] buffered;   // frame sebagai BufferedImage, supaya bisa di-cache
+
     public void draw(Graphics2D g2, int screenX, int screenY) {
-        if (frames[currentFrame] != null) {
-            g2.drawImage(frames[currentFrame].getImage(),
-                         screenX, screenY, width, height, null);
+        ImageIcon icon = frames[currentFrame];
+        if (icon == null) return;
+        String path = icon.getDescription();
+        int w = icon.getIconWidth(), h = icon.getIconHeight();
+        if (w <= 0 || h <= 0 || (path != null && path.toLowerCase().endsWith(".gif"))) {   // GIF bergerak sendiri
+            g2.drawImage(icon.getImage(), screenX, screenY, width, height, null);
+            return;
         }
+        if (buffered == null) buffered = new java.awt.image.BufferedImage[frames.length];
+        if (buffered[currentFrame] == null) {
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = img.createGraphics();
+            g.drawImage(icon.getImage(), 0, 0, null);
+            g.dispose();
+            buffered[currentFrame] = img;
+        }
+        Gfx.Scaled.draw(g2, buffered[currentFrame], screenX, screenY, width, height);
     }
 }

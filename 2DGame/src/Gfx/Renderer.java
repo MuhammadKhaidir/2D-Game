@@ -831,12 +831,24 @@ public final class Renderer {
                     for (int i = 0, a = j * lw, b = a + lw; i < lw; i++, a++, b++) d[i] = s[a] * (CELL - fy) + s[b] * fy;
                 }
                 int p = y * bw;
+                int[] m0 = row[0], m1 = row[1], m2 = row[2], a0 = row[3], a1 = row[4], a2 = row[5];
+                // interpolasi antar sel dihitung bertahap (tambah selisih per pixel), bukan dikali ulang tiap pixel
+                int v0 = 0, v1 = 0, v2 = 0, v3 = 0, v4 = 0, v5 = 0, s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0;
                 for (int x = 0; x < bw; x++, p++) {
                     int i = x / CELL, f = x % CELL, g0 = CELL - f;
+                    if (f == 0) {
+                        v0 = m0[i] * CELL; s0 = m0[i + 1] - m0[i];
+                        v1 = m1[i] * CELL; s1 = m1[i + 1] - m1[i];
+                        v2 = m2[i] * CELL; s2 = m2[i + 1] - m2[i];
+                        v3 = a0[i] * CELL; s3 = a0[i + 1] - a0[i];
+                        v4 = a1[i] * CELL; s4 = a1[i + 1] - a1[i];
+                        v5 = a2[i] * CELL; s5 = a2[i + 1] - a2[i];
+                    }
                     int c = pix[p];
-                    int r = (((c >> 16) & 255) * ((row[0][i] * g0 + row[0][i + 1] * f) >> 4) >> 8) + ((row[3][i] * g0 + row[3][i + 1] * f) >> 4);
-                    int g = (((c >> 8) & 255) * ((row[1][i] * g0 + row[1][i + 1] * f) >> 4) >> 8) + ((row[4][i] * g0 + row[4][i + 1] * f) >> 4);
-                    int b = ((c & 255) * ((row[2][i] * g0 + row[2][i + 1] * f) >> 4) >> 8) + ((row[5][i] * g0 + row[5][i + 1] * f) >> 4);
+                    int r = (((c >> 16) & 255) * (v0 >> 4) >> 8) + (v3 >> 4);
+                    int g = (((c >> 8) & 255) * (v1 >> 4) >> 8) + (v4 >> 4);
+                    int b = ((c & 255) * (v2 >> 4) >> 8) + (v5 >> 4);
+                    v0 += s0; v1 += s1; v2 += s2; v3 += s3; v4 += s4; v5 += s5;
                     if (w > 0) {
                         r += (((row[6][i] * g0 + row[6][i + 1] * f) >> 4) - r) * w >> 8;
                         g += (((row[7][i] * g0 + row[7][i + 1] * f) >> 4) - g) * w >> 8;

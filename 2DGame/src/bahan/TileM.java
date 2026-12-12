@@ -977,8 +977,8 @@ public TileM(GamePanel gp) {
                         g2.drawImage(tileAnimImage[tileNum], screenX, screenY,
                                      gp.tileSize, gp.tileSize, null);
                     } else {
-                        g2.drawImage(tile[tileNum].image, screenX, screenY,
-                                     gp.tileSize, gp.tileSize, null);
+                        // diperkecil sekali lalu disimpan (aset tile ada yang 1254x1254)
+                        Gfx.Scaled.draw(g2, tile[tileNum].image, screenX, screenY, gp.tileSize, gp.tileSize);
                     }
                 }
             }

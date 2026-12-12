@@ -44,11 +44,12 @@ public final class Fx {
     public static void prop(Graphics2D g, Image img, int x, int y, int w, int h) {
         Renderer r = active;
         if (r == null || flat || !(img instanceof BufferedImage) || SpriteCache.shape((BufferedImage) img).ground) {
-            g.drawImage(img, x, y, w, h, null);
+            if (img instanceof BufferedImage) Scaled.draw(g, (BufferedImage) img, x, y, w, h);
+            else g.drawImage(img, x, y, w, h, null);
             return;
         }
         r.record(g, img, x, y, w, h, true);
-        g.drawImage(SpriteCache.volume((BufferedImage) img, w), x, y, w, h, null);
+        Scaled.draw(g, (BufferedImage) img, x, y, w, h, true);
     }
 
     /** true selama menggambar benda yang rata di tanah (jembatan, kerikil): tanpa bayangan / volume. */

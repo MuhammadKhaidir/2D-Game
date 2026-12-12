@@ -37,7 +37,7 @@ public class Juggernaut extends Entity {
     private static final int MAX_LIFE = 5000;
     private static final double DAMAGE_TAKEN_MULTIPLIER = 0.70; // reduksi damage masuk 30%
     private static final double DAMAGE_TAKEN_LOW_HP_MULTIPLIER = 0.50; // HP di bawah 50%: damage masuk -50%
-    private static final double DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER = 0.25; // HP di bawah 20%: damage masuk -75%
+    private static final double DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER = 0.20; // HP di bawah 20%: damage masuk -80%
     private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa

@@ -5,6 +5,12 @@ import java.io.IOException;
 import java.net.URL;
 
 public class MusicManager {
+    /** Buka file + Clip bisa makan puluhan ms, jadi dikerjakan di thread sendiri supaya game nggak tersendat. */
+    private final java.util.concurrent.ThreadPoolExecutor seQueue = new java.util.concurrent.ThreadPoolExecutor(
+            1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(8),            // kalau antre kepanjangan, suara paling lama dibuang
+            r -> { Thread t = new Thread(r, "suara-efek"); t.setDaemon(true); return t; },
+            new java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy());
 
     private Clip clip;
     private FloatControl volumeControl;
@@ -17,6 +23,10 @@ public class MusicManager {
 
  // TAMBAHKAN METHOD INI DI DALAM MUSICMANAGER
     public void playSE(String fileName) {
+        seQueue.execute(() -> playNow(fileName));
+    }
+
+    private void playNow(String fileName) {
         try {
             // Ambil resource langsung (JANGAN panggil stop() biar BGM gak mati)
             URL url = getClass().getResource("/SFX/" + fileName);
@@ -43,6 +53,10 @@ public class MusicManager {
         }
     }
     public void playSE(String fileName, float volume) {
+        seQueue.execute(() -> playNow(fileName, volume));
+    }
+
+    private void playNow(String fileName, float volume) {
         try {
             URL url = getClass().getResource("/SFX/" + fileName);
             if (url == null) {
