@@ -36,12 +36,14 @@ public class Juggernaut extends Entity {
     private static final double JUMP_HEIGHT = 2.0;           // tinggi lompatan (tile)
     private static final int MAX_LIFE = 5000;
     private static final double DAMAGE_TAKEN_MULTIPLIER = 0.70; // reduksi damage masuk 30%
+    private static final double DAMAGE_TAKEN_LOW_HP_MULTIPLIER = 0.50; // HP di bawah 50%: damage masuk -50%
+    private static final double DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER = 0.25; // HP di bawah 20%: damage masuk -75%
     private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
-    private static final int PUNCH_FRAME_TICKS = 3;          // animasi kapak lebih responsif (FPS 40)
-    private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
+    private static final int PUNCH_FRAME_TICKS = 4;          // ayunan kapak berat dan lambat (FPS 40)
+    private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
     private static final double SCALE = 1.2;                 // 1.0 = seukuran player
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
@@ -87,7 +89,10 @@ public class Juggernaut extends Entity {
     @Override
     public void takeDamage(int dmg, player attacker) {
         if (isDead || dmg <= 0) return;
-        int reducedDamage = Math.max(1, (int) Math.round(dmg * DAMAGE_TAKEN_MULTIPLIER));
+        double multiplier = DAMAGE_TAKEN_MULTIPLIER;
+        if (life * 2 < maxLife) multiplier = DAMAGE_TAKEN_LOW_HP_MULTIPLIER;
+        if (life * 5 < maxLife) multiplier = DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER;
+        int reducedDamage = Math.max(1, (int) Math.round(dmg * multiplier));
         super.takeDamage(reducedDamage, attacker);
     }
 
@@ -611,6 +616,8 @@ public class Juggernaut extends Entity {
             img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
             bob = 0;
         }
+        int eyeMode = life * 5 < maxLife ? 2 : life * 2 < maxLife ? 1 : 0;
+        img = look.withEyeMode(img, eyeMode, animTick / 5);
         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
 
         if (life < maxLife) {

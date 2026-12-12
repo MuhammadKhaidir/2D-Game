@@ -1,0 +1,121 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index a2010aa..0000000 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -35,13 +35,15 @@ public class Juggernaut extends Entity {
+     private static final int CROUCH_TICKS = 20;               // ancang-ancang sebelum lompat
+     private static final double JUMP_HEIGHT = 2.0;           // tinggi lompatan (tile)
+     private static final int MAX_LIFE = 5000;
+     private static final double DAMAGE_TAKEN_MULTIPLIER = 0.70; // reduksi damage masuk 30%
++    private static final double DAMAGE_TAKEN_LOW_HP_MULTIPLIER = 0.50; // HP di bawah 50%: damage masuk -50%
++    private static final double DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER = 0.25; // HP di bawah 20%: damage masuk -75%
+     private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
+     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
+     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
+     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
+-    private static final int PUNCH_FRAME_TICKS = 3;          // animasi kapak lebih responsif (FPS 40)
+-    private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
++    private static final int PUNCH_FRAME_TICKS = 4;          // ayunan kapak berat dan lambat (FPS 40)
++    private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
+     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
+     private static final double SCALE = 1.2;                 // 1.0 = seukuran player
+     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
+@@ -90,6 +92,9 @@ public class Juggernaut extends Entity {
+     @Override
+     public void takeDamage(int dmg, player attacker) {
+         if (isDead || dmg <= 0) return;
+-        int reducedDamage = Math.max(1, (int) Math.round(dmg * DAMAGE_TAKEN_MULTIPLIER));
++        double multiplier = DAMAGE_TAKEN_MULTIPLIER;
++        if (life * 2 < maxLife) multiplier = DAMAGE_TAKEN_LOW_HP_MULTIPLIER;
++        if (life * 5 < maxLife) multiplier = DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER;
++        int reducedDamage = Math.max(1, (int) Math.round(dmg * multiplier));
+         super.takeDamage(reducedDamage, attacker);
+     }
+@@ -611,6 +616,8 @@ public class Juggernaut extends Entity {
+             img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
+             bob = 0;
+         }
++        int eyeMode = life * 5 < maxLife ? 2 : life * 2 < maxLife ? 1 : 0;
++        img = look.withEyeMode(img, eyeMode, animTick / 5);
+         Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
+ 
+         if (life < maxLife) {
+diff --git a/2DGame/src/Entitas/JuggernautLook.java b/2DGame/src/Entitas/JuggernautLook.java
+index 7fd4517..0000000 100644
+--- a/2DGame/src/Entitas/JuggernautLook.java
++++ b/2DGame/src/Entitas/JuggernautLook.java
+@@ -3,5 +3,6 @@
+ import java.awt.Graphics2D;
+ import java.awt.image.BufferedImage;
+ import java.io.IOException;
+ import java.io.InputStream;
++import java.util.IdentityHashMap;
+ import javax.imageio.ImageIO;
+@@ -28,6 +29,7 @@ final class JuggernautLook {
+     final BufferedImage[] idle = new BufferedImage[4];
+     final BufferedImage[][] jump = new BufferedImage[4][2];
+     final BufferedImage[][] punch = new BufferedImage[4][PUNCH_FRAMES];
++    private final IdentityHashMap<BufferedImage, BufferedImage[]> eyeVariants = new IdentityHashMap<>();
+ 
+     static synchronized JuggernautLook get() {
+         if (instance == null) instance = new JuggernautLook();
+@@ -55,6 +57,59 @@ final class JuggernautLook {
+         }
+     }
+ 
++    /** Mengambil sprite dengan mata merah atau mata berapi; varian disimpan agar tidak dibuat ulang tiap frame. */
++    BufferedImage withEyeMode(BufferedImage source, int mode, int phase) {
++        if (source == null || mode <= 0) return source;
++        BufferedImage[] variants = eyeVariants.get(source);
++        if (variants == null) {
++            variants = new BufferedImage[4];
++            variants[0] = recolorEyes(source, false, 0);
++            for (int i = 0; i < 3; i++) variants[i + 1] = recolorEyes(source, true, i);
++            eyeVariants.put(source, variants);
++        }
++        return mode == 1 ? variants[0] : variants[1 + Math.floorMod(phase, 3)];
++    }
++
++    private static BufferedImage recolorEyes(BufferedImage source, boolean flame, int phase) {
++        BufferedImage result = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        Graphics2D g2 = result.createGraphics();
++        g2.drawImage(source, 0, 0, null);
++        g2.dispose();
++
++        int visorColor = 0xFF000000 | VISOR;
++        for (int y = 0; y < source.getHeight(); y++) {
++            for (int x = 0; x < source.getWidth(); x++) {
++                if (source.getRGB(x, y) != visorColor) continue;
++                if (!flame) {
++                    result.setRGB(x, y, 0xFFFF3030);
++                    continue;
++                }
++
++                int core = phase == 1 ? 0xFFFF5A1F : phase == 2 ? 0xFFFF281B : 0xFFFF3C1B;
++                int upper = phase == 1 ? 0xFFFFC34A : phase == 2 ? 0xFFFF5420 : 0xFFFF8A28;
++                result.setRGB(x, y, core);
++                blendPixel(result, x, y - 1, upper, 175);
++                if (((x + phase) & 1) == 0) blendPixel(result, x, y - 2, 0xFFFF6B22, 115);
++                blendPixel(result, x, y + 1, 0xFFFF401B, 155);
++                if ((x + y + phase) % 3 == 0) blendPixel(result, x - 1, y, 0xFFFF4A20, 95);
++            }
++        }
++        return result;
++    }
++
++    /** Mencampur warna api ke pixel helm tanpa membuat pixel logam di sekitarnya transparan. */
++    private static void blendPixel(BufferedImage image, int x, int y, int rgb, int alpha) {
++        if (x < 0 || y < 0 || x >= image.getWidth() || y >= image.getHeight()) return;
++        int base = image.getRGB(x, y);
++        int baseAlpha = base >>> 24;
++        int inverse = 255 - alpha;
++        int r = ((((rgb >> 16) & 0xFF) * alpha) + (((base >> 16) & 0xFF) * inverse)) / 255;
++        int g = ((((rgb >> 8) & 0xFF) * alpha) + (((base >> 8) & 0xFF) * inverse)) / 255;
++        int b = (((rgb & 0xFF) * alpha) + ((base & 0xFF) * inverse)) / 255;
++        if (baseAlpha == 0) baseAlpha = alpha;
++        image.setRGB(x, y, (baseAlpha << 24) | (r << 16) | (g << 8) | b);
++    }
++
+     private static BufferedImage load(String path) {
+         try (InputStream is = JuggernautLook.class.getResourceAsStream(path)) {
+             if (is == null) throw new IOException("tidak ada");
