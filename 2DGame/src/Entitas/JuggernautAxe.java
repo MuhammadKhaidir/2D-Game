@@ -473,7 +473,7 @@ final class JuggernautAxe {
 
     // =====================================================================  sprite (kapak yang sama dengan yang dipegang player / Juggernaut)
 
-    private static synchronized BufferedImage sprite() {
+    static synchronized BufferedImage sprite() {
         if (spriteImg == null) spriteImg = loadSprite();
         return spriteImg;
     }

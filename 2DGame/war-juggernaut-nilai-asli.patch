@@ -1,0 +1,512 @@
+diff --git a/2DGame/src/World/WarArena.java b/2DGame/src/World/WarArena.java
+index 1057a12..6b73a7a 100644
+--- a/2DGame/src/World/WarArena.java
++++ b/2DGame/src/World/WarArena.java
+@@ -41,11 +41,11 @@ import Main.GamePanel;
+  * Perilaku unit (angka gampang diubah di bagian konstanta, 1 tick = 1/40 detik):
+  *  - Ksatria: ngejar musuh terdekat, kalau sudah dekat mengayun pedang (tusuk / tebas gantian, animasi serang Guardian).
+  *  - Wizard: menjaga jarak, nembak bola api dari jauh (ledakan berradius), mundur kalau musuh mendekat.
+- *  - Juggernaut (Baik): besar dan lambat, kapaknya menyapu SEMUA musuh di sekitarnya, damage masuk -30%. Punya 3 skill
+- *    yang sama kayak Juggernaut di dunia: LEMPAR KAPAK (kapak berputar melesat lalu balik, kena musuh di jalan pergi dan
+- *    pulang), LOMPAT HANTAM (melompat ke musuh jauh atau lompat di tempat kalau dikepung, mendarat = ledakan area +
+- *    knockback + layar bergetar), dan RAGE (HP < 50% damage masuk -40%, HP < 20% -55%, mata menyala).
+- *  - Panglima Merah (Musuh): Guardian merah yang lebih besar, HP banyak, tiap tebasan menghantam satu musuh dengan keras.
++ *  - Juggernaut (Baik): lebih lambat dari ksatria, mukul satu musuh dengan kapak (dua kali per putaran), damage masuk -30%.
++ *    Skill dan angkanya sama kayak Juggernaut di dunia (lihat blok ANGKA JAGOAN): LOMPAT HANTAM ke musuh pertama yang
++ *    kelihatan (ledakan area ke semua yang kena + layar bergetar), LEMPAR KAPAK (berputar melesat lalu balik, kena musuh di
++ *    jalan pergi dan pulang) kalau musuh jauh atau dia dikepung, dan RAGE (HP < 50% damage masuk -50%, HP < 20% -80%).
++ *  - Panglima Merah (Musuh): Guardian merah dengan HP 10000 dan serangan 30 di dunia, tanpa skill (di dunia memang nggak punya).
+  *  - Kena pukul = terpental sedikit. HP habis = jatuh dan menghilang pelan-pelan. Pasukan yang habis duluan kalah.
+  */
+ public final class WarArena {
+@@ -81,73 +81,75 @@ public final class WarArena {
+     private static final double FIRE_HIT_RADIUS = 14;     // bola api meledak kalau sedekat ini dengan musuh
+     private static final int BLAST_TICKS = 18;
+ 
+-    // ---- angka jagoan Baik: Juggernaut (kapak menyapu semua musuh di sekitarnya)
+-    private static final int JUG_HP = 1300;
+-    private static final double JUG_DAMAGE_TAKEN = 0.70;  // damage masuk -30%, sama kayak Juggernaut di dunia
+-    private static final double JUG_SPEED = 1.1;
+-    private static final double JUG_REACH = 38;           // mulai mengayun kalau musuh sedekat ini
+-    private static final double JUG_SWEEP = 44;           // tiap ayunan kena semua musuh sedekat ini
+-    private static final int JUG_DMG = 14;                // per ayunan, ke tiap musuh yang kesapu
+-    private static final int JUG_TICKS_PER_FRAME = 4;     // 8 frame pukulan kapak
++    // ---- ANGKA JAGOAN: diambil dari kode dunia (Juggernaut.java, JuggernautAxe.java, Guardian.java), lalu diskala ke arena.
++    // Dunia: tile 48 px, Guardian 3000 HP / serangan 25 / lari 2. Arena: ksatria 220 HP / serangan 9-15 / lari 1.5, gambar 56 px.
++    // Skala: HP dan damage skill dihitung sebagai bagian dari HP Guardian (x 220/3000), serangan biasa relatif ke serangan
++    // Guardian (ksatria rata-rata 12 = 25 di dunia), jarak x 56/96 (1 tile dunia = TILE px arena).
++    private static final double GUARDIAN_HP = 3000, GUARDIAN_HIT = 25;   // Guardian.MAX_LIFE / ATTACK_DAMAGE
++    private static final double HP_SCALE = KNIGHT_HP / GUARDIAN_HP;
++    private static final double HIT_SCALE = (KNIGHT_DMG_MIN + KNIGHT_DMG_MAX) / 2.0 / GUARDIAN_HIT;
++    private static final double TILE = 28;               // 1 tile dunia (48 px) di arena
++    private static final double BODY = 8;                // dunia mengukur jarak ke TEPI badan musuh, arena ke titik tengahnya: tambah setengah badan
++
++    // Juggernaut (Baik)
++    private static final int JUG_HP = (int) Math.round(5000 * HP_SCALE);                   // MAX_LIFE 5000
++    private static final double JUG_DAMAGE_TAKEN = 0.70;       // reduksi damage masuk 30%
++    private static final double RAGE_HALF_TAKEN = 0.50;        // HP < 50%: damage masuk -50%
++    private static final double RAGE_LOW_TAKEN = 0.20;         // HP < 20%: damage masuk -80%
++    private static final double JUG_SPEED = KNIGHT_SPEED * 1.5 / 2.0;                      // RUSH_SPEED 1.5 vs lari Guardian 2
++    private static final double JUG_REACH = 0.85 * TILE + BODY;                            // PUNCH_TILES 0.85
++    private static final int JUG_DMG_MIN = (int) Math.round(KNIGHT_DMG_MIN * 35 / GUARDIAN_HIT);   // PUNCH_DAMAGE 35 = 1,4x serangan Guardian
++    private static final int JUG_DMG_MAX = (int) Math.round(KNIGHT_DMG_MAX * 35 / GUARDIAN_HIT);
++    private static final int JUG_TICKS_PER_FRAME = 4;          // PUNCH_FRAME_TICKS: 8 frame ayunan kapak
+     private static final int JUG_SWING_TICKS = 32;
+-    private static final int JUG_HIT_TICK = 9;            // dua ayunan per putaran (pukulan ke-3 dan ke-4), sama kayak di dunia
+-    private static final int JUG_HIT_TICK2 = 25;
+-    private static final int JUG_COOLDOWN = 20;
+-    private static final double JUG_SCALE = 1.3;          // ukuran gambar relatif ke ksatria
+-
+-    // ---- angka jagoan Musuh: Panglima Merah (satu lawan satu, pukulan telak)
+-    private static final int PANG_HP = 2550;
+-    private static final double PANG_SPEED = 1.3;
+-    private static final double PANG_REACH = 36;
+-    private static final int PANG_DMG_MIN = 50;
+-    private static final int PANG_DMG_MAX = 66;           // tebas (gaya 1) x1.5
+-    private static final int PANG_SWING_TICKS = 20;
+-    private static final int PANG_HIT_TICK = 9;
+-    private static final int PANG_COOLDOWN = 16;
+-    private static final double PANG_SCALE = 1.35;
+-    private static final double HERO_KNOCK_RESIST = 0.2;  // jagoan hampir nggak terpental
+-
+-    // ---- skill Juggernaut: rage (makin tipis HP makin kebal; di dunia -50% / -80%, di arena dibikin lebih ringan supaya perang tetap seimbang)
+-    private static final double RAGE_HALF_TAKEN = 0.6;    // HP < 50%: damage masuk -40%
+-    private static final double RAGE_LOW_TAKEN = 0.45;    // HP < 20%: damage masuk -55%
+-
+-    // ---- skill Juggernaut: lompat hantam
+-    private static final int JUMP_COOLDOWN = 280;         // jeda antar lompat (7 detik)
+-    private static final int JUMP_FIRST = 40;             // lompat pertama: sebentar setelah perang mulai
+-    private static final double JUMP_MIN_DIST = 110;      // musuh terdekat sejauh ini atau lebih = lompat ke sana
+-    private static final double JUMP_MAX_DIST = 300;
+-    private static final int JUMP_CROUCH_TICKS = 20;      // ancang-ancang sebelum lompat
+-    private static final double JUMP_HEIGHT = 56;         // tinggi lompatan (px)
+-    private static final int RECOVER_TICKS = 26;          // diam jongkok habis mendarat
+-    private static final double SLAM_RADIUS = 72;         // radius ledakan waktu mendarat
+-    private static final int SLAM_DMG = 40;               // ke tiap musuh di radius; di pusat penuh, jatuh sampai 60% di tepi
+-    private static final int SLAM_CROWD = 5;              // dikepung segini musuh = lompat di tempat
+-    private static final double CROWD_RADIUS = 56;        // musuh sedekat ini dihitung mengepung
+-    private static final double FX_TILE = 36;             // "tile" buat efek hantaman (radius ledakan = SLAM_RADIUS / FX_TILE tile)
+-    private static final int SHAKE_TICKS = 24;            // layar bergetar waktu mendarat
+-    private static final float SHAKE_AMP = 7f;
+-
+-    // ---- skill Juggernaut: lempar kapak
+-    private static final int AXE_COOLDOWN = 160;          // jeda sejak kapak balik ke tangan sampai boleh lempar lagi
+-    private static final int AXE_DMG = 22;                // tiap sapuan (jalan pergi dan pulang dihitung terpisah)
+-    private static final double AXE_HIT_R = 22;           // radius sapuan kapak
+-    private static final double AXE_OUT_SPEED = 9.0;      // px per tick waktu baru dilempar, makin pelan sampai ujung jangkauan
+-    private static final double AXE_TURN_SPEED = 2.0;
+-    private static final double AXE_BACK_START = 2.0;     // laju awal waktu berbalik, lalu makin cepat
+-    private static final double AXE_BACK_MAX = 9.0;
+-    private static final double AXE_BACK_ACCEL = 0.3;
+-    private static final double AXE_SPIN = 0.65;          // radian per tick
+-    private static final double AXE_CATCH = 14;           // sedekat ini ke badan Juggernaut = tertangkap
+-    private static final int AXE_MAX_TICKS = 300;         // pengaman: terbang selama ini = dianggap balik
+-    private static final double AXE_FAR = 80;             // musuh terdekat lebih jauh dari ini (dan di luar jangkauan pukul) = lempar
+-    private static final int AXE_SURROUND = 3;            // dikepung LEBIH dari ini musuh = lempar walau musuhnya dekat
+-    private static final double AXE_MIN_RANGE = 140;      // jarak lempar: minimal ...
+-    private static final double AXE_MAX_RANGE = 260;      // ... maksimal
+-    private static final double AXE_CROWD_RANGE = 170;    // jarak lempar waktu dikepung
+-    private static final int THROW_FRAME_TICKS = 3;       // lama tiap frame ayunan lempar
++    private static final int JUG_HIT_TICK = 9, JUG_HIT_TICK2 = 25;   // dua pukulan per putaran (tick 4*2+1 dan 4*6+1)
++    private static final int JUG_COOLDOWN = 20;                // PUNCH_COOLDOWN
++    private static final double JUG_SCALE = 1.2;               // SCALE: ukuran gambar relatif ke ksatria
++
++    // Panglima Merah (Musuh) = Guardian merah dengan HP 10000 dan serangan 30 (HOSTILE_DAMAGE) di dunia
++    private static final int PANG_HP = (int) Math.round(10000 * HP_SCALE);
++    private static final int PANG_DMG_MIN = (int) Math.round(KNIGHT_DMG_MIN * 30 / GUARDIAN_HIT);
++    private static final int PANG_DMG_MAX = (int) Math.round(KNIGHT_DMG_MAX * 30 / GUARDIAN_HIT);
++
++    // Skill Juggernaut: lompat hantam. Dunia: lompat ke musuh PERTAMA yang kelihatan (jarak pandang 7 tile); setelah 3 detik
++    // nggak ada musuh kelihatan, siaga lagi dan boleh lompat lagi.
++    private static final double SIGHT = 7 * TILE;              // SIGHT_TILES
++    private static final int CALM_TICKS = 120;
++    private static final double JUMP_MIN_DIST = 2 * TILE;      // musuh sudah di depan hidung = nggak lompat
++    private static final double LAND_DIST = 1.3 * TILE;        // mendarat segini dari musuh
++    private static final int JUMP_CROUCH_TICKS = 20;           // CROUCH_TICKS: ancang-ancang
++    private static final double JUMP_HEIGHT = 2.0 * TILE;      // tinggi lompatan
++    private static final int RECOVER_TICKS = 26;               // diam jongkok habis mendarat
++    private static final int SLAM_DMG = (int) Math.round(1000 * HP_SCALE);                 // JUMP_DAMAGE 1000, rata ke semua yang kena
++    private static final double SLAM_RADIUS = 2.5 * TILE + BODY;   // SLAM_TILES 2.5
++    private static final int SHAKE_TICKS = 24;                 // layar bergetar waktu mendarat
++    private static final float SHAKE_AMP = (float) (13 * TILE / 48);   // SHAKE_LAND 13 px dunia
++    private static final double FX_TILE = 36;                  // ukuran "tile" efek hantaman (radius efek = SLAM_RADIUS / FX_TILE tile)
++
++    // Skill Juggernaut: lempar kapak
++    private static final int AXE_COOLDOWN = 160;               // jeda sejak kapak balik ke tangan sampai boleh lempar lagi
++    private static final int AXE_DMG = (int) Math.round(300 * HP_SCALE);                   // JuggernautAxe.DAMAGE 300, tiap sapuan (pergi dan pulang dihitung terpisah)
++    private static final double AXE_HIT_R = 1.05 * TILE + BODY;    // HIT_TILES 1.05
++    private static final double AXE_KNOCK = 1.7 * TILE / 5;    // KNOCK_TILES 1.7 total (geseran terpental = dorongan x 5 karena gesekan 0.8)
++    private static final double AXE_OUT_SPEED = 15 * TILE / 48;
++    private static final double AXE_TURN_SPEED = 3 * TILE / 48;
++    private static final double AXE_BACK_START = 3 * TILE / 48;
++    private static final double AXE_BACK_MAX = 15 * TILE / 48;
++    private static final double AXE_BACK_ACCEL = 0.5 * TILE / 48;
++    private static final double AXE_SPIN = 0.65;               // radian per tick
++    private static final double AXE_CATCH = 0.55 * TILE;       // CATCH_TILES
++    private static final double AXE_LIFT = 0.45 * TILE;        // LIFT_TILES: tinggi terbang
++    private static final int AXE_MAX_TICKS = 300;              // pengaman
++    private static final double AXE_FAR = 1.5 * TILE + BODY;   // AXE_FAR_TILES: musuh di luar jangkauan pukul dan lebih jauh dari ini = lempar
++    private static final int SURROUND_COUNT = 5;               // dikepung LEBIH dari ini musuh = lempar walau musuhnya dekat
++    private static final double SURROUND_RADIUS = 2.5 * TILE + BODY;   // SURROUND_TILES
++    private static final double AXE_MIN_RANGE = 4.0 * TILE;    // jarak lempar ke satu musuh: minimal ...
++    private static final double AXE_MAX_RANGE = 7.5 * TILE;    // ... maksimal (jarak musuh + 2 tile, biar kapak menembus)
++    private static final double AXE_CROWD_RANGE = 4.5 * TILE;  // jarak lempar waktu dikepung
++    private static final int THROW_FRAME_TICKS = 3;            // lama tiap frame ayunan lempar
+     private static final int THROW_FRAMES = 4;
+     private static final int THROW_RELEASE_TICK = THROW_FRAME_TICKS * 2 + 1;   // kapak lepas di frame ke-3
+-    private static final double AXE_SCALE = 1.4;          // ukuran kapak terbang relatif ke kapak di tangan
++    private static final double AXE_SCALE = 1.4;               // SIZE_MUL: ukuran kapak terbang relatif ke kapak di tangan
+ 
+     private static final int SK_NONE = 0, SK_CROUCH = 1, SK_AIR = 2, SK_LAND = 3, SK_THROW = 4;
+ 
+@@ -193,12 +195,12 @@ public final class WarArena {
+         int cooldown, atkTimer = -1, style;
+         boolean hitDone, hitDone2, moving, dead;
+         // angka serang (ksatria biasa = konstanta KNIGHT_*, jagoan = JUG_* / PANG_*)
+-        double speed = KNIGHT_SPEED, reach = KNIGHT_REACH, sweep = 0, dmgTaken = 1.0;
++        double speed = KNIGHT_SPEED, reach = KNIGHT_REACH, dmgTaken = 1.0;
+         int dmgMin = KNIGHT_DMG_MIN, dmgMax = KNIGHT_DMG_MAX, swingTicks = KNIGHT_SWING_TICKS;
+         int hitTick = KNIGHT_HIT_TICK, hitTick2 = 0, cooldownTicks = KNIGHT_COOLDOWN;
+         // skill Juggernaut (jagoan Baik)
+-        int skill = SK_NONE, skillTick, jumpCd, axeCd, jumpLen;
+-        boolean air, axeOut;
++        int skill = SK_NONE, skillTick, calm, axeCd, jumpLen;
++        boolean air, axeOut, alerted;   // alerted = sudah lompat ke musuh pertama (siaga lagi setelah CALM_TICKS tanpa musuh kelihatan)
+         double fromX, fromY, toX, toY, lift;
+         double throwDX, throwDY, throwRange;
+         Unit throwAim;
+@@ -217,23 +219,17 @@ public final class WarArena {
+                 maxHp = JUG_HP;
+                 speed = JUG_SPEED;
+                 reach = JUG_REACH;
+-                sweep = JUG_SWEEP;
+-                dmgMin = dmgMax = JUG_DMG;
++                dmgMin = JUG_DMG_MIN;
++                dmgMax = JUG_DMG_MAX;
+                 swingTicks = JUG_SWING_TICKS;
+                 hitTick = JUG_HIT_TICK;
+                 hitTick2 = JUG_HIT_TICK2;
+                 cooldownTicks = JUG_COOLDOWN;
+                 dmgTaken = JUG_DAMAGE_TAKEN;
+-                jumpCd = JUMP_FIRST;
+             } else if (hero) {                // Panglima Merah
+-                maxHp = PANG_HP;
+-                speed = PANG_SPEED;
+-                reach = PANG_REACH;
++                maxHp = PANG_HP;            // selebihnya (lari, jangkauan, kecepatan ayun) sama kayak Guardian biasa
+                 dmgMin = PANG_DMG_MIN;
+                 dmgMax = PANG_DMG_MAX;
+-                swingTicks = PANG_SWING_TICKS;
+-                hitTick = PANG_HIT_TICK;
+-                cooldownTicks = PANG_COOLDOWN;
+             }
+             this.hp = maxHp;
+             this.speedMul = hero ? 1.0 : 0.9 + rnd.nextDouble() * 0.2;
+@@ -632,33 +628,26 @@ public final class WarArena {
+         }
+     }
+ 
+-    /** Saat senjata benar-benar kena: satu musuh (ksatria, Panglima) atau semua musuh di sekitar (kapak Juggernaut). */
++    /** Saat senjata benar-benar kena: satu musuh (ksatria, Panglima, dan pukulan kapak Juggernaut, sama kayak di dunia). */
+     private void strike(Unit u, Unit[] arr) {
+         int dmg = u.dmgMin + rnd.nextInt(u.dmgMax - u.dmgMin + 1);
+-        if (u.sweep > 0) {   // kapak Juggernaut menyapu semua musuh sedekat sweep
+-            boolean any = false;
+-            for (Unit o : arr) {
+-                if (o.dead || o.side == u.side) continue;
+-                if (Math.hypot(o.x - u.x, o.y - u.y) <= u.sweep) { hit(o, u.x, u.y, dmg, 2.4); any = true; }
+-            }
+-            if (any) sfx("AxeSlash.wav", -8f, 3);
+-            return;
+-        }
+-        if (u.style == 1) dmg = dmg * 3 / 2;   // tebas lebih kuat, sama kayak Guardian
++        if (u.kind != WarSprites.JUGGERNAUT && u.style == 1) dmg = dmg * 3 / 2;   // tebas lebih kuat, sama kayak Guardian
+         Unit t = u.target;
+         if (t != null && !t.dead && Math.hypot(t.x - u.x, t.y - u.y) <= u.reach + 8) {
+-            hit(t, u.x, u.y, dmg, u.hero ? 3.2 : 1.8);
+-            sfx(u.style == 1 ? "SwordSfx2.wav" : "SwordSfx1.wav", -10f, 3);
++            hit(t, u.x, u.y, dmg, 1.8);
++            if (u.kind == WarSprites.JUGGERNAUT) sfx("AxeSlash.wav", -8f, 3);
++            else sfx(u.style == 1 ? "SwordSfx2.wav" : "SwordSfx1.wav", -10f, 3);
+         }
+     }
+ 
+     // ===================================================================
+-    // SKILL JUGGERNAUT
++    // SKILL JUGGERNAUT: aturan dan angkanya dari Juggernaut.java / JuggernautAxe.java (diskala, lihat blok ANGKA JAGOAN).
++    // Kodenya ditulis ulang di sini karena Juggernaut dunia terikat ke Entity / GamePanel / tile; yang dipakai ulang langsung
++    // dari dunia: gambar dan frame animasinya (JuggernautLook), sprite kapak, efek hantaman (JuggernautImpactFx), dan suaranya.
+     // ===================================================================
+ 
+-    /** Juggernaut: skill dulu (lompat hantam / lempar kapak) kalau syaratnya terpenuhi, sisanya sama kayak ksatria (jalan + ayun kapak). */
++    /** Juggernaut: urutan sama kayak update() di dunia: skill yang lagi jalan, lihat musuh (lompat), lempar kapak, baru mukul / jalan. */
+     private void actJuggernaut(Unit u, Unit[] arr) {
+-        if (u.jumpCd > 0) u.jumpCd--;
+         if (u.axeCd > 0 && !u.axeOut) u.axeCd--;   // cooldown baru jalan setelah kapaknya balik
+         switch (u.skill) {
+             case SK_CROUCH:
+@@ -687,46 +676,47 @@ public final class WarArena {
+             default:
+                 break;
+         }
+-        if (u.atkTimer < 0 && u.target != null && !u.target.dead && (tryJump(u, arr) || tryThrow(u, arr))) return;
++        lookForEnemy(u);
++        if (u.skill == SK_CROUCH) return;   // barusan mulai lompat
++        if (u.atkTimer < 0 && u.target != null && !u.target.dead && tryThrow(u, arr)) return;
+         actKnight(u, arr);
+     }
+ 
+-    private int countNear(Unit u, Unit[] arr, double radius) {
+-        int n = 0;
+-        for (Unit o : arr) {
+-            if (o.dead || o.side == u.side || o.air) continue;
+-            if (Math.hypot(o.x - u.x, o.y - u.y) <= radius) n++;
++    /**
++     * Sama kayak lookForEnemy() di dunia: musuh terdekat yang kelihatan (jarak pandang SIGHT). Musuh PERTAMA yang kelihatan =
++     * lompat ke sana. Setelah CALM_TICKS (3 detik) nggak ada musuh kelihatan, siaga lagi dan boleh lompat lagi.
++     */
++    private void lookForEnemy(Unit u) {
++        Unit seen = u.target;
++        if (seen != null && !seen.dead && Math.hypot(seen.x - u.x, seen.y - u.y) <= SIGHT) {
++            u.calm = 0;
++            if (!u.alerted) {
++                u.alerted = true;
++                startJump(u, seen);
++            }
++            return;
+         }
+-        return n;
++        if (u.alerted && ++u.calm >= CALM_TICKS) u.alerted = false;
+     }
+ 
+-    /** Lompat ke musuh terdekat kalau jauh (mendarat di sampingnya), atau lompat di tempat kalau dikepung. */
+-    private boolean tryJump(Unit u, Unit[] arr) {
+-        if (u.jumpCd > 0) return false;
+-        Unit t = u.target;
+-        double dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy);
+-        boolean far = d >= JUMP_MIN_DIST && d <= JUMP_MAX_DIST;
+-        if (!far && countNear(u, arr, CROWD_RADIUS) < SLAM_CROWD) return false;
+-        double tx = u.x, ty = u.y;
+-        if (far) {
+-            double k = Math.max(0, d - 26) / d;
+-            tx = u.x + dx * k;
+-            ty = u.y + dy * k;
+-            face(u, dx, dy);
+-        }
++    /** Lompat ke musuh dan mendarat LAND_DIST dari dia, di sisi yang menghadap Juggernaut. Kalau sudah di depan hidung: nggak lompat. */
++    private void startJump(Unit u, Unit e) {
++        double dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy);
++        if (d < JUMP_MIN_DIST) return;
++        double k = (d - LAND_DIST) / d;
+         u.fromX = u.x;
+         u.fromY = u.y;
+-        u.toX = Math.max(playL + 14, Math.min(playR - 14, tx));
+-        u.toY = Math.max(playT + 22, Math.min(playB - 14, ty));
+-        u.jumpLen = 20 + (int) (Math.hypot(u.toX - u.x, u.toY - u.y) / FX_TILE * 2);
++        u.toX = Math.max(playL + 14, Math.min(playR - 14, u.x + dx * k));
++        u.toY = Math.max(playT + 22, Math.min(playB - 14, u.y + dy * k));
++        u.jumpLen = 20 + (int) (Math.hypot(u.toX - u.x, u.toY - u.y) / TILE * 2);
+         u.skill = SK_CROUCH;
+         u.skillTick = 0;
++        u.atkTimer = -1;
+         u.moving = false;
+-        u.jumpCd = JUMP_COOLDOWN;
+-        return true;
++        face(u, dx, dy);
+     }
+ 
+-    /** Mendarat: ledakan area ke semua musuh di sekitar (makin jauh dari pusat makin lemah) + knockback + layar bergetar. */
++    /** Mendarat: JUMP_DAMAGE (diskala) ke semua musuh dalam radius hantaman, rata, tanpa knockback; layar bergetar. */
+     private void land(Unit u, Unit[] arr) {
+         u.x = u.toX;
+         u.y = u.toY;
+@@ -739,41 +729,52 @@ public final class WarArena {
+         gp.playSE("GolemSmash.wav", -2f);
+         for (Unit o : arr) {
+             if (o.dead || o.side == u.side) continue;
+-            double d = Math.hypot(o.x - u.x, o.y - u.y);
+-            if (d > SLAM_RADIUS) continue;
+-            int dmg = (int) Math.round(SLAM_DMG * (1.0 - 0.4 * d / SLAM_RADIUS));
+-            hit(o, u.x, u.y, dmg, 6.0);
++            if (Math.hypot(o.x - u.x, o.y - u.y) <= SLAM_RADIUS) hit(o, u.x, u.y, SLAM_DMG, 0);
+         }
+     }
+ 
+-    /** Lempar kapak kalau musuh terdekat jauh (di luar jangkauan pukul) atau lagi dikepung. Kapaknya lepas di THROW_RELEASE_TICK. */
++    private int countNear(Unit u, Unit[] arr, double radius) {
++        int n = 0;
++        for (Unit o : arr) {
++            if (o.dead || o.side == u.side || o.air) continue;
++            if (Math.hypot(o.x - u.x, o.y - u.y) <= radius) n++;
++        }
++        return n;
++    }
++
++    /**
++     * Sama kayak tryStartThrow() di dunia: lempar kalau (a) musuh terdekat di luar jangkauan pukul DAN lebih jauh dari AXE_FAR,
++     * atau (b) dikepung LEBIH dari SURROUND_COUNT musuh. Syaratnya kapak ada di tangan (nggak lagi terbang dan cooldown habis).
++     */
+     private boolean tryThrow(Unit u, Unit[] arr) {
+         if (u.axeCd > 0 || u.axeOut) return false;
+         Unit t = u.target;
+         double d = Math.hypot(t.x - u.x, t.y - u.y);
+-        boolean surrounded = countNear(u, arr, CROWD_RADIUS) > AXE_SURROUND;
+-        boolean tooFar = d > Math.max(AXE_FAR, u.reach + 10);
++        boolean surrounded = countNear(u, arr, SURROUND_RADIUS) > SURROUND_COUNT;
++        boolean tooFar = d > u.reach && d >= AXE_FAR;
+         if (!surrounded && !tooFar) return false;
+         if (surrounded) { aimAtCrowd(u, arr); u.throwAim = null; }
+         else { aimAt(u, t); u.throwAim = t; }
+         u.skill = SK_THROW;
+         u.skillTick = 1;
++        u.atkTimer = -1;
+         u.moving = false;
+         face(u, u.throwDX, u.throwDY);
+         return true;
+     }
+ 
+-    /** Bidik tengah badan musuh; jaraknya musuh + 50 supaya kapak menembus, dibatasi AXE_MIN_RANGE..AXE_MAX_RANGE. */
++    /** Bidik tengah badan musuh. Jaraknya musuh + 2 tile supaya kapak menembus, dibatasi AXE_MIN_RANGE..AXE_MAX_RANGE. */
+     private void aimAt(Unit u, Unit t) {
+         double dx = t.x - u.x, dy = t.y - u.y, len = Math.hypot(dx, dy);
+         if (len < 1) { dx = u.dir == 2 ? -1 : u.dir == 3 ? 1 : 0; dy = u.dir == 0 ? 1 : u.dir == 1 ? -1 : 0; len = 1; }
+         u.throwDX = dx / len;
+         u.throwDY = dy / len;
+-        u.throwRange = Math.max(AXE_MIN_RANGE, Math.min(AXE_MAX_RANGE, len + 50));
++        u.throwRange = Math.max(AXE_MIN_RANGE, Math.min(AXE_MAX_RANGE, len + 2 * TILE));
+     }
+ 
+     /** Waktu dikepung: coba arah ke tiap musuh dekat, pilih koridor kapak yang menyapu musuh terbanyak. */
+     private void aimAtCrowd(Unit u, Unit[] arr) {
++        double half = AXE_HIT_R - BODY;   // setengah lebar koridor = HIT_TILES
+         double bestScore = -1, bx = 0, by = 0;
+         for (Unit c : arr) {
+             if (c.dead || c.side == u.side) continue;
+@@ -786,7 +787,7 @@ public final class WarArena {
+                 if (e.dead || e.side == u.side) continue;
+                 double ex = e.x - u.x, ey = e.y - u.y;
+                 double along = ex * dx + ey * dy, side = Math.abs(ey * dx - ex * dy);
+-                if (along >= -10 && along <= AXE_CROWD_RANGE && side <= AXE_HIT_R) hits++;
++                if (along >= -TILE / 2 && along <= AXE_CROWD_RANGE && side <= half) hits++;
+             }
+             double score = hits - len / (AXE_CROWD_RANGE * 100);   // sama banyak: pilih yang lebih dekat
+             if (score > bestScore) { bestScore = score; bx = dx; by = dy; }
+@@ -799,55 +800,70 @@ public final class WarArena {
+ 
+     private void releaseAxe(Unit u) {
+         if (u.throwAim != null && !u.throwAim.dead) { aimAt(u, u.throwAim); face(u, u.throwDX, u.throwDY); }   // bidik ulang: musuhnya sudah bergerak
+-        Axe a = new Axe(u, u.x + u.throwDX * 14, u.y + u.throwDY * 14, u.throwDX, u.throwDY, u.throwRange);
+-        a.speed = AXE_OUT_SPEED;
+-        axes.add(a);
++        axes.add(new Axe(u, u.x + u.throwDX * TILE * 0.4, u.y + u.throwDY * TILE * 0.4, u.throwDX, u.throwDY, u.throwRange));
+         u.axeOut = true;
+         gp.playSE("ribhavagrawal-woosh-230554.wav", -3f);
+     }
+ 
++    /** Terbang kapak, sama kayak JuggernautAxe.update(): melesat makin pelan sampai ujung jangkauan, berbalik, lalu makin cepat sampai tertangkap. */
+     private void updateAxes(Unit[] arr) {
+         for (Axe a : axes) {
+             Unit o = a.owner;
+             if (o.dead) { axes.remove(a); continue; }
+             a.age++;
++            a.angle += AXE_SPIN;
+             a.trail[a.trailHead][0] = a.x;
+             a.trail[a.trailHead][1] = a.y;
+             a.trail[a.trailHead][2] = a.angle;
+             a.trailHead = (a.trailHead + 1) % a.trail.length;
+             a.trailLen = Math.min(a.trail.length, a.trailLen + 1);
+-            a.angle += AXE_SPIN;
+-
+-            if (!a.back) {   // jalan pergi: melesat, makin pelan sampai ujung jangkauan
+-                double frac = Math.min(1.0, a.travelled / a.range);
+-                double sp = Math.max(AXE_TURN_SPEED, AXE_OUT_SPEED * (1.0 - 0.85 * frac * frac));
+-                a.x += a.dx * sp;
+-                a.y += a.dy * sp;
+-                a.travelled += sp;
+-                boolean wall = a.x < playL || a.x > playR || a.y < playT || a.y > playB;
+-                if (wall) { a.x = Math.max(playL, Math.min(playR, a.x)); a.y = Math.max(playT, Math.min(playB, a.y)); }
+-                if (wall || a.travelled >= a.range) { a.back = true; a.speed = AXE_BACK_START; }
+-            } else {         // jalan pulang: makin cepat sampai tertangkap
+-                a.speed = Math.min(AXE_BACK_MAX, a.speed + AXE_BACK_ACCEL);
+-                double hx = o.x - a.x, hy = o.y - 12 - a.y, d = Math.hypot(hx, hy);
+-                if (d <= AXE_CATCH || a.age > AXE_MAX_TICKS) {
++            if (a.age > AXE_MAX_TICKS) { axes.remove(a); o.axeOut = false; o.axeCd = AXE_COOLDOWN; continue; }
++
++            if (!a.back) {
++                double p = Math.min(1.0, a.travelled / a.range);
++                double sp = AXE_TURN_SPEED + (AXE_OUT_SPEED - AXE_TURN_SPEED) * Math.pow(1 - p, 1.2);
++                double nx = a.x + a.dx * sp, ny = a.y + a.dy * sp;
++                if (a.travelled > TILE && (nx < playL || nx > playR || ny < playT || ny > playB)) {
++                    a.back = true;                          // nabrak tembok arena: langsung balik
++                    a.speed = AXE_BACK_START;
++                } else {
++                    a.x = nx;
++                    a.y = ny;
++                    a.travelled += sp;
++                    if (a.travelled >= a.range) { a.back = true; a.speed = AXE_BACK_START; }
++                }
++            } else {
++                double hx = o.x - a.x, hy = o.y - a.y, d = Math.hypot(hx, hy);
++                if (d <= AXE_CATCH) {                       // tertangkap: cooldown mulai jalan
+                     axes.remove(a);
+                     o.axeOut = false;
+                     o.axeCd = AXE_COOLDOWN;
++                    gp.playSE("AxeSlash.wav", -6f);
+                     continue;
+                 }
+-                a.x += hx / d * Math.min(a.speed, d);
+-                a.y += hy / d * Math.min(a.speed, d);
++                double step = Math.min(a.speed, d);
++                a.x += hx / d * step;
++                a.y += hy / d * step;
++                a.speed = Math.min(AXE_BACK_MAX, a.speed + AXE_BACK_ACCEL);
+             }
+ 
+             Set<Integer> done = a.back ? a.hitBack : a.hitOut;
++            boolean any = false;
+             for (Unit e : arr) {   // sapuan: tiap musuh kena maksimal sekali di jalan pergi dan sekali di jalan pulang
+                 if (e.dead || e.side == o.side || e.air || done.contains(e.id)) continue;
+                 if (Math.hypot(e.x - a.x, e.y - a.y) > AXE_HIT_R) continue;
+                 done.add(e.id);
+-                hit(e, o.x, o.y, AXE_DMG, 3.5);
+-                sfx("AxeSlash.wav", -8f, 3);
++                // terpental menjauhi Juggernaut (60%) dan menjauhi kapak (40%), sama kayak startPush() di dunia
++                double ax = e.x - o.x, ay = e.y - o.y, bx = e.x - a.x, by = e.y - a.y;
++                double al = Math.hypot(ax, ay), bl = Math.hypot(bx, by), ux = 0, uy = 0;
++                if (al > 1e-3) { ux += ax / al * 0.6; uy += ay / al * 0.6; }
++                if (bl > 1e-3) { ux += bx / bl * 0.4; uy += by / bl * 0.4; }
++                double n = Math.hypot(ux, uy);
++                if (n < 1e-3) { ux = a.dx; uy = a.dy; n = 1; }
++                hit(e, e.x - ux / n, e.y - uy / n, AXE_DMG, AXE_KNOCK);
++                any = true;
+             }
++            if (any) sfx("AxeSlash.wav", -8f, 3);
+         }
+     }
+ 
+@@ -941,7 +957,6 @@ public final class WarArena {
+             if (victim.hp * 5 < victim.maxHp) mul = RAGE_LOW_TAKEN;
+         }
+         if (mul != 1.0) dmg = Math.max(1, (int) Math.round(dmg * mul));
+-        if (victim.hero) push *= HERO_KNOCK_RESIST;
+         victim.hp -= dmg;
+         victim.hitFlash = 4;
+         double dx = victim.x - fromX, dy = victim.y - fromY, d = Math.hypot(dx, dy);
+@@ -1192,7 +1207,7 @@ public final class WarArena {
+     private void drawAxe(Graphics2D g2, Axe a) {
+         BufferedImage img = WarSprites.axe();
+         double scale = (UNIT_SIZE * JUG_SCALE) / 64.0 * AXE_SCALE;
+-        int lift = 16;
++        int lift = (int) Math.round(AXE_LIFT);
+         Composite old = g2.getComposite();
+         AffineTransform oldTx = g2.getTransform();
+         Object oldHint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+@@ -1238,8 +1253,6 @@ public final class WarArena {
+             sh = (int) Math.round(S * JUG_SCALE);
+             sw = sh * 6 / 5;
+             feet = 45 / 64.0;
+-        } else if (u.kind == WarSprites.PANGLIMA) {
+-            sh = sw = (int) Math.round(S * PANG_SCALE);
+         }
+         int cx = (int) Math.round(u.x);
+         int fy = (int) Math.round(u.y);
