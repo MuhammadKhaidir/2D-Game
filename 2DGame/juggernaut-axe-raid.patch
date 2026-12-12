@@ -1,0 +1,213 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -39,7 +39,7 @@
+     private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
+     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
+     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
+-    private static final double PUNCH_TILES = 1.6;           // musuh sedekat ini (ke tepi badannya) = mukul
++    private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
+     private static final int PUNCH_FRAME_TICKS = 6;          // lama tiap frame pukulan (FPS 40; player 5)
+     private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
+     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
+@@ -198,17 +198,27 @@
+             return;
+         }
+         if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
+-        if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts) return;
++        boolean raidActive = gp.castleNightRaid != null && gp.castleNightRaid.isActive();
++        if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts && !raidActive) return;
+         animTick++;
+ 
+         if (animTick % 8 == 0) lookForEnemy();
+         if (jumpTick > 0) return;
+         if (enemy != null && (state == State.POST || (state == State.FOLLOW && distToPlayer() <= HOLD_TILES * ts))) {
+-            moving = false;                          // berdiri menghadapi musuh
+-            bestDist = Double.MAX_VALUE;
+-            stuckTicks = 0;
+-            if (punchTick == 0) face(enemy.x - x, enemy.y - y);   // lagi mukul: arah dikunci sampai putaran selesai
+-            updatePunch();
++            if (!RoyalWizard.isLive(enemy)) {
++                enemy = null;
++                punchTick = 0;
++            } else if (!inPunchReach(enemy)) {
++                // Jangan berhenti di radius pukul yang lama: dekati musuh dulu, baru ayunkan kapak.
++                punchTick = 0;
++                moving = walk(enemy.x - x, enemy.y - y, RUSH_SPEED);
++            } else {
++                moving = false;
++                bestDist = Double.MAX_VALUE;
++                stuckTicks = 0;
++                if (punchTick == 0) face(enemy.x - x, enemy.y - y);
++                updatePunch();
++            }
+             return;
+         }
+         if (punchTick > 0 && state == State.POST) {  // musuh keburu hilang / mati: selesaikan pukulannya dulu
+diff --git a/2DGame/src/Entitas/JuggernautLook.java b/2DGame/src/Entitas/JuggernautLook.java
+--- a/2DGame/src/Entitas/JuggernautLook.java
++++ b/2DGame/src/Entitas/JuggernautLook.java
+@@ -1,5 +1,6 @@
+ package Entitas;
+ 
++import java.awt.Graphics2D;
+ import java.awt.image.BufferedImage;
+ import java.io.IOException;
+ import java.io.InputStream;
+@@ -43,9 +44,13 @@
+             for (int i = 0; i < 2; i++)                                 // frame lompat player
+                 jump[d][i] = compose(load("/Aset/Jump" + s + (i + 1) + ".png"),   // 0 = jongkok, 1 = di udara; nomor file bajunya kebalik
+                         load("/Aset/Cloth" + s + "Jump (" + (2 - i) + ").png"), d);
+-            for (int i = 0; i < PUNCH_FRAMES; i++)                      // pose pukulan ke-3 & ke-4 player waktu pegang pedang,
+-                punch[d][i] = compose(load("/Aset/" + s + " (" + (i + 1) + ").png"),   // tapi tangan kosong (overlay pedangnya nggak dipakai)
++            for (int i = 0; i < PUNCH_FRAMES; i++) {
++                BufferedImage body = compose(load("/Aset/" + s + " (" + (i + 1) + ").png"),
+                         load("/Aset/BaseCloth" + s + " (" + (i + 1) + ").png"), d);
++                // Battle Axe player: state 3/4 memakai AxeSwing frame 1-8 untuk empat arah.
++                BufferedImage axe = load("/Aset/" + s + "AxeSwing (" + (i + 1) + ").png");
++                punch[d][i] = overlay(body, axe);
++            }
+             idle[d] = compose(load("/Aset/" + s + "Idle1.png"), load("/Aset/Cloth" + s + "Idle.png"), d);
+         }
+     }
+@@ -92,6 +97,15 @@
+         return out;
+     }
+ 
++    private static BufferedImage overlay(BufferedImage base, BufferedImage layer) {
++        BufferedImage out = new BufferedImage(SRC, SRC, BufferedImage.TYPE_INT_ARGB);
++        Graphics2D g2 = out.createGraphics();
++        g2.drawImage(base, 0, 0, null);
++        g2.drawImage(layer, 0, 0, null);
++        g2.dispose();
++        return out;
++    }
++
+     private static int argb(BufferedImage img, int x, int y) {
+         return x < img.getWidth() && y < img.getHeight() ? img.getRGB(x, y) : 0;
+     }
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -193,15 +193,22 @@
+     }
+ 
+     private Entity findNearestCastleGuard() {
+-        if (gp.guardians == null) return null;
+         Entity nearest = null;
+         double best = Double.MAX_VALUE;
+-        for (Guardian guard : gp.guardians) {
+-            if (guard == null || !guard.isStationed() || guard.isHostile()
+-                    || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
+-            double d = Tamed.MinionTargeting.distance(this, guard);
+-            if (d < best) { best = d; nearest = guard; }
++        if (gp.guardians != null) {
++            for (Guardian guard : gp.guardians) {
++                if (guard == null || !guard.isStationed() || guard.isHostile()
++                        || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
++                double d = Tamed.MinionTargeting.distance(this, guard);
++                if (d < best) { best = d; nearest = guard; }
++            }
+         }
++        // Raid juga bisa memilih Juggernaut sebagai defender, bukan cuma Guardian pos.
++        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
++                && gp.juggernaut.solidArea != null) {
++            double d = Tamed.MinionTargeting.distance(this, gp.juggernaut);
++            if (d < best) nearest = gp.juggernaut;
++        }
+         return nearest;
+     }
+ 
+@@ -543,6 +550,8 @@
+         
+         if (atk != null && atk.intersects(tgt)) {
+             if (target instanceof player) ((player) target).takeDamageFrom(this.attackDamage, this);
++            else if (target instanceof Juggernaut)
++                ((Juggernaut) target).takeDamageFromMonster(this.attackDamage, this);
+             else target.takeDamage(this.attackDamage);
+         }
+     }
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -189,15 +189,22 @@
+     public boolean isCastleRaidAnimationDone() { return castleRaider && deathAnimDone; }
+ 
+     private Entity findNearestCastleGuard() {
+-        if (gp.guardians == null) return null;
+         Entity nearest = null;
+         double best = Double.MAX_VALUE;
+-        for (Guardian guard : gp.guardians) {
+-            if (guard == null || !guard.isStationed() || guard.isHostile()
+-                    || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
+-            double d = Tamed.MinionTargeting.distance(this, guard);
+-            if (d < best) { best = d; nearest = guard; }
++        if (gp.guardians != null) {
++            for (Guardian guard : gp.guardians) {
++                if (guard == null || !guard.isStationed() || guard.isHostile()
++                        || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
++                double d = Tamed.MinionTargeting.distance(this, guard);
++                if (d < best) { best = d; nearest = guard; }
++            }
+         }
++        // Raid juga bisa memilih Juggernaut sebagai defender, bukan cuma Guardian pos.
++        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
++                && gp.juggernaut.solidArea != null) {
++            double d = Tamed.MinionTargeting.distance(this, gp.juggernaut);
++            if (d < best) nearest = gp.juggernaut;
++        }
+         return nearest;
+     }
+ 
+@@ -610,6 +617,8 @@
+                 ((GolemMinion) currentTarget).takeDamage(attackDamage);
+             } else if (currentTarget instanceof Guardian) {
+                 ((Guardian) currentTarget).takeDamageFromMonster(attackDamage, this);
++            } else if (currentTarget instanceof Juggernaut) {
++                ((Juggernaut) currentTarget).takeDamageFromMonster(attackDamage, this);
+             }
+         }
+     }
+diff --git a/2DGame/src/Entitas/monster.java b/2DGame/src/Entitas/monster.java
+--- a/2DGame/src/Entitas/monster.java
++++ b/2DGame/src/Entitas/monster.java
+@@ -541,15 +541,21 @@
+     /** Target slime adalah entity/Guardian terdekat yang bisa diserang. */
+     private Entity findNearestThreat() {
+         if (castleRaider) {
+-            if (gp.guardians == null) return null;
+             Entity nearest = null;
+             double best = Double.MAX_VALUE;
+-            for (Guardian guard : gp.guardians) {
+-                if (guard == null || !guard.isStationed() || guard.isHostile()
+-                        || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
+-                double d = MinionTargeting.distance(this, guard);
+-                if (d < best) { best = d; nearest = guard; }
++            if (gp.guardians != null) {
++                for (Guardian guard : gp.guardians) {
++                    if (guard == null || !guard.isStationed() || guard.isHostile()
++                            || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
++                    double d = MinionTargeting.distance(this, guard);
++                    if (d < best) { best = d; nearest = guard; }
++                }
+             }
++            if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
++                    && gp.juggernaut.solidArea != null) {
++                double d = MinionTargeting.distance(this, gp.juggernaut);
++                if (d < best) nearest = gp.juggernaut;
++            }
+             return nearest;
+         }
+         return MinionTargeting.findNearestTarget(gp, this);
+diff --git a/2DGame/src/World/CastleNightRaid.java b/2DGame/src/World/CastleNightRaid.java
+--- a/2DGame/src/World/CastleNightRaid.java
++++ b/2DGame/src/World/CastleNightRaid.java
+@@ -64,7 +64,8 @@
+     }
+ 
+     private boolean hasLivingCastleGuard() {
++        if (gp.juggernaut != null && gp.juggernaut.isAlive()) return true;
+         if (gp.guardians == null) return false;
+         for (Guardian g : gp.guardians) {
+             if (g != null && g.isStationed() && !g.isHostile() && !g.isDead && g.life > 0) return true;
+         }

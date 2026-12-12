@@ -541,14 +541,20 @@ public class monster extends Entity {
     /** Target slime adalah entity/Guardian terdekat yang bisa diserang. */
     private Entity findNearestThreat() {
         if (castleRaider) {
-            if (gp.guardians == null) return null;
             Entity nearest = null;
             double best = Double.MAX_VALUE;
-            for (Guardian guard : gp.guardians) {
-                if (guard == null || !guard.isStationed() || guard.isHostile()
-                        || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
-                double d = MinionTargeting.distance(this, guard);
-                if (d < best) { best = d; nearest = guard; }
+            if (gp.guardians != null) {
+                for (Guardian guard : gp.guardians) {
+                    if (guard == null || !guard.isStationed() || guard.isHostile()
+                            || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
+                    double d = MinionTargeting.distance(this, guard);
+                    if (d < best) { best = d; nearest = guard; }
+                }
+            }
+            if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
+                    && gp.juggernaut.solidArea != null) {
+                double d = MinionTargeting.distance(this, gp.juggernaut);
+                if (d < best) nearest = gp.juggernaut;
             }
             return nearest;
         }

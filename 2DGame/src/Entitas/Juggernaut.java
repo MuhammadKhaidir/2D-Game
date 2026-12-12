@@ -39,7 +39,7 @@ public class Juggernaut extends Entity {
     private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
-    private static final double PUNCH_TILES = 1.6;           // musuh sedekat ini (ke tepi badannya) = mukul
+    private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
     private static final int PUNCH_FRAME_TICKS = 6;          // lama tiap frame pukulan (FPS 40; player 5)
     private static final int PUNCH_COOLDOWN = 16;            // jeda sebelum putaran pukulan berikutnya
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
@@ -198,17 +198,27 @@ public class Juggernaut extends Entity {
             return;
         }
         if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
-        if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts) return;
+        boolean raidActive = gp.castleNightRaid != null && gp.castleNightRaid.isActive();
+        if (state == State.POST && distToPlayer() > ACTIVE_TILES * ts && !raidActive) return;
         animTick++;
 
         if (animTick % 8 == 0) lookForEnemy();
         if (jumpTick > 0) return;
         if (enemy != null && (state == State.POST || (state == State.FOLLOW && distToPlayer() <= HOLD_TILES * ts))) {
-            moving = false;                          // berdiri menghadapi musuh
-            bestDist = Double.MAX_VALUE;
-            stuckTicks = 0;
-            if (punchTick == 0) face(enemy.x - x, enemy.y - y);   // lagi mukul: arah dikunci sampai putaran selesai
-            updatePunch();
+            if (!RoyalWizard.isLive(enemy)) {
+                enemy = null;
+                punchTick = 0;
+            } else if (!inPunchReach(enemy)) {
+                // Jangan berhenti di radius pukul yang lama: dekati musuh dulu, baru ayunkan kapak.
+                punchTick = 0;
+                moving = walk(enemy.x - x, enemy.y - y, RUSH_SPEED);
+            } else {
+                moving = false;
+                bestDist = Double.MAX_VALUE;
+                stuckTicks = 0;
+                if (punchTick == 0) face(enemy.x - x, enemy.y - y);
+                updatePunch();
+            }
             return;
         }
         if (punchTick > 0 && state == State.POST) {  // musuh keburu hilang / mati: selesaikan pukulannya dulu

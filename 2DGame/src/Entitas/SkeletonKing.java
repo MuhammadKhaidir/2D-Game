@@ -189,14 +189,21 @@ public class SkeletonKing extends Entity {
     public boolean isCastleRaidAnimationDone() { return castleRaider && deathAnimDone; }
 
     private Entity findNearestCastleGuard() {
-        if (gp.guardians == null) return null;
         Entity nearest = null;
         double best = Double.MAX_VALUE;
-        for (Guardian guard : gp.guardians) {
-            if (guard == null || !guard.isStationed() || guard.isHostile()
-                    || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
-            double d = Tamed.MinionTargeting.distance(this, guard);
-            if (d < best) { best = d; nearest = guard; }
+        if (gp.guardians != null) {
+            for (Guardian guard : gp.guardians) {
+                if (guard == null || !guard.isStationed() || guard.isHostile()
+                        || guard.isDead || guard.life <= 0 || guard.solidArea == null) continue;
+                double d = Tamed.MinionTargeting.distance(this, guard);
+                if (d < best) { best = d; nearest = guard; }
+            }
+        }
+        // Raid juga bisa memilih Juggernaut sebagai defender, bukan cuma Guardian pos.
+        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
+                && gp.juggernaut.solidArea != null) {
+            double d = Tamed.MinionTargeting.distance(this, gp.juggernaut);
+            if (d < best) nearest = gp.juggernaut;
         }
         return nearest;
     }
@@ -610,6 +617,8 @@ public class SkeletonKing extends Entity {
                 ((GolemMinion) currentTarget).takeDamage(attackDamage);
             } else if (currentTarget instanceof Guardian) {
                 ((Guardian) currentTarget).takeDamageFromMonster(attackDamage, this);
+            } else if (currentTarget instanceof Juggernaut) {
+                ((Juggernaut) currentTarget).takeDamageFromMonster(attackDamage, this);
             }
         }
     }

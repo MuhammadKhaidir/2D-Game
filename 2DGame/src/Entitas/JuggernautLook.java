@@ -1,5 +1,6 @@
 package Entitas;
 
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,9 +44,13 @@ final class JuggernautLook {
             for (int i = 0; i < 2; i++)                                 // frame lompat player
                 jump[d][i] = compose(load("/Aset/Jump" + s + (i + 1) + ".png"),   // 0 = jongkok, 1 = di udara; nomor file bajunya kebalik
                         load("/Aset/Cloth" + s + "Jump (" + (2 - i) + ").png"), d);
-            for (int i = 0; i < PUNCH_FRAMES; i++)                      // pose pukulan ke-3 & ke-4 player waktu pegang pedang,
-                punch[d][i] = compose(load("/Aset/" + s + " (" + (i + 1) + ").png"),   // tapi tangan kosong (overlay pedangnya nggak dipakai)
+            for (int i = 0; i < PUNCH_FRAMES; i++) {
+                BufferedImage body = compose(load("/Aset/" + s + " (" + (i + 1) + ").png"),
                         load("/Aset/BaseCloth" + s + " (" + (i + 1) + ").png"), d);
+                // Battle Axe player: state 3/4 memakai AxeSwing frame 1-8 untuk empat arah.
+                BufferedImage axe = load("/Aset/" + s + "AxeSwing (" + (i + 1) + ").png");
+                punch[d][i] = overlay(body, axe);
+            }
             idle[d] = compose(load("/Aset/" + s + "Idle1.png"), load("/Aset/Cloth" + s + "Idle.png"), d);
         }
     }
@@ -89,6 +94,15 @@ final class JuggernautLook {
             fill(out, cx - 2, top + 15, 4, 2, GOLD);
             fill(out, cx - 1, top + 15, 2, 2, GOLD_L);
         }
+        return out;
+    }
+
+    private static BufferedImage overlay(BufferedImage base, BufferedImage layer) {
+        BufferedImage out = new BufferedImage(SRC, SRC, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = out.createGraphics();
+        g2.drawImage(base, 0, 0, null);
+        g2.drawImage(layer, 0, 0, null);
+        g2.dispose();
         return out;
     }
 
