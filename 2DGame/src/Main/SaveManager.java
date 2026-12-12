@@ -199,6 +199,7 @@ public class SaveManager {
             gp.guardians.add(guardian);
         }
         gp.guardians.addAll(Entitas.Guardian.spawnCastle(gp));   // pengawal istana tidak disimpan: pasang lagi di posnya
+        gp.guardians.addAll(Entitas.Guardian.spawnEnemy(gp));
     }
         // Restore world — null-kan objek yang sudah dihapus saat save
         for (int idx : data.removedObjectIndexes) {

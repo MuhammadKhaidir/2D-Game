@@ -542,10 +542,12 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (miniMap != null) miniMap.resetExplored(); // new game / load game mulai dengan peta belum dijelajahi (load mengisinya lagi dari save)
 	    AS.setObject();
 	    World.DesertTemple.registerCollisions(this);
+	    bahan.EnemyCastle.registerCollisions(this);
 	    bahan.RoyalCastle.registerCollisions(this); // Istana Kerajaan: tembok istana, kios, menara, pagar jembatan // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
+	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
 	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
 	    juggernaut = Entitas.Juggernaut.spawn(this);
 	    castleNightRaid = new World.CastleNightRaid(this);

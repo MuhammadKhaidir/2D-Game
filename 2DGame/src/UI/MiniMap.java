@@ -804,6 +804,14 @@ public class MiniMap {
         drawChest(g2, mapX, mapY, markerScale, markerScale);
         drawTemple(g2, mapX, mapY, markerScale, markerScale);
         drawCastle(g2, mapX, mapY, markerScale, markerScale);
+        double ex = (bahan.EnemyCastle.X0 + bahan.EnemyCastle.SIZE / 2.0) * gp.tileSize;
+        double ey = (bahan.EnemyCastle.Y0 + bahan.EnemyCastle.SIZE / 2.0) * gp.tileSize;
+        if (isExploredAt(ex, ey)) {                       // Kerajaan Musuh: titik merah
+            g2.setColor(BUILDING_O);
+            g2.fillRect(mapX + (int) (ex * markerScale) - 6, mapY + (int) (ey * markerScale) - 6, 12, 12);
+            g2.setColor(new Color(215, 45, 45));
+            g2.fillRect(mapX + (int) (ex * markerScale) - 4, mapY + (int) (ey * markerScale) - 4, 8, 8);
+        }
         drawPlayer(g2, mapX, mapY, markerScale, markerScale, drawW, drawH);
 
         g2.setClip(oldClip);

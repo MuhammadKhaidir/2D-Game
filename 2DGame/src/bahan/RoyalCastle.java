@@ -130,7 +130,7 @@ public final class RoyalCastle {
 
     // ================================================================== air / darat
 
-    private static float sdRoundBox(float x, float y, float x0, float y0, float x1, float y1, float r) {
+    static float sdRoundBox(float x, float y, float x0, float y0, float x1, float y1, float r) {
         float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
         float hx = (x1 - x0) * 0.5f - r, hy = (y1 - y0) * 0.5f - r;
         float qx = Math.abs(x - cx) - hx, qy = Math.abs(y - cy) - hy;
@@ -190,7 +190,7 @@ public final class RoyalCastle {
     }
 
     /** Kotak solid tiap jenis bangunan, {x, y, w, h} dalam tile relatif ke pojok kiri-atas gambarnya. */
-    private static float[][] solids(int k, int v) {
+    static float[][] solids(int k, int v) {
         switch (k) {
             case K_CASTLE:    return new float[][] {{0.3f, 10f, 34.4f, 13.6f}};
             case K_COLONNADE: return v == 1

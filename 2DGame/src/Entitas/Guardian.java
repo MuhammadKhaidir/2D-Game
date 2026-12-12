@@ -467,6 +467,26 @@ public class Guardian extends Entity {
         return list;
     }
 
+    /** Pasukan Kerajaan Musuh: Guardian merah yang berjaga di posnya. Yang pertama Panglima (HP dan hadiah besar). */
+    public static List<Guardian> spawnEnemy(GamePanel gp) {
+        List<Guardian> list = new ArrayList<>();
+        int ts = gp.tileSize;
+        for (int[] p : bahan.EnemyCastle.GUARD_POSTS) {
+            Guardian g = new Guardian(gp, (bahan.EnemyCastle.X0 + p[0]) * ts, (bahan.EnemyCastle.Y0 + p[1]) * ts, true);
+            g.stationed = true;
+            g.postDir = p[2];
+            g.dir = p[2];
+            if (list.isEmpty()) {
+                g.name = "Panglima Merah";
+                g.maxLife = g.life = 10000;
+                g.getExpValue = 500;
+                g.coinDrop = 500;
+            }
+            list.add(g);
+        }
+        return list;
+    }
+
     /** Tile daratan dengan 8 tetangganya juga daratan (bukan tepi pantai / void). */
     private static boolean solidLand(WorldGen gen, int c, int r) {
         for (int dr = -1; dr <= 1; dr++)

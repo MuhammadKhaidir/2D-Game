@@ -42,7 +42,7 @@ public final class CastleGround {
 
     /** @return gambar kulit lantai chunk + tile yang tertutup penuh, atau null kalau chunk ini tidak kena lantai istana. */
     public static IceGround.Result bake(WorldGen gen, int col0, int row0, int size) {
-        if (!touches(col0, row0, size)) return null;
+        if (!touches(col0, row0, size)) return EnemyCastle.bakeGround(col0, row0, size);
         final int W = size * PPT, PW = W + 2 * B, TS = size + 2;
 
         boolean[] elig = new boolean[TS * TS];

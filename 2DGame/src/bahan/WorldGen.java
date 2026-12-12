@@ -315,6 +315,8 @@ public final class WorldGen {
         // Istana Kerajaan: pulau + parit keliling + jembatan (menimpa aturan di bawah)
         int castle = RoyalCastle.land(x, y);
         if (castle >= 0) return castle == 1;
+        int enemy = EnemyCastle.land(x, y);
+        if (enemy >= 0) return enemy == 1;
         // Sungai diproses sebelum biome tepi supaya tetap membelah daratan sampai sisi timur.
         // Pulau-pulau teluk tidak ikut terhapus oleh mulut sungai yang lebar (mereka bagian dari teluk di kirinya).
         if (inCentralRiver(x, y) && !inBayIsland(x, y)) return false;
@@ -674,6 +676,7 @@ public final class WorldGen {
         }
         // Istana Kerajaan: bersihkan pohon di pulau & jalan utama, lalu taruh bangunan-bangunannya
         RoyalCastle.populate(out, col0, row0, size, tileSize);
+        EnemyCastle.populate(out, col0, row0, size, tileSize);
         return out;
     }
 

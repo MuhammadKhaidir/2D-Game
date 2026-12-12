@@ -1,0 +1,333 @@
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index e0e2665..a551a5f 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -467,6 +467,26 @@ public class Guardian extends Entity {
+         return list;
+     }
+ 
++    /** Pasukan Kerajaan Musuh: Guardian merah yang berjaga di posnya. Yang pertama Panglima (HP dan hadiah besar). */
++    public static List<Guardian> spawnEnemy(GamePanel gp) {
++        List<Guardian> list = new ArrayList<>();
++        int ts = gp.tileSize;
++        for (int[] p : bahan.EnemyCastle.GUARD_POSTS) {
++            Guardian g = new Guardian(gp, (bahan.EnemyCastle.X0 + p[0]) * ts, (bahan.EnemyCastle.Y0 + p[1]) * ts, true);
++            g.stationed = true;
++            g.postDir = p[2];
++            g.dir = p[2];
++            if (list.isEmpty()) {
++                g.name = "Panglima Merah";
++                g.maxLife = g.life = 10000;
++                g.getExpValue = 500;
++                g.coinDrop = 500;
++            }
++            list.add(g);
++        }
++        return list;
++    }
++
+     /** Tile daratan dengan 8 tetangganya juga daratan (bukan tepi pantai / void). */
+     private static boolean solidLand(WorldGen gen, int c, int r) {
+         for (int dr = -1; dr <= 1; dr++)
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 7e06dd2..9bd2d16 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -542,10 +542,12 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    if (miniMap != null) miniMap.resetExplored(); // new game / load game mulai dengan peta belum dijelajahi (load mengisinya lagi dari save)
+ 	    AS.setObject();
+ 	    World.DesertTemple.registerCollisions(this);
++	    bahan.EnemyCastle.registerCollisions(this);
+ 	    bahan.RoyalCastle.registerCollisions(this); // Istana Kerajaan: tembok istana, kios, menara, pagar jembatan // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
+ 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
+ 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
+ 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
++	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
+ 	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
+ 	    juggernaut = Entitas.Juggernaut.spawn(this);
+ 	    castleNightRaid = new World.CastleNightRaid(this);
+diff --git a/2DGame/src/Main/SaveManager.java b/2DGame/src/Main/SaveManager.java
+index 9e2d57d..9762020 100644
+--- a/2DGame/src/Main/SaveManager.java
++++ b/2DGame/src/Main/SaveManager.java
+@@ -199,6 +199,7 @@ public class SaveManager {
+             gp.guardians.add(guardian);
+         }
+         gp.guardians.addAll(Entitas.Guardian.spawnCastle(gp));   // pengawal istana tidak disimpan: pasang lagi di posnya
++        gp.guardians.addAll(Entitas.Guardian.spawnEnemy(gp));
+     }
+         // Restore world — null-kan objek yang sudah dihapus saat save
+         for (int idx : data.removedObjectIndexes) {
+diff --git a/2DGame/src/UI/AreaBanner.java b/2DGame/src/UI/AreaBanner.java
+index c143d55..0075d3e 100644
+--- a/2DGame/src/UI/AreaBanner.java
++++ b/2DGame/src/UI/AreaBanner.java
+@@ -30,7 +30,7 @@ import World.DomainManager;
+ public class AreaBanner {
+ 
+     /** Area di dunia luar. Dipakai juga buat memilih musik. */
+-    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT, CASTLE }
++    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT, CASTLE, ENEMY }
+ 
+     // ── Deteksi ──
+     private static final int   CHECK_EVERY   = 10;      // game jalan 40 FPS -> cek posisi 4x per detik
+@@ -135,6 +135,7 @@ public class AreaBanner {
+             case "ICE":              return new Object[] { "ICE LAND",     new Color(200, 238, 255) };
+             case "CURSED":           return new Object[] { "CURSED LAND",  new Color(190, 90, 255) };
+             case "DESERT":           return new Object[] { "SAND DESERT",  new Color(238, 202, 122) };
++            case "ENEMY":            return new Object[] { "KERAJAAN MUSUH", new Color(225, 60, 60) };
+             case "CASTLE":           return new Object[] { "ROYAL CASTLE", new Color(245, 205, 90) };
+             case "DOMAIN:Tomb":      return new Object[] { "THE TOMB",     new Color(190, 130, 255) };
+             case "DOMAIN:GolemHide": return new Object[] { "GOLEM HIDE",   new Color(235, 170, 80) };
+@@ -161,6 +162,7 @@ public class AreaBanner {
+         if (g.isLand(col, row) && g.curse(tx, ty) >= curseLimit) return Area.CURSED;
+ 
+         if (bahan.RoyalCastle.inGrounds(tx, ty)) return Area.CASTLE;
++        if (bahan.EnemyCastle.inGrounds(tx, ty)) return Area.ENEMY;
+ 
+         if (!g.isLand(col, row)) {
+             float need = (outdoor == Area.SEA) ? SEA_LEAVE : SEA_ENTER;
+diff --git a/2DGame/src/UI/MiniMap.java b/2DGame/src/UI/MiniMap.java
+index 6b3637e..5d1bebd 100644
+--- a/2DGame/src/UI/MiniMap.java
++++ b/2DGame/src/UI/MiniMap.java
+@@ -804,6 +804,14 @@ public class MiniMap {
+         drawChest(g2, mapX, mapY, markerScale, markerScale);
+         drawTemple(g2, mapX, mapY, markerScale, markerScale);
+         drawCastle(g2, mapX, mapY, markerScale, markerScale);
++        double ex = (bahan.EnemyCastle.X0 + bahan.EnemyCastle.SIZE / 2.0) * gp.tileSize;
++        double ey = (bahan.EnemyCastle.Y0 + bahan.EnemyCastle.SIZE / 2.0) * gp.tileSize;
++        if (isExploredAt(ex, ey)) {                       // Kerajaan Musuh: titik merah
++            g2.setColor(BUILDING_O);
++            g2.fillRect(mapX + (int) (ex * markerScale) - 6, mapY + (int) (ey * markerScale) - 6, 12, 12);
++            g2.setColor(new Color(215, 45, 45));
++            g2.fillRect(mapX + (int) (ex * markerScale) - 4, mapY + (int) (ey * markerScale) - 4, 8, 8);
++        }
+         drawPlayer(g2, mapX, mapY, markerScale, markerScale, drawW, drawH);
+ 
+         g2.setClip(oldClip);
+diff --git a/2DGame/src/bahan/ChunkManager.java b/2DGame/src/bahan/ChunkManager.java
+index 65c5c9c..bde36a8 100644
+--- a/2DGame/src/bahan/ChunkManager.java
++++ b/2DGame/src/bahan/ChunkManager.java
+@@ -314,13 +314,13 @@ public final class ChunkManager {
+             || (kind >= WorldGen.K_TUFT && kind <= WorldGen.K_DRIFT)
+             || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES
+             || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
+-            || kind == WorldGen.K_TEMPLE || RoyalCastle.isKind(kind);
++            || kind == WorldGen.K_TEMPLE || RoyalCastle.isKind(kind) || EnemyCastle.isKind(kind);
+     }
+ 
+     /** hiasan datar di tanah (digambar rata, selalu di bawah objek berdiri) */
+     private static boolean isFlatDecor(int kind) {
+         return kind == WorldGen.K_DRIFT || kind == WorldGen.K_BONES || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
+-            || kind == RoyalCastle.K_BRIDGE;
++            || kind == RoyalCastle.K_BRIDGE || kind == EnemyCastle.K_FLOOR;
+     }
+ 
+     /** hiasan datar yang bersinar (digambar di tanah, di bawah semua objek, dengan denyut pelan) */
+@@ -329,6 +329,7 @@ public final class ChunkManager {
+     }
+ 
+     private BufferedImage decorImage(WorldGen.Spawn s) {
++        if (EnemyCastle.isKind(s.kind)) return EnemyCastle.image(cas, s.kind, s.variant);
+         if (RoyalCastle.isKind(s.kind)) return cas.image(s.kind, s.variant);
+         switch (s.kind) {
+             case WorldGen.K_CGLOW: return csp.glow;
+@@ -473,7 +474,7 @@ public final class ChunkManager {
+                 int sx = d.x[i] + sxOff, sy = d.y[i] + syOff;
+                 if (sx + d.w[i] < vx0 || sx > vx1 || sy + d.h[i] < vy0 || sy > vy1) continue;
+                 int k = d.kind[i];
+-                int sortY = k == RoyalCastle.K_BRIDGE ? -1_000_000                      // jembatan istana: lantai, selalu paling bawah
++                int sortY = k == RoyalCastle.K_BRIDGE || k == EnemyCastle.K_FLOOR ? -1_000_000                      // jembatan istana: lantai, selalu paling bawah
+                           : (k == WorldGen.K_BUSH || k == WorldGen.K_BUSH_SNOW) ? d.y[i] + d.h[i] - 40
+                           : (isFlatDecor(k) ? d.y[i] + d.h[i] - 400 : d.y[i] + d.h[i]);   // gundukan salju / pasir & tulang selalu di bawah objek berdiri
+                 drawList.add(new int[] {sortY, 7, ci * 4096 + i});
+diff --git a/2DGame/src/bahan/EnemyCastle.java b/2DGame/src/bahan/EnemyCastle.java
+new file mode 100644
+index 0000000..b2bc473
+--- /dev/null
++++ b/2DGame/src/bahan/EnemyCastle.java
+@@ -0,0 +1,149 @@
++package bahan;
++
++import java.awt.Color;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++import java.awt.image.BufferedImage;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++import java.util.Random;
++import java.util.concurrent.ConcurrentHashMap;
++
++import Main.GamePanel;
++
++/** Kerajaan Musuh di selatan sungai: benteng bertembok, gerbang di selatan, dijaga Guardian merah. */
++public final class EnemyCastle {
++    public static final int X0 = 486, Y0 = 664, SIZE = 48;   // pojok kiri-atas + lebar benteng (tile)
++    private static final int MARGIN = 6;                     // tanah lapang di luar tembok
++    private static final int TINT = 20;                      // jenis bangunan istana + 20 = versi musuhnya
++    static final int K_WALL = 80, K_SIDE = 81, K_FLOOR = 82;
++
++    /** {kolom, baris (relatif X0,Y0), arah hadap}. Pos pertama = Panglima. */
++    public static final int[][] GUARD_POSTS = {
++        {24, 29, 0}, {21, 31, 0}, {27, 31, 0}, {9, 33, 3}, {38, 33, 2}, {14, 38, 0},
++        {34, 38, 0}, {22, 42, 0}, {26, 42, 0}, {22, 50, 0}, {26, 50, 0}};
++
++    private static final List<int[]> LAYOUT = new ArrayList<>();   // {jenis, kolom, baris, lebar, tinggi, variasi}
++
++    private static void add(int k, int c, int r, int w, int h) { LAYOUT.add(new int[] {k, c, r, w, h, 0}); }
++    private static void royal(int k, int c, int r, int w, int h) { add(k + TINT, c, r, w, h); }
++
++    static {
++        for (int r = 0; r < SIZE; r += 8) for (int c = 0; c < SIZE; c += 8) add(K_FLOOR, c, r, 8, 8);
++        for (int c = 0; c < SIZE; c += 2) {
++            add(K_WALL, c, -1, 2, 4);
++            if (c < 14 || c >= 34) add(K_WALL, c, 44, 2, 4);   // sisanya ditutup gerbang
++        }
++        for (int r = 1; r < 45; r += 2) { add(K_SIDE, 0, r, 2, 2); add(K_SIDE, SIZE - 2, r, 2, 2); }
++        royal(RoyalCastle.K_CASTLE, 7, 3, 35, 24);
++        royal(RoyalCastle.K_GATEHOUSE, 14, 39, 21, 9);
++        for (int c : new int[] {-1, 45}) { royal(RoyalCastle.K_TOWER, c, -3, 4, 7); royal(RoyalCastle.K_TOWER, c, 42, 4, 7); }
++        royal(RoyalCastle.K_SENTRY, 14, 28, 3, 4);
++        royal(RoyalCastle.K_SENTRY, 31, 28, 3, 4);
++        for (int r : new int[] {29, 35}) { royal(RoyalCastle.K_LAMP, 19, r, 1, 3); royal(RoyalCastle.K_LAMP, 29, r, 1, 3); }
++        royal(RoyalCastle.K_RACK, 5, 32, 3, 2);
++        royal(RoyalCastle.K_RACK, 5, 36, 3, 2);
++        royal(RoyalCastle.K_RACK, 40, 32, 3, 2);
++        royal(RoyalCastle.K_DUMMY, 39, 36, 2, 3);
++        royal(RoyalCastle.K_DUMMY, 42, 36, 2, 3);
++    }
++
++    public static boolean isKind(int k) {
++        return (k >= RoyalCastle.K_CASTLE + TINT && k <= RoyalCastle.K_BRIDGE + TINT) || (k >= K_WALL && k <= K_FLOOR);
++    }
++
++    public static boolean inGrounds(float x, float y) {
++        return x >= X0 - MARGIN && x < X0 + SIZE + MARGIN && y >= Y0 - MARGIN && y < Y0 + SIZE + MARGIN;
++    }
++
++    /** 1 = dipaksa darat, -1 = pakai aturan dunia biasa. */
++    static int land(float x, float y) { return inGrounds(x, y) ? 1 : -1; }
++
++    static void populate(List<WorldGen.Spawn> out, int col0, int row0, int size, int ts) {
++        if (col0 + size < X0 - MARGIN || col0 > X0 + SIZE + MARGIN
++                || row0 + size < Y0 - MARGIN || row0 > Y0 + SIZE + MARGIN) return;
++        out.removeIf(s -> s.x + s.w > (X0 - MARGIN) * ts && s.x < (X0 + SIZE + MARGIN) * ts
++                && s.y + s.h > (Y0 - MARGIN) * ts && s.y < (Y0 + SIZE + MARGIN) * ts);
++        for (int[] p : LAYOUT) {
++            int c = X0 + p[1], r = Y0 + p[2], mc = c + p[3] / 2, mr = r + p[4] / 2;
++            if (mc < col0 || mc >= col0 + size || mr < row0 || mr >= row0 + size) continue;
++            out.add(new WorldGen.Spawn(p[0], c * ts, r * ts, p[3] * ts, p[4] * ts, 0, p[5]));
++        }
++    }
++
++    public static void registerCollisions(GamePanel gp) {
++        int ts = gp.tileSize;
++        for (int[] p : LAYOUT) {
++            float[][] solids = p[0] == K_WALL ? new float[][] {{0, 2, 2, 2}}
++                    : p[0] == K_SIDE ? new float[][] {{0, 0, 2, 2}}
++                    : p[0] == K_FLOOR ? new float[0][] : RoyalCastle.solids(p[0] - TINT, p[5]);
++            for (float[] s : solids) {
++                Rectangle r = new Rectangle(Math.round((X0 + p[1] + s[0]) * ts), Math.round((Y0 + p[2] + s[1]) * ts),
++                                            Math.round(s[2] * ts), Math.round(s[3] * ts));
++                if (!gp.objCol.objects.contains(r)) gp.objCol.objects.add(r);
++            }
++        }
++    }
++
++    // ------------------------------------------------------------------ gambar
++
++    private static final Map<Integer, BufferedImage> CACHE = new ConcurrentHashMap<>();
++
++    static BufferedImage image(CastleArt cas, int k, int v) {
++        return CACHE.computeIfAbsent(k * 8 + v, key -> k >= K_WALL ? paint(k) : tint(cas.image(k - TINT, v)));
++    }
++
++    /** Bangunan istana diwarnai ulang: biru jadi merah darah, batu jadi gelap, emas tetap. */
++    private static BufferedImage tint(BufferedImage src) {
++        int w = src.getWidth(), h = src.getHeight();
++        int[] px = src.getRGB(0, 0, w, h, null, 0, w);
++        float[] c = new float[3];
++        for (int i = 0; i < px.length; i++) {
++            int a = px[i] >>> 24;
++            if (a == 0) continue;
++            Color.RGBtoHSB((px[i] >> 16) & 255, (px[i] >> 8) & 255, px[i] & 255, c);
++            if (c[0] > 0.48f && c[0] < 0.78f && c[1] > 0.2f) { c[0] = 0.99f; c[2] *= 0.8f; }
++            else if (!(c[0] > 0.07f && c[0] < 0.18f && c[1] > 0.55f)) { c[1] *= 0.6f; c[2] *= 0.45f; }
++            px[i] = a << 24 | (Color.HSBtoRGB(c[0], c[1], c[2]) & 0xFFFFFF);
++        }
++        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++        out.setRGB(0, 0, w, h, px, 0, w);
++        return out;
++    }
++
++    private static void block(Graphics2D g, int x, int y, int w, int h, int rgb) {
++        g.setColor(new Color(0x17131A));
++        g.fillRect(x, y, w, h);
++        g.setColor(new Color(rgb));
++        g.fillRect(x + 1, y + 1, w - 2, h - 2);
++    }
++
++    /** Tembok depan (32x64), tembok samping (32x32), lantai batu gelap (128x128). */
++    private static BufferedImage paint(int k) {
++        int w = k == K_FLOOR ? 128 : 32, h = k == K_FLOOR ? 128 : k == K_WALL ? 64 : 32;
++        BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++        Graphics2D g = im.createGraphics();
++        if (k == K_FLOOR) {
++            Random rnd = new Random(7);
++            for (int y = 0; y < h; y += 8)
++                for (int x = 0; x < w; x += 16) {
++                    int s = 60 + rnd.nextInt(14);
++                    block(g, x, y, 16, 8, new Color(s, s - 8, s - 6).getRGB() & 0xFFFFFF);
++                }
++        } else if (k == K_WALL) {
++            block(g, 0, 8, 32, 18, 0x554C58);                       // lantai atas
++            block(g, 2, 0, 12, 12, 0x6A606C);                       // gigi tembok
++            block(g, 18, 0, 12, 12, 0x6A606C);
++            for (int y = 24; y < 64; y += 8)
++                for (int x = (y / 8) % 2 * -8; x < 32; x += 16) block(g, x, y, 16, 8, 0x40383F);
++            g.setColor(new Color(0x8E1B22));
++            g.fillRect(0, 26, 32, 3);                                // garis panji merah
++        } else {
++            block(g, 0, 0, 32, 32, 0x554C58);
++            for (int y = 2; y < 32; y += 16) { block(g, 0, y, 9, 11, 0x6A606C); block(g, 23, y, 9, 11, 0x6A606C); }
++        }
++        g.dispose();
++        return im;
++    }
++}
+diff --git a/2DGame/src/bahan/RoyalCastle.java b/2DGame/src/bahan/RoyalCastle.java
+index bdc680a..fdd33a7 100644
+--- a/2DGame/src/bahan/RoyalCastle.java
++++ b/2DGame/src/bahan/RoyalCastle.java
+@@ -190,7 +190,7 @@ public final class RoyalCastle {
+     }
+ 
+     /** Kotak solid tiap jenis bangunan, {x, y, w, h} dalam tile relatif ke pojok kiri-atas gambarnya. */
+-    private static float[][] solids(int k, int v) {
++    static float[][] solids(int k, int v) {
+         switch (k) {
+             case K_CASTLE:    return new float[][] {{0.3f, 10f, 34.4f, 13.6f}};
+             case K_COLONNADE: return v == 1
+diff --git a/2DGame/src/bahan/WorldGen.java b/2DGame/src/bahan/WorldGen.java
+index e835960..3a99b44 100644
+--- a/2DGame/src/bahan/WorldGen.java
++++ b/2DGame/src/bahan/WorldGen.java
+@@ -315,6 +315,7 @@ public final class WorldGen {
+         // Istana Kerajaan: pulau + parit keliling + jembatan (menimpa aturan di bawah)
+         int castle = RoyalCastle.land(x, y);
+         if (castle >= 0) return castle == 1;
++        if (EnemyCastle.land(x, y) == 1) return true;
+         // Sungai diproses sebelum biome tepi supaya tetap membelah daratan sampai sisi timur.
+         // Pulau-pulau teluk tidak ikut terhapus oleh mulut sungai yang lebar (mereka bagian dari teluk di kirinya).
+         if (inCentralRiver(x, y) && !inBayIsland(x, y)) return false;
+@@ -674,6 +675,7 @@ public final class WorldGen {
+         }
+         // Istana Kerajaan: bersihkan pohon di pulau & jalan utama, lalu taruh bangunan-bangunannya
+         RoyalCastle.populate(out, col0, row0, size, tileSize);
++        EnemyCastle.populate(out, col0, row0, size, tileSize);
+         return out;
+     }
+ 
