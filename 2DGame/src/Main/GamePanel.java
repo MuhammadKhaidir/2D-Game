@@ -102,6 +102,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public World.BountyBoard bountyBoard; // papan bounty di dunia luar (dekat peti)
 	public World.RaceAltar raceAltar;     // altar reroll ras di ruin dekat spawn
 	public UI.BountyBoardUI bountyUI;
+	public World.WarArena war;   // perang 50 vs 50 di arena (tekan K). Lihat World/WarArena.java
 	public UI.BuffBar buffBar;
 	
 	public HouseManager houseManager;
@@ -289,6 +290,7 @@ public class GamePanel extends JPanel implements Runnable{
 		bountyBoard = new World.BountyBoard(this);
 		raceAltar = new World.RaceAltar(this);
 		bountyUI = new UI.BountyBoardUI(this);
+		war = new World.WarArena(this);
 		buffBar = new UI.BuffBar(this);
 
 		this.addMouseWheelListener(backpack);
@@ -355,6 +357,9 @@ public class GamePanel extends JPanel implements Runnable{
 
                 // ── DEV MENU ── (menu terbuka menelan semua klik)
                 if (devMenu.handleMousePressed(e)) return;
+
+                // ── PERANG ── (dialog persetujuan / arena / hasil menelan semua klik)
+                if (war != null && war.handleMousePressed(e)) return;
 
                 // ── DEATH SCREEN ──
                 // Harus paling atas supaya klik Respawn benar-benar diterima
@@ -576,6 +581,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (settingsUI.visible) return false;
 	    if (devMenu.visible) return false;
 	    if (isSkillVActive()) return false; // zoom lagi dikendalikan skill
+	    if (war != null && war.isActive()) return false; // lagi perang / dialog perang
 	    if (chatMode || dialogOn || inspectOn) return false;
 	    if (backpack != null && backpack.visible) return false;
 	    if (statUI != null && statUI.visible) return false;
@@ -1190,6 +1196,7 @@ public class GamePanel extends JPanel implements Runnable{
 		}
 		if (settingsUI.visible) return; // panel pengaturan terbuka: dunia dijeda
 		if (devMenu.visible) return;    // Dev Menu terbuka: dunia dijeda
+		if (war != null && war.isActive()) { war.update(); return; } // perang / dialog perang: dunia berhenti
 
 		// B: panggil kapal. Hanya bisa dari dunia luar dan saat tidak ada panel/dialog aktif.
 		if (KeyH.boatCallPressed) {
@@ -1207,6 +1214,25 @@ public class GamePanel extends JPanel implements Runnable{
 		        rowboat.requestSummon();
 		    }
 		    KeyH.boatCallPressed = false;
+		}
+
+		// K: ajukan perang 50 vs 50 di arena. Perang BARU mulai kalau player setuju lewat dialog (WarArena.openConfirm).
+		// Hanya dari dunia luar dan saat tidak ada panel/dialog aktif.
+		if (KeyH.warPressed) {
+		    if (war != null && gameState == GameState.OUTSIDE && !isWorldFrozen()
+		            && !dialogOn && !inspectOn && !chatMode
+		            && (backpack == null || !backpack.visible)
+		            && (statUI == null || !statUI.visible)
+		            && (mobIndexUI == null || !mobIndexUI.visible)
+		            && (totemUI == null || !totemUI.visible)
+		            && (chestUI == null || !chestUI.visible)
+		            && (bountyUI == null || !bountyUI.visible)
+		            && (potionShop == null || !potionShop.visible)
+		            && (armorShop == null || !armorShop.visible)
+		            && (deathScreenUI == null || !deathScreenUI.visible)) {
+		        war.openConfirm();
+		    }
+		    KeyH.warPressed = false;
 		}
 
 		updateZoom(); // smooth zoom in/out
@@ -1846,6 +1872,7 @@ private void renderGame(Graphics g) {
     super.paintComponent(g);
     Graphics2D g2 = (Graphics2D) g;
     if (mainMenu.active && !mainMenu.isFadingIn()) { mainMenu.draw(g2); settingsUI.draw(g2); g2.dispose(); return; }
+    if (war != null && war.coversScreen()) { war.draw(g2); gfx.toast(g2); g2.dispose(); return; }   // perang: arena menutupi seluruh layar
 
     if (gameState == GameState.INSIDE) {
         g2.setColor(Color.BLACK);
@@ -2071,6 +2098,7 @@ private void renderGame(Graphics g) {
     if (deathScreenUI != null) {
         deathScreenUI.draw(g2);
     }
+    if (war != null) war.draw(g2);   // dialog persetujuan perang (di atas dunia; arena penuh ditangani di atas)
     devMode.drawHud(g2);   // chip "DEV", panel info, toast (di atas semua UI game)
     devMenu.draw(g2);
     settingsUI.draw(g2);
@@ -2128,6 +2156,9 @@ private void renderGame(Graphics g) {
 	        devMenu.handleMouseMove(e);
 	        return;
 	    }
+
+	    // Perang: hover cuma buat tombol dialog
+	    if (war != null && war.handleMouseMoved(e)) return;
 
 	    // hover hotbar (buat highlight + tooltip nama item)
 	    if (hotbar != null) hotbar.handleMouseMoved(e);

@@ -43,6 +43,7 @@ Folder `src` harus ada di classpath karena gambar dan audio dimuat dari sana.
 | Z / X / C | Skill |
 | R | Skill senjata Leviathan Fang: Maw of the Forgotten (serap serangan 3 detik, lalu gigitan balasan) |
 | T | Memanggil minion dari Death Totem |
+| K | Ajukan perang Kerajaan Baik vs Kerajaan Musuh di arena (50 vs 50, termasuk 10 wizard per pasukan). Baru mulai kalau kamu setuju lewat dialog. Saat perang: Spasi (tahan) = lebih cepat, ESC = hentikan |
 | F5 | Simpan ke slot 1 (muat lewat menu Load Game) |
 | F3 | Tampilkan/sembunyikan koordinat player (nyala secara default) |
 | F4 | Nyalakan/matikan kotak collision dan log debug di konsol |
