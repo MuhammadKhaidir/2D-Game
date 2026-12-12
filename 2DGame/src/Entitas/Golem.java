@@ -590,6 +590,8 @@ public class Golem extends Entity {
     private void dealDamage(Entity target, int dmg) {
         if (target instanceof Guardian) {
             ((Guardian) target).takeDamageFromMonster(dmg, this);
+        } else if (target instanceof RoyalWizard) {
+            ((RoyalWizard) target).takeDamageFromMonster(dmg, this);
         } else if (target instanceof player) {
             ((player) target).takeDamageFrom(dmg, this);
         } else if (target instanceof GolemMinion) {

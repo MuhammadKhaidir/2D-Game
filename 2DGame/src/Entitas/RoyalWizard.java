@@ -1,19 +1,32 @@
 package Entitas;
 
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 
 import Main.GamePanel;
 
 /**
- * Royal Wizard: penyihir BAIK penjaga Istana Kerajaan. Dia tidak menyerang dan tidak bisa dipukul, kerjanya cuma patroli
+ * Royal Wizard: penyihir BAIK penjaga Istana Kerajaan. Dia tidak bisa dipukul player, kerjanya patroli
  * bolak-balik di jalan utama istana: dari sisi selatan air mancur di alun-alun sampai gerbang / awal jembatan, berhenti
  * sebentar di tiap ujung (memandangi air mancur, memandangi parit dan jembatan), lalu jalan lagi.
+ *
+ * Tempur (meniru {@link Wizard} api, tapi arahnya dibalik): kalau pas patroli ada monster dalam jangkauan, dia berhenti, ngecas,
+ * lalu menembakkan Fireball yang sama kayak Wizard api (ledakan berradius, melukai semua monster di dalamnya). Setelah
+ * monsternya mati / pergi dia lanjut patroli. Sebaliknya monster bisa menyerangnya (lewat MinionTargeting, sama kayak
+ * Guardian): HP-nya habis = mati, lalu muncul lagi di air mancur setelah RESPAWN_TICKS. Kill oleh dia nggak ngasih koin.
  *
  * Tampilan: jubah biru kerajaan, topi lancip biru, janggut putih panjang. Semua frame dibuat dari frame badan player lewat
  * kode, lihat {@link RoyalWizardLook}. Bukan Wizard api musuh di biome terkutuk ({@link Wizard}): ini kelas terpisah.
@@ -50,7 +63,41 @@ public class RoyalWizard extends Entity {
     private static final double FACE_VERT_ENTER = 0.35;
     private static final double FACE_VERT_LEAVE = 0.5;
 
-    private enum State { PAUSE, WALK }
+    // ---- tempur (angka sihir sama dengan Wizard api, gampang diubah di sini). 1 tick = 1/40 detik.
+    private static final int MAX_LIFE = 1500;
+    private static final int AGGRO_RADIUS = 360;      // monster sedekat ini = ditembak (harus lebih kecil dari CAST_RANGE)
+    private static final int LEASH_RADIUS = 480;      // target yang sudah dikunci dilepas kalau lebih jauh dari ini
+    private static final int CAST_RANGE = 400;        // mulai ngecas kalau target sedekat ini (bola api jangkauannya 9 tile)
+    private static final int NO_SHOT_GIVEUP = 120;    // target nggak bisa ditembak (terhalang tembok / kejauhan) segini tick = lepas
+    private static final int IGNORE_TICKS = 400;      // target yang dilepas diabaikan selama ini
+    private static final int REGEN_DELAY = 200;       // tenang segini tick (5 detik) baru HP pulih pelan
+    private static final int REGEN_RATE = 20;         // HP pulih tiap 20 tick
+    private static final int HIT_FLASH_FRAMES = 5;
+    private static final int DEAD_LIE_TICKS = 90;
+    private static final int DEAD_FADE_TICKS = 50;
+    private static final int RESPAWN_TICKS = 40 * 60; // 60 detik setelah mati, muncul lagi di air mancur
+    private static final int CAST_LOCK = 16;          // lama pose cast (sama kayak Wizard / SkillSpell)
+    private static final int CAST_RELEASE = 9;        // frame sihir dilepas
+    private static final int CHARGE_TICKS = 30;       // ngumpulin tenaga sebelum nembak
+    private static final int CAST_COOLDOWN = 80;      // jeda antar tembakan
+    private static final float POWER = 0.5f;          // kekuatan tembakan 0..1
+    private static final int MIN_DAMAGE = 30;         // damage ke monster pas power 0...
+    private static final int MAX_DAMAGE = 200;        // ...sampai power 1
+    private static final float SIZE_BOOST = 1.1f;     // bola api +110% di power 1
+    private static final float BLAST_BOOST = 1.0f;    // radius ledakan +100% di power 1
+    private static final float FIRE_SPEED = 9f;       // px per frame
+    private static final float RANGE_TILES = 9f;      // jarak maksimal (tile)
+    private static final int BLAST_RADIUS = 84;       // radius ledakan dasar (px)
+    private static final int BLAST_FRAMES = 16;       // lama ring ledakan dasar
+    private static final int MAX_SPARKS = 220;
+    private static final String SFX_CAST = "FireWhoosh.wav";
+    private static final String SFX_IMPACT = "FireExplosion.wav";
+    private static final Color FIRE_Y = new Color(255, 225, 110);
+    private static final Color FIRE_O = new Color(255, 140, 30);
+    private static final Color FIRE_R = new Color(190, 40, 10);
+    private static final Color SMOKE = new Color(70, 60, 60);
+
+    private enum State { PAUSE, WALK, CAST, DYING, ABSENT }
 
     private final Random rnd = new Random();
     private final RoyalWizardLook look = RoyalWizardLook.get();
@@ -68,10 +115,27 @@ public class RoyalWizard extends Entity {
     private double accX = 0, accY = 0;      // sisa pecahan piksel (kecepatan 1.5 px/tick)
     private double slideAcc = 0;            // sisa pecahan piksel waktu meluncur di samping benda yang menghalangi
 
+    // ---- tempur
+    private State resumeState = State.WALK;  // state sebelum ngecas (PAUSE / WALK), dikembalikan setelah tembakan selesai
+    private Entity monsterTarget;            // monster yang dikunci (dipertahankan sampai mati / kejauhan / nggak bisa ditembak)
+    private Entity ignoreTarget;             // target yang dilepas karena nggak bisa ditembak, diabaikan sebentar
+    private int ignoreTimer = 0;
+    private int noShotTicks = 0;
+    private int attackCd = 0;
+    private int castTimer = 0;               // 0..CAST_LOCK, persis kayak Wizard
+    private int chargeTicks = 0;
+    private Entity castTarget;
+    private int regenTimer = 0;
+    private int whiteFlashTimer = 0;
+    private int dyingTimer = 0;
+    private int respawnTimer = 0;
+
     public RoyalWizard(GamePanel gp) {
         super(gp);
         int ts = gp.tileSize;
         this.name = "Eldrin the Wise";
+        this.maxLife = MAX_LIFE;
+        this.life = MAX_LIFE;
         this.x = ROUTE_COL * ts;
         this.y = FOUNTAIN_ROW * ts;
         this.solidArea = new Rectangle(8, 16, 32, 32);
@@ -91,6 +155,16 @@ public class RoyalWizard extends Entity {
     public void update() {
         int ox = x, oy = y;
         animTick++;
+        if (whiteFlashTimer > 0) whiteFlashTimer--;
+        tickEffects();                              // bola api yang sudah dilepas tetap jalan walau dia lagi mati
+        if (state == State.DYING) {
+            if (++dyingTimer >= DEAD_LIE_TICKS + DEAD_FADE_TICKS) { state = State.ABSENT; respawnTimer = RESPAWN_TICKS; }
+            return;
+        }
+        if (state == State.ABSENT) {
+            if (--respawnTimer <= 0) reappear();
+            return;
+        }
         updateLogic();
         // Animasi jalan cuma kalau posisinya benar-benar bergeser. Menabrak / nyangkut / diam di tempat = IDLE, bukan jalan di tempat.
         stillTicks = (x != ox || y != oy) ? 0 : stillTicks + 1;
@@ -100,6 +174,25 @@ public class RoyalWizard extends Entity {
     private void updateLogic() {
         int ts = gp.tileSize;
         boolean near = Math.abs(x - gp.player.x) < NEAR_TILES * ts && Math.abs(y - gp.player.y) < NEAR_TILES * ts;
+
+        if (attackCd > 0) attackCd--;
+        if (ignoreTimer > 0 && --ignoreTimer == 0) ignoreTarget = null;
+        if (state == State.CAST) { updateCast(); return; }
+
+        // Monster di sekitar: dikunci satu per satu, dia berdiri diam menghadapnya dan menembak. Selama ada target patroli ditahan.
+        if (!near) monsterTarget = null;
+        else if (!lockValid(monsterTarget)) {
+            monsterTarget = (animTick % 8 == 0) ? findMonster() : null;   // cari tiap 8 tick saja, cukup
+            noShotTicks = 0;
+        }
+        if (monsterTarget != null) {
+            fightMonster();
+            return;
+        }
+        if (life < maxLife) {                       // lagi tenang: HP pulih pelan
+            if (regenTimer < REGEN_DELAY) regenTimer++;
+            else if (animTick % 20 == 0) life = Math.min(maxLife, life + REGEN_RATE);
+        }
 
         if (state == State.PAUSE) {
             moving = false;
@@ -158,6 +251,403 @@ public class RoyalWizard extends Entity {
             }
         }
         // dua sisi sama-sama penuh: tunggu dulu, nanti dicoba lagi
+    }
+
+    // =====================================================================  tempur
+
+    /** True kalau Royal Wizard masih hidup (belum mati / nunggu muncul lagi). */
+    public boolean isAlive() { return state != State.DYING && state != State.ABSENT; }
+
+    /** True kalau dia lagi mengincar `hunter`. Dipakai MinionTargeting: monster yang lagi diincar / memukulnya membalas dia, bukan player. */
+    public boolean isTargeting(Entity hunter) { return isAlive() && monsterTarget == hunter; }
+
+    private int centerX() { return x + solidArea.x + solidArea.width / 2; }
+    private int centerY() { return y + solidArea.y + solidArea.height / 2; }
+    private static int cx(Entity e) { return e.x + e.solidArea.x + e.solidArea.width / 2; }
+    private static int cy(Entity e) { return e.y + e.solidArea.y + e.solidArea.height / 2; }
+    private double distTo(Entity e) { return Math.hypot(cx(e) - centerX(), cy(e) - centerY()); }
+
+    /** Monster ini hidup dan bisa kena sihir? Pola sama kayak DeathTotemManager.isLive. */
+    private static boolean isLive(Entity e) {
+        if (e.isDead || e.life <= 0 || e.solidArea == null) return false;
+        if (e instanceof Skeleton)               return ((Skeleton) e).alive;
+        if (e instanceof SkeletonKing)           return ((SkeletonKing) e).alive;
+        if (e instanceof Golem)                  return ((Golem) e).isAlive();
+        if (e instanceof Golemite)               return ((Golemite) e).isAlive();
+        if (e instanceof Wolf)                   return ((Wolf) e).isAlive();
+        if (e instanceof Werewolf)               return ((Werewolf) e).isAlive();
+        if (e instanceof Wizard)                 return ((Wizard) e).isAlive();
+        if (e instanceof DrownedSoldier)         return ((DrownedSoldier) e).isAlive();
+        return true;
+    }
+
+    private boolean validMonster(Entity m) {
+        return m != null && m != this && m != ignoreTarget && isLive(m);
+    }
+
+    /** Kunci masih sah: monsternya hidup dan masih dalam batas leash. */
+    private boolean lockValid(Entity t) {
+        return validMonster(t) && distTo(t) <= LEASH_RADIUS;
+    }
+
+    /** Monster terdekat di dalam AGGRO_RADIUS yang bisa ditembak (nggak terhalang tembok). */
+    private Entity findMonster() {
+        if (gp.monsters == null || !gp.inOutsideWorld()) return null;
+        Entity best = null;
+        double bestD = AGGRO_RADIUS;
+        for (Entity m : gp.monsters) {
+            if (!validMonster(m)) continue;
+            double d = distTo(m);
+            if (d < bestD && clearShot(m)) { bestD = d; best = m; }
+        }
+        return best;
+    }
+
+    /** Garis lurus ke target nggak nabrak tembok / pohon? */
+    private boolean clearShot(Entity t) {
+        float x0 = centerX(), y0 = centerY(), dx = cx(t) - x0, dy = cy(t) - y0;
+        int steps = Math.max(1, (int) (Math.hypot(dx, dy) / 12));
+        for (int i = 1; i < steps; i++) {
+            if (fireBlockedAt(x0 + dx * i / steps, y0 + dy * i / steps)) return false;
+        }
+        return true;
+    }
+
+    /** Ada target terkunci: berdiri diam menghadapnya, tembak kalau sudah siap. Nggak bisa ditembak lama = lepas, cari yang lain. */
+    private void fightMonster() {
+        Entity t = monsterTarget;
+        moving = false;
+        faceToward(cx(t) - centerX(), cy(t) - centerY());
+        if (distTo(t) <= CAST_RANGE && clearShot(t)) {
+            noShotTicks = 0;
+            if (attackCd == 0) startCast(t);
+        } else if (++noShotTicks > NO_SHOT_GIVEUP) {
+            ignoreTarget = t;
+            ignoreTimer = IGNORE_TICKS;
+            monsterTarget = null;
+            noShotTicks = 0;
+        }
+    }
+
+    /**
+     * Serangan monster ke Royal Wizard (dipanggil lewat MinionTargeting.applyDamage, sama kayak Guardian). Monster yang memukulnya
+     * jadi target balasan, KECUALI dia sudah mengunci monster lain.
+     */
+    public void takeDamageFromMonster(int dmg, Entity attacker) {
+        if (!isAlive() || dmg <= 0) return;
+        life -= dmg;
+        whiteFlashTimer = HIT_FLASH_FRAMES;
+        regenTimer = 0;
+        if (gp.damagePopups != null) gp.damagePopups.spawnAt(centerX(), y + solidArea.y, dmg, Main.DamagePopup.Type.ENEMY);
+        if (life <= 0) {
+            life = 0;
+            die();
+            return;
+        }
+        if (!lockValid(monsterTarget) && validMonster(attacker)) {
+            monsterTarget = attacker;
+            noShotTicks = 0;
+        }
+    }
+
+    private void die() {
+        state = State.DYING;
+        dyingTimer = 0;
+        isDead = true;
+        moving = false;
+        monsterTarget = null;
+        castTarget = null;
+    }
+
+    /** Muncul lagi di ujung air mancur dengan HP penuh. */
+    private void reappear() {
+        x = ROUTE_COL * gp.tileSize;
+        y = FOUNTAIN_ROW * gp.tileSize;
+        life = maxLife;
+        isDead = false;
+        state = State.PAUSE;
+        pauseTimer = 120;
+        toGate = true;
+        laneOffset = 0;
+        blockedTicks = 0;
+        clearTicks = 0;
+        stillTicks = 0;
+        accX = 0;
+        accY = 0;
+        attackCd = 0;
+        dir = 0;
+        moving = false;
+        monsterTarget = null;
+        castTarget = null;
+        ignoreTarget = null;
+    }
+
+    // ---- sihir (meniru Wizard api: pose cast frame pukulan player, tahan buat ngecas, lepas di CAST_RELEASE)
+
+    private void startCast(Entity target) {
+        resumeState = state;
+        state = State.CAST;
+        castTimer = 0;
+        chargeTicks = 0;
+        castTarget = target;
+        regenTimer = 0;
+    }
+
+    private void updateCast() {
+        moving = false;
+        Entity aim = (castTarget != null && lockValid(castTarget)) ? castTarget : null;
+        if (aim == null && castTimer < CAST_RELEASE) {     // targetnya mati / pergi sebelum sempat nembak: batal
+            attackCd = 20;
+            castTarget = null;
+            state = resumeState;
+            return;
+        }
+        if (castTimer < CAST_LOCK) {
+            if (castTimer == CAST_RELEASE - 1 && chargeTicks < CHARGE_TICKS) {
+                chargeTicks++;                              // pose ditahan, tenaga terkumpul
+                gather();
+                faceToward(cx(aim) - centerX(), cy(aim) - centerY());   // membidik terus selama ngecas
+            } else {
+                castTimer++;
+                if (castTimer == CAST_RELEASE) release(aim);
+            }
+        }
+        if (castTimer >= CAST_LOCK) {
+            attackCd = CAST_COOLDOWN;
+            castTarget = null;
+            state = resumeState;
+        }
+    }
+
+    /** Frame pukulan player (0-3) buat pose cast; sama kayak Wizard.castPoseFrame(). */
+    private int castPoseFrame() {
+        if (castTimer < CAST_RELEASE) return Math.min(2, castTimer * 3 / CAST_RELEASE);
+        return 3;
+    }
+
+    private float chargeT() {
+        return Math.min(1f, chargeTicks / (float) Math.max(1, CHARGE_TICKS));
+    }
+
+    /** Vektor arah hadap: {dx, dy} (0 = bawah, 1 = atas, 2 = kiri, 3 = kanan). */
+    private int[] faceVec() {
+        switch (dir) {
+            case 1:  return new int[] { 0, -1 };
+            case 2:  return new int[] { -1, 0 };
+            case 3:  return new int[] { 1, 0 };
+            default: return new int[] { 0, 1 };
+        }
+    }
+
+    /** Titik tangan di koordinat dunia (tempat bola api muncul). Sama kayak Wizard.handWorld(). */
+    private float[] handWorld() {
+        int[] d = faceVec();
+        return new float[] { centerX() + d[0] * 22f, centerY() + d[1] * 22f - 4f };
+    }
+
+    // ---- bola api yang melayang / meledak (bisa lebih dari satu)
+
+    private static final class Fireball {
+        float px, py, dx, dy, travelled;
+        boolean flying = true, blasting;
+        float bx, by;           // titik ledakan
+        int blastTimer, blastFrames;
+        float blastR;
+        int damage;
+        float power;
+    }
+
+    private final List<Fireball> balls = new ArrayList<>();
+
+    /** Sihir dilepas: bola api muncul di telapak tangan dan melesat ke target. */
+    private void release(Entity aim) {
+        float[] h = handWorld();
+        Fireball f = new Fireball();
+        f.power = POWER;
+        f.px = h[0];
+        f.py = h[1];
+
+        float ax, ay;
+        if (aim != null) {
+            ax = cx(aim) - f.px;
+            ay = cy(aim) - f.py;
+        } else {
+            int[] d = faceVec();
+            ax = d[0];
+            ay = d[1];
+        }
+        float len = (float) Math.hypot(ax, ay);
+        if (len < 1e-3f) { int[] d = faceVec(); ax = d[0]; ay = d[1]; len = 1f; }
+        f.dx = ax / len;
+        f.dy = ay / len;
+        f.damage = Math.round(MIN_DAMAGE + (MAX_DAMAGE - MIN_DAMAGE) * f.power);
+        balls.add(f);
+
+        playNear(SFX_CAST, 0.8f + 3.2f * f.power);
+        int n = 8 + (int) (10 * f.power);
+        float fs = 1f + SIZE_BOOST * f.power;
+        for (int i = 0; i < n; i++) {
+            spawnSpark(f.px, f.py, f.dx * 2f + (rnd.nextFloat() - .5f) * 3f, f.dy * 2f + (rnd.nextFloat() - .5f) * 3f,
+                    2.5f * fs, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
+        }
+    }
+
+    /** Bunyi cuma kalau cukup dekat dengan player (biar nggak berisik dari seberang peta). */
+    private void playNear(String sfx, float volume) {
+        if (Math.hypot(centerX() - (gp.player.x + gp.player.solidArea.x + gp.player.solidArea.width / 2),
+                       centerY() - (gp.player.y + gp.player.solidArea.y + gp.player.solidArea.height / 2)) < 900) gp.playSE(sfx, volume);
+    }
+
+    /** Percikan api tersedot ke tangan; makin lama ngecas makin banyak & makin jauh asalnya. */
+    private void gather() {
+        float t = chargeT();
+        float[] h = handWorld();
+        int n = 1 + (int) (t * 2.5f);
+        for (int i = 0; i < n; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2;
+            float dist = 24f + 26f * t + rnd.nextFloat() * 8f;
+            float cxx = (float) Math.cos(a), cyy = (float) Math.sin(a);
+            spawnSpark(h[0] + cxx * dist, h[1] + cyy * dist, -cxx * dist / 9f, -cyy * dist / 9f,
+                    2f + 2f * t + rnd.nextFloat(), 9, FIRE_Y, FIRE_R, 1f);
+        }
+    }
+
+    /** Semua monster hidup di dunia luar: yang kena bola api / ledakan Royal Wizard. Player, Guardian, dan minion player aman. */
+    private List<Entity> victims() {
+        List<Entity> out = new ArrayList<>();
+        if (gp.monsters == null) return out;
+        for (Entity m : gp.monsters) {
+            if (m != null && m != this && isLive(m)) out.add(m);
+        }
+        return out;
+    }
+
+    /** True kalau titik dunia (wx, wy) nabrak collision dunia. Air nggak menghalangi sihir (sama kayak Wizard.fireBlockedAt). */
+    private boolean fireBlockedAt(float wx, float wy) {
+        Rectangle box = new Rectangle((int) wx - 5, (int) wy - 5, 10, 10);
+        for (Rectangle obj : gp.objCol.objects) {
+            if (box.intersects(obj) && !gp.waterBoxes.contains(obj)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Kena ledakan = damage lewat takeDamageFromGuardian (jalur yang sama kayak pedang Guardian). Kalau pukulan ini yang
+     * mematikan, kill-nya nggak ngasih koin / bounty ke player (lihat Entity.noRewardKill), sama kayak Guardian yang belum disewa.
+     */
+    private void hurt(Entity m, int dmg) {
+        boolean lethal = m.life <= dmg;
+        if (lethal) m.noRewardKill = true;
+        m.takeDamageFromGuardian(dmg, null);
+        if (m.life > 0 && !m.isDead) m.noRewardKill = false;
+    }
+
+    /** Update semua bola api & percikan (jalan terus walau Royal Wizard-nya lagi mati). */
+    private void tickEffects() {
+        if (!balls.isEmpty()) {
+            List<Entity> vs = null;
+            for (int i = balls.size() - 1; i >= 0; i--) {
+                Fireball f = balls.get(i);
+                if (f.flying) {
+                    if (vs == null) vs = victims();
+                    tickFlying(f, vs);
+                }
+                if (f.blasting) {
+                    f.blastTimer++;
+                    if (f.blastTimer >= f.blastFrames) f.blasting = false;
+                }
+                if (!f.flying && !f.blasting) balls.remove(i);
+            }
+        }
+        for (int i = sparks.size() - 1; i >= 0; i--) {
+            Spark sp = sparks.get(i);
+            sp.x += sp.vx;
+            sp.y += sp.vy;
+            sp.vx *= sp.drag;
+            sp.vy *= sp.drag;
+            if (--sp.life <= 0) sparks.remove(i);
+        }
+    }
+
+    private void tickFlying(Fireball f, List<Entity> vs) {
+        float fs = 1f + SIZE_BOOST * f.power;
+        f.px += f.dx * FIRE_SPEED;
+        f.py += f.dy * FIRE_SPEED;
+        f.travelled += FIRE_SPEED;
+
+        // ekor api + jelaga
+        int tail = 2 + (int) (2 * f.power);
+        for (int i = 0; i < tail; i++) {
+            spawnSpark(f.px - f.dx * 6f * fs, f.py - f.dy * 6f * fs,
+                    -f.dx * 0.8f + (rnd.nextFloat() - .5f) * 1.6f * fs, -f.dy * 0.8f + (rnd.nextFloat() - .5f) * 1.6f * fs - 0.15f,
+                    (3f + rnd.nextFloat() * 3f) * fs, 12 + rnd.nextInt(8) + (int) (6 * f.power), FIRE_Y, FIRE_R, 0.92f);
+        }
+        if (rnd.nextInt(3) == 0) {
+            spawnSpark(f.px - f.dx * 8f * fs, f.py - f.dy * 8f * fs, (rnd.nextFloat() - .5f) * 0.8f, -0.5f - rnd.nextFloat() * 0.5f,
+                    3f * fs, 20, SMOKE, SMOKE, 0.95f);
+        }
+
+        int half = Math.round(11f * fs);
+        Rectangle box = new Rectangle((int) f.px - half, (int) f.py - half, half * 2, half * 2);
+        boolean hitBody = false;
+        for (Entity e : vs) {
+            if (box.intersects(boxOf(e))) { hitBody = true; break; }
+        }
+        boolean hitWall = !hitBody && fireBlockedAt(f.px, f.py);
+        if (hitBody || hitWall || f.travelled >= RANGE_TILES * gp.tileSize) {
+            // kalau nabrak tembok, ledakan digeser sedikit ke belakang biar nggak "di dalam" tembok
+            explode(f, hitWall ? f.px - f.dx * FIRE_SPEED : f.px, hitWall ? f.py - f.dy * FIRE_SPEED : f.py, vs);
+        }
+    }
+
+    private void explode(Fireball f, float ex, float ey, List<Entity> vs) {
+        f.flying = false;
+        f.blasting = true;
+        f.blastTimer = 0;
+        f.blastFrames = BLAST_FRAMES + (int) (10 * f.power);
+        f.blastR = BLAST_RADIUS * (1f + BLAST_BOOST * f.power);
+        f.bx = ex;
+        f.by = ey;
+
+        for (Entity e : vs) {
+            Rectangle b = boxOf(e);
+            if (Math.hypot(b.getCenterX() - f.bx, b.getCenterY() - f.by) <= f.blastR) hurt(e, f.damage);
+        }
+
+        playNear(SFX_IMPACT, 0.6f + 4.4f * f.power);
+        float fs = 1f + SIZE_BOOST * f.power;
+        int fire = 30 + (int) (60 * f.power);
+        for (int i = 0; i < fire; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2;
+            float sp = (1.5f + rnd.nextFloat() * 4.5f) * (1f + 0.7f * f.power);
+            spawnSpark(f.bx, f.by, (float) Math.cos(a) * sp, (float) Math.sin(a) * sp,
+                    (2.5f + rnd.nextFloat() * 3.5f) * (0.8f + 0.5f * f.power), 14 + rnd.nextInt(14) + (int) (8 * f.power), FIRE_Y, FIRE_R, 0.9f);
+        }
+        int smoke = 8 + (int) (14 * f.power);
+        for (int i = 0; i < smoke; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2;
+            spawnSpark(f.bx, f.by, (float) Math.cos(a) * 1.2f * fs, (float) Math.sin(a) * 1.2f * fs - 0.4f,
+                    (5f + rnd.nextFloat() * 3f) * fs, 28 + rnd.nextInt(10), SMOKE, SMOKE, 0.94f);
+        }
+    }
+
+    // ---- partikel
+
+    private static final class Spark {
+        float x, y, vx, vy, size, drag;
+        int life, maxLife;
+        Color c0, c1;   // warna awal -> akhir (di-lerp sesuai umur)
+    }
+
+    private final List<Spark> sparks = new ArrayList<>();
+
+    private void spawnSpark(float px, float py, float vx, float vy, float size, int life, Color c0, Color c1, float drag) {
+        if (sparks.size() >= MAX_SPARKS) return;
+        Spark sp = new Spark();
+        sp.x = px; sp.y = py; sp.vx = vx; sp.vy = vy;
+        sp.size = size; sp.maxLife = sp.life = Math.max(1, life);
+        sp.c0 = c0; sp.c1 = c1; sp.drag = drag;
+        sparks.add(sp);
     }
 
     // =====================================================================  gerak + collision
@@ -294,39 +784,188 @@ public class RoyalWizard extends Entity {
     public int getSortY() { return y + gp.tileSize; }
 
     public boolean isOnScreen() {
+        if (!balls.isEmpty() || !sparks.isEmpty()) return true;   // bola api yang masih melayang tetap digambar
+        if (state == State.ABSENT) return false;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         return sx > -2 * ts && sx < gp.screenWidth + 2 * ts && sy > -2 * ts && sy < gp.screenHeight + 2 * ts;
     }
 
+    private float alpha() {
+        if (state == State.ABSENT) return 0f;
+        if (state == State.DYING) return dyingTimer <= DEAD_LIE_TICKS ? 1f : 1f - (dyingTimer - DEAD_LIE_TICKS) / (float) DEAD_FADE_TICKS;
+        return 1f;
+    }
+
+    /** Frame mati dari timer: sempoyongan -> jatuh -> tergeletak (diam di frame terakhir). Sama kayak Wizard. */
+    private int deadFrame() {
+        if (dyingTimer < 8)  return 0;
+        if (dyingTimer < 16) return 1;
+        return RoyalWizardLook.DEAD_FRAMES - 1;
+    }
+
+    private BufferedImage currentFrame() {
+        if (state == State.DYING) return look.dead[dir][deadFrame()];
+        if (state == State.CAST) return look.cast[dir][castPoseFrame()];
+        if (moving) return look.walk[dir][(animTick / 7) % RoyalWizardLook.WALK_FRAMES];
+        return look.idle[dir];
+    }
+
+    private float scrX(float wx) { return wx - gp.player.x + gp.player.screenX; }
+    private float scrY(float wy) { return wy - gp.player.y + gp.player.screenY; }
+
     public void draw(Graphics2D g2) {
+        float a = Math.max(0f, Math.min(1f, alpha()));
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         int size = ts * 2, drawX = sx - ts / 2, drawY = sy - ts / 3;   // persis kayak player.draw()
 
-        int shadowW = ts - 20, shadowH = ts / 4;
-        g2.setColor(new Color(0, 0, 0, 100));
-        Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
+        if (a > 0f) {
+            Composite old = g2.getComposite();
+            if (state != State.DYING) {
+                int shadowW = ts - 20, shadowH = ts / 4;
+                g2.setColor(new Color(0, 0, 0, 100));
+                Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
+            }
 
-        BufferedImage img;
-        int bob = 0;
-        if (moving) {
-            img = look.walk[dir][(animTick / 7) % RoyalWizardLook.WALK_FRAMES];
-        } else {
-            img = look.idle[dir];
-            bob = (animTick / 24) % 2;   // tarikan napas: naik-turun 1 piksel
-        }
-        Gfx.Fx.sprite(g2, img, drawX, drawY + bob, size, size);
+            BufferedImage img = currentFrame();
+            if (whiteFlashTimer > 0) img = HitFlash.whiteVersion(img);
+            int bob = (state != State.DYING && state != State.CAST && !moving) ? (animTick / 24) % 2 : 0;   // tarikan napas: naik-turun 1 piksel
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
+            Gfx.Fx.sprite(g2, img, drawX, drawY + bob, size, size);
+            g2.setComposite(old);
 
-        int dx = x - gp.player.x, dy = y - gp.player.y;
-        if (Math.abs(dx) < TAG_TILES * ts && Math.abs(dy) < TAG_TILES * ts) {
-            g2.setFont(new Font("Monospaced", Font.BOLD, 12));
-            FontMetrics fm = g2.getFontMetrics();
-            int tx = drawX + (size - fm.stringWidth(name)) / 2, ty = drawY - 2;   // di atas ujung topi
-            g2.setColor(new Color(0, 0, 0, 170));
-            g2.drawString(name, tx + 1, ty + 1);
-            g2.setColor(new Color(160, 215, 255));
-            g2.drawString(name, tx, ty);
+            if (isAlive()) {
+                boolean hurt = life < maxLife;
+                if (hurt) {                                                // HP bar cuma kalau lagi luka
+                    int bw = 56, bh = 5, bx = drawX + (size - bw) / 2, by = drawY - 7;
+                    g2.setColor(Color.DARK_GRAY);
+                    g2.fillRect(bx, by, bw, bh);
+                    g2.setColor(Color.RED);
+                    g2.fillRect(bx, by, (int) ((double) life / maxLife * bw), bh);
+                }
+                int dx = x - gp.player.x, dy = y - gp.player.y;
+                if (Math.abs(dx) < TAG_TILES * ts && Math.abs(dy) < TAG_TILES * ts) {
+                    g2.setFont(new Font("Monospaced", Font.BOLD, 12));
+                    FontMetrics fm = g2.getFontMetrics();
+                    int tx = drawX + (size - fm.stringWidth(name)) / 2, ty = drawY - (hurt ? 9 : 2);   // di atas ujung topi
+                    g2.setColor(new Color(0, 0, 0, 170));
+                    g2.drawString(name, tx + 1, ty + 1);
+                    g2.setColor(new Color(160, 215, 255));
+                    g2.drawString(name, tx, ty);
+                }
+            }
         }
+
+        drawFire(g2);
+    }
+
+    /** Semua efek api: cahaya & bola api di tangan waktu ngecas, bola api yang melayang, ledakan, percikan (sama kayak Wizard). */
+    private void drawFire(Graphics2D g2) {
+        boolean casting = state == State.CAST;
+        if (!casting && balls.isEmpty() && sparks.isEmpty()) return;
+
+        Object oldAA = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        for (Spark sp : sparks) {
+            float age = 1f - sp.life / (float) sp.maxLife;          // 0 baru lahir -> 1 mau mati
+            float al = Math.max(0f, 1f - age * age);
+            float r = sp.size * (1f - 0.55f * age);
+            g2.setColor(lerp(sp.c0, sp.c1, age, al));
+            g2.fill(new Ellipse2D.Float(scrX(sp.x) - r, scrY(sp.y) - r, r * 2, r * 2));
+        }
+
+        if (casting) {
+            drawHandGlow(g2);
+            if (castTimer >= CAST_RELEASE - 1 && castTimer < CAST_RELEASE && chargeTicks > 0) drawCharge(g2);
+        }
+
+        for (Fireball f : balls) {
+            if (f.flying) {
+                float fs = 1f + SIZE_BOOST * f.power;
+                float fx = scrX(f.px), fy = scrY(f.py);
+                float fl = 0.9f + rnd.nextFloat() * 0.25f;
+                glow(g2, fx, fy, 34f * fl * fs, FIRE_O, 0.45f);
+                glow(g2, fx, fy, 20f * fl * fs, FIRE_Y, 0.85f);
+                g2.setColor(new Color(255, 250, 220));
+                float r = 5.5f * fl * fs;
+                g2.fill(new Ellipse2D.Float(fx - r, fy - r, r * 2, r * 2));
+            }
+            if (f.blasting) drawBlast(g2, f);
+        }
+
+        if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
+    }
+
+    /** Bola cahaya di depan tangan: membesar pas ngumpulin tenaga, memudar sesudah dilepas. */
+    private void drawHandGlow(Graphics2D g2) {
+        float t = castTimer < CAST_RELEASE
+                ? castTimer / (float) CAST_RELEASE
+                : 1f - (castTimer - CAST_RELEASE) / (float) Math.max(1, CAST_LOCK - CAST_RELEASE);
+        int[] d = faceVec();
+        float gx = scrX(centerX() + d[0] * 20f);
+        float gy = scrY(centerY() + d[1] * 20f - 4f);
+        float flicker = 0.9f + rnd.nextFloat() * 0.2f;
+        glow(g2, gx, gy, (10f + 22f * t) * flicker, FIRE_O, 0.55f * Math.max(0f, t));
+        glow(g2, gx, gy, (4f + 8f * t) * flicker, Color.WHITE, 0.9f * Math.max(0f, t));
+    }
+
+    /** Bola api yang membesar di tangan selama ngecas. */
+    private void drawCharge(Graphics2D g2) {
+        float t = chargeT();
+        boolean full = chargeTicks >= CHARGE_TICKS;
+        float[] h = handWorld();
+        float gx = scrX(h[0]), gy = scrY(h[1]);
+        float f = 0.9f + rnd.nextFloat() * 0.25f;
+        float pulse = full ? 1f + 0.18f * (float) Math.sin(chargeTicks * 0.6) : 1f;
+        float r = (12f + 30f * t * POWER) * f * pulse;
+        glow(g2, gx, gy, r * 1.6f, FIRE_R, 0.30f + 0.25f * t);
+        glow(g2, gx, gy, r, FIRE_O, 0.65f);
+        glow(g2, gx, gy, r * 0.55f, FIRE_Y, 0.9f);
+        g2.setColor(new Color(255, 250, 220));
+        float core = r * 0.2f;
+        g2.fill(new Ellipse2D.Float(gx - core, gy - core, core * 2, core * 2));
+    }
+
+    /** Ledakan: cahaya + ring. */
+    private void drawBlast(Graphics2D g2, Fireball f) {
+        float t = f.blastTimer / (float) f.blastFrames;       // 0 -> 1
+        float bx = scrX(f.bx), by = scrY(f.by);
+        glow(g2, bx, by, f.blastR * (0.7f + 0.5f * t), FIRE_O, 0.8f * (1f - t));
+        glow(g2, bx, by, f.blastR * 0.45f * (1f - t * 0.5f), Color.WHITE, 0.9f * (1f - t) * (1f - t));
+        if (f.power > 0f) glow(g2, bx, by, f.blastR * (0.5f + 0.5f * t), FIRE_R, 0.55f * f.power * (1f - t));
+
+        float rr = f.blastR * (0.3f + 0.7f * t);
+        g2.setStroke(new BasicStroke(Math.max(1f, (5f + 3f * f.power) * (1f - t))));
+        g2.setColor(new Color(255, 190, 70, (int) (230 * (1f - t))));
+        g2.draw(new Ellipse2D.Float(bx - rr, by - rr, rr * 2, rr * 2));
+
+        if (f.power > 0.3f) {   // ledakan kuat: ring kedua menyusul
+            float t2 = Math.max(0f, (t - 0.2f) / 0.8f);
+            float r2 = f.blastR * (0.2f + 0.8f * t2);
+            g2.setStroke(new BasicStroke(Math.max(1f, 4f * (1f - t2))));
+            g2.setColor(new Color(255, 120, 40, (int) (200 * (1f - t2))));
+            g2.draw(new Ellipse2D.Float(bx - r2, by - r2, r2 * 2, r2 * 2));
+        }
+        g2.setStroke(new BasicStroke(1f));
+    }
+
+    private static Color lerp(Color c0, Color c1, float t, float alpha) {
+        t = Math.max(0f, Math.min(1f, t));
+        int r = (int) (c0.getRed()   + (c1.getRed()   - c0.getRed())   * t);
+        int g = (int) (c0.getGreen() + (c1.getGreen() - c0.getGreen()) * t);
+        int bl = (int) (c0.getBlue() + (c1.getBlue()  - c0.getBlue())  * t);
+        return new Color(r, g, bl, Math.max(0, Math.min(255, (int) (alpha * 255))));
+    }
+
+    /** Cahaya bulat lembut (gradien radial) di koordinat LAYAR. */
+    private void glow(Graphics2D g2, float gx, float gy, float r, Color c, float alpha) {
+        if (r < 1f || alpha <= 0f) return;
+        int al = Math.max(0, Math.min(255, (int) (alpha * 255)));
+        g2.setPaint(new RadialGradientPaint(gx, gy, r, new float[] { 0f, 1f },
+                new Color[] { new Color(c.getRed(), c.getGreen(), c.getBlue(), al),
+                              new Color(c.getRed(), c.getGreen(), c.getBlue(), 0) }));
+        g2.fill(new Ellipse2D.Float(gx - r, gy - r, r * 2, r * 2));
     }
 }

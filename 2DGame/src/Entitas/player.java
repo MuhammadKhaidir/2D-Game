@@ -880,6 +880,12 @@ public class player extends Entity {
      * Jumlahnya diatur lewat Entity.coinDrop (default 1).
      */
     public void giveCoinReward(Entity target) {
+        // kill oleh Royal Wizard (penyihir baik istana): nggak ada koin / bounty buat player
+        if (target.noRewardKill) {
+            target.noRewardKill = false;
+            return;
+        }
+
         // pion summonan boss (noDrop) nggak ngasih koin, biar gak bisa di-farm
         if (target instanceof Skeleton && ((Skeleton) target).noDrop) {
             target.guardianKillCredit = null;

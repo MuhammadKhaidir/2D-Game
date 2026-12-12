@@ -2,6 +2,7 @@ package Tamed;
 
 import Entitas.Entity;
 import Entitas.Guardian;
+import Entitas.RoyalWizard;
 import Entitas.player;
 import Main.GamePanel;
 
@@ -33,6 +34,17 @@ public final class MinionTargeting {
                     bestDistance = d;
                     nearest = guardian;
                 }
+            }
+        }
+
+        // Royal Wizard (penyihir baik istana): sama kayak Guardian biru, target monster. Yang lagi dia incar membalas dia.
+        RoyalWizard royal = gp.royalWizard;
+        if (royal != null && royal != hunter && royal.isAlive() && royal.solidArea != null && gp.inOutsideWorld()) {
+            if (royal.isTargeting(hunter)) return royal;
+            double d = distance(hunter, royal);
+            if (d < bestDistance) {
+                bestDistance = d;
+                nearest = royal;
             }
         }
 
@@ -68,6 +80,8 @@ public final class MinionTargeting {
     public static void applyDamage(GamePanel gp, Entity target, int damage, Entity attacker) {
         if (target instanceof Guardian) {
             ((Guardian) target).takeDamageFromMonster(damage, attacker);
+        } else if (target instanceof RoyalWizard) {
+            ((RoyalWizard) target).takeDamageFromMonster(damage, attacker);
         } else if (target instanceof player) {
             ((player) target).takeDamageFrom(damage, attacker);
         } else if (target instanceof GolemMinion) {

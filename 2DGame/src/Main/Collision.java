@@ -170,7 +170,7 @@ public class Collision {
      */
     public boolean blockedByRoyalWizard(Entity e, int nx, int ny) {
         if (e == null || e instanceof Entitas.RoyalWizard || e.solidArea == null) return false;
-        if (gp.royalWizard == null || !gp.inOutsideWorld()) return false;
+        if (gp.royalWizard == null || !gp.royalWizard.isAlive() || !gp.inOutsideWorld()) return false;
         Rectangle body = gp.royalWizard.getBodyBox();
         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
         Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);

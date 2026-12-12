@@ -20,6 +20,8 @@ final class RoyalWizardLook {
 
     static final int DOWN = 0, UP = 1, LEFT = 2, RIGHT = 3;
     static final int WALK_FRAMES = 6;
+    static final int CAST_FRAMES = 4;
+    static final int DEAD_FRAMES = 3;
     /** Ukuran frame sumber (px). Digambar 2 x tileSize, sama kayak sprite player. */
     static final int SRC = 64;
 
@@ -27,6 +29,8 @@ final class RoyalWizardLook {
 
     final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
     final BufferedImage[] idle = new BufferedImage[4];
+    final BufferedImage[][] cast = new BufferedImage[4][CAST_FRAMES];
+    final BufferedImage[][] dead = new BufferedImage[4][DEAD_FRAMES];
 
     static synchronized RoyalWizardLook get() {
         if (instance == null) instance = new RoyalWizardLook();
@@ -41,6 +45,14 @@ final class RoyalWizardLook {
                 walk[d][i] = compose(load("/Aset/" + b + "Walk" + (i + 1) + ".png"),
                         load("/Aset/Cloth" + b + "Walk (" + (i + 1) + ").png"), d);
             idle[d] = compose(load("/Aset/" + b + "Idle1.png"), load("/Aset/Cloth" + b + "Idle.png"), d);
+
+            // pose cast = frame pukulan player (sama kayak WizardLook); mati = frame mati player (topi / janggut cuma di frame pertama)
+            for (int i = 0; i < CAST_FRAMES; i++)
+                cast[d][i] = compose(load("/Aset/" + b + "Attack (" + (i + 1) + ").png"),
+                        load("/Aset/BaseCloth" + b + "2 (" + (i + 1) + ").png"), d);
+            for (int i = 0; i < DEAD_FRAMES; i++)
+                dead[d][i] = compose(load("/Aset/Char" + b + "Dead (" + (i + 1) + ").png"),
+                        load("/Aset/CharDead" + b + "Cloth (" + (i + 1) + ").png"), d, i == 0);
         }
     }
 
@@ -58,6 +70,10 @@ final class RoyalWizardLook {
 
     /** Badan player + baju yang sudah ditukar warnanya + rambut, janggut, dan topi. */
     private static BufferedImage compose(BufferedImage body, BufferedImage cloth, int dir) {
+        return compose(body, cloth, dir, true);
+    }
+
+    private static BufferedImage compose(BufferedImage body, BufferedImage cloth, int dir, boolean dressUp) {
         int w = body.getWidth(), h = body.getHeight();
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         int[] src = body.getRGB(0, 0, w, h, null, 0, w);
@@ -77,7 +93,7 @@ final class RoyalWizardLook {
             }
         }
         out.setRGB(0, 0, w, h, px, 0, w);
-        dress(out, src, w, h, dir);
+        if (dressUp) dress(out, src, w, h, dir);
         return out;
     }
 
