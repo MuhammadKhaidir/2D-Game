@@ -548,6 +548,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    AS.setObject();
 	    World.DesertTemple.registerCollisions(this);
 	    bahan.EnemyCastle.registerCollisions(this);
+	    bahan.Village.registerCollisions(this);     // desa-desa tim baik: collision rumah / pagar dll, pohon lama di dusun peta lama dibuang
 	    bahan.RoyalCastle.registerCollisions(this); // Istana Kerajaan: tembok istana, kios, menara, pagar jembatan // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai

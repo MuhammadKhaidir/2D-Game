@@ -677,6 +677,8 @@ public final class WorldGen {
         // Istana Kerajaan: bersihkan pohon di pulau & jalan utama, lalu taruh bangunan-bangunannya
         RoyalCastle.populate(out, col0, row0, size, tileSize);
         EnemyCastle.populate(out, col0, row0, size, tileSize);
+        // desa-desa tim baik: buang pohon di area desa, lalu taruh rumah, ladang, dll.
+        Village.populate(this, out, col0, row0, size, tileSize);
         return out;
     }
 

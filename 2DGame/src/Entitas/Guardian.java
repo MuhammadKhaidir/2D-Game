@@ -405,7 +405,7 @@ public class Guardian extends Entity {
                 r = 12 + rnd.nextInt(WorldGen.WORLD_ROWS - 24);
                 if (Math.abs(c - px) + Math.abs(r - py) < 30) continue;
             }
-            if (!gen.isUpperMainland(c, r) || !solidLand(gen, c, r)) continue;
+            if (!gen.isUpperMainland(c, r) || !solidLand(gen, c, r) || bahan.Village.inside(c, r)) continue;   // jangan muncul di tengah desa
             int gap = near ? 50 : 120;
             boolean tooClose = false;
             for (Guardian g : list) {
