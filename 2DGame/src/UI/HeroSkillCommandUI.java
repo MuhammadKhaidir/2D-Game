@@ -232,6 +232,42 @@ public final class HeroSkillCommandUI {
         return e == null ? 0 : e.y + e.solidArea.y + e.solidArea.height / 2;
     }
 
+    /** Penanda kaki dimasukkan ke draw-list TileM agar ikut Y-sort bersama pahlawannya. */
+    public boolean hasSelection() {
+        return selectedHero() != null && selectedHeroAlive();
+    }
+
+    /** Selisih kecil membuat cincin digambar tepat sebelum sprite hero pada Y yang sama. */
+    public int groundSortY() {
+        Entity hero = selectedHero();
+        return hero == null ? Integer.MAX_VALUE : hero.getSortY() - 1;
+    }
+
+    /** Cincin pipih di tanah, bukan lingkaran besar di tengah badan karakter. */
+    public void drawGround(Graphics2D g2) {
+        Entity hero = selectedHero();
+        if (hero == null || !selectedHeroAlive()) return;
+
+        int cx = centerX() - gp.player.x + gp.player.screenX;
+        // Foot anchor Juggernaut dan Eldrin berbeda karena ukuran sprite mereka berbeda.
+        int footOffset = selectedJuggernaut != null ? 3 : -6;
+        int cy = hero.getSortY() + footOffset - gp.player.y + gp.player.screenY;
+        int w = gp.tileSize * 5 / 6;
+        int h = Math.max(9, gp.tileSize / 4);
+        Color oldColor = g2.getColor();
+        Stroke oldStroke = g2.getStroke();
+
+        g2.setColor(new Color(255, 210, 95, 38));
+        g2.fillOval(cx - w / 2, cy - h / 2, w, h);
+        g2.setColor(new Color(255, 220, 115, 205));
+        g2.setStroke(new BasicStroke(2f));
+        g2.drawOval(cx - w / 2, cy - h / 2, w, h);
+        g2.setColor(new Color(255, 245, 190, 125));
+        g2.drawOval(cx - w / 2 + 3, cy - h / 2 + 2, w - 6, Math.max(5, h - 4));
+        g2.setStroke(oldStroke);
+        g2.setColor(oldColor);
+    }
+
     /** Menu disembunyikan selama Juggernaut melompat supaya kotak tidak tertabrak sprite yang naik. */
     private boolean menuVisible() {
         return !(selectedJuggernaut != null && selectedJuggernaut.isAirborne());
@@ -286,12 +322,6 @@ public final class HeroSkillCommandUI {
         int hy = centerY() - gp.player.y + gp.player.screenY;
         Stroke oldStroke = g2.getStroke();
         Color oldColor = g2.getColor();
-
-        // cincin pilihan di tanah (bawah kaki), bukan di badan, supaya sprite tidak tertutup
-        int fy = hero.y + hero.solidArea.y + hero.solidArea.height - gp.player.y + gp.player.screenY;
-        g2.setColor(new Color(FRAME.getRed(), FRAME.getGreen(), FRAME.getBlue(), 220));
-        g2.setStroke(new BasicStroke(2f));
-        g2.drawOval(hx - gp.tileSize / 2, fy - gp.tileSize / 6, gp.tileSize, gp.tileSize / 3);
 
         if (aiming) {
             double range = skillRangeTiles(selectedSkill) * gp.tileSize;
@@ -381,7 +411,6 @@ public final class HeroSkillCommandUI {
         g2.setColor(FRAME_DARK);
         g2.drawString(text, x + 12, y + 18);
     }
-
     private void setNotice(String text) {
         notice = text;
         noticeTicks = 100;

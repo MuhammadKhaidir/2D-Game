@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Random;
 
 import Main.GamePanel;
+import Object.breakable;
 
 /**
  * Juggernaut BAIK penjaga Istana Kerajaan: berjaga di alun-alun dekat air mancur, dan bisa dipanggil player (tombol J)
@@ -389,6 +390,7 @@ public class Juggernaut extends Entity {
         if (t >= 1) {
             jumpTick = 0;
             recoverTimer = RECOVER_TICKS;
+            crushTreesAtLanding();
             impact.start(x + gp.tileSize / 2, y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64);
             gp.playSE("GolemSmash.wav");
             slam();
@@ -527,7 +529,7 @@ public class Juggernaut extends Entity {
                 int nx = baseX + (int) Math.round(Math.cos(a) * radius);
                 int ny = baseY + (int) Math.round(Math.sin(a) * radius);
                 Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
-                if (gp.colision.isBlockedByWorld(solidArea, nx, ny) || bodyAt(nx, ny) || overlaps(box, gp.player)) continue;
+                if (isCommandJumpBlocked(box) || bodyAt(nx, ny) || overlaps(box, gp.player)) continue;
 
                 fromX = x;
                 fromY = y;
@@ -547,6 +549,42 @@ public class Juggernaut extends Entity {
             }
         }
         return false;
+    }
+
+    /** Collision pohon tebang boleh ditembus khusus oleh titik pendaratan skill lompat. */
+    private boolean isCommandJumpBlocked(Rectangle landingBox) {
+        if (gp.objCol == null || gp.objCol.objects == null) return false;
+        for (Rectangle obstacle : gp.objCol.objects) {
+            if (obstacle == null || !landingBox.intersects(obstacle)) continue;
+            if (isBreakableTreeCollision(obstacle)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isBreakableTreeCollision(Rectangle obstacle) {
+        if (gp.tileM == null || gp.tileM.breakables == null || gp.tileM.breakableTile == null) return false;
+        breakable[] objects = gp.tileM.breakables;
+        int[] types = gp.tileM.breakableTile;
+        for (int i = 0; i < objects.length && i < types.length; i++) {
+            breakable tree = objects[i];
+            if (types[i] == 55 && tree != null && !tree.destroyed && !tree.isFalling
+                    && tree.ownsCollision(obstacle)) return true;
+        }
+        return false;
+    }
+
+    /** Pohon yang tepat tertimpa hitbox saat mendarat langsung masuk animasi tumbang dan melepas collision. */
+    private void crushTreesAtLanding() {
+        if (gp.tileM == null || gp.tileM.breakables == null || gp.tileM.breakableTile == null) return;
+        breakable[] objects = gp.tileM.breakables;
+        int[] types = gp.tileM.breakableTile;
+        Rectangle footprint = getBodyBox();
+        for (int i = 0; i < objects.length && i < types.length; i++) {
+            breakable tree = objects[i];
+            if (types[i] != 55 || tree == null || tree.destroyed || tree.isFalling) continue;
+            if (tree.bodyIntersects(footprint)) tree.takeDamage(Math.max(1, tree.hp), gp);
+        }
     }
 
     /** Monster hidup + tentara musuh. Daftarnya dipakai ulang tiap panggilan: jangan disimpan, langsung dipakai. */

@@ -104,6 +104,17 @@ public class breakable {
         if (active) gp.objCol.objects.add(registeredCollision);
     }
 
+    /** Apakah rectangle collision ini milik objek breakable ini? */
+    public boolean ownsCollision(Rectangle collision) {
+        return !retired && registeredCollision != null && registeredCollision == collision;
+    }
+
+    /** Apakah badan / gambar objek masih menutupi titik mendarat? */
+    public boolean bodyIntersects(Rectangle area) {
+        return !retired && solidArea != null && solidArea.width > 0 && solidArea.height > 0
+                && solidArea.intersects(area);
+    }
+
     /** Lepas collision objek ini dari dunia (dipakai waktu chunk dibuang). Objek tidak boleh dipakai lagi sesudahnya. */
     public synchronized void unregister() {
         retired = true;                       // update() / respawn() tidak boleh menghidupkan objek ini lagi (update() dipanggil dari thread gambar)

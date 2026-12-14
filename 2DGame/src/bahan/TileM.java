@@ -1123,6 +1123,11 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.royalWizard.getSortY(), 11, 0});
 			}
 
+			// Cincin seleksi digambar sebagai elemen Y-sort sebelum sprite hero, bukan overlay di atas karakter.
+			if (gp.heroSkillCommand != null && gp.heroSkillCommand.hasSelection()) {
+			    drawList.add(new int[]{gp.heroSkillCommand.groundSortY(), 13, 0});
+			}
+
 			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
 			
 			// ── Sort by Y ascending ──
@@ -1215,6 +1220,10 @@ public TileM(GamePanel gp) {
 			}
 			case 11: { // Royal Wizard
 			    gp.royalWizard.draw(g2);
+			    break;
+			}
+			case 13: { // cincin kaki pahlawan terpilih (Y-sort sebelum sprite hero)
+			    gp.heroSkillCommand.drawGround(g2);
 			    break;
 			}
 			case 7: { // hiasan chunk (semak hutan / semak salju)
