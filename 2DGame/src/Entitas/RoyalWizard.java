@@ -28,6 +28,9 @@ import Main.GamePanel;
  * monsternya mati / pergi dia lanjut patroli. Sebaliknya monster bisa menyerangnya (lewat MinionTargeting, sama kayak
  * Guardian): HP-nya habis = mati, lalu muncul lagi di air mancur setelah RESPAWN_TICKS. Kill oleh dia nggak ngasih koin.
  *
+ * Skill METEOR (lihat {@link MeteorFx}): kalau lagi ada musuh dan cooldown-nya siap, dia merapal lalu menjatuhkan meteor di
+ * kerumunan musuh paling padat. Damage besar berarea + kawah terbakar. Cuma melukai monster, sama kayak bola apinya.
+ *
  * Tampilan: jubah biru kerajaan, topi lancip biru, janggut putih panjang. Semua frame dibuat dari frame badan player lewat
  * kode, lihat {@link RoyalWizardLook}. Bukan Wizard api musuh di biome terkutuk ({@link Wizard}): ini kelas terpisah.
  *
@@ -90,6 +93,10 @@ public class RoyalWizard extends Entity {
     private static final int BLAST_RADIUS = 84;       // radius ledakan dasar (px)
     private static final int BLAST_FRAMES = 16;       // lama ring ledakan dasar
     private static final int MAX_SPARKS = 220;
+    // ---- skill meteor (waktu & radius ada di MeteorFx)
+    private static final int METEOR_COOLDOWN = 15 * 40;   // 15 detik
+    private static final int METEOR_DAMAGE = 600;         // damage waktu menghantam
+    private static final int METEOR_BURN_DAMAGE = 25;     // damage kawah tiap setengah detik
     private static final String SFX_CAST = "FireWhoosh.wav";
     private static final String SFX_IMPACT = "FireExplosion.wav";
     private static final Color FIRE_Y = new Color(255, 225, 110);
@@ -97,7 +104,7 @@ public class RoyalWizard extends Entity {
     private static final Color FIRE_R = new Color(190, 40, 10);
     private static final Color SMOKE = new Color(70, 60, 60);
 
-    private enum State { PAUSE, WALK, CAST, DYING, ABSENT }
+    private enum State { PAUSE, WALK, CAST, METEOR, DYING, ABSENT }
 
     private final Random rnd = new Random();
     private final RoyalWizardLook look = RoyalWizardLook.get();
@@ -129,11 +136,15 @@ public class RoyalWizard extends Entity {
     private int whiteFlashTimer = 0;
     private int dyingTimer = 0;
     private int respawnTimer = 0;
+    private final MeteorFx meteor;
+    private int meteorCd = 0;                // 0 = siap (pertarungan pertama langsung bisa)
+    private int meteorTimer = 0;             // lama di pose merapal
 
     public RoyalWizard(GamePanel gp) {
         super(gp);
         int ts = gp.tileSize;
         this.name = "Eldrin the Wise";
+        this.meteor = new MeteorFx(gp);
         this.maxLife = MAX_LIFE;
         this.life = MAX_LIFE;
         this.x = ROUTE_COL * ts;
@@ -157,6 +168,7 @@ public class RoyalWizard extends Entity {
         animTick++;
         if (whiteFlashTimer > 0) whiteFlashTimer--;
         tickEffects();                              // bola api yang sudah dilepas tetap jalan walau dia lagi mati
+        tickMeteor();
         if (state == State.DYING) {
             if (++dyingTimer >= DEAD_LIE_TICKS + DEAD_FADE_TICKS) { state = State.ABSENT; respawnTimer = RESPAWN_TICKS; }
             return;
@@ -177,7 +189,9 @@ public class RoyalWizard extends Entity {
 
         if (attackCd > 0) attackCd--;
         if (ignoreTimer > 0 && --ignoreTimer == 0) ignoreTarget = null;
+        if (meteorCd > 0) meteorCd--;
         if (state == State.CAST) { updateCast(); return; }
+        if (state == State.METEOR) { updateMeteorCast(); return; }
 
         // Monster di sekitar: dikunci satu per satu, dia berdiri diam menghadapnya dan menembak. Selama ada target patroli ditahan.
         if (!near) monsterTarget = null;
@@ -320,7 +334,10 @@ public class RoyalWizard extends Entity {
         faceToward(cx(t) - centerX(), cy(t) - centerY());
         if (distTo(t) <= CAST_RANGE && clearShot(t)) {
             noShotTicks = 0;
-            if (attackCd == 0) startCast(t);
+            if (attackCd == 0) {
+                if (meteorCd == 0 && !meteor.active()) startMeteor(t);
+                else startCast(t);
+            }
         } else if (++noShotTicks > NO_SHOT_GIVEUP) {
             ignoreTarget = t;
             ignoreTimer = IGNORE_TICKS;
@@ -357,6 +374,7 @@ public class RoyalWizard extends Entity {
         moving = false;
         monsterTarget = null;
         castTarget = null;
+        meteor.cancelCharge();
     }
 
     /** Muncul lagi di ujung air mancur dengan HP penuh. */
@@ -375,6 +393,7 @@ public class RoyalWizard extends Entity {
         accX = 0;
         accY = 0;
         attackCd = 0;
+        meteorCd = 0;
         dir = 0;
         moving = false;
         monsterTarget = null;
@@ -444,6 +463,70 @@ public class RoyalWizard extends Entity {
         int[] d = faceVec();
         return new float[] { centerX() + d[0] * 22f, centerY() + d[1] * 22f - 4f };
     }
+
+    // ---- skill meteor
+
+    /** Sasaran = monster yang paling banyak temannya di dalam radius ledakan. */
+    private Entity densest(Entity fallback) {
+        List<Entity> vs = victims();
+        Entity best = fallback;
+        int bestN = 0;
+        for (Entity a : vs) {
+            if (distTo(a) > LEASH_RADIUS) continue;
+            int n = 0;
+            for (Entity b : vs) if (Math.hypot(cx(a) - cx(b), cy(a) - cy(b)) <= MeteorFx.RADIUS) n++;
+            if (n > bestN) { bestN = n; best = a; }
+        }
+        return best;
+    }
+
+    private void startMeteor(Entity t) {
+        resumeState = state;
+        state = State.METEOR;
+        meteorTimer = 0;
+        castTarget = densest(t);
+        meteorCd = METEOR_COOLDOWN;
+        regenTimer = 0;
+        meteor.start(cx(castTarget), cy(castTarget));
+        faceToward(cx(castTarget) - centerX(), cy(castTarget) - centerY());
+        playNear(SFX_CAST, 3f);
+    }
+
+    private void updateMeteorCast() {
+        moving = false;
+        if (castTarget != null && isLive(castTarget)) meteor.aim(cx(castTarget), cy(castTarget));
+        if (++meteorTimer >= MeteorFx.CHARGE_TICKS + MeteorFx.FALL_TICKS) {
+            attackCd = CAST_COOLDOWN;
+            castTarget = null;
+            state = resumeState;
+        }
+    }
+
+    private void tickMeteor() {
+        MeteorFx.Event ev = meteor.tick();
+        if (ev == MeteorFx.Event.NONE) return;
+        int dmg = ev == MeteorFx.Event.IMPACT ? METEOR_DAMAGE : METEOR_BURN_DAMAGE;
+        for (Entity m : victims()) {
+            Rectangle b = boxOf(m);
+            if (Math.hypot(b.getCenterX() - meteor.tx, b.getCenterY() - meteor.ty) <= MeteorFx.RADIUS) hurt(m, dmg);
+        }
+        if (ev == MeteorFx.Event.IMPACT) playNear(SFX_IMPACT, 5.5f);
+    }
+
+    /** Lingkaran sihir & kawah, digambar di bawah semua karakter (TileM). */
+    public void drawGroundFx(Graphics2D g2) { meteor.drawGround(g2); }
+
+    /** Meteor & ledakannya, digambar di atas semua karakter (GamePanel.drawOutsideOverlays). */
+    public void drawSkyFx(Graphics2D g2) {
+        Object oldAA = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        meteor.drawSky(g2, centerX(), centerY());
+        if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
+    }
+
+    public float shake() { return meteor.shake(); }
+    public int shakeX() { return Math.round((float) Math.sin(System.nanoTime() / 14_000_000.0) * shake()); }
+    public int shakeY() { return Math.round((float) Math.cos(System.nanoTime() / 9_000_000.0) * shake() * 0.8f); }
 
     // ---- bola api yang melayang / meledak (bisa lebih dari satu)
 
@@ -807,6 +890,7 @@ public class RoyalWizard extends Entity {
     private BufferedImage currentFrame() {
         if (state == State.DYING) return look.dead[dir][deadFrame()];
         if (state == State.CAST) return look.cast[dir][castPoseFrame()];
+        if (state == State.METEOR) return look.cast[dir][2];
         if (moving) return look.walk[dir][(animTick / 7) % RoyalWizardLook.WALK_FRAMES];
         return look.idle[dir];
     }
@@ -830,7 +914,7 @@ public class RoyalWizard extends Entity {
 
             BufferedImage img = currentFrame();
             if (whiteFlashTimer > 0) img = HitFlash.whiteVersion(img);
-            int bob = (state != State.DYING && state != State.CAST && !moving) ? (animTick / 24) % 2 : 0;   // tarikan napas: naik-turun 1 piksel
+            int bob = (state != State.DYING && state != State.CAST && state != State.METEOR && !moving) ? (animTick / 24) % 2 : 0;   // tarikan napas: naik-turun 1 piksel
             g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
             Gfx.Fx.sprite(g2, img, drawX, drawY + bob, size, size);
             g2.setComposite(old);

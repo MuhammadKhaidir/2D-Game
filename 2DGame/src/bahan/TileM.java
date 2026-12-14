@@ -1129,6 +1129,7 @@ public TileM(GamePanel gp) {
 			drawList.sort((a, b) -> Integer.compare(a[0], b[0]));
 			
 			if (gp.juggernaut != null) gp.juggernaut.drawGroundFx(g2);   // tanah retak di bawah semua karakter
+			if (gp.royalWizard != null) gp.royalWizard.drawGroundFx(g2); // lingkaran sihir & kawah meteor
 
 			// ── PASS 3: Draw sesuai urutan Y ──
 			for (int[] entry : drawList) {

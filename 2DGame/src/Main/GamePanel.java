@@ -92,6 +92,9 @@ public class GamePanel extends JPanel implements Runnable{
 	// npc
 	public PotionMerchant potionMerchant;
 	public ArmorMerchant armorMerchant;
+	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
+	public UI.HeroGachaUI heroGacha;
+	public final HeroRoster heroRoster = new HeroRoster(this); // pahlawan yang sudah didapat
 
 	// toko potion + ikon buff aktif
 	public UI.PotionShopUI potionShop;
@@ -284,6 +287,7 @@ public class GamePanel extends JPanel implements Runnable{
 		areaBanner = new UI.AreaBanner(this);
 		potionShop = new UI.PotionShopUI(this);
 		armorShop = new UI.ArmorShopUI(this);
+		heroGacha = new UI.HeroGachaUI(this);
 		chest = new World.StorageChest(this);
 		chestUI = new UI.ChestUI(this, chest);
 		quests = new QuestManager();
@@ -395,6 +399,12 @@ public class GamePanel extends JPanel implements Runnable{
                 // ── POTION MERCHANT SHOP ──
                 if (potionShop != null && potionShop.visible) {
                     potionShop.handleMouseClick(e);
+                    return;
+                }
+
+                // ── GACHA PAHLAWAN ──
+                if (heroGacha != null && heroGacha.visible) {
+                    heroGacha.handleMouseClick(e);
                     return;
                 }
 
@@ -554,8 +564,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
-	    royalWizard = Entitas.RoyalWizard.spawn(this); // penyihir baik: patroli dari air mancur sampai gerbang / jembatan istana
-	    juggernaut = Entitas.Juggernaut.spawn(this);
+	    heroRoster.reset();   // Juggernaut & Eldrin baru muncul setelah didapat dari gacha Seraphine
 	    castleNightRaid = new World.CastleNightRaid(this);
 
 	    setupDialogs();
@@ -569,6 +578,10 @@ public class GamePanel extends JPanel implements Runnable{
 	    armorMerchant = new ArmorMerchant(this);
 	    armorMerchant.initDialog();
 	    npc[4] = armorMerchant;
+
+	    heroKeeper = new Entitas.HeroGachaKeeper(this);
+	    heroKeeper.initDialog();
+	    npc[5] = heroKeeper;
 
 	    mainMenu.active = true;                        // matiin main menu
 	   // domainManager.forceEnterDomain("Tomb");         // langsung masuk domain
@@ -590,6 +603,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (totemUI != null && totemUI.visible) return false;
 	    if (potionShop != null && potionShop.visible) return false;
 	    if (armorShop != null && armorShop.visible) return false;
+	    if (heroGacha != null && heroGacha.visible) return false;
 	    if (chestUI != null && chestUI.visible) return false;
 	    if (bountyUI != null && bountyUI.visible) return false;
 	    if (deathScreenUI != null && deathScreenUI.visible) return false;
@@ -1177,6 +1191,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	    // armor merchant (dialog-nya diatur di ArmorMerchant)
 	    ArmorMerchant.registerDialog(this);
+	    Entitas.HeroGachaKeeper.registerDialog(this);
 	}
 
 
@@ -1211,6 +1226,7 @@ public class GamePanel extends JPanel implements Runnable{
 		            && (bountyUI == null || !bountyUI.visible)
 		            && (potionShop == null || !potionShop.visible)
 		            && (armorShop == null || !armorShop.visible)
+		            && (heroGacha == null || !heroGacha.visible)
 		            && (deathScreenUI == null || !deathScreenUI.visible)) {
 		        rowboat.requestSummon();
 		    }
@@ -1230,6 +1246,7 @@ public class GamePanel extends JPanel implements Runnable{
 		            && (bountyUI == null || !bountyUI.visible)
 		            && (potionShop == null || !potionShop.visible)
 		            && (armorShop == null || !armorShop.visible)
+		            && (heroGacha == null || !heroGacha.visible)
 		            && (deathScreenUI == null || !deathScreenUI.visible)) {
 		        war.openConfirm();
 		    }
@@ -1257,6 +1274,15 @@ public class GamePanel extends JPanel implements Runnable{
 		if (potionShop != null && potionShop.visible) {
 		    potionShop.update();
 		    // panel lain gak boleh kebuka bareng toko
+		    KeyH.yPressed = false;
+		    KeyH.tabPressed = false;
+		    KeyH.mPressed = false;
+		    return;
+		}
+
+		// GACHA PAHLAWAN KEBUKA → sama kayak toko
+		if (heroGacha != null && heroGacha.visible) {
+		    heroGacha.update();
 		    KeyH.yPressed = false;
 		    KeyH.tabPressed = false;
 		    KeyH.mPressed = false;
@@ -1763,6 +1789,7 @@ public void exitHouse() {
 private void drawOutsideOverlays(Graphics2D g2) {
     player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (dunia luar)
+    if (royalWizard != null) royalWizard.drawSkyFx(g2); // meteor Eldrin
     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (dunia luar)
     for (Entity n : npc) {
         if (n != null) n.drawOverhead(g2);
@@ -1793,6 +1820,12 @@ private AffineTransform applyShake(Graphics2D g2) {
     float punch = player.transformFx.punch();   // zoom sentakan (kebangkitan Golem)
     float slam = juggernaut != null ? juggernaut.shake() : 0;   // hantaman lompat Juggernaut
     int slamX = slam > 0 ? juggernaut.shakeX() : 0, slamY = slam > 0 ? juggernaut.shakeY() : 0;
+    boolean meteorHit = royalWizard != null && inOutsideWorld() && royalWizard.shake() > 0;   // hantaman meteor Eldrin
+    if (meteorHit) {
+        slam += royalWizard.shake();
+        slamX += royalWizard.shakeX();
+        slamY += royalWizard.shakeY();
+    }
     amp += slam;
     if (amp > 0.3f || punch > 0) {
         double grow = (1 + 2.0 * (amp + 1) / Math.min(screenWidth, screenHeight)) * (1 + punch);   // diperbesar sedikit supaya pinggir tidak bolong
@@ -2088,6 +2121,7 @@ private void renderGame(Graphics g) {
         if (bountyUI != null) bountyUI.draw(g2);     // panel papan bounty
         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
         if (armorShop != null) armorShop.draw(g2);
+        if (heroGacha != null) heroGacha.draw(g2);
     }
     // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
     if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
@@ -2179,6 +2213,12 @@ private void renderGame(Graphics g) {
 	    // ── POTION MERCHANT SHOP HOVER ──
 	    if (potionShop != null && potionShop.visible) {
 	        potionShop.handleMouseMove(e);
+	        return;
+	    }
+
+	    // ── GACHA PAHLAWAN HOVER ──
+	    if (heroGacha != null && heroGacha.visible) {
+	        heroGacha.handleMouseMove(e);
 	        return;
 	    }
 

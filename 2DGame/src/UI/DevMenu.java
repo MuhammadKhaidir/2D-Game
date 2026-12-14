@@ -183,6 +183,7 @@ public class DevMenu {
     private void closeBlockingPanels() {
         if (gp.potionShop != null && gp.potionShop.visible) gp.potionShop.close();
         if (gp.armorShop != null && gp.armorShop.visible) gp.armorShop.close();
+        if (gp.heroGacha != null && gp.heroGacha.visible) gp.heroGacha.close();
         if (gp.chestUI != null && gp.chestUI.visible) gp.chestUI.close();
         if (gp.bountyUI != null && gp.bountyUI.visible) gp.bountyUI.close();
         if (gp.domainManager != null && gp.domainManager.darkMerchant != null

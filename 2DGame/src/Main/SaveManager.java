@@ -39,6 +39,8 @@ public class SaveManager {
         data.dodge            = gp.player.dodge;
         data.playerMaxStamina = gp.player.maxStamina;
         data.playerRace = gp.player.getRace().name();
+        data.ownedHeroes = gp.heroRoster.ownedNames();
+        data.gachaMisses = gp.heroRoster.getMisses();
         data.werewolfTransformed = gp.player.isWerewolfTransformed();
         data.skeletonSecondLifeUsed = gp.player.isSkeletonSecondLifeUsed();
         data.golemiteEvolved = gp.player.isGolemiteEvolved();
@@ -150,6 +152,7 @@ public class SaveManager {
     }
 
     public static void applyToGame(GamePanel gp, SaveData data) {
+        gp.heroRoster.restore(data.ownedHeroes, data.gachaMisses); // sebelum gameState diganti: spawn pakai collision dunia luar
         gp.player.buffs.clear(); // buff potion tidak ikut tersimpan; bersihin dulu sebelum stat di-load
         gp.player.x             = data.playerX;
         gp.player.y             = data.playerY;
