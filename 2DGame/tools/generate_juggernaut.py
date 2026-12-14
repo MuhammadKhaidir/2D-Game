@@ -761,16 +761,23 @@ def render(cloud, yaw, eyes, trail=None):
         img[on, :3] = rgb[on].astype(np.uint8)
         img[on, 3] = np.round(out_a[on] * 255).astype(np.uint8)
 
-    if eyes:
-        E = view(np.array(eyes)) * K
+    out = Image.fromarray(img, "RGBA").resize((W, H), Image.NEAREST)
+    if eyes:                                             # mata digambar 1:1 (bukan kotak PIX x PIX): kecil, dua-duanya kelihatan
+        fin = np.array(out)
+        E = view(np.array(eyes))
         fz = math.cos(yaw)
         for ex, ey, ez in E:
-            x, y = int(round(RFX + ex)), int(round(RFY - ey))
-            if fz < -0.5 or not (3 <= x < RW - 3 and 3 <= y < RH - 3) or z[y, x] > ez + 2.2 * K + 0.5:
+            lx, ly = int(round(RFX + ex * K)), int(round(RFY - ey * K))
+            if fz < -0.5 or not (3 <= lx < RW - 3 and 3 <= ly < RH - 3) or z[ly, lx] > ez * K + 2.2 * K + 0.5:
                 continue
-            img[y - 1, x] = (40, 14, 10, 255)
-            img[y, x] = EYE + (255,)
-    return Image.fromarray(img, "RGBA").resize((W, H), Image.NEAREST)
+            x, y = int(round(FX + ex * SCALE)), int(round(FY - ey * SCALE))
+            wide = 1 if abs(s) > 0.5 else 2
+            x0 = x - (1 if (wide == 2 and ex < 0) else 0)
+            fin[y - 1, x0 - 1:x0 + wide + 1] = (40, 14, 10, 255)
+            fin[y, x0:x0 + wide] = EYE + (255,)
+            fin[y + 1, x0:x0 + wide] = (60, 20, 16, 255)
+        out = Image.fromarray(fin, "RGBA")
+    return out
 
 
 YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, kanan
