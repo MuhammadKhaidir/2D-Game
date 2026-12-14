@@ -16,7 +16,7 @@ import Item.PotionType;
 public class HeroRoster {
 
     public enum Hero {
-        JUGGERNAUT("Juggernaut", "Tank berkapak.", "[J] panggil / pulangkan"),
+        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "[J] panggil / pulangkan"),
         ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang");
 
         public final String title, desc, hint;

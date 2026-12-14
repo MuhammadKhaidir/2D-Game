@@ -51,6 +51,11 @@ public final class WarSprites {
         }
     }
 
+    /** Di arena Juggernaut selalu menyerbu, jadi geraknya pakai frame lari. */
+    public static BufferedImage juggernautRun(int dir, int frame) {
+        return JuggernautLook.get().run[dir][Math.floorMod(frame, JuggernautLook.RUN_FRAMES)];
+    }
+
     public static BufferedImage idle(int kind, int dir) {
         switch (kind) {
             case KNIGHT_GOOD: return GuardianLook.get().idle[dir][0];

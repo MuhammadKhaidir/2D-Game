@@ -1206,7 +1206,7 @@ public final class WarArena {
     /** Kapak lempar: sprite kapak Juggernaut yang berputar, dengan bayangan putaran, bayangan di tanah, dan busur angin. */
     private void drawAxe(Graphics2D g2, Axe a) {
         BufferedImage img = WarSprites.axe();
-        double scale = (UNIT_SIZE * JUG_SCALE) / 64.0 * AXE_SCALE;
+        double scale = (UNIT_SIZE * JUG_SCALE) / 192.0 * AXE_SCALE;
         int lift = (int) Math.round(AXE_LIFT);
         Composite old = g2.getComposite();
         AffineTransform oldTx = g2.getTransform();
@@ -1249,10 +1249,10 @@ public final class WarArena {
         int S = UNIT_SIZE;
         int sw = S, sh = S;          // ukuran gambar (jagoan lebih besar)
         double feet = FEET_FRAC;
-        if (u.kind == WarSprites.JUGGERNAUT) {          // sama kayak Juggernaut di dunia: agak lebar, kaki di baris 45 dari 64
+        if (u.kind == WarSprites.JUGGERNAUT) {          // sama kayak Juggernaut di dunia (frame 192x192)
             sh = (int) Math.round(S * JUG_SCALE);
-            sw = sh * 6 / 5;
-            feet = 45 / 64.0;
+            sw = sh;                                     // frame-nya persegi, kaki di y = 156 dari 192
+            feet = 156 / 192.0;
         }
         int cx = (int) Math.round(u.x);
         int fy = (int) Math.round(u.y);
@@ -1301,7 +1301,8 @@ public final class WarArena {
             img = WarSprites.attack(u.kind, u.dir, u.style, f);
             blade = WarSprites.blade(u.kind, u.dir, u.style, f);
         } else if (u.moving) {
-            img = WarSprites.walk(u.kind, u.dir, u.animTick / 7);
+            img = u.kind == WarSprites.JUGGERNAUT ? WarSprites.juggernautRun(u.dir, u.animTick / 4)
+                    : WarSprites.walk(u.kind, u.dir, u.animTick / 7);
         } else {
             img = WarSprites.idle(u.kind, u.dir);
         }
@@ -1312,7 +1313,11 @@ public final class WarArena {
         if (u.hitFlash > 0 && !u.dead) img = WarSprites.white(img);
 
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+        Object hint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+        if (u.kind == WarSprites.JUGGERNAUT)             // sprite detail diperkecil: pakai bilinear biar nggak pecah
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g2.drawImage(img, dx, dy, sw, sh, null);
+        if (hint != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
         if (blade != null) g2.drawImage(blade, dx, dy, sw, sh, null);
         g2.setTransform(oldTx);
         g2.setComposite(oldComp);

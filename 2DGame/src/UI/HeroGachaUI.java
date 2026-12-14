@@ -132,10 +132,7 @@ public class HeroGachaUI {
             Object hint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             BufferedImage face = has ? HeroGachaKeeper.portrait(h) : shadow(h);
-            int dx = cx + CARD_W / 2 - 64, dy = cy + 8;
-            // potong bagian tengah frame (karakternya cuma sebagian kecil dari kanvas) biar kelihatan besar
-            g2.drawImage(face, dx, dy, dx + 128, dy + 128, face.getWidth() * 3 / 16, face.getHeight() / 8,
-                    face.getWidth() * 13 / 16, face.getHeight() * 3 / 4, null);
+            g2.drawImage(face, cx + CARD_W / 2 - 64, cy + 10, 128, 128, null);
             if (hint != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
 
             text(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 148);

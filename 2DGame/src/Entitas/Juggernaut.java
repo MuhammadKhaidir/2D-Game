@@ -1,6 +1,8 @@
 package Entitas;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
@@ -51,7 +53,7 @@ public class Juggernaut extends Entity {
     private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
     private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
-    static final double SCALE = 1.2;                         // 1.0 = seukuran player (dipakai JuggernautAxe buat ukuran kapak)
+    private static final int DEATH_SHOW_TICKS = 4 * 40;      // lama badan yang roboh masih kelihatan
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
 
     // ---- kapak lempar (damage, kecepatan, dll ada di JuggernautAxe)
@@ -99,6 +101,8 @@ public class Juggernaut extends Entity {
     private int walkTicks = 0;
     private int facing = 0;                                  // 0 bawah, 1 atas, 2 kiri, 3 kanan
     private boolean moving = false;
+    private int runHold = 0;                                 // > 0 = pose lari; ditahan sebentar biar nggak kedip di batas jarak berhenti
+    private double runPhase = 0, runRate = 0;                // posisi di siklus lari (frame) dan laju per tick
     private int animTick = 0;
 
     public Juggernaut(GamePanel gp) {
@@ -231,6 +235,7 @@ public class Juggernaut extends Entity {
         if (messageTimer > 0) messageTimer--;
         if (puffTimer > 0) puffTimer--;
         impact.tick();
+        if (runHold > 0) { runHold--; runPhase += runRate; }
         if (punchCooldown > 0) punchCooldown--;
         if (axeCooldown > 0 && !axe.isActive()) axeCooldown--;     // cooldown baru jalan setelah kapaknya balik
         if (axe.update(this)) axeCooldown = AXE_COOLDOWN;          // true = kapak baru saja kembali ke tangan
@@ -663,6 +668,11 @@ public class Juggernaut extends Entity {
         boolean ok = path.step(tx, ty, speed);
         moving = x != ox || y != oy;
         if (moving) face(path.faceDX, path.faceDY);
+        if (speed < RUSH_SPEED) runHold = 0;         // keliling dan pulang: jalan
+        else if (moving) {                           // ngejar musuh / ngikutin player: lari
+            runHold = 8;
+            runRate = Math.max(0.2, Math.min(0.4, speed / 7.0));   // makin ngebut, kaki makin cepat
+        }
         return ok;
     }
 
@@ -799,20 +809,21 @@ public class Juggernaut extends Entity {
     }
 
     public void draw(Graphics2D g2) {
-        if (isDead) return;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
-        int size = (int) Math.round(ts * 2 * SCALE);
-        // kaki sprite (baris 45 dari 64) dibuat sejajar dengan kaki player
+        // kaki sprite dibuat sejajar dengan kaki player; sprite digambar 1:1 (nggak diskala, biar pikselnya tajam)
         int foot = sy - ts / 3 + 45 * (ts * 2) / 64;
-        int width = size * 6 / 5;                   // sedikit dilebarkan biar kelihatan gempal
-        int drawX = sx + ts / 2 - width / 2, drawY = foot - 45 * size / 64;
+        int drawX = sx + ts / 2 - JuggernautLook.FOOT_X, drawY = foot - JuggernautLook.FOOT_Y;
+        if (isDead) {
+            drawDeath(g2, drawX, drawY);
+            return;
+        }
 
         double t = jumpProgress();
         int lift = (int) (4 * JUMP_HEIGHT * ts * t * (1 - t));
         int shrink = lift / 8;                                  // bayangan mengecil waktu di udara
         g2.setColor(new Color(0, 0, 0, 100));
-        Gfx.Fx.oval(g2, sx + 4 + shrink, foot - ts / 6 + shrink / 3, ts - 8 - shrink * 2, ts / 3 - shrink * 2 / 3);
+        Gfx.Fx.oval(g2, sx - 8 + shrink, foot - ts / 4 + shrink / 3, ts + 16 - shrink * 2, ts / 2 - shrink * 2 / 3);
         if (puffTimer > 0) {                                  // cincin emas waktu muncul
             int r = (24 - puffTimer) * 3 + 8;
             g2.setColor(new Color(255, 214, 107, puffTimer * 9));
@@ -820,37 +831,34 @@ public class Juggernaut extends Entity {
             g2.drawOval(sx + ts / 2 - r + 2, foot - r / 3 + 1, r * 2 - 4, r * 2 / 3 - 2);
         }
 
-        BufferedImage img = moving ? look.walk[facing][(animTick / 9) % JuggernautLook.WALK_FRAMES] : look.idle[facing];
-        int bob = !moving ? (animTick / 30) % 2 : 0;
+        boolean empty = axe.isActive();                      // kapaknya lagi terbang: tangan kosong
+        BufferedImage img = moving
+                ? (empty ? look.walkEmpty : look.walk)[facing][(animTick / 9) % JuggernautLook.WALK_FRAMES]
+                : (empty ? look.idleEmpty : look.idleAnim)[facing][(animTick / 12) % JuggernautLook.IDLE_FRAMES];
+        if (runHold > 0)
+            img = (empty ? look.runEmpty : look.run)[facing][(int) runPhase % JuggernautLook.RUN_FRAMES];
+        BufferedImage[] leap = (empty ? look.jumpEmpty : look.jump)[facing];
+        BufferedImage[] swing = (empty ? look.punchEmpty : look.punch)[facing];
         if (jumpTick > 0) {
-            img = look.jump[facing][isAirborne() && t < 0.85 ? 1 : 0];   // jongkok - terbang - mendarat
-            bob = 0;
+            img = leap[isAirborne() && t < 0.85 ? 1 : 0];    // jongkok - terbang - siap mendarat
             drawY -= lift;
         } else if (recoverTimer > 0) {
-            img = look.jump[facing][0];                              // jongkok habis menghantam
-            bob = 0;
-            float squash = Math.max(0, recoverTimer - (RECOVER_TICKS - 8)) / 8f;
-            width += (int) (width * 0.16f * squash);
-            size -= (int) (size * 0.12f * squash);
-            drawX = sx + ts / 2 - width / 2;
-            drawY = foot - 45 * size / 64;
+            img = leap[2];                                   // kapak menghantam tanah
         } else if (throwTick > 0) {
-            img = look.punch[facing][Math.min(THROW_FRAMES - 1, (throwTick - 1) / THROW_FRAME_TICKS)];   // ayunan lempar
-            bob = 0;
+            img = swing[Math.min(THROW_FRAMES - 1, (throwTick - 1) / THROW_FRAME_TICKS)];   // ayunan lempar
         } else if (punchTick > 0) {
-            img = look.punch[facing][Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
-            bob = 0;
+            img = swing[Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
         }
         int eyeMode = life * 5 < maxLife ? 2 : life * 2 < maxLife ? 1 : 0;
         img = look.withEyeMode(img, eyeMode, animTick / 5);
-        Gfx.Fx.sprite(g2, img, drawX, drawY + bob, width, size);
+        Gfx.Fx.sprite(g2, img, drawX, drawY);
         impact.drawAir(g2, impact.worldX - gp.player.x + gp.player.screenX,
                 impact.worldY - gp.player.y + gp.player.screenY, ts);
         axe.draw(g2);
 
         if (life < maxLife) {
             int barWidth = 58, barHeight = 5;
-            int barX = sx + ts / 2 - barWidth / 2, barY = drawY - 9;
+            int barX = sx + ts / 2 - barWidth / 2, barY = foot - lift - JuggernautLook.HEIGHT - 8;
             int hpWidth = (int) (Math.max(0, life) / (double) maxLife * barWidth);
             g2.setColor(new Color(20, 20, 24, 210));
             g2.fillRoundRect(barX - 1, barY - 1, barWidth + 2, barHeight + 2, 3, 3);
@@ -863,11 +871,22 @@ public class Juggernaut extends Entity {
         if (Math.abs(x - gp.player.x) < 5 * ts && Math.abs(y - gp.player.y) < 5 * ts) {
             g2.setFont(new Font("Monospaced", Font.BOLD, 12));
             FontMetrics fm = g2.getFontMetrics();
-            int tx = sx + ts / 2 - fm.stringWidth(name) / 2, ty = drawY + 11 * size / 64;
+            int tx = sx + ts / 2 - fm.stringWidth(name) / 2, ty = foot - lift - JuggernautLook.HEIGHT - (life < maxLife ? 11 : 4);
             g2.setColor(new Color(0, 0, 0, 170));
             g2.drawString(name, tx + 1, ty + 1);
             g2.setColor(new Color(255, 214, 107));
             g2.drawString(name, tx, ty);
         }
+    }
+
+    /** Roboh lalu tergeletak sebentar dan memudar (dia bangkit lagi setelah RESPAWN_TIME). */
+    private void drawDeath(Graphics2D g2, int drawX, int drawY) {
+        int gone = Math.min(RESPAWN_TIME, DEATH_SHOW_TICKS);
+        if (respawnTimer >= gone) return;
+        Composite old = g2.getComposite();
+        float a = Math.min(1f, (gone - respawnTimer) / 40f);
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, a)));
+        Gfx.Fx.sprite(g2, look.death[facing][Math.min(JuggernautLook.DEATH_FRAMES - 1, respawnTimer / 7)], drawX, drawY);
+        g2.setComposite(old);
     }
 }

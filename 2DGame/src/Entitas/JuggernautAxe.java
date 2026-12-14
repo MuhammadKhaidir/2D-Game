@@ -43,7 +43,7 @@ final class JuggernautAxe {
     private static final double BACK_SPEED_MAX = 15.0;
     private static final double BACK_ACCEL = 0.5;
     private static final double SPIN = 0.65;                // radian per tick (sekitar 4 putaran per detik)
-    private static final double LIFT_TILES = 0.45;          // tinggi terbang di atas tanah
+    private static final double LIFT_TILES = 1.0;           // tinggi terbang di atas tanah (setinggi tangannya)
     private static final double CATCH_TILES = 0.55;         // sedekat ini ke badan Juggernaut = tertangkap
     private static final double WALL_FREE_TILES = 1.0;      // awal lemparan bebas cek tembok (kalau Juggernaut mepet tembok)
     private static final double LOST_TILES = 40;            // Juggernaut pindah sejauh ini (warp) = kapak langsung dianggap balik
@@ -54,8 +54,7 @@ final class JuggernautAxe {
     private static final Rectangle WALL_BOX = new Rectangle(-6, -6, 12, 12);
 
     // ---- gambar kapak (layer kapak player; dipakai juga Juggernaut lewat JuggernautLook)
-    private static final String SPRITE_PATH = "/Aset/RightAxeSwing (4).png";   // frame kapak bersih, tanpa busur tebasan
-    private static final double SIZE_MUL = 1.4;             // ukuran kapak terbang dibanding kapak di tangan (1.0 = sama)
+    private static final String SPRITE_PATH = "/Aset/Juggernaut/axe.png";   // kapak dua mata Juggernaut
     private static BufferedImage spriteImg;
 
     // ---- whirlwind
@@ -372,7 +371,7 @@ final class JuggernautAxe {
             Object oldHint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             BufferedImage img = sprite();
-            double scale = ts * 2 * Juggernaut.SCALE / 64.0 * SIZE_MUL;   // 1 px sprite player = segini px layar (ukuran kapak di tangan x SIZE_MUL)
+            double scale = ts / 48.0;                                // sprite kapaknya sudah seukuran layar
             for (int i = 0; i < trailLen - 1; i++) {                 // bayangan putaran di belakang kapak
                 double[] t = trail[Math.floorMod(trailHead - trailLen + i, TRAIL)];
                 float alpha = 0.10f + 0.22f * (i + 1) / trailLen;
@@ -478,7 +477,7 @@ final class JuggernautAxe {
         return spriteImg;
     }
 
-    /** Ambil kapaknya saja dari layer player (dipotong rapat ke pixel yang terisi). Titik putar = tengah gambar hasil potongan. */
+    /** Muat gambar kapak (dipotong rapat ke pixel yang terisi). Titik putar = tengah gambar hasil potongan. */
     private static BufferedImage loadSprite() {
         try (InputStream is = JuggernautAxe.class.getResourceAsStream(SPRITE_PATH)) {
             if (is == null) throw new IOException("tidak ada");

@@ -1,0 +1,794 @@
+#!/usr/bin/env python3
+"""
+Generator sprite Juggernaut (berserker Viking raksasa). Butuh numpy + pillow.
+    python3 tools/generate_juggernaut.py            -> tulis src/Aset/Juggernaut/*.png
+Cara kerja: badan disusun dari bentuk 3D (titik permukaan), dirender 4 arah dengan lampu tetap dari kiri-atas,
+dibulatkan ke ramp warna pixel art, lalu diberi garis tepi. Jadi anatomi di 4 arah & semua frame pasti konsisten.
+Koordinat model (piksel): +X = sisi KIRI karakter, +Y = atas, +Z = depan. Telapak kaki di Y = 0.
+Sheet: baris = arah (0 depan, 1 belakang, 2 kiri, 3 kanan), kolom = frame.
+"""
+import math, os, sys
+import numpy as np
+from PIL import Image, ImageDraw
+
+W = H = 192
+FX, FY = 96, 156                       # titik kaki di dalam frame
+PITCH = math.radians(15)               # kamera agak dari atas
+STEP = 0.42
+EYE = (0x7F, 0xE8, 0xFF)               # warna penanda mata (dipakai JuggernautLook buat mata merah / berapi)
+
+RAMPS = {
+    "skin":   "3a1c1c 6b372b 9a563d c27a54 de9f74 f2c597",
+    "hair":   "4a2c10 7c4f16 ae7a22 d8a738 f0cb60 fde79c",
+    "beard":  "33190a 5a2d0e 834716 ab6a24 cb8c38 e6ae5a",
+    "leather":"1b0e0a 341b10 53301a 72431f 94602e b98448",
+    "strap":  "100b0b 211614 332420 49342a 614739 7d604c",
+    "fur":    "1d1613 3a2d25 5a483a 7f6a54 a58f72 cdb999",
+    "wool":   "101218 1c2029 2b303d 3c4354 515a6e 6a7489",
+    "steel":  "161922 30364a 535b72 7e879d b0b9ca e8eef7",
+    "bronze": "2a1505 58310e 895419 bb8228 e2b146 fbe28e",
+    "wood":   "1d1008 372011 55341a 734827 925e37 b07b4a",
+    "woad":   "0e182c 1a2c4c 27446c 355e8e 4779ac 6697c2",
+    "war":    "280809 4b100f 721a15 97281d bc3b2a da5a3e",
+    "mouth":  "140607 22090a 33100f 481816 5e221d 753028",
+}
+MATS = list(RAMPS)
+M = {k: i for i, k in enumerate(MATS)}
+PAL = np.array([[[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in RAMPS[k].split()] for k in MATS], dtype=np.uint8)
+
+
+def v(*a):
+    return np.array(a, dtype=float)
+
+
+def nz(a):
+    a = np.asarray(a, dtype=float)
+    return a / (np.linalg.norm(a) + 1e-9)
+
+
+def vnoise(p, scale, seed):
+    """Value noise 3D yang halus, stabil di koordinat lokal bagian (jadi teksturnya nggak kedip waktu animasi)."""
+    q = p / scale
+    i = np.floor(q).astype(np.int64)
+    f = q - i
+    f = f * f * (3 - 2 * f)
+    out = 0
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                h = ((i[:, 0] + dx) * 374761393 + (i[:, 1] + dy) * 668265263 + (i[:, 2] + dz) * 1274126177 + seed * 9973) & 0x7fffffff
+                h = ((h ^ (h >> 13)) * 1103515245) & 0x7fffffff
+                w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                out = out + w * ((h >> 8) % 1000) / 999.0
+    return out
+
+
+class Cloud:
+    def __init__(self):
+        self.P, self.N, self.Mt, self.T = [], [], [], []
+
+    def add(self, p, n, mat, tone=0.0):
+        k = len(p)
+        if k == 0:
+            return
+        self.P.append(p)
+        self.N.append(n)
+        self.Mt.append(mat if isinstance(mat, np.ndarray) else np.full(k, M[mat]))
+        self.T.append(tone if isinstance(tone, np.ndarray) else np.full(k, float(tone)))
+
+    def merge(self, other, R=None, t=None):
+        for p, n, m, tn in zip(other.P, other.N, other.Mt, other.T):
+            if R is not None:
+                p, n = p @ R.T, n @ R.T
+            if t is not None:
+                p = p + t
+            self.P.append(p)
+            self.N.append(n)
+            self.Mt.append(m)
+            self.T.append(tn)
+
+
+def noise_tone(local, amp, scale, seed):
+    return (vnoise(local, scale, seed) - 0.5) * 2 * amp
+
+
+def frame_from(axis):
+    a = nz(axis)
+    h = v(0, 0, 1) if abs(a[2]) < 0.9 else v(1, 0, 0)
+    s = nz(np.cross(h, a))
+    return s, a, nz(np.cross(s, a))
+
+
+def ellipsoid(c, r, mat, pts, n=None, amp=0.05, scale=2.2, seed=1, paint=None, keep=None, R=None):
+    r = v(*r)
+    n = n or int(4 * math.pi * (((r[0] * r[1]) ** 1.6 + (r[0] * r[2]) ** 1.6 + (r[1] * r[2]) ** 1.6) / 3) ** (1 / 1.6) / STEP ** 2) + 60
+    i = np.arange(n) + 0.5
+    y = 1 - 2 * i / n
+    ph = i * math.pi * (3 - 5 ** 0.5)
+    q = np.sqrt(np.maximum(0, 1 - y * y))
+    u = np.stack([q * np.cos(ph), y, q * np.sin(ph)], 1)
+    local = u * r
+    nor = u / r
+    nor /= np.linalg.norm(nor, axis=1)[:, None]
+    if R is not None:
+        local, nor = local @ R.T, nor @ R.T
+    p = local + c
+    tone = noise_tone(u * r, amp, scale, seed)
+    mats = np.full(n, M[mat])
+    if paint:
+        mats, tone = paint(u * r, p, nor, mats, tone)
+    if keep is not None:
+        k = keep(p)
+        p, nor, mats, tone = p[k], nor[k], mats[k], tone[k]
+    pts.add(p, nor, mats, tone)
+
+
+def capsule(a, b, ra, rb, mat, pts, amp=0.05, scale=2.2, seed=1, paint=None, caps=True):
+    a, b = v(*a), v(*b)
+    L = np.linalg.norm(b - a)
+    if L < 1e-3:
+        return ellipsoid(a, (ra, ra, ra), mat, pts, amp=amp, seed=seed)
+    s, ax, s2 = frame_from(b - a)
+    rm = max(ra, rb)
+    nt, na = max(2, int(L / STEP) + 1), max(8, int(2 * math.pi * rm / STEP) + 1)
+    t = np.repeat(np.linspace(0, 1, nt), na)
+    an = np.tile(np.linspace(0, 2 * math.pi, na, endpoint=False), nt)
+    rad = ra + (rb - ra) * t
+    radial = np.outer(np.cos(an), s) + np.outer(np.sin(an), s2)
+    p = a + np.outer(t * L, ax) + radial * rad[:, None]
+    local = np.stack([np.cos(an) * rad, t * L, np.sin(an) * rad], 1)
+    tone = noise_tone(local, amp, scale, seed)
+    mats = np.full(len(p), M[mat])
+    if paint:
+        mats, tone = paint(local, t, mats, tone)
+    pts.add(p, radial, mats, tone)
+    if caps:
+        for c, r, tt in ((a, ra, 0.0), (b, rb, 1.0)):
+            cl = Cloud()
+            ellipsoid(c, (r, r, r), mat, cl, amp=amp, scale=scale, seed=seed)
+            if paint:                                  # ujung ikut warna badannya
+                m2, t2 = paint(cl.P[0] - c + v(0, tt * L, 0), np.full(len(cl.P[0]), tt), cl.Mt[0].copy(), cl.T[0].copy())
+                cl.Mt[0], cl.T[0] = m2, t2
+            pts.merge(cl)
+
+
+def loft(sec, mat, pts, amp=0.05, scale=2.4, seed=3, paint=None):
+    """Tabung berpenampang elips; sec = [(y, rx, rz, cz)]."""
+    sec = np.array(sec, dtype=float)
+    ys = np.arange(sec[0, 0], sec[-1, 0] + 1e-6, STEP)
+    rx, rz, cz = (np.interp(ys, sec[:, 0], sec[:, k]) for k in (1, 2, 3))
+    na = int(2 * math.pi * max(sec[:, 1].max(), sec[:, 2].max()) / STEP) + 1
+    an = np.tile(np.linspace(-math.pi, math.pi, na, endpoint=False), len(ys))
+    ys2 = np.repeat(ys, na)
+    rx2, rz2, cz2 = np.repeat(rx, na), np.repeat(rz, na), np.repeat(cz, na)
+    sx, sz = np.sin(an), np.cos(an)
+    p = np.stack([sx * rx2, ys2, sz * rz2 + cz2], 1)
+    slope = np.repeat(np.gradient((rx + rz) / 2, STEP), na)
+    nor = np.stack([sx / rx2, -slope / ((rx2 + rz2) / 2), sz / rz2], 1)
+    nor /= np.linalg.norm(nor, axis=1)[:, None]
+    tone = noise_tone(p, amp, scale, seed)
+    mats = np.full(len(p), M[mat])
+    if paint:
+        mats, tone = paint(p, an, mats, tone)
+    pts.add(p, nor, mats, tone)
+
+
+def strand(path, r0, r1, mat, pts, tone=0.0, seed=5):
+    path = [v(*q) for q in path]
+    n = len(path) - 1
+    for i in range(n):
+        capsule(path[i], path[i + 1], r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n, mat, pts,
+                amp=0.09, scale=1.4, seed=seed, caps=(i == n - 1 or i == 0))
+        pts.T[-1] = pts.T[-1] + tone
+
+
+def bez(a, b, c, n=5):
+    a, b, c = v(*a), v(*b), v(*c)
+    return [a * (1 - t) ** 2 + b * 2 * t * (1 - t) + c * t * t for t in np.linspace(0, 1, n)]
+
+
+def set_mat(mats, mask, name):
+    mats[mask] = M[name]
+    return mats
+
+
+# ------------------------------------------------------------------ bagian badan (pose istirahat)
+
+def torso_paint(p, an, mats, tone):
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    front = z > 0
+    # lapisan kulit kasar berundak di perut
+    band = ((y - 49) % 6.5 < 1.1) & (y < 66)
+    tone = tone - 0.2 * band + 0.1 * (((y - 49) % 6.5 > 5.2) & (y < 66))
+    # jahitan samping depan
+    seam = front & (np.abs(np.abs(x) - 11) < 0.7) & (y < 72)
+    tone = np.where(seam, -0.25, tone)
+    mats = set_mat(mats, seam & (((y * 1.0) % 3) < 1.1), "bronze")
+    # dada terbuka berbentuk V
+    vee = front & (y > 62) & (np.abs(x) < (y - 62) * 0.5)
+    mats = set_mat(mats, vee, "skin")
+    tone = np.where(vee, -0.04 - 0.22 * (np.abs(x) < 0.9) - 0.18 * ((y > 66) & (y < 68)), tone)
+    lace = front & (y > 56) & (y <= 63) & (np.abs(np.abs(x) - np.abs(((y - 56) % 4) - 2)) < 0.7)
+    mats = set_mat(mats, lace, "strap")
+    edge = front & (y > 62) & (np.abs(np.abs(x) - (y - 62) * 0.5) < 1.3)
+    mats = set_mat(mats, edge, "strap")
+    # sabuk silang di dada & punggung
+    d = (y - 62) - np.where(front, 1.0, -1.0) * x * 0.95
+    cross = (np.abs(d) < 2.6) & (y > 48)
+    mats = set_mat(mats, cross, "strap")
+    tone = np.where(cross, 0.04 + 0.2 * (np.abs(d) > 1.9), tone)
+    mats = set_mat(mats, cross & (np.abs(d) < 1.0) & (((x + 40) % 6) < 1.6), "bronze")
+    return mats, tone
+
+
+def belt_paint(p, an, mats, tone):
+    y = p[:, 1]
+    tone = tone + 0.22 * (y > 49.2) - 0.18 * (y < 43.6)
+    stud = (np.abs(y - 46.5) < 1.1) & ((np.abs(an) * 14) % 5 < 1.7)
+    mats = set_mat(mats, stud, "bronze")
+    return mats, tone
+
+
+def buckle_paint(lp, p, nor, mats, tone):
+    r = np.hypot(lp[:, 0], lp[:, 1])
+    ang = np.arctan2(lp[:, 1], lp[:, 0])
+    tone = tone - 0.35 * ((r > 4.6) & (r < 5.8)) + 0.22 * (r > 6.4) + 0.3 * (r < 2.2)
+    tone = tone - 0.3 * ((r > 2.6) & (r < 4.4) & (np.cos(ang * 6) > 0.4))
+    return mats, tone
+
+
+def arm_paint(tattoo_side):
+    def f(lp, t, mats, tone):
+        an = np.arctan2(lp[:, 2], lp[:, 0])
+        z = np.abs(((an * 2.4) % 2) - 1)
+        band = (np.abs(t - 0.5 - 0.09 * z) < 0.045) | (np.abs(t - 0.68 - 0.09 * z) < 0.03)
+        if tattoo_side:
+            band |= (t > 0.2) & (t < 0.42) & (np.cos(an * 3 + t * 14) > 0.55)
+        mats = set_mat(mats, band, "woad")
+        return mats, tone
+    return f
+
+
+def bracer_paint(lp, t, mats, tone):
+    band = (np.abs(t - 0.08) < 0.07) | (np.abs(t - 0.5) < 0.05) | (np.abs(t - 0.93) < 0.07)
+    mats = set_mat(mats, band, "bronze")
+    an = np.arctan2(lp[:, 2], lp[:, 0])
+    tone = tone - 0.2 * ((~band) & (np.abs(((t * 7 + an) % 1.6) - 0.8) < 0.18))
+    return mats, tone
+
+
+def boot_paint(lp, t, mats, tone):
+    an = np.arctan2(lp[:, 2], lp[:, 0])
+    lace = (np.abs((t * 4 + an / math.pi) % 1 - 0.5) < 0.09) | (np.abs((t * 4 - an / math.pi) % 1 - 0.5) < 0.09)
+    mats = set_mat(mats, lace, "leather")
+    return mats, tone
+
+
+def ik(root, target, a, b, pole):
+    root, target = v(*root), v(*target)
+    d = target - root
+    L = min(max(np.linalg.norm(d), abs(a - b) + 0.1), a + b - 0.05)
+    u = nz(d)
+    cos = (a * a + L * L - b * b) / (2 * a * L)
+    perp = nz(v(*pole) - u * np.dot(v(*pole), u))
+    mid = root + u * a * cos + perp * a * math.sqrt(max(0, 1 - cos * cos))
+    return mid, root + u * L
+
+
+def arm(pts, side, target):
+    sh = v(24.5 * side, 76, -0.5)
+    el, hand = ik(sh, target, 23, 21, (0.8 * side, -0.15, -0.65))
+    up, fo = nz(el - sh), nz(hand - el)
+    capsule(v(16 * side, 77, -1), sh, 9, 9.5, "skin", pts, amp=0.035, seed=11)
+    ellipsoid(sh + up * 2, (10.3, 10.3, 10.3), "skin", pts, amp=0.035, seed=12)         # deltoid
+    capsule(sh, el, 9, 6.8, "skin", pts, amp=0.035, seed=13, paint=arm_paint(side > 0))
+    ellipsoid(sh + (el - sh) * 0.55 + v(0, 0, 2.6), (7.1, 7.1, 7.1), "skin", pts, amp=0.035, seed=14)   # bisep
+    capsule(el, hand, 7.4, 4.8, "skin", pts, amp=0.035, seed=15)
+    ellipsoid(el + fo * 5, (7.5, 7.5, 7.5), "skin", pts, amp=0.035, seed=16)                  # otot lengan bawah
+    capsule(el + fo * 8.5, hand - fo * 2.5, 8.2, 6.4, "leather", pts, seed=17, paint=bracer_paint, caps=False)
+    ellipsoid(hand + fo * 2.5, (5.8, 6.0, 5.8), "skin", pts, amp=0.06, scale=1.8, seed=18)   # kepalan
+    return hand + fo * 2.5
+
+
+def leg(pts, side, hip, foot):
+    root = v(10 * side, hip, 0)
+    ankle = v(*foot) + v(0, 7, 0)
+    knee, ankle = ik(root, ankle, 19, 19.5, (0.25 * side, 0, 1))
+    capsule(root, knee, 10, 7.4, "wool", pts, amp=0.08, seed=21)
+    capsule(knee, ankle, 7.2, 5.6, "wool", pts, amp=0.08, seed=22)
+    mid = knee + (ankle - knee) * 0.35
+    capsule(mid, ankle, 8, 6.6, "strap", pts, seed=23, paint=boot_paint, caps=False)
+    ellipsoid(ankle + v(0, -2.6, 3.4), (7, 5, 9.6), "strap", pts, seed=24)              # sepatu
+    rng = np.random.RandomState(40 + side)
+    for k in range(34):                                                                 # bulu di mulut sepatu
+        an = rng.rand() * 2 * math.pi
+        base = mid + v(math.sin(an) * 7.6, rng.rand() * 2 - 0.5, math.cos(an) * 7.6)
+        strand([base, base + v(math.sin(an) * 2.2, -3.2 - rng.rand() * 2, math.cos(an) * 2.2)], 2.1, 0.8, "fur", pts,
+               tone=rng.rand() * 0.34 - 0.15, seed=25)
+
+
+def skirt(pts, swing_l, swing_r):
+    rng = np.random.RandomState(7)
+    for k in range(12):
+        an = -math.pi + (k + 0.5) * math.pi / 6
+        sx, sz = math.sin(an), math.cos(an)
+        sw = (swing_l if sx > 0 else swing_r) * abs(sx) * 0.9 + 0
+        push = (swing_l if sx > 0 else swing_r) * max(0, sz)
+        top = v(sx * 15.6, 43, sz * 14)
+        bot = v(sx * (19.5 + 0.0 * sw), 31 + (k % 2) * 2.5, sz * 17 + push * 0.8)
+        side = nz(v(sz, 0, -sx))
+        mat = "leather" if k % 2 else "strap"
+        for j in np.linspace(-3.2, 3.2, 9):
+            capsule(top + side * j * 0.8, bot + side * j + v(0, abs(j) * 0.55, 0), 1.3, 1.5, mat, pts,
+                    amp=0.07, seed=30 + k, caps=False)
+        ellipsoid(bot + v(sx * 1.4, 3, sz * 1.4), (1.5, 1.5, 1.5), "bronze", pts)
+    for j in range(-6, 7):                                                              # lidah bulu di depan
+        base = v(j * 0.9, 41, 15.4)
+        strand([base, v(j * 1.15, 30 + abs(j) * 0.5 + rng.rand() * 3, 18 + max(swing_l, swing_r) * 0.6)], 1.9, 0.6, "fur", pts,
+               tone=rng.rand() * 0.3 - 0.12, seed=33)
+
+
+def torso(pts):
+    loft([(40, 15, 12.5, 0), (49, 15.4, 13.6, 0.5), (57, 17.5, 15, 0.8), (66, 22.5, 17.4, 0.8), (73, 24.5, 18, 0.4),
+          (79, 22.5, 15, -1), (84, 13, 11, -0.5), (86, 8, 7, 0)], "leather", pts, amp=0.11, paint=torso_paint)
+    for s in (-1, 1):                                                                   # otot dada di celah V
+        ellipsoid(v(4.8 * s, 71.5, 15.4), (5.2, 4.2, 3.6), "skin", pts, amp=0.03,
+                  keep=lambda p: (np.abs(p[:, 0]) < (p[:, 1] - 62) * 0.5) & (p[:, 2] > 14))
+    loft([(42, 16.6, 14.6, 0.3), (51, 16.6, 15.4, 0.6)], "strap", pts, amp=0.06, seed=4, paint=belt_paint)
+    ellipsoid(v(0, 46.5, 15.8), (8, 7.4, 3), "bronze", pts, amp=0.05, paint=buckle_paint)
+    capsule((-14, 46, 8.5), (-15.5, 38, 9), 4.4, 5, "leather", pts, seed=34)            # kantong
+    ellipsoid(v(-14.8, 42.5, 13.8), (1.3, 1.3, 1.3), "bronze", pts)
+
+
+def mantle(pts):
+    rng = np.random.RandomState(3)
+    blobs = [((19.5, 82.5, -2), (10.5, 6.5, 13)), ((-19.5, 82.5, -2), (10.5, 6.5, 13)),
+             ((0, 82, -9), (20, 8, 6.5)), ((10, 83, -6), (10, 6, 8)), ((-10, 83, -6), (10, 6, 8)),
+             ((0, 74, -12), (15, 9, 4))]
+    for c, r in blobs:
+        ellipsoid(v(*c), r, "fur", pts, amp=0.22, scale=2.0, seed=8)
+    for c, r in blobs:
+        c, r = v(*c), v(*r)
+        for k in range(int(r[0] * r[2] * 0.6) + 14):
+            u = nz(rng.randn(3))
+            u[1] = abs(u[1]) * 0.8 - 0.25
+            base = c + u * r
+            if base[2] > 6 and abs(base[0]) < 13:
+                continue
+            d = nz(nz(u * r) * 0.6 + v(0, -1.0, -0.15))
+            strand([base, base + d * (3.5 + rng.rand() * 3.5)], 1.9, 0.55, "fur", pts, tone=rng.rand() * 0.46 - 0.2, seed=9)
+    for s in (-1, 1):                                                                   # bros bulat penahan bulu
+        ellipsoid(v(14.5 * s, 79, 13.4), (3.8, 3.8, 2.4), "bronze", pts, paint=lambda lp, p, n, m, t: (m, t - 0.35 * (np.abs(np.hypot(lp[:, 0], lp[:, 1]) - 2.1) < 0.6)))
+    for i in range(13):                                                                 # rantai antar bros
+        x = -12 + i * 2.0
+        ellipsoid(v(x, 76 - 3.0 * (1 - (x / 12) ** 2), 18), (1.15, 1.15, 1.15), "bronze", pts)
+
+
+HEAD_OFF = (0, 1.5, 4.0)
+
+
+def head(out, sway, roar):
+    capsule((0, 80, -0.5), (0, 92.5, 5.0), 8.2, 7.2, "skin", out, amp=0.03, seed=50)
+    pts = Cloud()
+    band = Cloud()
+    def face_paint(lp, p, nor, mats, tone):
+        x, y, z = lp[:, 0], lp[:, 1], lp[:, 2]
+        war = (z > 3) & (np.abs(y - 0.8 - 0.06 * np.abs(x)) < 1.9)                      # cat perang melintang di mata
+        mats = set_mat(mats, war, "war")
+        claw = (z > 3) & (np.abs(x - 4.6 + y * 0.25) < 0.75) & (y < 0) & (y > -6)
+        mats = set_mat(mats, claw, "war")
+        return mats, tone + 0.06 * (y > 4)
+    ellipsoid(v(0, 95, 1.4), (9.2, 10.8, 9.4), "skin", pts, amp=0.025, paint=face_paint)
+    ellipsoid(v(0, 90.5, 4), (8.4, 5.4, 7.4), "skin", pts, amp=0.02)                    # rahang
+    for s in (-1, 1):
+        ellipsoid(v(9.2 * s, 94.5, 0.5), (1.8, 3, 2), "skin", pts, amp=0.02)
+        capsule((1.4 * s, 97.3, 11), (6.8 * s, 98.4, 8.6), 1.25, 0.8, "beard", pts, amp=0.1, seed=51)   # alis tebal
+    capsule((0, 96.4, 10.2), (0, 92.8, 13.4), 1.3, 2.3, "skin", pts, amp=0.02, seed=52)  # hidung
+    for i in range(40):                                                                 # ikat kepala kulit
+        a, b = (2 * math.pi * k / 40 for k in (i, i + 1))
+        capsule((math.sin(a) * 9.7, 101.0 + 0.9 * math.cos(a), 1.4 + math.cos(a) * 9.6), (math.sin(b) * 9.7, 101.0 + 0.9 * math.cos(b), 1.4 + math.cos(b) * 9.6),
+                1.1, 1.1, "strap", band, caps=False)
+    ellipsoid(v(0, 101.9, 11.5), (1.7, 1.7, 1.2), "bronze", band)
+    # ---- janggut tebal
+    if roar:
+        ellipsoid(v(0, 87.6, 10.4), (3.8, 2.8, 2.6), "mouth", pts, amp=0.02)
+    drop = 2.4 if roar else 0.0
+    ellipsoid(v(0, 84.5 - drop, 9), (10.2, 7.2, 6.6), "beard", pts, amp=0.2, scale=1.7, seed=53)
+    for s in (-1, 1):
+        ellipsoid(v(7.0 * s, 87.6, 5.4), (3.4, 4.4, 4.8), "beard", pts, amp=0.18, scale=1.6, seed=54)
+    rng = np.random.RandomState(11)
+    for k in range(34):
+        a = -1.25 + 2.5 * k / 33
+        base = v(math.sin(a) * 9.6, 87.5 - math.cos(a) * 3 - drop, 4 + math.cos(a) * 8)
+        ln = 8 + 9 * math.cos(a) + rng.rand() * 4
+        end = v(base[0] * (1.05 + rng.rand() * 0.15) + sway[0] * 0.4, base[1] - ln, base[2] + 3.6 + rng.rand() * 1.8 + sway[1] * 0.3)
+        mid = (base + end) / 2 + v(rng.rand() * 2 - 1, 0, 2.2)
+        strand(bez(base, mid, end, 4), 2.0, 0.55, "beard", pts, tone=rng.rand() * 0.42 - 0.18, seed=55)
+    for s in (-1, 1):                                                                   # kumis
+        strand(bez((0.8 * s, 90.6, 12.4), (6.5 * s, 90.5, 12.4), (9.6 * s, 82.5 - drop, 11), 5), 2.2, 0.7, "beard", pts, tone=0.1, seed=56)
+        # kepang janggut + cincin perunggu
+        for i in range(9):
+            t = i / 8
+            c = v((3.8 + 1.4 * t) * s + (0.9 if i % 2 else -0.9) + sway[0] * t, 82 - 18 * t - drop, 14.6 + 2.2 * math.sin(t * 2.5) + sway[1] * t)
+            ellipsoid(c, (2.6 - 0.9 * t, 2.0, 2.3 - 0.8 * t), "beard", pts, amp=0.08, seed=57)
+        end = v(5.2 * s + sway[0], 63 - drop, 15.8 + sway[1])
+        ellipsoid(end, (2.2, 1.5, 2.2), "bronze", pts)
+        for k in range(3):
+            strand([end, end + v((k - 1) * 1.6, -4.6, 0)], 1.2, 0.4, "beard", pts, tone=0.1, seed=58)
+    # ---- rambut pirang panjang
+    ellipsoid(v(0, 98.2, 0.4), (10.4, 9.6, 10.6), "hair", pts, amp=0.14, scale=1.5, seed=60,
+              keep=lambda p: ~((p[:, 2] > -0.5) & (p[:, 1] < 102.8 - 0.05 * p[:, 0] ** 2 - 0.35 * np.minimum(p[:, 2], 4))))
+    rng = np.random.RandomState(5)
+    for k in range(46):                                                                 # helai belakang, sampai punggung
+        a = math.pi * (0.5 + k / 45.0)                                                  # dari samping kiri lewat belakang ke kanan
+        sx, sz = math.sin(a), math.cos(a)
+        base = v(sx * 4.5, 105.6 + rng.rand() * 1.2, sz * 4.5)
+        length = 34 + rng.rand() * 13 + 8 * max(0, -sz)
+        mid = v(sx * (13 + rng.rand() * 2), 101, sz * 26)
+        end = v(sx * (11 + rng.rand() * 7) + sway[0], 101 - length - rng.rand() * 7, sz * 21.5 - 1 + sway[1])
+        path = bez(base, mid, end, 7)
+        for i, q in enumerate(path):
+            w = math.sin(i * 1.9 + k) * 0.9 * (i / 6)
+            path[i] = q + v(w, 0, w * 0.5)
+        strand(path, 1.8, 0.7, "hair", pts, tone=rng.rand() * 0.44 - 0.2, seed=61)
+    for s in (-1, 1):                                                                   # helai depan di bahu
+        for k in range(5):
+            base = v(s * (2 + k * 1.1), 106.8 - k * 0.7, 2.0 - k * 1.6)
+            mid = v(s * (12.5 + k * 0.6), 99 - k, -2.5 - k * 1.3)
+            end = v(s * (13 + k * 1.9) + sway[0] * 0.7, 71 + rng.rand() * 7 - k, 8 - k * 1.6 + sway[1] * 0.7)
+            strand(bez(base, mid, end, 6), 2.1, 0.6, "hair", pts, tone=rng.rand() * 0.4 - 0.12, seed=62)
+    pts.merge(band, t=v(0, 0, 0))
+    out.merge(pts, t=v(*HEAD_OFF))
+
+
+AXE_HEAD = [(-3.5, 2), (-8, 9), (-13.5, 14.5), (-8, 18), (-1, 19.5), (7, 18), (12.5, 14), (7, 9), (3.5, 2)]   # (sepanjang gagang, keluar)
+
+
+def in_poly(x, y, poly):
+    inside = np.zeros(len(x), bool)
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        cond = (yi > y) != (yj > y)
+        inside ^= cond & (x < (xj - xi) * (y - yi) / (yj - yi + 1e-9) + xi)
+        j = i
+    return inside
+
+
+def axe(pts, grip, u, b):
+    grip, u = v(*grip), nz(u)
+    b = nz(v(*b) - u * np.dot(v(*b), u))
+    n = nz(np.cross(u, b))
+    butt, top = grip - u * 17, grip + u * 45
+    def wrap(lp, t, mats, tone):
+        s = t * 62
+        grip_band = ((s > 10) & (s < 25)) | ((s > 40) & (s < 45))
+        mats = set_mat(mats, grip_band, "strap")
+        return mats, tone + 0.25 * (grip_band & ((s % 3) < 1))
+    capsule(butt, top, 2.3, 2.3, "wood", pts, amp=0.14, scale=1.6, seed=70, paint=wrap)
+    ellipsoid(butt, (3.2, 3.2, 3.2), "bronze", pts)
+    centre = grip + u * 37
+    gu, gv = np.meshgrid(np.arange(-14, 13.5, STEP * 0.85), np.arange(1.5, 20, STEP * 0.85))
+    gu, gv = gu.ravel(), gv.ravel()
+    k = in_poly(gu, gv, AXE_HEAD)
+    gu, gv = gu[k], gv[k]
+    edge = gv > 14.8 - 0.035 * (gu + 0.5) ** 2 + 0.2
+    rune = (np.abs(gv - 9) < 2.0) & (np.abs(gu) < 6) & (((gu + 20) % 3.4) < 1.1)
+    for side in (1, -1):                                                                # dua mata kapak
+        for face in (1, -1):
+            p = centre + np.outer(gu, u) + np.outer(gv * side, b) + n * face * np.where(edge, 0.5, 1.6)[:, None]
+            nor = np.tile(n * face, (len(gu), 1)) + np.outer(np.where(edge, 0.9 * side, 0), b) + np.outer(gu * 0.035, u)
+            nor /= np.linalg.norm(nor, axis=1)[:, None]
+            mats = np.full(len(gu), M["steel"])
+            mats[rune] = M["bronze"]
+            tone = noise_tone(np.stack([gu, gv * side, gu * 0], 1), 0.1, 2.6, 71) + 0.3 * edge - 0.08
+            pts.add(p, nor, mats, tone)
+    capsule(centre - u * 6, centre + u * 6, 3.6, 3.6, "bronze", pts, seed=72)
+    capsule(top, top + u * 7, 2.2, 0.4, "steel", pts, seed=73)
+
+
+# ------------------------------------------------------------------ pose & render
+
+def rot(axis, a):
+    c, s = math.cos(a), math.sin(a)
+    if axis == "x":
+        return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+    if axis == "y":
+        return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+REST_R = ((-28, 56, 14), (-0.24, 0.83, -0.5), (0.8, 0.3, 0.5))   # tangan kanan, arah gagang, arah mata (kapak di bahu)
+
+
+def pose(**kw):
+    p = dict(hip=0.0, lean=0.04, twist=0.0, up=0.0, foot_l=(12, 0, 5), foot_r=(-12, 0, -4), hand_l=(32, 39, 5),
+             hand_r=REST_R[0], axe=(REST_R[0], REST_R[1], REST_R[2]), sway=(0.0, 0.0), roar=False, skirt=(0.0, 0.0),
+             fall=0.0, ground_axe=False, trail=None)
+    p.update(kw)
+    return p
+
+
+def two_hand(G, u, plane):
+    G, u = v(*G), nz(u)
+    # mata kapak sengaja dimiringkan 45 derajat biar tetap kelihatan lebar dari depan maupun samping
+    b = nz(np.cross(u, v(1, 0, 0))) + v(0.9, 0, 0) if plane == "v" else nz(np.cross(v(0, 1, 0), u)) + v(0, 0.95, 0)
+    return dict(hand_r=tuple(G + u * 6 + v(-3, 0, 0)), hand_l=tuple(G - u * 7 + v(3, 0, 0)), axe=(tuple(G), tuple(u), tuple(b)))
+
+
+def diagonal(tw, G, u, free, side):
+    """Ayunan satu tangan buat tebasan diagonal. G dan u ditulis relatif arah hadap, jadi putaran badan dibatalkan dulu."""
+    back = rot("y", -tw)
+    G, u = back @ G, back @ nz(u)
+    b = nz((u[1], -u[0], 0)) + v(0, 0, 0.6)
+    hold = tuple(G + u * 4)
+    right, left = (hold, free) if side > 0 else (free, hold)
+    return dict(hand_r=right, hand_l=left, axe=(tuple(G), tuple(u), tuple(b)))
+
+
+def swoosh(spec, t_of):
+    """Titik jejak mata kapak (pasangan dalam-luar): kurva Bezier dari pose awal ke pose sekarang."""
+    first, now, bend = spec
+
+    def tip(key):
+        tw, ln, hp, G, u = key[:5]
+        back = rot("y", -tw)
+        R, t = t_of(tw, ln, hp)
+        return R @ (back @ (G + u * 49)) + t, R @ (back @ (G + u * 4)) + t
+
+    ctrl = [tip(first)[0], *bend, tip(now)[0]]
+    hand = tip(now)[1]
+    pts = []
+    for k in np.linspace(0, 1, 34):
+        q = ctrl
+        while len(q) > 1:
+            q = [a + (b - a) * k for a, b in zip(q, q[1:])]
+        pts.append((q[0] + (hand - q[0]) * (0.04 + 0.48 * k ** 1.2), q[0]))      # ekor tipis, pangkal lebar
+    return pts
+
+
+def poses(anim):
+    out = []
+    if anim == "idle":
+        for i, b in enumerate((0, 0.8, 1.6, 0.8)):
+            out.append(pose(up=b, hand_l=(32 + b * 0.5, 39 + b * 0.4, 5), sway=(0, -b * 0.4)))
+    elif anim == "walk":
+        for i in range(6):
+            th = (i + 0.5) / 6 * 2 * math.pi
+            s, c = math.sin(th), math.cos(th)
+            r = v(*REST_R[0]) + v(0, abs(c) * 1.6 - 0.8, -s * 2)
+            out.append(pose(hip=-2.6 * abs(s) + 0.6, lean=0.11, twist=0.13 * s,
+                            foot_r=(-11, max(0, c) * 8, 14 * s), foot_l=(11, max(0, -c) * 8, -14 * s),
+                            hand_l=(31, 41 + 3 * abs(s), 4 + 15 * s), hand_r=tuple(r), axe=(tuple(r), REST_R[1], REST_R[2]),
+                            sway=(2.2 * c, -3.5 - abs(s)), skirt=(max(0, -s) * 4, max(0, s) * 4)))
+    elif anim == "run":
+        # kaki kanan (maju/mundur, angkat); kaki kiri = setengah siklus kemudian. Frame 3 & 7 melayang.
+        leg_path = ((19, 0), (5, 0), (-11, 1), (-20, 11), (-16, 22), (-1, 20), (13, 15), (20, 7))
+        for i in range(8):
+            (zr, yr), (zl, yl) = leg_path[i], leg_path[(i + 4) % 8]
+            th = i / 8 * 2 * math.pi
+            s, c = math.cos(th), math.sin(th)                       # s > 0 = kaki kanan di depan
+            # tangan kanan menyeret kapak rendah di belakang; tangan kiri mengayun lawan arah kaki
+            r = (-32, 45 + 3 * max(0, -s), -1 - 9 * s)
+            out.append(pose(hip=(-1.0, -3.0, 1.0, 4.5)[i % 4], lean=0.29, twist=0.16 * s,
+                            foot_r=(-11, yr, zr), foot_l=(11, yl, zl), roar=True,
+                            hand_l=(29, 47 + 11 * max(0, s), 6 + 21 * s), hand_r=r,
+                            axe=(r, (-0.14, 0.22 + 0.07 * s, -0.96), (-0.75, 0.66, 0.0)),
+                            hand_r_empty=(-29, 47 + 11 * max(0, -s), 6 - 21 * s),
+                            sway=(2.6 * c, -10 - 2.5 * (i % 4 == 3)), skirt=(max(0, -s) * 6, max(0, s) * 6)))
+    elif anim == "jump":
+        out.append(pose(hip=-10, lean=0.42, foot_l=(16, 0, 6), foot_r=(-16, 0, -7), hand_l=(27, 45, 22),
+                        hand_r=(-27, 55, 10), axe=((-27, 55, 10), (0.0, 0.55, -0.83), (0.8, 0.3, 0.3)), sway=(0, 2)))
+        out.append(pose(hip=4, lean=-0.14, foot_l=(13, 15, -5), foot_r=(-13, 9, 7), sway=(0, -5), roar=True,
+                        skirt=(3, 3), **two_hand((0, 108, 2), (0, 0.55, -0.84), "v")))
+        out.append(pose(hip=-13, lean=0.55, foot_l=(19, 0, 9), foot_r=(-19, 0, -9), sway=(0, 4), roar=True,
+                        **two_hand((0, 52, 25), (0, 0.14, 1.0), "v")))
+    elif anim == "attack":
+        # Dua tebasan diagonal: frame 0-3 dari kanan atas ke kiri bawah, frame 4-7 dari kiri atas ke kanan bawah.
+        # Frame 2 dan 6 = saat kena (harus sama dengan updatePunch di Juggernaut.java).
+        keys = [  # putar badan, condong, pinggul, pegangan, arah gagang, tangan bebas (ditulis buat tebasan dari kanan)
+            (-0.55, -0.10, 0, (-18, 84, 7), (-0.55, 0.48, -0.70), (30, 62, 20), (3, 1), False),    # angkat ke belakang
+            (-0.15, 0.06, -3, (-12, 79, 22), (-0.10, 0.82, 0.56), (34, 54, 12), (4, -2), True),     # puncak ayunan
+            (0.40, 0.30, -7, (2, 59, 28), (0.70, -0.32, 0.64), (37, 47, -8), (-4, -4), True),       # kena
+            (0.58, 0.28, -6, (10, 54, 22), (0.78, -0.54, 0.32), (33, 43, -13), (-5, -1), False)]    # tindak lanjut
+        for side in (1, -1):                                          # -1 = cermin: tebasan dari kiri, pindah tangan
+            stance = (dict(foot_l=(15, 0, 10), foot_r=(-16, 0, -8)) if side > 0
+                      else dict(foot_l=(16, 0, -8), foot_r=(-15, 0, 10)))
+            ks = [(tw * side, ln, hp, v(G[0] * side, G[1], G[2]), nz((u[0] * side, u[1], u[2])),
+                   (f[0] * side, f[1], f[2]), (sw[0] * side, sw[1]), roar)
+                  for tw, ln, hp, G, u, f, sw, roar in keys]
+            for i, (tw, ln, hp, G, u, f, sw, roar) in enumerate(ks):
+                # jejak = kurva mulus dari awal ayunan ke mata kapak sekarang, lewat atas kepala biar nggak nutup muka
+                bend = {1: ((-32, 134, 12),), 2: ((-32, 146, 16), (42, 136, 46))}.get(i)
+                trail = None if bend is None else (ks[0], ks[i], [v(x * side, y, z) for x, y, z in bend])
+                out.append(pose(twist=tw, lean=ln, hip=hp, sway=sw, roar=roar, trail=trail, **stance,
+                                **diagonal(tw, G, u, f, side)))
+    elif anim == "death":
+        out.append(pose(lean=-0.24, hip=-2, roar=True, hand_l=(40, 55, 8), hand_r=(-38, 58, 6), ground_axe=False,
+                        axe=((-38, 58, 6), (-0.5, 0.8, -0.3), (0.7, 0.4, 0.5)), sway=(0, 5)))
+        out.append(pose(lean=0.1, hip=-9, hand_l=(36, 42, 12), hand_r=(-36, 42, 12), axe=None, ground_axe=True,
+                        foot_l=(14, 0, 8), foot_r=(-14, 0, -10)))
+        out.append(pose(lean=0.3, hip=-19, hand_l=(33, 34, 14), hand_r=(-33, 34, 14), axe=None, ground_axe=True,
+                        foot_l=(14, 0, 6), foot_r=(-14, 0, -14), sway=(0, 5)))
+        for f, hp in ((0.42, -15), (0.74, -8), (1.0, -4)):
+            out.append(pose(lean=0.12, hip=hp, fall=f, hand_l=(34, 40, 8), hand_r=(-34, 40, 8), axe=None, ground_axe=True))
+    return out
+
+
+def build(p, armed, d):
+    lower, upper, scene = Cloud(), Cloud(), Cloud()
+    hip = 42 + p["hip"]
+    for side, foot in ((1, p["foot_l"]), (-1, p["foot_r"])):
+        leg(lower, side, hip - 1, foot)
+    sk = Cloud()
+    skirt(sk, *p["skirt"])
+    lower.merge(sk, t=v(0, p["hip"], 0))
+    torso(upper)
+    mantle(upper)
+    head(upper, p["sway"], p["roar"])
+    hr = arm(upper, -1, p["hand_r"] if armed else p.get("hand_r_empty", p["hand_r"]))
+    arm(upper, 1, p["hand_l"])
+    if armed and p["axe"] is not None:
+        G, u, b = p["axe"]
+        axe(upper, G, u, b)
+    R = rot("y", p["twist"]) @ rot("x", p["lean"])
+    pivot = v(0, 42, 0)
+    t = pivot - R @ pivot + v(0, p["hip"] + p["up"], 0)
+    scene.merge(lower)
+    scene.merge(upper, R=R, t=t)
+    eyes = [(R @ (v(3.9 * s, 95.6, 11.2) + v(*HEAD_OFF)) + t) for s in (-1, 1)]
+    if p["fall"] > 0:                               # rubuh: depan/belakang ke samping, kiri/kanan telungkup ke depan
+        a = p["fall"] * math.radians(86)
+        F = rot("z", -a) if d < 2 else rot("x", a)
+        shift = v(-52 * p["fall"], 25 * p["fall"], 0) if d < 2 else v(0, 9 * p["fall"], -48 * p["fall"])
+        fallen = Cloud()
+        fallen.merge(scene, R=F, t=shift)
+        scene = fallen
+        eyes = []
+    if armed and p["ground_axe"]:
+        axe(scene, (-34, 3, 4), (0.15, 0.02, 1.0), (1, 0.05, 0))
+    trail = None
+    if armed and p["trail"]:
+        def body(tw, ln, hp):
+            Rm = rot("y", tw) @ rot("x", ln)
+            return Rm, pivot - Rm @ pivot + v(0, hp + p["up"], 0)
+        trail = swoosh(p["trail"], body)
+    return scene, eyes, trail
+
+
+def render(cloud, yaw, eyes, trail=None):
+    P, N = np.concatenate(cloud.P), np.concatenate(cloud.N)
+    Mt, T = np.concatenate(cloud.Mt), np.concatenate(cloud.T)
+    c, s = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(PITCH), math.sin(PITCH)
+
+    def view(q):
+        sx = q[:, 0] * c + q[:, 2] * s
+        d = -q[:, 0] * s + q[:, 2] * c
+        return np.stack([sx, q[:, 1] * cp - d * sp, d * cp + q[:, 1] * sp], 1)
+
+    V, VN = view(P), view(N)
+    px = np.round(FX + V[:, 0]).astype(int)
+    py = np.round(FY - V[:, 1]).astype(int)
+    ok = (px >= 1) & (px < W - 1) & (py >= 1) & (py < H - 1)
+    idx = np.flatnonzero(ok)
+    idx = idx[np.argsort(V[idx, 2], kind="stable")]
+    buf = np.full(W * H, -1)
+    buf[py[idx] * W + px[idx]] = idx
+    buf = buf.reshape(H, W)
+    solid = buf >= 0
+    k = np.where(solid, buf, 0)
+    z = np.where(solid, V[k, 2], -1e4)
+    n = VN[k]
+    mat = np.where(solid, Mt[k], -1)
+
+    L = nz((-0.55, 0.68, 0.5))
+    H_ = nz(L + v(0, 0, 1))
+    diff = np.clip(n @ L, 0, 1)
+    light = 0.17 + 0.66 * diff + 0.09 * np.clip(n[..., 1], 0, 1) + 0.10 * np.clip(n @ nz((0.85, 0.15, -0.35)), 0, 1)
+    occ = 0
+    for dy, dx in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (-2, 2), (2, -2), (2, 2), (-6, -2), (-6, 2)):
+        nb = np.roll(np.roll(z, dy, 0), dx, 1)
+        occ = occ + np.where(nb > -9e3, np.clip((nb - z - 1.5) / 7.0, 0, 1), 0)
+    light -= 0.075 * np.minimum(occ, 4.5)
+    light += np.where(solid, T[k], 0)
+    spec = np.clip(n @ H_, 0, 1) ** 18
+    metal = (mat == M["steel"]) | (mat == M["bronze"])
+    light += np.where(metal, spec * 0.55 - 0.04, 0) + np.where(mat == M["skin"], spec * 0.12 + 0.04, 0)
+    light += np.where((mat == M["hair"]) | (mat == M["beard"]), 0.07, 0)
+    ci = np.clip((light * 5.6).astype(int), 0, 5)
+
+    # garis dalam: piksel yang jauh di belakang tetangganya digelapkan
+    line = np.zeros((H, W), bool)
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        nbz = np.roll(np.roll(z, dy, 0), dx, 1)
+        line |= solid & (nbz - z > 4.5)
+    ci = np.where(line, np.maximum(ci - 2, 0), ci)
+    # rapikan bintik: piksel yang beda jauh dari semua tetangga semateri diratakan
+    nbs, same = [], []
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        nbs.append(np.roll(np.roll(ci, dy, 0), dx, 1))
+        same.append(np.roll(np.roll(mat, dy, 0), dx, 1) == mat)
+    nbs, same = np.array(nbs), np.array(same)
+    lonely = solid & same.all(0) & ((np.abs(nbs - ci) >= 2).all(0))
+    ci = np.where(lonely, np.median(nbs, 0).astype(int), ci)
+
+    img = np.zeros((H, W, 4), np.uint8)
+    img[solid, :3] = PAL[mat[solid], ci[solid]]
+    img[solid, 3] = 255
+    edge = np.zeros((H, W), bool)
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        edge |= ~solid & np.roll(np.roll(solid, dy, 0), dx, 1)
+    img[edge] = (24, 14, 14, 255)
+
+    if trail:                                            # jejak tebasan: di depan badan kalau lebih dekat ke kamera
+        col, seg = np.zeros((H, W, 3)), np.zeros((H, W))
+        for i in range(len(trail) - 1):
+            q = view(np.array([trail[i][0], trail[i][1], trail[i + 1][1], trail[i + 1][0]]))
+            k = (i + 1) / (len(trail) - 1)
+            a, c_, d_, b_ = [(FX + x, FY - y) for x, y, _ in q]
+            mid = lambda m, n_: (m[0] + (n_[0] - m[0]) * 0.72, m[1] + (n_[1] - m[1]) * 0.72)
+            for quad, rgb, alpha in (((a, c_, d_, b_), (92, 140, 232), 140 + 90 * k),
+                                     ((mid(a, c_), c_, d_, mid(b_, d_)), (238, 248, 255), 170 + 85 * k)):
+                mask = Image.new("L", (W, H), 0)
+                ImageDraw.Draw(mask).polygon([(float(x), float(y)) for x, y in quad], fill=1)
+                hit = (np.asarray(mask) == 1) & (~(solid | edge) | (q[:, 2].mean() > z + 1))
+                col[hit], seg[hit] = rgb, np.maximum(seg[hit], alpha)
+        under = img[..., 3] / 255.0
+        a = seg / 255.0
+        out_a = a + under * (1 - a)
+        rgb = (col * a[..., None] + img[..., :3] * (under * (1 - a))[..., None]) / np.maximum(out_a, 1e-6)[..., None]
+        on = seg > 0
+        img[on, :3] = rgb[on].astype(np.uint8)
+        img[on, 3] = np.round(out_a[on] * 255).astype(np.uint8)
+
+    if eyes:
+        E = view(np.array(eyes))
+        fz = math.cos(yaw)
+        for ex, ey, ez in E:
+            x, y = int(round(FX + ex)), int(round(FY - ey))
+            if fz < -0.5 or not (3 <= x < W - 3 and 3 <= y < H - 3) or z[y, x] > ez + 2.2:
+                continue
+            wide = 1 if abs(s) > 0.5 else 2
+            x0 = x - (1 if (wide == 2 and ex < 0) else 0)
+            img[y - 1, x0 - 1:x0 + wide + 1] = (40, 14, 10, 255)
+            img[y, x0:x0 + wide] = EYE + (255,)
+            img[y + 1, x0:x0 + wide] = (60, 20, 16, 255)
+    return Image.fromarray(img, "RGBA")
+
+
+YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, kanan
+ANIMS = ("idle", "walk", "run", "jump", "attack", "death")
+
+
+def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):
+    ps = poses(anim)
+    if only is not None:
+        ps = [ps[i] for i in only]
+    out = Image.new("RGBA", (W * len(ps), H * len(rows)))
+    for r, d in enumerate(rows):
+        for i, p in enumerate(ps):
+            cloud, eyes, trail = build(p, armed, d)
+            out.paste(render(cloud, YAWS[d], eyes, trail), (i * W, r * H))
+    return out
+
+
+def axe_icon():
+    c = Cloud()
+    axe(c, (0, 30, 0), (0, 1, 0), (1, 0, 0))
+    img = render(c, 0.0, [])
+    return img.crop(img.getbbox())
+
+
+if __name__ == "__main__":
+    dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "Aset", "Juggernaut")
+    os.makedirs(dest, exist_ok=True)
+    anims = sys.argv[1:] or ANIMS                                  # mis. "run" buat bikin ulang lari saja
+    for anim in anims:
+        sheet(anim, True).save(os.path.join(dest, anim + ".png"), optimize=True)
+        if anim != "death":
+            sheet(anim, False).save(os.path.join(dest, anim + "_empty.png"), optimize=True)
+        print(anim, "ok", flush=True)
+    if not sys.argv[1:]:
+        axe_icon().save(os.path.join(dest, "axe.png"), optimize=True)
