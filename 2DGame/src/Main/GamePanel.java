@@ -94,6 +94,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public ArmorMerchant armorMerchant;
 	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
 	public UI.HeroGachaUI heroGacha;
+	public UI.HeroSkillCommandUI heroSkillCommand;
 	public final HeroRoster heroRoster = new HeroRoster(this); // pahlawan yang sudah didapat
 
 	// toko potion + ikon buff aktif
@@ -288,6 +289,7 @@ public class GamePanel extends JPanel implements Runnable{
 		potionShop = new UI.PotionShopUI(this);
 		armorShop = new UI.ArmorShopUI(this);
 		heroGacha = new UI.HeroGachaUI(this);
+		heroSkillCommand = new UI.HeroSkillCommandUI(this);
 		chest = new World.StorageChest(this);
 		chestUI = new UI.ChestUI(this, chest);
 		quests = new QuestManager();
@@ -453,6 +455,11 @@ public class GamePanel extends JPanel implements Runnable{
 
                 // ── MANCING ── (pancingan lagi dipegang: klik = lempar / tarik, bukan nonjok)
                 if (fishing != null && fishing.handleClick(e)) {
+                    return;
+                }
+
+                // ── PERINTAH SKILL PAHLAWAN ── (pilih pahlawan -> pilih skill -> arahkan titik)
+                if (heroSkillCommand != null && heroSkillCommand.handleMousePressed(e)) {
                     return;
                 }
 
@@ -735,6 +742,28 @@ public class GamePanel extends JPanel implements Runnable{
 	    int ox = camOffsetX(), oy = camOffsetY();
 	    if (ox != 0 || oy != 0) g2.translate(ox, oy);
 	    return previous;
+	}
+
+	/** Konversi koordinat mouse layar ke koordinat dunia; membalik zoom dan geseran kamera dunia luar. */
+	public int screenToWorldX(int screenX) {
+	    double raw = screenWidth / 2.0 + (screenX - screenWidth / 2.0) / renderZoom();
+	    return (int) Math.round(player.x + raw - player.screenX - camOffsetX());
+	}
+
+	public int screenToWorldY(int screenY) {
+	    double raw = screenHeight / 2.0 + (screenY - screenHeight / 2.0) / renderZoom();
+	    return (int) Math.round(player.y + raw - player.screenY - camOffsetY());
+	}
+
+	/** Konversi koordinat dunia ke layar logis; dipakai untuk menempelkan menu skill ke pahlawan. */
+	public int worldToScreenX(int worldX) {
+	    double raw = worldX - player.x + player.screenX + camOffsetX();
+	    return (int) Math.round(screenWidth / 2.0 + (raw - screenWidth / 2.0) * renderZoom());
+	}
+
+	public int worldToScreenY(int worldY) {
+	    double raw = worldY - player.y + player.screenY + camOffsetY();
+	    return (int) Math.round(screenHeight / 2.0 + (raw - screenHeight / 2.0) * renderZoom());
 	}
 
 	/** Indikator "Zoom: 150%" di sisi kiri (di bawah HUD kiri), muncul sebentar tiap zoom diubah. */
@@ -1197,6 +1226,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 
 	public void update() {
+		if (heroSkillCommand != null) heroSkillCommand.update();
 		if (areaBanner != null && !mainMenu.active) areaBanner.update(); // harus sebelum updateMusic(): musik ngikut area
 		updateMusic(); // NEW: cek & ganti BGM sesuai state, jalan tiap frame
 
@@ -2062,6 +2092,7 @@ private void renderGame(Graphics g) {
             if (obj[i] != null) obj[i].draw(g2, this);
         }
         tileM.drawYSorted(g2, player, npc, monsters);
+        if (heroSkillCommand != null) heroSkillCommand.drawWorld(g2);
         puddles.drawSplash(g2);   // tetesan cipratan di atas entity
         if (dreadGuardian != null) dreadGuardian.draw(g2); // bayangan Dread Guardian (dunia luar)
         if (!gfx.enabled()) drawOutsideOverlays(g2);
@@ -2137,6 +2168,7 @@ private void renderGame(Graphics g) {
     devMode.drawHud(g2);   // chip "DEV", panel info, toast (di atas semua UI game)
     devMenu.draw(g2);
     settingsUI.draw(g2);
+    if (heroSkillCommand != null) heroSkillCommand.drawScreen(g2);
     gfx.toast(g2);
     if (mainMenu != null && mainMenu.isFadingIn()) mainMenu.drawFade(g2);
     g2.dispose();

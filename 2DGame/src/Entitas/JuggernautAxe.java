@@ -132,7 +132,7 @@ final class JuggernautAxe {
         y = sy;
         dirX = dx / len;
         dirY = dy / len;
-        range = Math.max(gp.tileSize, rangePx);
+        range = Math.max(1.0, rangePx);
         travelled = 0;
         backSpeed = BACK_SPEED_START;
         angle = Math.atan2(dirY, dirX);

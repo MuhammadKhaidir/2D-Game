@@ -71,6 +71,7 @@ public class Juggernaut extends Entity {
     private final Random rnd = new Random();
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
     private int recoverTimer = 0;                            // > 0 = masih di pose mendarat
+    private int commandSlamCooldown = 0;
     private final JuggernautLook look = JuggernautLook.get();
     private final JuggernautAxe axe;
     private int axeCooldown = 0;                             // > 0 = belum boleh lempar lagi (jalan terus kalau kapak sudah di tangan)
@@ -169,6 +170,7 @@ public class Juggernaut extends Entity {
         punchCooldown = 0;
         throwTick = 0;
         axeCooldown = 0;
+        commandSlamCooldown = 0;
         crowd = 0;
         axe.cancel();
         moving = false;
@@ -237,6 +239,7 @@ public class Juggernaut extends Entity {
         impact.tick();
         if (runHold > 0) { runHold--; runPhase += runRate; }
         if (punchCooldown > 0) punchCooldown--;
+        if (commandSlamCooldown > 0) commandSlamCooldown--;
         if (axeCooldown > 0 && !axe.isActive()) axeCooldown--;     // cooldown baru jalan setelah kapaknya balik
         if (axe.update(this)) axeCooldown = AXE_COOLDOWN;          // true = kapak baru saja kembali ke tangan
         if (jumpTick > 0) {
@@ -460,6 +463,91 @@ public class Juggernaut extends Entity {
     int bodyCenterX() { return x + solidArea.x + solidArea.width / 2; }
 
     int bodyCenterY() { return y + solidArea.y + solidArea.height / 2; }
+
+    /** Dua skill yang bisa diarahkan manual dari menu perintah pahlawan. */
+    public int commandSkillCount() { return 2; }
+
+    public String commandSkillName(int index) {
+        if (index == 0) return "Hantaman Tanah";
+        if (index == 1) return "Kapak Berputar";
+        return "Skill";
+    }
+
+    public double commandSkillRangeTiles(int index) {
+        if (index == 0) return 8.0;
+        if (index == 1) return AXE_MAX_TILES;
+        return 0.0;
+    }
+
+    public boolean canCommandSkill(int index) {
+        if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || axe.isActive() || punchTick > 0) return false;
+        if (index == 0) return commandSlamCooldown <= 0;
+        if (index == 1) return axeCooldown <= 0;
+        return false;
+    }
+
+    /** Skill 1 melompat ke titik tujuan lalu menghantam; skill 2 melempar kapak tepat ke arah titik itu. */
+    public boolean castCommandSkill(int index, int worldX, int worldY) {
+        if (!canCommandSkill(index)) return false;
+        if (index == 0) {
+            if (!startCommandJump(worldX, worldY)) return false;
+            commandSlamCooldown = 8 * 40;
+            return true;
+        }
+        if (index == 1) {
+            double dx = worldX - bodyCenterX();
+            double dy = worldY - bodyCenterY();
+            double len = Math.hypot(dx, dy);
+            if (len < 1.0) return false;
+            throwDirX = dx / len;
+            throwDirY = dy / len;
+            throwRange = Math.max(1.0, Math.min(AXE_MAX_TILES * gp.tileSize, len - gp.tileSize * 0.4));
+            throwAim = null;                 // arah manual tidak boleh diubah AI saat animasi lempar
+            throwTick = 1;
+            punchTick = 0;
+            moving = false;
+            bestDist = Double.MAX_VALUE;
+            stuckTicks = 0;
+            faceThrow();
+            return true;
+        }
+        return false;
+    }
+
+    /** Cari petak pendaratan paling dekat dengan titik bidik; jangan mendarat di tembok, badan, atau player. */
+    private boolean startCommandJump(int targetX, int targetY) {
+        int ts = gp.tileSize;
+        int baseX = targetX - solidArea.x - solidArea.width / 2;
+        int baseY = targetY - solidArea.y - solidArea.height / 2;
+        for (int ring = 0; ring <= 4; ring++) {
+            int samples = ring == 0 ? 1 : 16;
+            int radius = ring * ts / 6;
+            for (int k = 0; k < samples; k++) {
+                double a = k * Math.PI * 2.0 / samples;
+                int nx = baseX + (int) Math.round(Math.cos(a) * radius);
+                int ny = baseY + (int) Math.round(Math.sin(a) * radius);
+                Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+                if (gp.colision.isBlockedByWorld(solidArea, nx, ny) || bodyAt(nx, ny) || overlaps(box, gp.player)) continue;
+
+                fromX = x;
+                fromY = y;
+                toX = nx;
+                toY = ny;
+                jumpLength = 20 + (int) (Math.hypot(nx - x, ny - y) / ts * 2);
+                jumpTick = 1;
+                punchTick = 0;
+                throwTick = 0;
+                moving = false;
+                if (state == State.RETURN) state = State.POST;
+                enemy = null;
+                alerted = true;
+                calmTicks = 0;
+                face(targetX - x, targetY - y);
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** Monster hidup + tentara musuh. Daftarnya dipakai ulang tiap panggilan: jangan disimpan, langsung dipakai. */
     List<Entity> liveEnemies() {

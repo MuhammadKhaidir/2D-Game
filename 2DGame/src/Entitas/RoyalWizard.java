@@ -132,6 +132,8 @@ public class RoyalWizard extends Entity {
     private int castTimer = 0;               // 0..CAST_LOCK, persis kayak Wizard
     private int chargeTicks = 0;
     private Entity castTarget;
+    private boolean commandCastAtPoint;
+    private float commandCastX, commandCastY;
     private int regenTimer = 0;
     private int whiteFlashTimer = 0;
     private int dyingTimer = 0;
@@ -272,6 +274,62 @@ public class RoyalWizard extends Entity {
     /** True kalau Royal Wizard masih hidup (belum mati / nunggu muncul lagi). */
     public boolean isAlive() { return state != State.DYING && state != State.ABSENT; }
 
+    /** Dua skill Eldrin yang dapat diarahkan manual. */
+    public int commandSkillCount() { return 2; }
+
+    public String commandSkillName(int index) {
+        if (index == 0) return "Fireball";
+        if (index == 1) return "Meteor";
+        return "Skill";
+    }
+
+    public double commandSkillRangeTiles(int index) {
+        if (index == 0) return RANGE_TILES - 0.5; // memberi ruang untuk posisi tangan di depan badan
+        if (index == 1) return LEASH_RADIUS / (double) gp.tileSize;
+        return 0.0;
+    }
+
+    public boolean canCommandSkill(int index) {
+        if (!isAlive() || state == State.CAST || state == State.METEOR || attackCd > 0) return false;
+        if (index == 0) return true;
+        if (index == 1) return meteorCd <= 0;
+        return false;
+    }
+
+    /** Mulai cast manual ke koordinat dunia yang dipilih player. */
+    public boolean castCommandSkill(int index, int worldX, int worldY) {
+        if (!canCommandSkill(index)) return false;
+        if (index == 0) {
+            resumeState = state;
+            state = State.CAST;
+            castTimer = 0;
+            chargeTicks = 0;
+            castTarget = null;
+            commandCastAtPoint = true;
+            commandCastX = worldX;
+            commandCastY = worldY;
+            regenTimer = 0;
+            moving = false;
+            faceToward(worldX - centerX(), worldY - centerY());
+            return true;
+        }
+        if (index == 1) {
+            resumeState = state;
+            state = State.METEOR;
+            meteorTimer = 0;
+            castTarget = null;
+            commandCastAtPoint = false;
+            meteorCd = METEOR_COOLDOWN;
+            regenTimer = 0;
+            moving = false;
+            meteor.start(worldX, worldY);
+            faceToward(worldX - centerX(), worldY - centerY());
+            playNear(SFX_CAST, 3f);
+            return true;
+        }
+        return false;
+    }
+
     /** True kalau dia lagi mengincar `hunter`. Dipakai MinionTargeting: monster yang lagi diincar / memukulnya membalas dia, bukan player. */
     public boolean isTargeting(Entity hunter) { return isAlive() && monsterTarget == hunter; }
 
@@ -374,6 +432,7 @@ public class RoyalWizard extends Entity {
         moving = false;
         monsterTarget = null;
         castTarget = null;
+        commandCastAtPoint = false;
         meteor.cancelCharge();
     }
 
@@ -398,6 +457,7 @@ public class RoyalWizard extends Entity {
         moving = false;
         monsterTarget = null;
         castTarget = null;
+        commandCastAtPoint = false;
         ignoreTarget = null;
     }
 
@@ -409,15 +469,17 @@ public class RoyalWizard extends Entity {
         castTimer = 0;
         chargeTicks = 0;
         castTarget = target;
+        commandCastAtPoint = false;
         regenTimer = 0;
     }
 
     private void updateCast() {
         moving = false;
         Entity aim = (castTarget != null && lockValid(castTarget)) ? castTarget : null;
-        if (aim == null && castTimer < CAST_RELEASE) {     // targetnya mati / pergi sebelum sempat nembak: batal
+        if (aim == null && !commandCastAtPoint && castTimer < CAST_RELEASE) { // target AI mati / pergi sebelum sempat nembak
             attackCd = 20;
             castTarget = null;
+            commandCastAtPoint = false;
             state = resumeState;
             return;
         }
@@ -425,15 +487,20 @@ public class RoyalWizard extends Entity {
             if (castTimer == CAST_RELEASE - 1 && chargeTicks < CHARGE_TICKS) {
                 chargeTicks++;                              // pose ditahan, tenaga terkumpul
                 gather();
-                faceToward(cx(aim) - centerX(), cy(aim) - centerY());   // membidik terus selama ngecas
+                if (commandCastAtPoint) faceToward(commandCastX - centerX(), commandCastY - centerY());
+                else faceToward(cx(aim) - centerX(), cy(aim) - centerY());
             } else {
                 castTimer++;
-                if (castTimer == CAST_RELEASE) release(aim);
+                if (castTimer == CAST_RELEASE) {
+                    if (commandCastAtPoint) releaseAtPoint(commandCastX, commandCastY);
+                    else release(aim);
+                }
             }
         }
         if (castTimer >= CAST_LOCK) {
             attackCd = CAST_COOLDOWN;
             castTarget = null;
+            commandCastAtPoint = false;
             state = resumeState;
         }
     }
@@ -537,6 +604,7 @@ public class RoyalWizard extends Entity {
         int blastTimer, blastFrames;
         float blastR;
         int damage;
+        float maxTravel;          // > 0 hanya untuk Fireball perintah manual (berhenti tepat di titik bidik)
         float power;
     }
 
@@ -573,6 +641,37 @@ public class RoyalWizard extends Entity {
             spawnSpark(f.px, f.py, f.dx * 2f + (rnd.nextFloat() - .5f) * 3f, f.dy * 2f + (rnd.nextFloat() - .5f) * 3f,
                     2.5f * fs, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
         }
+    }
+
+    /** Varian Fireball manual: proyektil berhenti di titik bidik, bukan terus sampai batas otomatis 9 tile. */
+    private void releaseAtPoint(float targetX, float targetY) {
+        float[] h = handWorld();
+        Fireball f = new Fireball();
+        f.power = POWER;
+        f.px = h[0];
+        f.py = h[1];
+        float ax = targetX - f.px;
+        float ay = targetY - f.py;
+        float len = (float) Math.hypot(ax, ay);
+        if (len < 1e-3f) {
+            int[] d = faceVec();
+            ax = d[0];
+            ay = d[1];
+            len = 1f;
+        }
+        f.dx = ax / len;
+        f.dy = ay / len;
+        f.maxTravel = Math.max(12f, len);
+        f.damage = Math.round(MIN_DAMAGE + (MAX_DAMAGE - MIN_DAMAGE) * f.power);
+        balls.add(f);
+
+        playNear(SFX_CAST, 0.8f + 3.2f * f.power);
+        int n = 8 + (int) (10 * f.power);
+        float fs = 1f + SIZE_BOOST * f.power;
+        for (int i = 0; i < n; i++)
+            spawnSpark(f.px, f.py, f.dx * 2f + (rnd.nextFloat() - .5f) * 3f,
+                    f.dy * 2f + (rnd.nextFloat() - .5f) * 3f,
+                    2.5f * fs, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
     }
 
     /** Bunyi cuma kalau cukup dekat dengan player (biar nggak berisik dari seberang peta). */
@@ -677,7 +776,8 @@ public class RoyalWizard extends Entity {
             if (box.intersects(boxOf(e))) { hitBody = true; break; }
         }
         boolean hitWall = !hitBody && fireBlockedAt(f.px, f.py);
-        if (hitBody || hitWall || f.travelled >= RANGE_TILES * gp.tileSize) {
+        float travelLimit = f.maxTravel > 0f ? f.maxTravel : RANGE_TILES * gp.tileSize;
+        if (hitBody || hitWall || f.travelled >= travelLimit) {
             // kalau nabrak tembok, ledakan digeser sedikit ke belakang biar nggak "di dalam" tembok
             explode(f, hitWall ? f.px - f.dx * FIRE_SPEED : f.px, hitWall ? f.py - f.dy * FIRE_SPEED : f.py, vs);
         }

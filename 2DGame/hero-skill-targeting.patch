@@ -1,0 +1,740 @@
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -94,4 +94,5 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public ArmorMerchant armorMerchant;
+ 	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
+ 	public UI.HeroGachaUI heroGacha;
++	public UI.HeroSkillCommandUI heroSkillCommand;
+ 	public final HeroRoster heroRoster = new HeroRoster(this); // pahlawan yang sudah didapat
+@@ -289,3 +290,4 @@ public class GamePanel extends JPanel implements Runnable{
+ 		armorShop = new UI.ArmorShopUI(this);
+ 		heroGacha = new UI.HeroGachaUI(this);
++		heroSkillCommand = new UI.HeroSkillCommandUI(this);
+ 		chest = new World.StorageChest(this);
+@@ -455,6 +457,11 @@ public class GamePanel extends JPanel implements Runnable{
+                 if (fishing != null && fishing.handleClick(e)) {
+                     return;
+                 }
++
++                // ── PERINTAH SKILL PAHLAWAN ── (pilih pahlawan -> pilih skill -> arahkan titik)
++                if (heroSkillCommand != null && heroSkillCommand.handleMousePressed(e)) {
++                    return;
++                }
+ 
+                 // ── PUNCH ──
+                 if (e.getButton() == MouseEvent.BUTTON1) {
+@@ -737,4 +744,26 @@ public AffineTransform applyWorldZoom(Graphics2D g2) {
+ 	    return previous;
+ 	}
++
++	/** Konversi koordinat mouse layar ke koordinat dunia; membalik zoom dan geseran kamera dunia luar. */
++	public int screenToWorldX(int screenX) {
++	    double raw = screenWidth / 2.0 + (screenX - screenWidth / 2.0) / renderZoom();
++	    return (int) Math.round(player.x + raw - player.screenX - camOffsetX());
++	}
++
++	public int screenToWorldY(int screenY) {
++	    double raw = screenHeight / 2.0 + (screenY - screenHeight / 2.0) / renderZoom();
++	    return (int) Math.round(player.y + raw - player.screenY - camOffsetY());
++	}
++
++	/** Konversi koordinat dunia ke layar logis; dipakai untuk menempelkan menu skill ke pahlawan. */
++	public int worldToScreenX(int worldX) {
++	    double raw = worldX - player.x + player.screenX + camOffsetX();
++	    return (int) Math.round(screenWidth / 2.0 + (raw - screenWidth / 2.0) * renderZoom());
++	}
++
++	public int worldToScreenY(int worldY) {
++	    double raw = worldY - player.y + player.screenY + camOffsetY();
++	    return (int) Math.round(screenHeight / 2.0 + (raw - screenHeight / 2.0) * renderZoom());
++	}
+ 
+ 	/** Indikator "Zoom: 150%" di sisi kiri (di bawah HUD kiri), muncul sebentar tiap zoom diubah. */
+@@ -1198,4 +1227,5 @@ public class GamePanel extends JPanel implements Runnable{
+ 
+ 	public void update() {
++		if (heroSkillCommand != null) heroSkillCommand.update();
+ 		if (areaBanner != null && !mainMenu.active) areaBanner.update(); // harus sebelum updateMusic(): musik ngikut area
+ 		updateMusic(); // NEW: cek & ganti BGM sesuai state, jalan tiap frame
+@@ -2063,3 +2093,4 @@ private void renderGame(Graphics g) {
+         }
+         tileM.drawYSorted(g2, player, npc, monsters);
++        if (heroSkillCommand != null) heroSkillCommand.drawWorld(g2);
+         puddles.drawSplash(g2);   // tetesan cipratan di atas entity
+@@ -2138,3 +2169,4 @@ private void renderGame(Graphics g) {
+     devMenu.draw(g2);
+     settingsUI.draw(g2);
++    if (heroSkillCommand != null) heroSkillCommand.drawScreen(g2);
+     gfx.toast(g2);
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -71,4 +71,5 @@ public class Juggernaut extends Entity {
+     private final Random rnd = new Random();
+     private final JuggernautImpactFx impact = new JuggernautImpactFx();
+     private int recoverTimer = 0;                            // > 0 = masih di pose mendarat
++    private int commandSlamCooldown = 0;
+     private final JuggernautLook look = JuggernautLook.get();
+@@ -169,4 +170,5 @@ public class Juggernaut extends Entity {
+         punchCooldown = 0;
+         throwTick = 0;
+         axeCooldown = 0;
++        commandSlamCooldown = 0;
+         crowd = 0;
+@@ -238,3 +240,4 @@ public class Juggernaut extends Entity {
+         if (runHold > 0) { runHold--; runPhase += runRate; }
+         if (punchCooldown > 0) punchCooldown--;
++        if (commandSlamCooldown > 0) commandSlamCooldown--;
+         if (axeCooldown > 0 && !axe.isActive()) axeCooldown--;     // cooldown baru jalan setelah kapaknya balik
+@@ -460,5 +463,90 @@ public class Juggernaut extends Entity {
+     int bodyCenterX() { return x + solidArea.x + solidArea.width / 2; }
+ 
+     int bodyCenterY() { return y + solidArea.y + solidArea.height / 2; }
++
++    /** Dua skill yang bisa diarahkan manual dari menu perintah pahlawan. */
++    public int commandSkillCount() { return 2; }
++
++    public String commandSkillName(int index) {
++        if (index == 0) return "Hantaman Tanah";
++        if (index == 1) return "Kapak Berputar";
++        return "Skill";
++    }
++
++    public double commandSkillRangeTiles(int index) {
++        if (index == 0) return 8.0;
++        if (index == 1) return AXE_MAX_TILES;
++        return 0.0;
++    }
++
++    public boolean canCommandSkill(int index) {
++        if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || axe.isActive() || punchTick > 0) return false;
++        if (index == 0) return commandSlamCooldown <= 0;
++        if (index == 1) return axeCooldown <= 0;
++        return false;
++    }
++
++    /** Skill 1 melompat ke titik tujuan lalu menghantam; skill 2 melempar kapak tepat ke arah titik itu. */
++    public boolean castCommandSkill(int index, int worldX, int worldY) {
++        if (!canCommandSkill(index)) return false;
++        if (index == 0) {
++            if (!startCommandJump(worldX, worldY)) return false;
++            commandSlamCooldown = 8 * 40;
++            return true;
++        }
++        if (index == 1) {
++            double dx = worldX - bodyCenterX();
++            double dy = worldY - bodyCenterY();
++            double len = Math.hypot(dx, dy);
++            if (len < 1.0) return false;
++            throwDirX = dx / len;
++            throwDirY = dy / len;
++            throwRange = Math.max(1.0, Math.min(AXE_MAX_TILES * gp.tileSize, len - gp.tileSize * 0.4));
++            throwAim = null;                 // arah manual tidak boleh diubah AI saat animasi lempar
++            throwTick = 1;
++            punchTick = 0;
++            moving = false;
++            bestDist = Double.MAX_VALUE;
++            stuckTicks = 0;
++            faceThrow();
++            return true;
++        }
++        return false;
++    }
++
++    /** Cari petak pendaratan paling dekat dengan titik bidik; jangan mendarat di tembok, badan, atau player. */
++    private boolean startCommandJump(int targetX, int targetY) {
++        int ts = gp.tileSize;
++        int baseX = targetX - solidArea.x - solidArea.width / 2;
++        int baseY = targetY - solidArea.y - solidArea.height / 2;
++        for (int ring = 0; ring <= 4; ring++) {
++            int samples = ring == 0 ? 1 : 16;
++            int radius = ring * ts / 6;
++            for (int k = 0; k < samples; k++) {
++                double a = k * Math.PI * 2.0 / samples;
++                int nx = baseX + (int) Math.round(Math.cos(a) * radius);
++                int ny = baseY + (int) Math.round(Math.sin(a) * radius);
++                Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
++                if (gp.colision.isBlockedByWorld(solidArea, nx, ny) || bodyAt(nx, ny) || overlaps(box, gp.player)) continue;
++
++                fromX = x;
++                fromY = y;
++                toX = nx;
++                toY = ny;
++                jumpLength = 20 + (int) (Math.hypot(nx - x, ny - y) / ts * 2);
++                jumpTick = 1;
++                punchTick = 0;
++                throwTick = 0;
++                moving = false;
++                if (state == State.RETURN) state = State.POST;
++                enemy = null;
++                alerted = true;
++                calmTicks = 0;
++                face(targetX - x, targetY - y);
++                return true;
++            }
++        }
++        return false;
++    }
+ 
+     /** Monster hidup + tentara musuh. Daftarnya dipakai ulang tiap panggilan: jangan disimpan, langsung dipakai. */
+diff --git a/2DGame/src/Entitas/JuggernautAxe.java b/2DGame/src/Entitas/JuggernautAxe.java
+--- a/2DGame/src/Entitas/JuggernautAxe.java
++++ b/2DGame/src/Entitas/JuggernautAxe.java
+@@ -135,3 +135,3 @@ void launch(double sx, double sy, double dx, double dy, double rangePx) {
+-        range = Math.max(gp.tileSize, rangePx);
++        range = Math.max(1.0, rangePx);
+         travelled = 0;
+         backSpeed = BACK_SPEED_START;
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -132,4 +132,6 @@ public class RoyalWizard extends Entity {
+     private int castTimer = 0;               // 0..CAST_LOCK, persis kayak Wizard
+     private int chargeTicks = 0;
+     private Entity castTarget;
++    private boolean commandCastAtPoint;
++    private float commandCastX, commandCastY;
+     private int regenTimer = 0;
+@@ -273,4 +275,60 @@ public class RoyalWizard extends Entity {
+     /** True kalau Royal Wizard masih hidup (belum mati / nunggu muncul lagi). */
+     public boolean isAlive() { return state != State.DYING && state != State.ABSENT; }
++
++    /** Dua skill Eldrin yang dapat diarahkan manual. */
++    public int commandSkillCount() { return 2; }
++
++    public String commandSkillName(int index) {
++        if (index == 0) return "Fireball";
++        if (index == 1) return "Meteor";
++        return "Skill";
++    }
++
++    public double commandSkillRangeTiles(int index) {
++        if (index == 0) return RANGE_TILES - 0.5; // memberi ruang untuk posisi tangan di depan badan
++        if (index == 1) return LEASH_RADIUS / (double) gp.tileSize;
++        return 0.0;
++    }
++
++    public boolean canCommandSkill(int index) {
++        if (!isAlive() || state == State.CAST || state == State.METEOR || attackCd > 0) return false;
++        if (index == 0) return true;
++        if (index == 1) return meteorCd <= 0;
++        return false;
++    }
++
++    /** Mulai cast manual ke koordinat dunia yang dipilih player. */
++    public boolean castCommandSkill(int index, int worldX, int worldY) {
++        if (!canCommandSkill(index)) return false;
++        if (index == 0) {
++            resumeState = state;
++            state = State.CAST;
++            castTimer = 0;
++            chargeTicks = 0;
++            castTarget = null;
++            commandCastAtPoint = true;
++            commandCastX = worldX;
++            commandCastY = worldY;
++            regenTimer = 0;
++            moving = false;
++            faceToward(worldX - centerX(), worldY - centerY());
++            return true;
++        }
++        if (index == 1) {
++            resumeState = state;
++            state = State.METEOR;
++            meteorTimer = 0;
++            castTarget = null;
++            commandCastAtPoint = false;
++            meteorCd = METEOR_COOLDOWN;
++            regenTimer = 0;
++            moving = false;
++            meteor.start(worldX, worldY);
++            faceToward(worldX - centerX(), worldY - centerY());
++            playNear(SFX_CAST, 3f);
++            return true;
++        }
++        return false;
++    }
+ 
+     /** True kalau dia lagi mengincar `hunter`. Dipakai MinionTargeting: monster yang lagi diincar / memukulnya membalas dia, bukan player. */
+@@ -374,4 +432,5 @@ public class RoyalWizard extends Entity {
+         moving = false;
+         monsterTarget = null;
+         castTarget = null;
++        commandCastAtPoint = false;
+         meteor.cancelCharge();
+@@ -398,4 +457,5 @@ public class RoyalWizard extends Entity {
+         moving = false;
+         monsterTarget = null;
+         castTarget = null;
++        commandCastAtPoint = false;
+         ignoreTarget = null;
+@@ -409,6 +469,7 @@ public class RoyalWizard extends Entity {
+         castTimer = 0;
+         chargeTicks = 0;
+         castTarget = target;
++        commandCastAtPoint = false;
+         regenTimer = 0;
+     }
+ 
+@@ -415,24 +476,30 @@ public class RoyalWizard extends Entity {
+     private void updateCast() {
+         moving = false;
+         Entity aim = (castTarget != null && lockValid(castTarget)) ? castTarget : null;
+-        if (aim == null && castTimer < CAST_RELEASE) {     // targetnya mati / pergi sebelum sempat nembak: batal
++        if (aim == null && !commandCastAtPoint && castTimer < CAST_RELEASE) { // target AI mati / pergi sebelum sempat nembak
+             attackCd = 20;
+             castTarget = null;
++            commandCastAtPoint = false;
+             state = resumeState;
+             return;
+         }
+         if (castTimer < CAST_LOCK) {
+             if (castTimer == CAST_RELEASE - 1 && chargeTicks < CHARGE_TICKS) {
+                 chargeTicks++;                              // pose ditahan, tenaga terkumpul
+                 gather();
+-                faceToward(cx(aim) - centerX(), cy(aim) - centerY());   // membidik terus selama ngecas
++                if (commandCastAtPoint) faceToward(commandCastX - centerX(), commandCastY - centerY());
++                else faceToward(cx(aim) - centerX(), cy(aim) - centerY());
+             } else {
+                 castTimer++;
+-                if (castTimer == CAST_RELEASE) release(aim);
++                if (castTimer == CAST_RELEASE) {
++                    if (commandCastAtPoint) releaseAtPoint(commandCastX, commandCastY);
++                    else release(aim);
++                }
+             }
+         }
+         if (castTimer >= CAST_LOCK) {
+             attackCd = CAST_COOLDOWN;
+             castTarget = null;
++            commandCastAtPoint = false;
+             state = resumeState;
+         }
+@@ -537,4 +604,5 @@ public class RoyalWizard extends Entity {
+         int blastTimer, blastFrames;
+         float blastR;
+         int damage;
++        float maxTravel;          // > 0 hanya untuk Fireball perintah manual (berhenti tepat di titik bidik)
+         float power;
+@@ -575,4 +643,35 @@ public class RoyalWizard extends Entity {
+         }
+     }
++
++    /** Varian Fireball manual: proyektil berhenti di titik bidik, bukan terus sampai batas otomatis 9 tile. */
++    private void releaseAtPoint(float targetX, float targetY) {
++        float[] h = handWorld();
++        Fireball f = new Fireball();
++        f.power = POWER;
++        f.px = h[0];
++        f.py = h[1];
++        float ax = targetX - f.px;
++        float ay = targetY - f.py;
++        float len = (float) Math.hypot(ax, ay);
++        if (len < 1e-3f) {
++            int[] d = faceVec();
++            ax = d[0];
++            ay = d[1];
++            len = 1f;
++        }
++        f.dx = ax / len;
++        f.dy = ay / len;
++        f.maxTravel = Math.max(12f, len);
++        f.damage = Math.round(MIN_DAMAGE + (MAX_DAMAGE - MIN_DAMAGE) * f.power);
++        balls.add(f);
++
++        playNear(SFX_CAST, 0.8f + 3.2f * f.power);
++        int n = 8 + (int) (10 * f.power);
++        float fs = 1f + SIZE_BOOST * f.power;
++        for (int i = 0; i < n; i++)
++            spawnSpark(f.px, f.py, f.dx * 2f + (rnd.nextFloat() - .5f) * 3f,
++                    f.dy * 2f + (rnd.nextFloat() - .5f) * 3f,
++                    2.5f * fs, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
++    }
+ 
+     /** Bunyi cuma kalau cukup dekat dengan player (biar nggak berisik dari seberang peta). */
+@@ -678,5 +777,6 @@ public class RoyalWizard extends Entity {
+         }
+         boolean hitWall = !hitBody && fireBlockedAt(f.px, f.py);
+-        if (hitBody || hitWall || f.travelled >= RANGE_TILES * gp.tileSize) {
++        float travelLimit = f.maxTravel > 0f ? f.maxTravel : RANGE_TILES * gp.tileSize;
++        if (hitBody || hitWall || f.travelled >= travelLimit) {
+             // kalau nabrak tembok, ledakan digeser sedikit ke belakang biar nggak "di dalam" tembok
+             explode(f, hitWall ? f.px - f.dx * FIRE_SPEED : f.px, hitWall ? f.py - f.dy * FIRE_SPEED : f.py, vs);
+
+diff --git a/2DGame/src/UI/HeroSkillCommandUI.java b/2DGame/src/UI/HeroSkillCommandUI.java
+new file mode 100644
+--- /dev/null
++++ b/2DGame/src/UI/HeroSkillCommandUI.java
+@@ -0,0 +1,371 @@
++package UI;
++
++import java.awt.BasicStroke;
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.FontMetrics;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++import java.awt.Stroke;
++import java.awt.event.MouseEvent;
++
++import Entitas.Entity;
++import Entitas.Juggernaut;
++import Entitas.RoyalWizard;
++import Main.GamePanel;
++
++/**
++ * Input perintah skill pahlawan. Klik badan pahlawan, pilih kotak angka skill,
++ * lalu klik titik tujuan. Titik bidik selalu dibatasi lingkaran jangkauan dunia.
++ */
++public final class HeroSkillCommandUI {
++
++    private static final int PANEL_W = 258;
++    private static final int PANEL_H = 66;
++    private static final int CELL_W = 120;
++    private static final int CELL_H = 50;
++    private static final int PANEL_GAP = 4;
++
++    private static final Font LABEL = new Font("Arial", Font.BOLD, 12);
++    private static final Font SMALL = new Font("Arial", Font.PLAIN, 10);
++    private static final Font NUMBER = new Font("Arial", Font.BOLD, 14);
++
++    private final GamePanel gp;
++    private Juggernaut selectedJuggernaut;
++    private RoyalWizard selectedWizard;
++    private int selectedSkill = -1;
++    private boolean aiming;
++    private String notice = "";
++    private int noticeTicks;
++
++    public HeroSkillCommandUI(GamePanel gp) {
++        this.gp = gp;
++    }
++
++    /** Dipanggil sebelum update dunia; panel modal membatalkan mode perintah supaya input tidak nyangkut. */
++    public void update() {
++        if (noticeTicks > 0) noticeTicks--;
++        if (!inputAllowed() || !selectedHeroAlive()) {
++            clearSelection();
++            return;
++        }
++        if (gp.KeyH.escPressed && selectedHero() != null) {
++            gp.KeyH.escPressed = false;
++            if (aiming) {
++                aiming = false;
++                selectedSkill = -1;
++                setNotice("Bidikan dibatalkan.");
++            } else {
++                clearSelection();
++            }
++        }
++    }
++
++    /** Mengembalikan true bila klik sudah dipakai oleh sistem perintah pahlawan. */
++    public boolean handleMousePressed(MouseEvent e) {
++        if (e.getButton() != MouseEvent.BUTTON1 || !inputAllowed()) return false;
++
++        gp.mouseX = e.getX();
++        gp.mouseY = e.getY();
++        int worldX = gp.screenToWorldX(e.getX());
++        int worldY = gp.screenToWorldY(e.getY());
++        Entity clickedHero = heroAt(worldX, worldY);
++
++        if (aiming) {
++            if (clickedHero != null && !isSelected(clickedHero)) {
++                selectHero(clickedHero);
++                return true;
++            }
++            double[] target = clampedTarget(e.getX(), e.getY());
++            boolean cast = selectedJuggernaut != null
++                    ? selectedJuggernaut.castCommandSkill(selectedSkill, (int) Math.round(target[0]), (int) Math.round(target[1]))
++                    : selectedWizard.castCommandSkill(selectedSkill, (int) Math.round(target[0]), (int) Math.round(target[1]));
++            if (cast) {
++                String name = skillName(selectedSkill);
++                aiming = false;
++                selectedSkill = -1;
++                setNotice(name + " diarahkan.");
++            } else {
++                aiming = false;
++                selectedSkill = -1;
++                setNotice("Skill belum siap atau titik pendaratan terhalang.");
++            }
++            return true;
++        }
++
++        if (selectedHero() != null) {
++            int option = skillAt(e.getX(), e.getY());
++            if (option >= 0) {
++                if (canCast(option)) {
++                    selectedSkill = option;
++                    aiming = true;
++                    notice = "";
++                    noticeTicks = 0;
++                } else {
++                    setNotice("Skill sedang cooldown / belum tersedia.");
++                }
++                return true;
++            }
++        }
++
++        if (clickedHero != null) {
++            if (isSelected(clickedHero)) clearSelection();
++            else selectHero(clickedHero);
++            return true;
++        }
++
++        // Saat menu pilihan terbuka, klik dunia yang belum memilih skill tidak boleh membuat player meninju.
++        return selectedHero() != null;
++    }
++
++    private boolean inputAllowed() {
++        return gp.gameState == GamePanel.GameState.OUTSIDE
++                && !gp.dialogOn && !gp.inspectOn && !gp.chatMode && !gp.player.isDead
++                && !gp.isWorldFrozen()
++                && (gp.mainMenu == null || !gp.mainMenu.active)
++                && !gp.settingsUI.visible && !gp.devMenu.visible
++                && (gp.war == null || !gp.war.isActive())
++                && (gp.backpack == null || !gp.backpack.visible)
++                && (gp.statUI == null || !gp.statUI.visible)
++                && (gp.mobIndexUI == null || !gp.mobIndexUI.visible)
++                && (gp.totemUI == null || !gp.totemUI.visible)
++                && (gp.chestUI == null || !gp.chestUI.visible)
++                && (gp.bountyUI == null || !gp.bountyUI.visible)
++                && (gp.potionShop == null || !gp.potionShop.visible)
++                && (gp.armorShop == null || !gp.armorShop.visible)
++                && (gp.heroGacha == null || !gp.heroGacha.visible)
++                && (gp.deathScreenUI == null || !gp.deathScreenUI.visible)
++                && (gp.miniMap == null || !gp.miniMap.isExpanded());
++    }
++
++    private Entity selectedHero() {
++        return selectedJuggernaut != null ? selectedJuggernaut : selectedWizard;
++    }
++
++    private boolean selectedHeroAlive() {
++        if (selectedJuggernaut != null && !selectedJuggernaut.isAlive()) return false;
++        if (selectedWizard != null && !selectedWizard.isAlive()) return false;
++        return true;
++    }
++
++    private boolean isSelected(Entity e) {
++        return e == selectedHero();
++    }
++
++    private void selectHero(Entity e) {
++        selectedJuggernaut = e instanceof Juggernaut ? (Juggernaut) e : null;
++        selectedWizard = e instanceof RoyalWizard ? (RoyalWizard) e : null;
++        selectedSkill = -1;
++        aiming = false;
++        notice = "";
++        noticeTicks = 0;
++    }
++
++    private void clearSelection() {
++        selectedJuggernaut = null;
++        selectedWizard = null;
++        selectedSkill = -1;
++        aiming = false;
++    }
++
++    private Entity heroAt(int wx, int wy) {
++        if (gp.juggernaut != null && gp.juggernaut.isAlive()) {
++            Rectangle b = bodyBox(gp.juggernaut);
++            b.grow(gp.tileSize / 3, gp.tileSize / 3);
++            if (b.contains(wx, wy)) return gp.juggernaut;
++        }
++        if (gp.royalWizard != null && gp.royalWizard.isAlive()) {
++            Rectangle b = bodyBox(gp.royalWizard);
++            b.grow(gp.tileSize / 3, gp.tileSize / 3);
++            if (b.contains(wx, wy)) return gp.royalWizard;
++        }
++        return null;
++    }
++
++    private Rectangle bodyBox(Entity e) {
++        return new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y,
++                e.solidArea.width, e.solidArea.height);
++    }
++
++    private int skillCount() {
++        if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillCount();
++        if (selectedWizard != null) return selectedWizard.commandSkillCount();
++        return 0;
++    }
++
++    private String skillName(int index) {
++        if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillName(index);
++        if (selectedWizard != null) return selectedWizard.commandSkillName(index);
++        return "Skill";
++    }
++
++    private double skillRangeTiles(int index) {
++        if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillRangeTiles(index);
++        if (selectedWizard != null) return selectedWizard.commandSkillRangeTiles(index);
++        return 0;
++    }
++
++    private boolean canCast(int index) {
++        if (selectedJuggernaut != null) return selectedJuggernaut.canCommandSkill(index);
++        if (selectedWizard != null) return selectedWizard.canCommandSkill(index);
++        return false;
++    }
++
++    private int centerX() {
++        Entity e = selectedHero();
++        return e == null ? 0 : e.x + e.solidArea.x + e.solidArea.width / 2;
++    }
++
++    private int centerY() {
++        Entity e = selectedHero();
++        return e == null ? 0 : e.y + e.solidArea.y + e.solidArea.height / 2;
++    }
++
++    private Rectangle menuBounds() {
++        int anchorX = gp.worldToScreenX(centerX());
++        int anchorY = gp.worldToScreenY(centerY());
++        int x = Math.max(8, Math.min(gp.screenWidth - PANEL_W - 8, anchorX - PANEL_W / 2));
++        int y = anchorY - PANEL_H - 34;
++        if (y < 8) y = Math.min(gp.screenHeight - PANEL_H - 8, anchorY + 42);
++        return new Rectangle(x, y, PANEL_W, PANEL_H);
++    }
++
++    private Rectangle skillRect(int index) {
++        Rectangle p = menuBounds();
++        return new Rectangle(p.x + 7 + index * (CELL_W + PANEL_GAP), p.y + 8, CELL_W, CELL_H);
++    }
++
++    private int skillAt(int sx, int sy) {
++        for (int i = 0; i < skillCount(); i++) if (skillRect(i).contains(sx, sy)) return i;
++        return -1;
++    }
++
++    /** Titik mouse dikonversi ke dunia lalu dipotong tepat pada radius skill. */
++    private double[] clampedTarget(int sx, int sy) {
++        double cx = centerX(), cy = centerY();
++        double tx = gp.screenToWorldX(sx), ty = gp.screenToWorldY(sy);
++        double dx = tx - cx, dy = ty - cy;
++        double distance = Math.hypot(dx, dy);
++        double maxDistance = skillRangeTiles(selectedSkill) * gp.tileSize;
++        if (distance > maxDistance && distance > 0.0001) {
++            double scale = maxDistance / distance;
++            tx = cx + dx * scale;
++            ty = cy + dy * scale;
++        }
++        return new double[] { tx, ty };
++    }
++
++    /** Digambar ketika transform zoom dunia sedang aktif. */
++    public void drawWorld(Graphics2D g2) {
++        Entity hero = selectedHero();
++        if (hero == null || !selectedHeroAlive()) return;
++
++        int hx = centerX() - gp.player.x + gp.player.screenX;
++        int hy = centerY() - gp.player.y + gp.player.screenY;
++        Stroke oldStroke = g2.getStroke();
++        Color oldColor = g2.getColor();
++
++        g2.setColor(new Color(255, 220, 105, 210));
++        g2.setStroke(new BasicStroke(2f));
++        g2.drawOval(hx - gp.tileSize / 2, hy - gp.tileSize / 2, gp.tileSize, gp.tileSize);
++
++        if (aiming) {
++            double range = skillRangeTiles(selectedSkill) * gp.tileSize;
++            int r = (int) Math.round(range);
++            g2.setColor(new Color(70, 190, 255, 24));
++            g2.fillOval(hx - r, hy - r, r * 2, r * 2);
++            g2.setColor(new Color(95, 205, 255, 190));
++            g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, new float[] { 8f, 7f }, 0f));
++            g2.drawOval(hx - r, hy - r, r * 2, r * 2);
++
++            double[] target = clampedTarget(gp.mouseX, gp.mouseY);
++            int tx = (int) Math.round(target[0] - gp.player.x + gp.player.screenX);
++            int ty = (int) Math.round(target[1] - gp.player.y + gp.player.screenY);
++            g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
++            g2.setColor(new Color(255, 230, 125, 235));
++            g2.drawLine(hx, hy, tx, ty);
++            double angle = Math.atan2(ty - hy, tx - hx);
++            int head = 16;
++            g2.drawLine(tx, ty, tx - (int) (head * Math.cos(angle - Math.PI / 6)),
++                    ty - (int) (head * Math.sin(angle - Math.PI / 6)));
++            g2.drawLine(tx, ty, tx - (int) (head * Math.cos(angle + Math.PI / 6)),
++                    ty - (int) (head * Math.sin(angle + Math.PI / 6)));
++            g2.setColor(new Color(255, 245, 185, 235));
++            g2.fillOval(tx - 6, ty - 6, 12, 12);
++            g2.setColor(new Color(255, 255, 255, 230));
++            g2.drawOval(tx - 12, ty - 12, 24, 24);
++        }
++        g2.setStroke(oldStroke);
++        g2.setColor(oldColor);
++    }
++
++    /** UI layar normal, tidak ikut membesar saat zoom dunia. */
++    public void drawScreen(Graphics2D g2) {
++        if (selectedHero() == null || !selectedHeroAlive()) return;
++        Color oldColor = g2.getColor();
++        Font oldFont = g2.getFont();
++        Stroke oldStroke = g2.getStroke();
++        if (!aiming) {
++            Rectangle p = menuBounds();
++            g2.setColor(new Color(8, 13, 24, 225));
++            g2.fillRoundRect(p.x, p.y, p.width, p.height, 12, 12);
++            g2.setColor(new Color(105, 190, 225, 220));
++            g2.setStroke(new BasicStroke(1.5f));
++            g2.drawRoundRect(p.x, p.y, p.width, p.height, 12, 12);
++
++            for (int i = 0; i < skillCount(); i++) {
++                Rectangle r = skillRect(i);
++                boolean ready = canCast(i);
++                g2.setColor(ready ? new Color(37, 63, 78, 245) : new Color(48, 48, 55, 235));
++                g2.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
++                g2.setColor(ready ? new Color(95, 205, 245) : new Color(120, 120, 130));
++                g2.drawRoundRect(r.x, r.y, r.width, r.height, 8, 8);
++
++                Rectangle number = new Rectangle(r.x + 6, r.y + 11, 25, 25);
++                g2.setColor(ready ? new Color(18, 34, 46) : new Color(35, 35, 40));
++                g2.fillRoundRect(number.x, number.y, number.width, number.height, 5, 5);
++                g2.setFont(NUMBER);
++                g2.setColor(ready ? Color.WHITE : new Color(145, 145, 150));
++                FontMetrics nfm = g2.getFontMetrics();
++                String n = String.valueOf(i + 1);
++                g2.drawString(n, number.x + (number.width - nfm.stringWidth(n)) / 2,
++                        number.y + (number.height + nfm.getAscent() - nfm.getDescent()) / 2);
++
++                g2.setFont(LABEL);
++                g2.setColor(ready ? Color.WHITE : new Color(165, 165, 170));
++                g2.drawString(skillName(i), r.x + 37, r.y + 21);
++                g2.setFont(SMALL);
++                g2.setColor(ready ? new Color(150, 220, 240) : new Color(155, 145, 145));
++                g2.drawString(String.format("Jarak %.1f tile  %s", skillRangeTiles(i), ready ? "SIAP" : "COOLDOWN"),
++                        r.x + 37, r.y + 37);
++            }
++        } else {
++            String text = "BIDIK: " + skillName(selectedSkill) + "   |   Klik untuk cast   |   ESC batal";
++            drawBanner(g2, text);
++        }
++
++        if (noticeTicks > 0 && !notice.isEmpty()) drawBanner(g2, notice);
++        g2.setColor(oldColor);
++        g2.setFont(oldFont);
++        g2.setStroke(oldStroke);
++    }
++
++    private void drawBanner(Graphics2D g2, String text) {
++        g2.setFont(LABEL);
++        FontMetrics fm = g2.getFontMetrics();
++        int w = fm.stringWidth(text) + 28;
++        int x = (gp.screenWidth - w) / 2;
++        int y = 18;
++        g2.setColor(new Color(5, 10, 18, 220));
++        g2.fillRoundRect(x, y, w, 28, 10, 10);
++        g2.setColor(new Color(115, 205, 235));
++        g2.drawRoundRect(x, y, w, 28, 10, 10);
++        g2.setColor(Color.WHITE);
++        g2.drawString(text, x + 14, y + 18);
++    }
++
++    private void setNotice(String text) {
++        notice = text;
++        noticeTicks = 100;
++    }
++}
