@@ -15,6 +15,12 @@ W = H = 192
 FX, FY = 96, 156                       # titik kaki di dalam frame
 PITCH = math.radians(15)               # kamera agak dari atas
 STEP = 0.42
+SCALE = 0.68                           # skala model: Juggernaut diperkecil (1.0 = ukuran lama, tinggi badan 114 px)
+PIX = 2                                # 1 piksel sprite = PIX x PIX piksel layar (makin besar makin kasar / "pixel")
+K = SCALE / PIX                        # satuan model -> piksel kanvas render
+RW, RH = W // PIX, H // PIX            # kanvas render; hasilnya diperbesar PIX kali (nearest) jadi frame 192x192
+RFX, RFY = FX // PIX, FY // PIX        # titik kaki di kanvas render
+LINE_Z = 6.0 * K                       # selisih kedalaman yang dianggap garis dalam
 EYE = (0x7F, 0xE8, 0xFF)               # warna penanda mata (dipakai JuggernautLook buat mata merah / berapi)
 
 RAMPS = {
@@ -680,15 +686,15 @@ def render(cloud, yaw, eyes, trail=None):
         d = -q[:, 0] * s + q[:, 2] * c
         return np.stack([sx, q[:, 1] * cp - d * sp, d * cp + q[:, 1] * sp], 1)
 
-    V, VN = view(P), view(N)
-    px = np.round(FX + V[:, 0]).astype(int)
-    py = np.round(FY - V[:, 1]).astype(int)
-    ok = (px >= 1) & (px < W - 1) & (py >= 1) & (py < H - 1)
+    V, VN = view(P) * K, view(N)
+    px = np.round(RFX + V[:, 0]).astype(int)
+    py = np.round(RFY - V[:, 1]).astype(int)
+    ok = (px >= 1) & (px < RW - 1) & (py >= 1) & (py < RH - 1)
     idx = np.flatnonzero(ok)
     idx = idx[np.argsort(V[idx, 2], kind="stable")]
-    buf = np.full(W * H, -1)
-    buf[py[idx] * W + px[idx]] = idx
-    buf = buf.reshape(H, W)
+    buf = np.full(RW * RH, -1)
+    buf[py[idx] * RW + px[idx]] = idx
+    buf = buf.reshape(RH, RW)
     solid = buf >= 0
     k = np.where(solid, buf, 0)
     z = np.where(solid, V[k, 2], -1e4)
@@ -700,9 +706,9 @@ def render(cloud, yaw, eyes, trail=None):
     diff = np.clip(n @ L, 0, 1)
     light = 0.17 + 0.66 * diff + 0.09 * np.clip(n[..., 1], 0, 1) + 0.10 * np.clip(n @ nz((0.85, 0.15, -0.35)), 0, 1)
     occ = 0
-    for dy, dx in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (-2, 2), (2, -2), (2, 2), (-6, -2), (-6, 2)):
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1), (-2, -1), (-2, 1)):
         nb = np.roll(np.roll(z, dy, 0), dx, 1)
-        occ = occ + np.where(nb > -9e3, np.clip((nb - z - 1.5) / 7.0, 0, 1), 0)
+        occ = occ + np.where(nb > -9e3, np.clip((nb - z - 1.5 * K) / (7.0 * K), 0, 1), 0)
     light -= 0.075 * np.minimum(occ, 4.5)
     light += np.where(solid, T[k], 0)
     spec = np.clip(n @ H_, 0, 1) ** 18
@@ -712,10 +718,10 @@ def render(cloud, yaw, eyes, trail=None):
     ci = np.clip((light * 5.6).astype(int), 0, 5)
 
     # garis dalam: piksel yang jauh di belakang tetangganya digelapkan
-    line = np.zeros((H, W), bool)
+    line = np.zeros((RH, RW), bool)
     for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
         nbz = np.roll(np.roll(z, dy, 0), dx, 1)
-        line |= solid & (nbz - z > 4.5)
+        line |= solid & (nbz - z > LINE_Z)
     ci = np.where(line, np.maximum(ci - 2, 0), ci)
     # rapikan bintik: piksel yang beda jauh dari semua tetangga semateri diratakan
     nbs, same = [], []
@@ -726,26 +732,26 @@ def render(cloud, yaw, eyes, trail=None):
     lonely = solid & same.all(0) & ((np.abs(nbs - ci) >= 2).all(0))
     ci = np.where(lonely, np.median(nbs, 0).astype(int), ci)
 
-    img = np.zeros((H, W, 4), np.uint8)
+    img = np.zeros((RH, RW, 4), np.uint8)
     img[solid, :3] = PAL[mat[solid], ci[solid]]
     img[solid, 3] = 255
-    edge = np.zeros((H, W), bool)
+    edge = np.zeros((RH, RW), bool)
     for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
         edge |= ~solid & np.roll(np.roll(solid, dy, 0), dx, 1)
     img[edge] = (24, 14, 14, 255)
 
     if trail:                                            # jejak tebasan: di depan badan kalau lebih dekat ke kamera
-        col, seg = np.zeros((H, W, 3)), np.zeros((H, W))
+        col, seg = np.zeros((RH, RW, 3)), np.zeros((RH, RW))
         for i in range(len(trail) - 1):
-            q = view(np.array([trail[i][0], trail[i][1], trail[i + 1][1], trail[i + 1][0]]))
+            q = view(np.array([trail[i][0], trail[i][1], trail[i + 1][1], trail[i + 1][0]])) * K
             k = (i + 1) / (len(trail) - 1)
-            a, c_, d_, b_ = [(FX + x, FY - y) for x, y, _ in q]
+            a, c_, d_, b_ = [(RFX + x, RFY - y) for x, y, _ in q]
             mid = lambda m, n_: (m[0] + (n_[0] - m[0]) * 0.72, m[1] + (n_[1] - m[1]) * 0.72)
             for quad, rgb, alpha in (((a, c_, d_, b_), (92, 140, 232), 140 + 90 * k),
                                      ((mid(a, c_), c_, d_, mid(b_, d_)), (238, 248, 255), 170 + 85 * k)):
-                mask = Image.new("L", (W, H), 0)
+                mask = Image.new("L", (RW, RH), 0)
                 ImageDraw.Draw(mask).polygon([(float(x), float(y)) for x, y in quad], fill=1)
-                hit = (np.asarray(mask) == 1) & (~(solid | edge) | (q[:, 2].mean() > z + 1))
+                hit = (np.asarray(mask) == 1) & (~(solid | edge) | (q[:, 2].mean() > z + K))
                 col[hit], seg[hit] = rgb, np.maximum(seg[hit], alpha)
         under = img[..., 3] / 255.0
         a = seg / 255.0
@@ -756,18 +762,15 @@ def render(cloud, yaw, eyes, trail=None):
         img[on, 3] = np.round(out_a[on] * 255).astype(np.uint8)
 
     if eyes:
-        E = view(np.array(eyes))
+        E = view(np.array(eyes)) * K
         fz = math.cos(yaw)
         for ex, ey, ez in E:
-            x, y = int(round(FX + ex)), int(round(FY - ey))
-            if fz < -0.5 or not (3 <= x < W - 3 and 3 <= y < H - 3) or z[y, x] > ez + 2.2:
+            x, y = int(round(RFX + ex)), int(round(RFY - ey))
+            if fz < -0.5 or not (3 <= x < RW - 3 and 3 <= y < RH - 3) or z[y, x] > ez + 2.2 * K + 0.5:
                 continue
-            wide = 1 if abs(s) > 0.5 else 2
-            x0 = x - (1 if (wide == 2 and ex < 0) else 0)
-            img[y - 1, x0 - 1:x0 + wide + 1] = (40, 14, 10, 255)
-            img[y, x0:x0 + wide] = EYE + (255,)
-            img[y + 1, x0:x0 + wide] = (60, 20, 16, 255)
-    return Image.fromarray(img, "RGBA")
+            img[y - 1, x] = (40, 14, 10, 255)
+            img[y, x] = EYE + (255,)
+    return Image.fromarray(img, "RGBA").resize((W, H), Image.NEAREST)
 
 
 YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, kanan

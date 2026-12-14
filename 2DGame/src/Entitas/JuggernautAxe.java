@@ -43,7 +43,7 @@ final class JuggernautAxe {
     private static final double BACK_SPEED_MAX = 15.0;
     private static final double BACK_ACCEL = 0.5;
     private static final double SPIN = 0.65;                // radian per tick (sekitar 4 putaran per detik)
-    private static final double LIFT_TILES = 1.0;           // tinggi terbang di atas tanah (setinggi tangannya)
+    private static final double LIFT_TILES = 0.7;           // tinggi terbang di atas tanah (setinggi tangannya)
     private static final double CATCH_TILES = 0.55;         // sedekat ini ke badan Juggernaut = tertangkap
     private static final double WALL_FREE_TILES = 1.0;      // awal lemparan bebas cek tembok (kalau Juggernaut mepet tembok)
     private static final double LOST_TILES = 40;            // Juggernaut pindah sejauh ini (warp) = kapak langsung dianggap balik

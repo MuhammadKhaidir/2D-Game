@@ -823,7 +823,7 @@ public class Juggernaut extends Entity {
         int lift = (int) (4 * JUMP_HEIGHT * ts * t * (1 - t));
         int shrink = lift / 8;                                  // bayangan mengecil waktu di udara
         g2.setColor(new Color(0, 0, 0, 100));
-        Gfx.Fx.oval(g2, sx - 8 + shrink, foot - ts / 4 + shrink / 3, ts + 16 - shrink * 2, ts / 2 - shrink * 2 / 3);
+        Gfx.Fx.oval(g2, sx - 2 + shrink, foot - ts / 5 + shrink / 3, ts + 4 - shrink * 2, ts * 2 / 5 - shrink * 2 / 3);
         if (puffTimer > 0) {                                  // cincin emas waktu muncul
             int r = (24 - puffTimer) * 3 + 8;
             g2.setColor(new Color(255, 214, 107, puffTimer * 9));

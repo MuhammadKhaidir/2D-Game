@@ -11,7 +11,7 @@ import javax.imageio.ImageIO;
 /**
  * Tampilan Juggernaut: berserker Viking raksasa (rambut pirang panjang, janggut kepang, lengan terbuka bertato, zirah kulit,
  * mantel bulu, sabuk besar, kapak dua mata). Sprite sheet-nya ada di src/Aset/Juggernaut, dibuat oleh
- * tools/generate_juggernaut.py. Tiap sheet: baris = arah, kolom = frame, satu frame 192x192 digambar 1:1.
+ * tools/generate_juggernaut.py. Tiap sheet: baris = arah, kolom = frame, satu frame 192x192 digambar 1:1 (piksel sprite 2x2, badan setinggi HEIGHT).
  * Set "Empty" = tanpa kapak di tangan (dipakai selagi kapaknya dilempar).
  *
  * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan.
@@ -20,7 +20,7 @@ final class JuggernautLook {
 
     static final int SIZE = 192;                        // ukuran satu frame
     static final int FOOT_X = 96, FOOT_Y = 156;         // titik telapak kaki di dalam frame
-    static final int HEIGHT = 114;                      // tinggi badan dari kaki ke ubun-ubun
+    static final int HEIGHT = 78;                       // tinggi badan dari kaki ke ubun-ubun (sprite sudah diperkecil, pikselnya 2x2)
 
     static final int IDLE_FRAMES = 4;
     static final int WALK_FRAMES = 6;

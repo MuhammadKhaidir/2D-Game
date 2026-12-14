@@ -81,7 +81,7 @@ public class HeroGachaKeeper extends Entity {
     public static BufferedImage portrait(Main.HeroRoster.Hero h) {
         // potong rapat ke badannya (ukuran kanvas tiap hero beda)
         return h == Main.HeroRoster.Hero.JUGGERNAUT
-                ? JuggernautLook.get().idle[0].getSubimage(JuggernautLook.FOOT_X - 64, JuggernautLook.FOOT_Y - 120, 128, 128)
+                ? JuggernautLook.get().idle[0].getSubimage(JuggernautLook.FOOT_X - 64, JuggernautLook.FOOT_Y - 103, 128, 128)
                 : RoyalWizardLook.get().idle[0].getSubimage(12, 8, 40, 40);
     }
 
