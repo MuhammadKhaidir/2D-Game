@@ -499,12 +499,19 @@ def rot(axis, a):
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 
 
-REST_R = ((-28, 56, 14), (-0.24, 0.83, -0.5), (0.8, 0.3, 0.5))   # tangan kanan, arah gagang, arah mata (kapak di bahu)
+def carry(hand, u, b):
+    """Pegang dekat ujung gagang (kayak gagang pedang): titik pegang kapak digeser 13 piksel ke arah mata."""
+    return tuple(v(*hand) + nz(u) * 13), tuple(u), b
+
+
+# diam / jalan: tangan kanan di depan dada, gagang menyilang di atas pundak, mata kapak di belakang pundak
+REST_HAND, REST_U, REST_B = (-28, 62, 21), (-0.03, 0.76, -0.65), (0.8, 0.35, 0.45)
+REST_EMPTY = (-32, 39, 5)            # kapak lagi terbang: lengan kanan menggantung biasa
 
 
 def pose(**kw):
     p = dict(hip=0.0, lean=0.04, twist=0.0, up=0.0, foot_l=(12, 0, 5), foot_r=(-12, 0, -4), hand_l=(32, 39, 5),
-             hand_r=REST_R[0], axe=(REST_R[0], REST_R[1], REST_R[2]), sway=(0.0, 0.0), roar=False, skirt=(0.0, 0.0),
+             hand_r=REST_HAND, axe=carry(REST_HAND, REST_U, REST_B), sway=(0.0, 0.0), roar=False, skirt=(0.0, 0.0),
              fall=0.0, ground_axe=False, trail=None)
     p.update(kw)
     return p
@@ -552,15 +559,16 @@ def poses(anim):
     out = []
     if anim == "idle":
         for i, b in enumerate((0, 0.8, 1.6, 0.8)):
-            out.append(pose(up=b, hand_l=(32 + b * 0.5, 39 + b * 0.4, 5), sway=(0, -b * 0.4)))
+            out.append(pose(up=b, hand_l=(32 + b * 0.5, 39 + b * 0.4, 5), sway=(0, -b * 0.4),
+                            hand_r_empty=(-32 - b * 0.5, 39 + b * 0.4, 5)))
     elif anim == "walk":
         for i in range(6):
             th = (i + 0.5) / 6 * 2 * math.pi
             s, c = math.sin(th), math.cos(th)
-            r = v(*REST_R[0]) + v(0, abs(c) * 1.6 - 0.8, -s * 2)
+            r = tuple(v(*REST_HAND) + v(0, abs(c) * 1.6 - 0.8, -s * 2))
             out.append(pose(hip=-2.6 * abs(s) + 0.6, lean=0.11, twist=0.13 * s,
                             foot_r=(-11, max(0, c) * 8, 14 * s), foot_l=(11, max(0, -c) * 8, -14 * s),
-                            hand_l=(31, 41 + 3 * abs(s), 4 + 15 * s), hand_r=tuple(r), axe=(tuple(r), REST_R[1], REST_R[2]),
+                            hand_l=(31, 41 + 3 * abs(s), 4 + 15 * s), hand_r=r, axe=carry(r, REST_U, REST_B), hand_r_empty=(-31, 41 + 3 * abs(s), 4 - 15 * s),
                             sway=(2.2 * c, -3.5 - abs(s)), skirt=(max(0, -s) * 4, max(0, s) * 4)))
     elif anim == "run":
         # kaki kanan (maju/mundur, angkat); kaki kiri = setengah siklus kemudian. Frame 3 & 7 melayang.
@@ -569,12 +577,12 @@ def poses(anim):
             (zr, yr), (zl, yl) = leg_path[i], leg_path[(i + 4) % 8]
             th = i / 8 * 2 * math.pi
             s, c = math.cos(th), math.sin(th)                       # s > 0 = kaki kanan di depan
-            # tangan kanan menyeret kapak rendah di belakang; tangan kiri mengayun lawan arah kaki
-            r = (-32, 45 + 3 * max(0, -s), -1 - 9 * s)
+            # tangan kanan bawa kapak seperti pedang (mata ke depan-atas); tangan kiri mengayun lawan arah kaki
+            r = (-32, 46 + 4 * max(0, -s), 5 - 10 * s)
             out.append(pose(hip=(-1.0, -3.0, 1.0, 4.5)[i % 4], lean=0.29, twist=0.16 * s,
                             foot_r=(-11, yr, zr), foot_l=(11, yl, zl), roar=True,
                             hand_l=(29, 47 + 11 * max(0, s), 6 + 21 * s), hand_r=r,
-                            axe=(r, (-0.14, 0.22 + 0.07 * s, -0.96), (-0.75, 0.66, 0.0)),
+                            axe=carry(r, (-0.44, 0.84 - 0.08 * s, 0.32 + 0.14 * s), (0.82, 0.4, -0.4)), straight=True,
                             hand_r_empty=(-29, 47 + 11 * max(0, -s), 6 - 21 * s),
                             sway=(2.6 * c, -10 - 2.5 * (i % 4 == 3)), skirt=(max(0, -s) * 6, max(0, s) * 6)))
     elif anim == "jump":
@@ -631,6 +639,10 @@ def build(p, armed, d):
     arm(upper, 1, p["hand_l"])
     if armed and p["axe"] is not None:
         G, u, b = p["axe"]
+        if p.get("straight") and d >= 2:     # lari menyamping: kapak lurus ke depan, bilah menghadap kamera biar utuh tiap frame
+            back = (rot("y", p["twist"]) @ rot("x", p["lean"])).T      # batalkan putaran badan: kapaknya nggak ikut goyang
+            u, b = back @ nz((0.0, 0.18, 1.0)), back @ v(0, 1, 0)
+            G = v(*p["hand_r"]) + nz(u) * 13
         axe(upper, G, u, b)
     R = rot("y", p["twist"]) @ rot("x", p["lean"])
     pivot = v(0, 42, 0)
