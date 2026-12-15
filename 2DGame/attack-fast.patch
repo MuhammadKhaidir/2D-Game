@@ -1,0 +1,13 @@
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -1177,7 +1177,7 @@
+                 if (buffs.consumeExtraAttackTick()) { // Attack Speed Potion: animasi serangan lebih cepat
+                     attackTimer += attackRate;
+                     attackTotalTimer += attackRate;
+                 }
+-                attackFrameIndex = attackTotalTimer / 5;
++                attackFrameIndex = attackTotalTimer / 3;
+                 if (attackFrameIndex > 3) attackFrameIndex = 3;
+             } else {
+                 attackTimer = 4; // trigger the shared hitbox/damage checks on Golem frame 3

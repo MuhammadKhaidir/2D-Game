@@ -354,6 +354,9 @@ public class GamePanel extends JPanel implements Runnable{
         // 3 wizard (penyihir api) penghuni biome terkutuk (slot 9-11, kosong). Muncul sendiri pas player masuk biome terkutuk. Lihat Entitas/Wizard.java.
         spawnWizards(9, 3);
 
+        // 4 goblin (slot 48-51) berkeliaran di dataran selatan, dekat Orc. Mirip player, nyerang pakai gerakan serangan ke-3. Lihat Entitas/Goblin.java.
+        spawnGoblins(48, 4, 1500, 2400, 2500, 3300);
+
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
@@ -900,6 +903,57 @@ public class GamePanel extends JPanel implements Runnable{
 	 
 	        monsters[index] = orc;
 	    }
+
+	// Goblin: 'count' ekor di posisi acak dalam area (minX,minY)-(maxX,maxY), mulai dari monsters[startIndex].
+	// Posisi ditolak kalau hitbox goblin (+ jarak aman) nabrak collision dunia (objCol) atau monster lain.
+	// Posisi yang kepilih jadi "rumah" goblin itu (tempat dia berkeliaran & muncul lagi). Lihat Entitas/Goblin.java.
+	private void spawnGoblins(int startIndex, int count, int minX, int minY, int maxX, int maxY) {
+	    java.util.Random rnd = new java.util.Random();
+	    Entitas.Goblin probe = new Entitas.Goblin(this); // cuma buat ambil ukuran hitbox goblin
+	    int margin = tileSize / 2; // jarak aman dari collision & monster lain
+
+	    int spawned = 0;
+	    int attempts = 0;
+	    while (spawned < count && attempts < count * 200) {
+	        attempts++;
+
+	        int x = minX + rnd.nextInt(maxX - minX + 1);
+	        int y = minY + rnd.nextInt(maxY - minY + 1);
+
+	        Rectangle box = new Rectangle(
+	            x + probe.solidArea.x - margin,
+	            y + probe.solidArea.y - margin,
+	            probe.solidArea.width + margin * 2,
+	            probe.solidArea.height + margin * 2
+	        );
+
+	        boolean blocked = false;
+
+	        for (Rectangle r : objCol.objects) {
+	            if (box.intersects(r)) { blocked = true; break; }
+	        }
+
+	        if (!blocked) {
+	            for (Entity e : monsters) {
+	                if (e == null || e.solidArea == null) continue;
+	                Rectangle other = new Rectangle(
+	                    e.x + e.solidArea.x,
+	                    e.y + e.solidArea.y,
+	                    e.solidArea.width,
+	                    e.solidArea.height
+	                );
+	                if (box.intersects(other)) { blocked = true; break; }
+	            }
+	        }
+
+	        if (blocked) continue;
+
+	        Entitas.Goblin goblin = new Entitas.Goblin(this);
+	        goblin.spawnAt(x, y);
+	        monsters[startIndex + spawned] = goblin;
+	        spawned++;
+	    }
+	}
 	
 	// ===== HUD KIRI =====
 	// Semua teks info ditaruh di kiri atas supaya sisi kanan bebas buat minimap.
@@ -1379,6 +1433,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    	            || monsters[i] instanceof Entitas.Wolf
 		    	            || monsters[i] instanceof Entitas.Werewolf
 		    	            || monsters[i] instanceof Entitas.Wizard
+		    	            || monsters[i] instanceof Entitas.Goblin
 		    	            || (monsters[i] instanceof Entitas.monster && ((Entitas.monster) monsters[i]).isDeathAnimPlaying())) {
 		    	        monsters[i].update();
 		    	    }
