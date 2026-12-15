@@ -501,6 +501,7 @@ public class player extends Entity {
             BufferedImage cloth = currentCloth.getIdleFrame("down");
             if (cloth != null) g2.drawImage(cloth, x, y, size, size, null);
         }
+        if (isWeaponEquipped) HeldWeapon.draw(g2, currentWeapon, false, "idle", "down", 0, body, x, y, size);
     }
 
     public Rectangle getInteractArea() {
@@ -1682,6 +1683,12 @@ public class player extends Entity {
         transformFx.drawFront(g2);
     }
 
+    /** Senjata yang lagi dipakai, buat digambar di tangan; null kalau tangan kosong atau lagi megang pancingan. */
+    private Weapon heldWeapon() {
+        if (!isWeaponEquipped || (gp.fishing != null && (gp.fishing.isRodReady() || gp.fishing.isFishing()))) return null;
+        return currentWeapon;
+    }
+
     /** Sprite lompat (badan + baju / armor). frameIndex: 0 = jongkok (tolak / mendarat), 1 = melayang. */
     private void drawJumpSprite(Graphics2D g2, String dir, int frameIndex, int drawY) {
         BufferedImage image = null;
@@ -1693,6 +1700,8 @@ public class player extends Entity {
         }
         int size = gp.tileSize * 2;
         int drawX = screenX - gp.tileSize / 2;
+        Weapon held = heldWeapon();
+        HeldWeapon.draw(g2, held, true, "jump", dir, frameIndex, image, drawX, drawY, size);
         Gfx.Fx.sprite(g2, image, drawX, drawY, size, size);
 
         if (currentArmor != null) {
@@ -1705,6 +1714,7 @@ public class player extends Entity {
             BufferedImage clothJump = currentCloth.getJumpFrame((frameIndex == 0) ? 1 : 0, dir);
             if (clothJump != null) g2.drawImage(clothJump, drawX, drawY, size, size, null);
         }
+        HeldWeapon.draw(g2, held, false, "jump", dir, frameIndex, image, drawX, drawY, size);
     }
 
     /** Badan player sesuai keadaan sekarang (berenang / wujud ras / manusia). */
@@ -1964,6 +1974,12 @@ public class player extends Entity {
         g2.setColor(new Color(0, 0, 0, 100));
         Gfx.Fx.oval(g2, shadowX, shadowY, shadowWidth, shadowHeight);
 
+        // senjata di tangan: state & frame-nya sama persis dengan badan, jadi ikut ayunan tangan
+        Weapon held = heldWeapon();
+        String heldState = isSprinting ? "run" : (isMoving ? "walk" : "idle");
+        int heldFrame = isSprinting ? runFrameIndex : (isMoving ? walkFrameIndex : 0);
+        HeldWeapon.draw(g2, held, true, heldState, direction, heldFrame, image, drawX, drawY, drawSize);
+
         Gfx.Fx.sprite(g2, image, drawX, drawY, drawSize, drawSize);
 
         if (currentArmor != null) {
@@ -1990,6 +2006,8 @@ public class player extends Entity {
             BufferedImage armorHead = currentArmor.getHead(armorState, armorFrame, direction);
             if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, drawSize, drawSize, null);
         }
+
+        HeldWeapon.draw(g2, held, false, heldState, direction, heldFrame, image, drawX, drawY, drawSize);
     }
 
     /** Gambar wujud ras yang aktif; false = pakai sprite manusia. */
