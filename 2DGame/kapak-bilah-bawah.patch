@@ -1,0 +1,85 @@
+diff --git a/2DGame/src/Entitas/HeldWeapon.java b/2DGame/src/Entitas/HeldWeapon.java
+index 9e7bfd2..5f2cf37 100644
+--- a/2DGame/src/Entitas/HeldWeapon.java
++++ b/2DGame/src/Entitas/HeldWeapon.java
+@@ -27,7 +27,8 @@ import Object.Weapon;
+  *   - kiri  : cermin kanan (sprite badan kiri memang cermin kanan).
+  *   - depan : bilah menggantung ke bawah di samping badan, miring keluar.
+  *   - belakang: bilah ke atas di samping badan, DI BELAKANG badan.
+- *   - kapak depan / belakang: gambar aslinya dipakai apa adanya, cuma dimiringin dikit ke luar biar bentuk kapaknya kebaca
++ *   - kapak depan: sama persis kayak pedang (kepala kapak ke bawah, gagang dipegang di ujung atas), gak dibalik
++ *   - kapak belakang: gambar aslinya dipakai apa adanya, cuma dimiringin dikit ke luar biar bentuk kapaknya kebaca
+  *
+  * Posisi / sudut kurang pas? Ubah tabel pose atau konstanta Rig di bawah.
+  */
+@@ -105,7 +106,7 @@ final class HeldWeapon {
+     /** Pengali ayunan kapak waktu jalan ke belakang (gerak tangan di sprite belakang kecil, jadi ayun kapak diperlebar). */
+     private static final double AXE_BACK_WALK_SWING = 2.5;
+ 
+-    /** Miring tambahan (derajat, ke luar) buat kapak pas hadap depan / belakang. */
++    /** Miring tambahan (derajat, ke luar) buat kapak pas hadap belakang. */
+     private static final double AXE_FB_EXTRA_TILT = 15;
+ 
+     /**
+@@ -120,8 +121,7 @@ final class HeldWeapon {
+     /**
+      * Semua senjata (kapak juga) pas JALAN hadap depan: miringnya ngikutin posisi tangan, aturannya sama kayak hadap belakang.
+      * Tangan paling belakang => senjata ke kanan layar, hampir lurus (BACK); tangan paling depan => senjata ke kiri,
+-     * nyilang di atas badan (FWD). Dihitung buat senjata yang ujungnya ke bawah (pedang); kapak yang dibalik (kepala di atas)
+-     * otomatis dibalik tandanya. Positif = ujung ke kiri layar.
++     * nyilang di atas badan (FWD). Berlaku sama buat pedang dan kapak (ujung / kepala kapak ke bawah). Positif = ujung ke kiri layar.
+      */
+     private static final double FRONT_WALK_BACK = -10;
+     private static final double FRONT_WALK_FWD = 50;
+@@ -133,7 +133,6 @@ final class HeldWeapon {
+ 
+     /** frame senjata asli -> (pose -> gambar yang sudah diputar & digeser). Kunci lemah: senjata yang dilepas ikut dibuang. */
+     private static final Map<BufferedImage, Map<String, BufferedImage>> cache = new WeakHashMap<>();
+-    private static final Map<BufferedImage, BufferedImage> flipCache = new WeakHashMap<>();
+ 
+     private HeldWeapon() {}
+ 
+@@ -175,14 +174,7 @@ final class HeldWeapon {
+         if (source == null) return;
+ 
+         int[] grip = grips(weapon)[side];
+-        // Kapak hadap depan (bukan loncat): gambar aslinya kepala di bawah, dipegang di ujung gagang. Dibalik atas-bawah
+-        // biar gagang nembus kepalan tangan: ujung gagang nongol di bawah tangan, bilah nongol di atas tangan.
+-        boolean flipped = side == 0 && s != JUMP && isAxe(weapon);
+         boolean frontWalk = side == 0 && s == WALK;
+-        if (flipped) {
+-            source = flipVertical(source);
+-            grip = new int[] {grip[0], 63 - grip[1]};
+-        }
+ 
+         int handX = mirror ? 63 - pose[0] : pose[0];
+         double tilt = pose.length > 3 ? pose[3]
+@@ -190,9 +182,8 @@ final class HeldWeapon {
+                 : frontWalk ? frontWalkTilt(poses, pose)
+                 : axeBack ? Math.min(rig.tilt(s, pose, AXE_BACK_WALK_SWING, rig.limit + 10), -15)   // jangan sampai nabrak kepala
+                 : rig.tilt(s, pose);
+-        // kapak depan / belakang (gambar aslinya dipakai apa adanya) dimiringin dikit ke luar biar bentuk kapaknya kebaca
+-        if (flipped) tilt = -tilt + (frontWalk ? 0 : AXE_FB_EXTRA_TILT * 0.7);   // kepala di atas: miring keluar = putar searah jarum jam
+-        else if (axeBack && !axeBackWalk) tilt -= AXE_FB_EXTRA_TILT;
++        // kapak hadap belakang (gambar aslinya dipakai apa adanya) dimiringin dikit ke luar biar bentuk kapaknya kebaca
++        if (axeBack && !axeBackWalk) tilt -= AXE_FB_EXTRA_TILT;
+         if (mirror) tilt = -tilt;
+ 
+         BufferedImage src = source;
+@@ -234,16 +225,6 @@ final class HeldWeapon {
+         }
+     }
+ 
+-    private static BufferedImage flipVertical(BufferedImage src) {
+-        return flipCache.computeIfAbsent(src, im -> {
+-            int w = im.getWidth(), h = im.getHeight();
+-            BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+-            for (int y = 0; y < h; y++)
+-                for (int x = 0; x < w; x++) out.setRGB(x, h - 1 - y, im.getRGB(x, y));
+-            return out;
+-        });
+-    }
+-
+     private static boolean isAxe(Weapon weapon) {
+         return "Axe".equalsIgnoreCase(weapon.type) || "Kapak".equalsIgnoreCase(weapon.type);
+     }
