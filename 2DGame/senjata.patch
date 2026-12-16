@@ -1,0 +1,23 @@
+diff --git a/2DGame/src/Entitas/HeldWeapon.java b/2DGame/src/Entitas/HeldWeapon.java
+index f90be45..5828ad7 100644
+--- a/2DGame/src/Entitas/HeldWeapon.java
++++ b/2DGame/src/Entitas/HeldWeapon.java
+@@ -155,7 +155,8 @@ final class HeldWeapon {
+         int[] pose = poses[f];
+         // kapak hadap belakang (selain loncat) digambar DI DEPAN badan + lubang tangan: gagangnya kelihatan nembus
+         // kepalan, bukan ketutup lengan / badan sampai kayak cuma kepala kapak yang ditempel
+-        boolean axeBack = side == 1 && s != JUMP && isAxe(weapon);
++        // alur gerak kapak hadap belakang (di bawah badan, ayun ngikutin tangan) berlaku buat SEMUA senjata; hadap depan gak ikut
++        boolean axeBack = side == 1 && s != JUMP;
+         boolean axeBackWalk = axeBack && s == WALK;
+         double walkTilt = axeBackWalk ? axeBackWalkTilt(poses, pose) : 0;
+         boolean behind = (rig.behindBody && !axeBack) || (pose.length > 4 && pose[4] == 1)
+@@ -180,7 +181,7 @@ final class HeldWeapon {
+                 : rig.tilt(s, pose);
+         // kapak depan / belakang (gambar aslinya dipakai apa adanya) dimiringin dikit ke luar biar bentuk kapaknya kebaca
+         if (flipped) tilt = -tilt + AXE_FB_EXTRA_TILT * 0.7;   // kepala di atas: miring keluar = putar searah jarum jam
+-        else if (side < 2 && pose.length <= 3 && isAxe(weapon) && !axeBackWalk) tilt -= AXE_FB_EXTRA_TILT;
++        else if (axeBack && !axeBackWalk) tilt -= AXE_FB_EXTRA_TILT;
+         if (mirror) tilt = -tilt;
+ 
+         BufferedImage src = source;

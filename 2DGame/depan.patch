@@ -1,0 +1,60 @@
+diff --git a/2DGame/src/Entitas/HeldWeapon.java b/2DGame/src/Entitas/HeldWeapon.java
+index 5828ad7..9e7bfd2 100644
+--- a/2DGame/src/Entitas/HeldWeapon.java
++++ b/2DGame/src/Entitas/HeldWeapon.java
+@@ -117,6 +117,15 @@ final class HeldWeapon {
+     private static final double AXE_BACK_WALK_LEFT = -70;
+     private static final double AXE_BACK_WALK_RIGHT = 35;
+ 
++    /**
++     * Semua senjata (kapak juga) pas JALAN hadap depan: miringnya ngikutin posisi tangan, aturannya sama kayak hadap belakang.
++     * Tangan paling belakang => senjata ke kanan layar, hampir lurus (BACK); tangan paling depan => senjata ke kiri,
++     * nyilang di atas badan (FWD). Dihitung buat senjata yang ujungnya ke bawah (pedang); kapak yang dibalik (kepala di atas)
++     * otomatis dibalik tandanya. Positif = ujung ke kiri layar.
++     */
++    private static final double FRONT_WALK_BACK = -10;
++    private static final double FRONT_WALK_FWD = 50;
++
+     // titik genggam gagang di frame ayunan pertama (koordinat 64x64), urutan: down, up, left, right
+     private static final int[][] SWORD_GRIP = {{39, 29}, {23, 35}, {42, 33}, {21, 33}};
+     private static final int[][] AXE_GRIP   = {{39, 32}, {23, 32}, {40, 33}, {23, 33}};
+@@ -169,6 +178,7 @@ final class HeldWeapon {
+         // Kapak hadap depan (bukan loncat): gambar aslinya kepala di bawah, dipegang di ujung gagang. Dibalik atas-bawah
+         // biar gagang nembus kepalan tangan: ujung gagang nongol di bawah tangan, bilah nongol di atas tangan.
+         boolean flipped = side == 0 && s != JUMP && isAxe(weapon);
++        boolean frontWalk = side == 0 && s == WALK;
+         if (flipped) {
+             source = flipVertical(source);
+             grip = new int[] {grip[0], 63 - grip[1]};
+@@ -177,10 +187,11 @@ final class HeldWeapon {
+         int handX = mirror ? 63 - pose[0] : pose[0];
+         double tilt = pose.length > 3 ? pose[3]
+                 : axeBackWalk ? walkTilt
++                : frontWalk ? frontWalkTilt(poses, pose)
+                 : axeBack ? Math.min(rig.tilt(s, pose, AXE_BACK_WALK_SWING, rig.limit + 10), -15)   // jangan sampai nabrak kepala
+                 : rig.tilt(s, pose);
+         // kapak depan / belakang (gambar aslinya dipakai apa adanya) dimiringin dikit ke luar biar bentuk kapaknya kebaca
+-        if (flipped) tilt = -tilt + AXE_FB_EXTRA_TILT * 0.7;   // kepala di atas: miring keluar = putar searah jarum jam
++        if (flipped) tilt = -tilt + (frontWalk ? 0 : AXE_FB_EXTRA_TILT * 0.7);   // kepala di atas: miring keluar = putar searah jarum jam
+         else if (axeBack && !axeBackWalk) tilt -= AXE_FB_EXTRA_TILT;
+         if (mirror) tilt = -tilt;
+ 
+@@ -202,6 +213,18 @@ final class HeldWeapon {
+         return Math.round(deg / 5.0) * 5.0;
+     }
+ 
++    /** Miring senjata jalan hadap depan dari posisi tangan: paling belakang = BACK, paling depan = FWD, sisanya di antaranya. */
++    private static double frontWalkTilt(int[][] walkPoses, int[] pose) {
++        int xMax = Integer.MIN_VALUE, yMin = Integer.MAX_VALUE;
++        for (int[] p : walkPoses) { xMax = Math.max(xMax, p[0]); yMin = Math.min(yMin, p[1]); }
++        int vMax = 0;
++        for (int[] p : walkPoses) vMax = Math.max(vMax, (xMax - p[0]) + (p[1] - yMin));
++        // tangan makin ke depan = makin turun (y besar) dan makin dekat badan (x kecil)
++        double t = vMax == 0 ? 0.5 : (double) ((xMax - pose[0]) + (pose[1] - yMin)) / vMax;
++        double deg = FRONT_WALK_BACK + (FRONT_WALK_FWD - FRONT_WALK_BACK) * t;
++        return Math.round(deg / 5.0) * 5.0;
++    }
++
+     private static int stateIndex(String state) {
+         switch (state) {
+             case "walk": return WALK;
