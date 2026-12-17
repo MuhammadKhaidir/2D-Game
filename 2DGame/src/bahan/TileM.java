@@ -1128,6 +1128,11 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.heroSkillCommand.groundSortY(), 13, 0});
 			}
 
+			// Kuda
+			if (gp.horse != null && gp.horse.isPlaced()) {
+			    drawList.add(new int[]{gp.horse.getSortY(), 14, 0});
+			}
+
 			drawList.add(new int[]{p.y + gp.tileSize, 4, 0});
 			
 			// ── Sort by Y ascending ──
@@ -1220,6 +1225,10 @@ public TileM(GamePanel gp) {
 			}
 			case 11: { // Royal Wizard
 			    gp.royalWizard.draw(g2);
+			    break;
+			}
+			case 14: { // kuda
+			    gp.horse.draw(g2, fCamX, fCamY);
 			    break;
 			}
 			case 13: { // cincin kaki pahlawan terpilih (Y-sort sebelum sprite hero)

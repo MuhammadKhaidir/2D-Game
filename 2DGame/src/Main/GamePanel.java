@@ -223,6 +223,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public UI.TotemUI totemUI;
 	public TileM tileM = new TileM(this);
 	public World.Rowboat rowboat;
+	public World.Horse horse;
 	public bahan.SnowAtmosphere snow = new bahan.SnowAtmosphere(this); // hujan salju + kabut + warna dingin di biome es
 	public bahan.CurseAtmosphere curse = new bahan.CurseAtmosphere(this); // kabut ungu + abu melayang di biome terkutuk (tepi dunia)
 	
@@ -574,6 +575,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
+	    horse = new World.Horse(this); // diletakkan di samping player pada update pertama di dunia luar
 	    heroRoster.reset();   // Juggernaut & Eldrin baru muncul setelah didapat dari gacha Seraphine
 	    castleNightRaid = new World.CastleNightRaid(this);
 
@@ -1291,7 +1293,10 @@ public class GamePanel extends JPanel implements Runnable{
 		if (mainMenu.active) {
 		    mainMenu.update();
 		    // Selama fade-in, muat chunk awal agar dunia sudah siap terlihat di balik transisi.
-		    if (mainMenu.isFadingIn() && gameState == GameState.OUTSIDE) tileM.chunks.update();
+		    if (mainMenu.isFadingIn() && gameState == GameState.OUTSIDE) {
+		        tileM.chunks.update();
+		        if (horse != null) horse.update();
+		    }
 		    return;
 		}
 		if (settingsUI.visible) return; // panel pengaturan terbuka: dunia dijeda
@@ -1648,6 +1653,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (rowboat != null) rowboat.update();
 	    devMode.update();   // god mode / stamina tak terbatas (kalau Dev Mode nyala)
 	    player.update();
+	    if (horse != null) horse.update();
 	    if (waterPortal != null) waterPortal.update(); // portal Water Domain: pemicu + animasi lompat masuk / keluar
 
 	    if (!isWorldFrozen()) { // SkillV nge-freeze NPC juga
