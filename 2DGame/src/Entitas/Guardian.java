@@ -1210,7 +1210,7 @@ public class Guardian extends Entity {
         if (isDead) return;
 
         // bar HP (muncul kalau sudah pernah kena)
-        if (life < maxLife) {
+        if (life < maxLife && (!isHostile() || Main.GameSettings.showEnemyHealthBars())) {
             int barW = 40, barH = 5, bx = drawX + size / 2 - barW / 2, by = drawY - 20;
             g2.setColor(Color.DARK_GRAY);
             g2.fillRect(bx, by, barW, barH);
