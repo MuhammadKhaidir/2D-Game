@@ -875,7 +875,7 @@ public class Golem extends Entity {
             g2.drawString("GOLEM", drawX + 10, drawY + drawSize / 2);
         }
         
-        if (golemState != GolemState.DEAD && golemState != GolemState.DYING && life < maxLife) {
+        if (Main.GameSettings.showEnemyHealthBars() && golemState != GolemState.DEAD && golemState != GolemState.DYING && life < maxLife) {
             int barW   = 60, barH = 6;
             int hpFill = (int)((double) life / maxLife * barW);
             int barX   = drawX + drawSize / 2 - barW / 2;
