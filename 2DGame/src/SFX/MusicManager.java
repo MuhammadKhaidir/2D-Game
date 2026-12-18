@@ -50,7 +50,10 @@ public class MusicManager {
         GameSettings.saveInt("audio.master", masterPercent);
         applyMusicVolume();
         applySEVolumes();
-        if (masterPercent == 0) stop();
+        if (masterPercent == 0) {
+            stop();
+            stopAllSE();
+        }
     }
     public synchronized void setMusicVolume(int percent) {
         musicPercent = GameSettings.clamp(percent, 0, 100);
