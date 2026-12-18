@@ -35,7 +35,13 @@ public class Horse {
     private static final int IDLE_FRAME_TICKS = 12, WALK_FRAME_TICKS = 5;
 
     public static final double TROT_SPEED = 3.6, GALLOP_SPEED = 5.6;   // piksel per tick waktu ditunggangi (jalan kaki 2, sprint 4)
-    private static final int TROT_FRAME_TICKS = 4, GALLOP_FRAME_TICKS = 3;
+    private static final int TROT_FRAME_TICKS = 4;
+    /**
+     * Satu siklus lari (semua frame sheet Run) = satu siklus gallop.wav, supaya hentakan kaki di gambar jatuh bareng
+     * suaranya. Dihitung dari suaranya (HorseSfx), jadi kalau gallop.wav diganti, animasi ikut menyesuaikan.
+     * 40 = jumlah tick game per detik (GamePanel.FPS).
+     */
+    private static final double GALLOP_CYCLE_TICKS = HorseSfx.GALLOP_CYCLE_SEC * 40.0;
 
     // ---- gaya duduk penunggang (gambar player 96 piksel = sprite 64 x 1.5, atasnya di screenY - tileSize/3) ----
     private static final int HIP_ROW = 54;                    // baris selangkangan di gambar player; di bawahnya cuma kaki
@@ -399,7 +405,7 @@ public class Horse {
     }
 
     private int frameTicks() {
-        if (mounted) return rideMoving ? (gallop ? GALLOP_FRAME_TICKS : TROT_FRAME_TICKS) : IDLE_FRAME_TICKS;
+        if (mounted) return rideMoving ? TROT_FRAME_TICKS : IDLE_FRAME_TICKS;
         return walking ? WALK_FRAME_TICKS : IDLE_FRAME_TICKS;
     }
 
@@ -409,7 +415,9 @@ public class Horse {
     }
 
     private int currentFrame(Sheet s) {
-        return (tick / frameTicks()) % s.img[dir].length;
+        int frames = s.img[dir].length;
+        if (mounted && rideMoving && gallop) return (int) (tick * frames / GALLOP_CYCLE_TICKS) % frames;   // lari: ikut tempo suara
+        return (tick / frameTicks()) % frames;
     }
 
     private int originX(int camX) { return footX - camX + gp.player.screenX - DRAW_W / 2; }

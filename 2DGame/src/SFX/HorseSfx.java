@@ -53,6 +53,9 @@ public final class HorseSfx {
     private static final float NEIGH_BOOST_DB = 9f;          // neigh.wav aslinya pelan, dikeraskan lewat datanya
     // ===== Titik ulang gallop.wav (detik): 13 siklus lari utuh biar sambungannya nggak ada jeda. Kalau file diganti, isi 0 dan 0. =====
     private static final double LOOP_FROM = 0.54, LOOP_TO = 7.195;
+    private static final int LOOP_CYCLES = 13;               // jumlah siklus lari di dalam titik ulang di atas
+    /** Lama satu siklus lari di gallop.wav (detik, ~0,51). Horse memakainya supaya animasi lari secepat suaranya. */
+    public static final double GALLOP_CYCLE_SEC = LOOP_TO > LOOP_FROM ? (LOOP_TO - LOOP_FROM) / LOOP_CYCLES : 0.6;
 
     private static final float SILENT = -80f, FADE_DB_PER_TICK = 14f;   // mati dalam ~0,15 detik
     private static final long TICK_MS = 25, KEEPALIVE_NS = 220_000_000L;
