@@ -424,7 +424,7 @@ public final class Renderer {
 
     /** Panggil setelah lantai / benda rata digambar dan SEBELUM benda berdiri, dengan transform dunia aktif. */
     public void shadows(Graphics2D g) {
-        if (Fx.active != this) return;
+        if (Fx.active != this || !GameSettings.shadows()) return;
         worldTx.setTransform(g.getTransform());
         if (lastCasters.isEmpty()) return;
         Arrays.fill(shadowPix, 0);
@@ -587,6 +587,10 @@ public final class Renderer {
     }
 
     private void spawnParticles() {
+        if (!GameSettings.particles()) {
+            particles.clear();
+            return;
+        }
         float s = (float) worldTx.getScaleX();
         float vx0 = (float) (-worldTx.getTranslateX() / s) + offX, vy0 = (float) (-worldTx.getTranslateY() / s) + offY;
         float vw = bw / s, vh = bh / s;
@@ -874,7 +878,7 @@ public final class Renderer {
 
     /** Partikel menyala; panggil setelah end() dengan transform dunia aktif di Graphics layar. */
     public void overlay(Graphics2D g) {
-        if (enabled()) particles.draw(g, offX, offY);
+        if (enabled() && GameSettings.particles()) particles.draw(g, offX, offY);
     }
 
     /** Hujan (koordinat layar), panggil setelah end(). */
