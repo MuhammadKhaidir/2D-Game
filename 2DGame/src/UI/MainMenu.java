@@ -484,7 +484,13 @@ public class MainMenu {
     }
 
     /** Buat bunyi ketikan pendek secara lokal, jadi tidak memerlukan file audio tambahan. */
+    public void stopTransientSounds() {
+        try { if (typingClip != null && typingClip.isRunning()) typingClip.stop(); } catch (Exception ignored) { }
+        if (cinematic != null) cinematic.muteAudio();
+    }
+
     private void playTypingTick() {
+        if (!gp.isSfxEnabled()) return;
         if (typingClip == null && !typingSoundUnavailable) createTypingClip();
         if (typingClip == null) return;
         try {
