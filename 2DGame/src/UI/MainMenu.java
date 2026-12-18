@@ -30,8 +30,8 @@ public class MainMenu {
 
     private final String[] settingsItems = {"Music: ON", "SFX: ON", "Grafik", "Back"};
     private int settingsIndex = 0;
-    public boolean musicOn = true;
-    public boolean sfxOn   = true;
+    public boolean musicOn = Main.GameSettings.musicEnabled();
+    public boolean sfxOn   = Main.GameSettings.sfxEnabled();
     
     private Main.SaveData[] saveSlots;
     private int loadSelectedIndex = 0;
@@ -375,8 +375,8 @@ public class MainMenu {
         if (keyCode == KeyEvent.VK_W || keyCode == KeyEvent.VK_UP) settingsIndex = (settingsIndex - 1 + settingsItems.length) % settingsItems.length;
         if (keyCode == KeyEvent.VK_S || keyCode == KeyEvent.VK_DOWN) settingsIndex = (settingsIndex + 1) % settingsItems.length;
         if (keyCode == KeyEvent.VK_ENTER) {
-            if (settingsIndex == 0) { musicOn = !musicOn; settingsItems[0] = "Music: " + (musicOn ? "ON" : "OFF"); }
-            if (settingsIndex == 1) { sfxOn = !sfxOn; settingsItems[1] = "SFX: " + (sfxOn ? "ON" : "OFF"); }
+            if (settingsIndex == 0) { gp.setMusicEnabled(!musicOn); settingsItems[0] = "Music: " + (musicOn ? "ON" : "OFF"); }
+            if (settingsIndex == 1) { gp.setSfxEnabled(!sfxOn); settingsItems[1] = "SFX: " + (sfxOn ? "ON" : "OFF"); }
             if (settingsIndex == 2) gp.settingsUI.open();
             if (settingsIndex == 3) menuState = MenuState.MAIN;
         }
