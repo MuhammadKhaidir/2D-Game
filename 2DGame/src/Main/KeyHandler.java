@@ -211,7 +211,7 @@ public class KeyHandler implements KeyListener {
         if(code == KeyEvent.VK_T) tPressed = false; 
         if(code == KeyEvent.VK_T) escPressed = false; 
         
-        if (e.getKeyCode() == KeyEvent.VK_SHIFT) {
+        if (action("run", code, KeyEvent.VK_SHIFT)) {
             shiftPressed = false;
         }
         if (code == KeyEvent.VK_SPACE) spacePressed = false;
