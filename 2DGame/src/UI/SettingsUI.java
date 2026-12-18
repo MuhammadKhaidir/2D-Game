@@ -25,7 +25,7 @@ import Main.Main;
 public class SettingsUI {
     public boolean visible = false;
 
-    private static final int W = 650, H = 486;
+    private static final int W = 650, H = 520;
     private static final String[] TABS = {"DISPLAY", "AUDIO", "GAMEPLAY", "CONTROLS"};
     private static final Color DARK = new Color(27, 22, 19, 245);
     private static final Color PANEL = new Color(61, 45, 32);
@@ -65,7 +65,8 @@ public class SettingsUI {
 
     private Rectangle sliderRect(int index) {
         Rectangle c = content();
-        return new Rectangle(c.x + 122, c.y + 88 + index * 73, c.width - 150, 12);
+        int y = tab == 0 ? c.y + 365 : c.y + 110 + index * 73;
+        return new Rectangle(c.x + 14, y, c.width - 28, 10);
     }
 
     private Rectangle toggleRect(int index) {
