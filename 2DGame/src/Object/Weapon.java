@@ -15,17 +15,19 @@ public class Weapon {
     private static volatile boolean audioEnabled = true;
     private static volatile float audioVolumeOffsetDb = 0f;
 
-    public static synchronized void configureAudio(boolean enabled, float offsetDb) {
+    public static void configureAudio(boolean enabled, float offsetDb) {
         audioEnabled = enabled;
         audioVolumeOffsetDb = offsetDb;
-        for (Clip c : ALL_AUDIO) {
-            try {
-                if (!enabled && c.isRunning()) c.stop();
-                else if (enabled && c.isOpen() && c.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
-                    FloatControl gain = (FloatControl) c.getControl(FloatControl.Type.MASTER_GAIN);
-                    gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), offsetDb)));
-                }
-            } catch (Exception ignored) { }
+        synchronized (ALL_AUDIO) {
+            for (Clip c : ALL_AUDIO) {
+                try {
+                    if (!enabled && c.isRunning()) c.stop();
+                    else if (enabled && c.isOpen() && c.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                        FloatControl gain = (FloatControl) c.getControl(FloatControl.Type.MASTER_GAIN);
+                        gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), offsetDb)));
+                    }
+                } catch (Exception ignored) { }
+            }
         }
     }
     public String name;
