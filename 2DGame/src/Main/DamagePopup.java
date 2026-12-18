@@ -112,7 +112,7 @@ public class DamagePopup {
 
     /** Panggil di dalam transform zoom dunia (sama kayak dreadGuardian.draw). */
     public void draw(Graphics2D g2) {
-        if (popups.isEmpty()) return;
+        if (!GameSettings.showDamageNumbers() || popups.isEmpty()) return;
 
         Object oldAA = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
         Composite oldComposite = g2.getComposite();
