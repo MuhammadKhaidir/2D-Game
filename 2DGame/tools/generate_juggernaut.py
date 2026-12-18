@@ -20,6 +20,10 @@ PIX = 2                                # 1 piksel sprite = PIX x PIX piksel laya
 K = SCALE / PIX                        # satuan model -> piksel kanvas render
 RW, RH = W // PIX, H // PIX            # kanvas render; hasilnya diperbesar PIX kali (nearest) jadi frame 192x192
 RFX, RFY = FX // PIX, FY // PIX        # titik kaki di kanvas render
+TONE = np.array([1, 3, 4])               # cuma 3 tingkat warna per bahan: gelap / dasar / terang (sebelumnya 6 tingkat)
+TONE_CUT = (0.34, 0.74)                  # batas terang -> gelap | dasar | terang (dasar paling luas, jadi warnanya lebih rata)
+DETAIL = 0.0                             # tekstur halus (bulu, serat rambut, jahitan): 0 = hilang, 1 = seperti dulu
+SHADOW = 0.035                           # kekuatan bayangan sentuh antar bagian (dulu 0.075)
 LINE_Z = 6.0 * K                       # selisih kedalaman yang dianggap garis dalam
 EYE = (0x7F, 0xE8, 0xFF)               # warna penanda mata (dipakai JuggernautLook buat mata merah / berapi)
 
@@ -709,28 +713,31 @@ def render(cloud, yaw, eyes, trail=None):
     for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1), (-2, -1), (-2, 1)):
         nb = np.roll(np.roll(z, dy, 0), dx, 1)
         occ = occ + np.where(nb > -9e3, np.clip((nb - z - 1.5 * K) / (7.0 * K), 0, 1), 0)
-    light -= 0.075 * np.minimum(occ, 4.5)
-    light += np.where(solid, T[k], 0)
+    light -= SHADOW * np.minimum(occ, 4.5)
+    light += np.where(solid, T[k] * DETAIL, 0)                # tekstur halus (bulu, serat, dll)
     spec = np.clip(n @ H_, 0, 1) ** 18
     metal = (mat == M["steel"]) | (mat == M["bronze"])
     light += np.where(metal, spec * 0.55 - 0.04, 0) + np.where(mat == M["skin"], spec * 0.12 + 0.04, 0)
     light += np.where((mat == M["hair"]) | (mat == M["beard"]), 0.07, 0)
-    ci = np.clip((light * 5.6).astype(int), 0, 5)
+    ci = TONE[np.where(light < TONE_CUT[0], 0, np.where(light < TONE_CUT[1], 1, 2))]
+    ci = np.where(metal & (light > 0.97), 5, ci)              # kilau logam tetap
 
     # garis dalam: piksel yang jauh di belakang tetangganya digelapkan
     line = np.zeros((RH, RW), bool)
     for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
         nbz = np.roll(np.roll(z, dy, 0), dx, 1)
-        line |= solid & (nbz - z > LINE_Z)
+        line |= solid & (nbz - z > LINE_Z * 1.6)               # garis dalam cuma di lipatan yang tegas
+    # ratakan: bercak / garis tipis yang warnanya beda dari kebanyakan tetangga semateri ikut tetangganya (3 putaran)
+    for _ in range(3):
+        nl, ns = [], []
+        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            nl.append(np.roll(np.roll(ci, dy, 0), dx, 1))
+            ns.append(np.roll(np.roll(mat, dy, 0), dx, 1) == mat)
+        nl, ns = np.array(nl), np.array(ns)
+        cnt = np.array([(ns & (nl == t)).sum(0) for t in range(6)])
+        best, top = cnt.argmax(0), cnt.max(0)
+        ci = np.where(solid & (top >= 5) & (best != ci), best, ci)
     ci = np.where(line, np.maximum(ci - 2, 0), ci)
-    # rapikan bintik: piksel yang beda jauh dari semua tetangga semateri diratakan
-    nbs, same = [], []
-    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        nbs.append(np.roll(np.roll(ci, dy, 0), dx, 1))
-        same.append(np.roll(np.roll(mat, dy, 0), dx, 1) == mat)
-    nbs, same = np.array(nbs), np.array(same)
-    lonely = solid & same.all(0) & ((np.abs(nbs - ci) >= 2).all(0))
-    ci = np.where(lonely, np.median(nbs, 0).astype(int), ci)
 
     img = np.zeros((RH, RW, 4), np.uint8)
     img[solid, :3] = PAL[mat[solid], ci[solid]]
