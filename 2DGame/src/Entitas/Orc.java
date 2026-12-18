@@ -438,7 +438,7 @@ public class Orc extends Entity {
     // HP BAR
     // =====================
     private void drawHPBar(Graphics2D g2, int sx, int sy) {
-        if (life >= maxLife) return;
+        if (!Main.GameSettings.showEnemyHealthBars() || life >= maxLife) return;
         int bw = 48, bh = 5;
         int hw = (int) ((double) life / maxLife * bw);
         g2.setColor(Color.DARK_GRAY);
