@@ -498,40 +498,42 @@ public class SkeletonKing extends Entity {
         g2.setColor(new Color(230, 210, 160));
         g2.drawString(name, barX + barW / 2 - nameW / 2, barY - 6);
 
-        // Border luar gelap + border dalam perunggu (vibe boss)
-        g2.setColor(new Color(20, 20, 20));
-        g2.fillRect(barX - 3, barY - 3, barW + 6, barH + 6);
-        g2.setColor(new Color(120, 90, 40));
-        g2.drawRect(barX - 2, barY - 2, barW + 4, barH + 4);
+        if (Main.GameSettings.showEnemyHealthBars()) {
+            // Border luar gelap + border dalam perunggu (vibe boss)
+            g2.setColor(new Color(20, 20, 20));
+            g2.fillRect(barX - 3, barY - 3, barW + 6, barH + 6);
+            g2.setColor(new Color(120, 90, 40));
+            g2.drawRect(barX - 2, barY - 2, barW + 4, barH + 4);
 
-        // Background bar kosong
-        g2.setColor(new Color(40, 10, 10));
-        g2.fillRect(barX, barY, barW, barH);
+            // Background bar kosong
+            g2.setColor(new Color(40, 10, 10));
+            g2.fillRect(barX, barY, barW, barH);
 
-        // Fill HP pakai gradient merah
-        double hpRatio = Math.max(0, (double) life / maxLife);
-        int hpFill = (int) (barW * hpRatio);
-        if (hpFill > 0) {
-            GradientPaint hpGradient = new GradientPaint(
-                barX, barY, new Color(255, 90, 60),
-                barX, barY + barH, new Color(150, 20, 20)
-            );
-            Paint oldPaint = g2.getPaint();
-            g2.setPaint(hpGradient);
-            g2.fillRect(barX, barY, hpFill, barH);
-            g2.setPaint(oldPaint);
+            // Fill HP pakai gradient merah
+            double hpRatio = Math.max(0, (double) life / maxLife);
+            int hpFill = (int) (barW * hpRatio);
+            if (hpFill > 0) {
+                GradientPaint hpGradient = new GradientPaint(
+                    barX, barY, new Color(255, 90, 60),
+                    barX, barY + barH, new Color(150, 20, 20)
+                );
+                Paint oldPaint = g2.getPaint();
+                g2.setPaint(hpGradient);
+                g2.fillRect(barX, barY, hpFill, barH);
+                g2.setPaint(oldPaint);
+            }
+
+            // Tick pemisah tiap 25%
+            g2.setColor(new Color(0, 0, 0, 120));
+            for (int t = 1; t < 4; t++) {
+                int tickX = barX + (barW * t / 4);
+                g2.drawLine(tickX, barY, tickX, barY + barH);
+            }
+
+            // Highlight glossy tipis di atas
+            g2.setColor(new Color(255, 255, 255, 40));
+            g2.fillRect(barX, barY, barW, barH / 3);
         }
-
-        // Tick pemisah tiap 25%
-        g2.setColor(new Color(0, 0, 0, 120));
-        for (int t = 1; t < 4; t++) {
-            int tickX = barX + (barW * t / 4);
-            g2.drawLine(tickX, barY, tickX, barY + barH);
-        }
-
-        // Highlight glossy tipis di atas
-        g2.setColor(new Color(255, 255, 255, 40));
-        g2.fillRect(barX, barY, barW, barH / 3);
 
         // ── Progress bar skill summon (3 slot, di bawah HP bar) ──
         int skillBarW = barW, skillBarH = 7;
