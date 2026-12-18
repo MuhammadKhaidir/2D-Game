@@ -6,8 +6,28 @@ import java.io.InputStream;
 import java.net.URL;
 import javax.imageio.ImageIO;
 import javax.sound.sampled.*;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 public class Weapon {
+    private static final Set<Clip> ALL_AUDIO = Collections.newSetFromMap(new IdentityHashMap<Clip, Boolean>());
+    private static volatile boolean audioEnabled = true;
+    private static volatile float audioVolumeOffsetDb = 0f;
+
+    public static synchronized void configureAudio(boolean enabled, float offsetDb) {
+        audioEnabled = enabled;
+        audioVolumeOffsetDb = offsetDb;
+        for (Clip c : ALL_AUDIO) {
+            try {
+                if (!enabled && c.isRunning()) c.stop();
+                else if (enabled && c.isOpen() && c.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                    FloatControl gain = (FloatControl) c.getControl(FloatControl.Type.MASTER_GAIN);
+                    gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), offsetDb)));
+                }
+            } catch (Exception ignored) { }
+        }
+    }
     public String name;
     public String type; // "Sword", "Axe", atau "BoneSword"
     
@@ -272,6 +292,7 @@ public class Weapon {
             AudioInputStream ais = AudioSystem.getAudioInputStream(url);
             Clip clip = AudioSystem.getClip();
             clip.open(ais);
+            synchronized (ALL_AUDIO) { ALL_AUDIO.add(clip); }
             return clip;
         } catch (Exception e) {
             return null;
@@ -279,7 +300,11 @@ public class Weapon {
     }
 
     private void playClip(Clip clip) {
-        if (clip == null) return;
+        if (!audioEnabled || clip == null) return;
+        if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+            FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+            gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), audioVolumeOffsetDb)));
+        }
         if (clip.isRunning()) clip.stop();
         clip.setFramePosition(0);
         clip.start();
