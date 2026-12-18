@@ -1959,7 +1959,7 @@ private AffineTransform applyShake(Graphics2D g2) {
     float punch = shakeOn ? player.transformFx.punch() : 0f;   // zoom sentakan (kebangkitan Golem)
     float slam = shakeOn && juggernaut != null ? juggernaut.shake() : 0;   // hantaman lompat Juggernaut
     int slamX = slam > 0 ? juggernaut.shakeX() : 0, slamY = slam > 0 ? juggernaut.shakeY() : 0;
-    boolean meteorHit = royalWizard != null && inOutsideWorld() && royalWizard.shake() > 0;   // hantaman meteor Eldrin
+    boolean meteorHit = shakeOn && royalWizard != null && inOutsideWorld() && royalWizard.shake() > 0;   // hantaman meteor Eldrin
     if (meteorHit) {
         slam += royalWizard.shake();
         slamX += royalWizard.shakeX();
