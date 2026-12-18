@@ -446,11 +446,11 @@ public class MiniMap {
 
         if (!expanded) {
             if (iconMusicBounds != null && iconMusicBounds.contains(x, y)) {
-                gp.mainMenu.musicOn = !gp.mainMenu.musicOn;
+                gp.setMusicEnabled(!gp.mainMenu.musicOn);
                 return true;
             }
             if (iconSfxBounds != null && iconSfxBounds.contains(x, y)) {
-                gp.mainMenu.sfxOn = !gp.mainMenu.sfxOn;
+                gp.setSfxEnabled(!gp.mainMenu.sfxOn);
                 return true;
             }
             if (iconIndexBounds != null && iconIndexBounds.contains(x, y)) {
