@@ -113,9 +113,12 @@ public class SettingsUI {
                 updateSlider(e.getX());
                 return true;
             }
-            if (inside(importRect, e)) importMusic();
+            if (inside(toggleRects[0], e)) gp.setMusicEnabled(!GameSettings.musicEnabled());
+            else if (inside(toggleRects[1], e)) gp.setSfxEnabled(!GameSettings.sfxEnabled());
+            else if (inside(importRect, e)) importMusic();
             else if (inside(removeMusicRect, e)) {
                 gp.music.setCustomMusicPath(null);
+                gp.refreshMusic();
                 setStatus("Custom music removed.");
             }
         } else if (tab == 2) {
@@ -153,7 +156,7 @@ public class SettingsUI {
             float z = 0.5f + pct / 100f * 1.5f;
             z = Math.round(z * 100f) / 100f;
             GameSettings.saveFloat("zoom.default", z);
-            gp.resetZoom();
+            gp.setDefaultZoom(z);
             return;
         }
         if (draggingSlider == 0) gp.setMasterVolume(pct);
@@ -223,6 +226,7 @@ public class SettingsUI {
             while (target.exists()) target = new File(folder, stem + "_" + suffix++ + ext);
             Files.copy(source.toPath(), target.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
             gp.music.setCustomMusicPath(target.getPath());
+            gp.refreshMusic();
             setStatus("Music imported and saved.");
         } catch (Exception ex) {
             setStatus("Unsupported audio file: use WAV, AIFF, or AU.");
@@ -333,13 +337,15 @@ public class SettingsUI {
         drawSlider(g, c, 2, "Sound effects", GameSettings.sfxVolume(), GameSettings.sfxVolume() + "%", 242);
         String custom = gp.music.customMusicName();
         g.setFont(new Font("Monospaced", Font.PLAIN, 10));
-        shadowText(g, "CUSTOM TRACK: " + (custom == null ? "BIOME MUSIC" : trim(custom, 34)), c.x + 14, c.y + 320, TEXT);
-        importRect = new Rectangle(c.x + 14, c.y + 345, 184, 36);
-        removeMusicRect = new Rectangle(c.x + 210, c.y + 345, 184, 36);
+        drawToggle(g, 0, c, "Music enabled", GameSettings.musicEnabled(), 294);
+        drawToggle(g, 1, c, "Sound effects enabled", GameSettings.sfxEnabled(), 331);
+        shadowText(g, "CUSTOM TRACK: " + (custom == null ? "BIOME MUSIC" : trim(custom, 34)), c.x + 14, c.y + 381, TEXT);
+        importRect = new Rectangle(c.x + 14, c.y + 390, 184, 30);
+        removeMusicRect = new Rectangle(c.x + 210, c.y + 390, 184, 30);
         drawButton(g, importRect, "IMPORT MUSIC", true);
         drawButton(g, removeMusicRect, "USE GAME MUSIC", custom != null);
         g.setFont(new Font("Monospaced", Font.PLAIN, 9));
-        shadowText(g, "WAV / AIFF / AU  -  copied into saves/custom_music", c.x + 14, c.y + 405, MUTED);
+        shadowText(g, "WAV / AIFF / AU  -  copied into saves/custom_music", c.x + 14, c.y + 430, MUTED);
     }
 
     private void drawGameplay(Graphics2D g, Rectangle c) {
