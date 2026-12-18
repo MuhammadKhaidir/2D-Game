@@ -172,8 +172,8 @@ public class GamePanel extends JPanel implements Runnable{
 	public static final float ZOOM_MIN  = 0.5f;   // 50%  (zoom out maksimal)
 	public static final float ZOOM_MAX  = 2.0f;   // 200% (zoom in maksimal)
 	public static final float ZOOM_STEP = 0.1f;   // tiap 1 notch scroll / 1 tekan tombol
-	public float zoom = 1.0f;        // zoom yang dipakai buat render (bergerak halus)
-	public float targetZoom = 1.0f;  // zoom tujuan (diubah scroll / tombol)
+	public float zoom = GameSettings.defaultZoom();        // zoom yang dipakai buat render (bergerak halus)
+	public float targetZoom = GameSettings.defaultZoom();  // zoom tujuan (diubah scroll / tombol)
 	private int zoomHintTimer = 0;   // tampilan "Zoom: 150%" sebentar di layar
 
 	final int originalTileSize = 16;
@@ -204,6 +204,7 @@ public class GamePanel extends JPanel implements Runnable{
 	/** kotak collision yang asalnya dari tile air: tetap menahan monster / NPC, tapi bisa direnangi player */
 	public final java.util.Set<java.awt.Rectangle> waterBoxes =
 	        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+	public final KeyBindings controls = new KeyBindings();
 	public KeyHandler KeyH = new KeyHandler();
 
 	TerrainMusic.land land = new TerrainMusic.land();
@@ -310,7 +311,7 @@ public class GamePanel extends JPanel implements Runnable{
 		this.addMouseWheelListener(e -> {
 		    if (miniMap != null && miniMap.isExpanded()) {
 		        miniMap.handleMouseWheel(e);
-		    } else if (canZoom()) {
+		    } else if (GameSettings.mouseZoom() && canZoom()) {
 		        zoomBy(-e.getWheelRotation() * ZOOM_STEP);
 		    }
 		});
@@ -499,6 +500,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    public void mouseDragged(MouseEvent e) {
 		        GamePanel.this.mouseX = e.getX();
 		        GamePanel.this.mouseY = e.getY();
+                if (settingsUI.visible) { settingsUI.handleMouseDragged(e); return; }
 		        // Saat peta besar terbuka, drag digunakan untuk menggeser peta.
 		        if (miniMap != null && miniMap.handleMouseDragged(e)) return;
 		        // seret item dari backpack / antar slot hotbar
@@ -508,6 +510,11 @@ public class GamePanel extends JPanel implements Runnable{
 
 		
 		KeyH.gp  = this;
+        mainMenu.musicOn = GameSettings.musicEnabled();
+        mainMenu.sfxOn = GameSettings.sfxEnabled();
+        music.setMusicEnabled(mainMenu.musicOn);
+        music.setSfxEnabled(mainMenu.sfxOn);
+        syncAudioSettings();
 	}
 
 	
@@ -640,8 +647,14 @@ public class GamePanel extends JPanel implements Runnable{
 	}
 
 	public void resetZoom() {
-	    setTargetZoom(1.0f);
+	    setTargetZoom(GameSettings.defaultZoom());
 	}
+
+    public void setDefaultZoom(float value) {
+        float z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, value));
+        GameSettings.saveFloat("zoom.default", z);
+        setTargetZoom(z);
+    }
 
 	/** Sama kayak setTargetZoom, tapi tanpa munculin hint "Zoom: x%" (dipakai skill sinematik, mis. SkillV). */
 	public void setTargetZoomSilent(float z) {
@@ -1095,15 +1108,47 @@ public class GamePanel extends JPanel implements Runnable{
 		
 	}
 	
-	public void playSE(String fileName) {
-	    if (music != null && (mainMenu == null || mainMenu.sfxOn)) {
-	        music.playSE(fileName); 
-	    }
-	}
-	public void playSE(String fileName, float volume) {
-        if (music != null && (mainMenu == null || mainMenu.sfxOn)) {
-            music.playSE(fileName, volume); 
-        }
+	public boolean isSfxEnabled() {
+        return music != null && music.isSfxEnabled() && (mainMenu == null || mainMenu.sfxOn);
+    }
+
+    public void playSE(String fileName) {
+        if (isSfxEnabled()) music.playSE(fileName);
+    }
+    public void playSE(String fileName, float volume) {
+        if (isSfxEnabled()) music.playSE(fileName, volume);
+    }
+
+    public void setMasterVolume(int value) {
+        music.setMasterVolume(value);
+        syncAudioSettings();
+    }
+    public void setMusicVolume(int value) {
+        music.setMusicVolume(value);
+        if (mainMenu != null) mainMenu.musicOn = value > 0;
+        refreshMusic();
+    }
+    public void setSfxVolume(int value) {
+        music.setSfxVolume(value);
+        if (mainMenu != null) mainMenu.sfxOn = value > 0;
+        syncAudioSettings();
+    }
+    public void setMusicEnabled(boolean enabled) {
+        if (mainMenu != null) mainMenu.musicOn = enabled;
+        music.setMusicEnabled(enabled);
+        refreshMusic();
+    }
+    public void setSfxEnabled(boolean enabled) {
+        if (mainMenu != null) mainMenu.sfxOn = enabled;
+        music.setSfxEnabled(enabled);
+        syncAudioSettings();
+    }
+    private void syncAudioSettings() {
+        SFX.HorseSfx.configure(isSfxEnabled(), 0f);
+    }
+    public void refreshMusic() {
+        lastTrack = null;
+        if (music != null) updateMusic();
     }
 
 	// ===== NEW: BGM state machine =====
@@ -1118,7 +1163,7 @@ public class GamePanel extends JPanel implements Runnable{
 	        lastTrack = null;
 	        return;
 	    }
-	    if (mainMenu != null && !mainMenu.musicOn) {
+	    if ((mainMenu != null && !mainMenu.musicOn) || !music.isMusicEnabled()) {
 	        if (music != null && music.isPlaying()) music.stop();
 	        lastTrack = null;
 	        return;
@@ -1909,9 +1954,10 @@ private void drawDomainOverlays(Graphics2D g2) {
 /** Getaran layar saat berubah wujud. Mengembalikan transform lama untuk dipasang lagi sebelum menggambar UI. */
 private AffineTransform applyShake(Graphics2D g2) {
     AffineTransform before = g2.getTransform();
-    float amp = player.transformFx.shake();
-    float punch = player.transformFx.punch();   // zoom sentakan (kebangkitan Golem)
-    float slam = juggernaut != null ? juggernaut.shake() : 0;   // hantaman lompat Juggernaut
+    boolean shakeOn = GameSettings.screenShake();
+    float amp = shakeOn ? player.transformFx.shake() : 0f;
+    float punch = shakeOn ? player.transformFx.punch() : 0f;   // zoom sentakan (kebangkitan Golem)
+    float slam = shakeOn && juggernaut != null ? juggernaut.shake() : 0;   // hantaman lompat Juggernaut
     int slamX = slam > 0 ? juggernaut.shakeX() : 0, slamY = slam > 0 ? juggernaut.shakeY() : 0;
     boolean meteorHit = royalWizard != null && inOutsideWorld() && royalWizard.shake() > 0;   // hantaman meteor Eldrin
     if (meteorHit) {
@@ -2207,7 +2253,7 @@ private void renderGame(Graphics g) {
 
         // Minimap di kanan atas. Digambar SETELAH drop item supaya tidak tertimpa,
         // dan disembunyikan saat panel besar (tas, stat, mob index, totem) terbuka.
-        if (miniMap != null && !miniMap.isExpanded() && !isMinimapHidden()) miniMap.draw(g2);
+        if (GameSettings.showMinimap() && miniMap != null && !miniMap.isExpanded() && !isMinimapHidden()) miniMap.draw(g2);
 
         drawLeftHud(g2, true);   // koordinat + jam + cuaca, semuanya di kiri (kanan khusus minimap)
         drawZoomHint(g2);
@@ -2219,12 +2265,12 @@ private void renderGame(Graphics g) {
         if (heroGacha != null) heroGacha.draw(g2);
     }
     // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
-    if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
+    if (GameSettings.showMinimap() && miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
         miniMap.drawUtilityIcons(g2);
     }
     if (hotbar != null) hotbar.drawOverlay(g2); // tooltip + ikon yang lagi diseret, di atas semua UI
     // Overlay peta digambar paling atas supaya tetap terlihat jelas dan tidak tertutup HUD lain.
-    if (miniMap != null && miniMap.isExpanded()) miniMap.draw(g2);
+    if (GameSettings.showMinimap() && miniMap != null && miniMap.isExpanded()) miniMap.draw(g2);
     if (deathScreenUI != null) {
         deathScreenUI.draw(g2);
     }
