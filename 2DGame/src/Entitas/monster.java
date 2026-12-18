@@ -766,7 +766,7 @@ public class monster extends Entity {
     // =====================
 
     public void drawHPBar(Graphics2D g2, int screenX, int screenY) {
-        if (life >= maxLife) return;
+        if (!Main.GameSettings.showEnemyHealthBars() || life >= maxLife) return;
 
         int barWidth = 40;
         int barHeight = 5;
