@@ -13,6 +13,7 @@ import Item.ItemStack;
 import Item.ItemManager;
 import Item.PotionType;
 import Main.GamePanel;
+import Main.GameSettings;
 import Object.Weapon;
 import Item.ArmorSet;
 
@@ -70,7 +71,7 @@ public class BackpackUI implements MouseWheelListener {
 
     // ── State panel MENU (kanan) & Settings ──
     private boolean settingsOpen = false; // false = tampilin list menu, true = tampilin isi Settings
-    private int musicVolumePercent = 75;  // default match MusicManager.play() (-10dB)
+    private int musicVolumePercent = GameSettings.musicVolume();
     private Rectangle settingsBtnRect = null;
     private Rectangle settingsBackBtnRect = null;
     private Rectangle volMinusBtnRect = null;
@@ -164,6 +165,7 @@ public class BackpackUI implements MouseWheelListener {
             // ... gambar tombol "Diary" ...
         } else {
             settingsBtnRect = null;
+            musicVolumePercent = GameSettings.musicVolume();
 
             g2.setFont(new Font("Monospaced", Font.BOLD, 11));
             g2.setColor(colorAccent);
@@ -1023,13 +1025,8 @@ public class BackpackUI implements MouseWheelListener {
     // terapkan volume musik ke GamePanel.music (SFX.MusicManager)
     private void applyMusicVolume(GamePanel gp) {
         if (gp != null && gp.music != null) {
-            gp.music.setVolume(percentToDb(musicVolumePercent));
+            gp.setMusicVolume(musicVolumePercent);
         }
-    }
-
-    // 0% = -40dB (nyaris hening), 100% = 0dB (paling keras)
-    private float percentToDb(int percent) {
-        return (percent / 100f) * 40f - 40f;
     }
 
     public void handleKeyPress(int keyCode) {

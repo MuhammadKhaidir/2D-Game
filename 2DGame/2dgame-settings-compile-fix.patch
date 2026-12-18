@@ -1,0 +1,65 @@
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -11,7 +11,6 @@
+ import Item.DropItem;
+ import java.util.ArrayList;
+ 
+ import java.util.List;
+-import java.util.ArrayList;
+ 
+ import World.DomainManager;
+@@ -29,7 +28,6 @@ import java.util.Map;
+ 
+ import World.HouseManager;
+ import World.RainDrop;
+-import World.WorldSystem;
+ 
+ import java.awt.image.BufferedImage;
+ import java.io.File;
+diff --git a/2DGame/src/UI/BackpackUI.java b/2DGame/src/UI/BackpackUI.java
+--- a/2DGame/src/UI/BackpackUI.java
++++ b/2DGame/src/UI/BackpackUI.java
+@@ -13,6 +13,7 @@
+ import Item.ItemManager;
+ import Item.PotionType;
+ import Main.GamePanel;
++import Main.GameSettings;
+ import Object.Weapon;
+ import Item.ArmorSet;
+ 
+@@ -71,7 +72,7 @@ public class BackpackUI implements MouseWheelListener {
+ 
+     // ── State panel MENU (kanan) & Settings ──
+     private boolean settingsOpen = false; // false = tampilin list menu, true = tampilin isi Settings
+-    private int musicVolumePercent = 75;  // default match MusicManager.play() (-10dB)
++    private int musicVolumePercent = GameSettings.musicVolume();
+     private Rectangle settingsBtnRect = null;
+     private Rectangle settingsBackBtnRect = null;
+     private Rectangle volMinusBtnRect = null;
+@@ -164,6 +165,7 @@ public class BackpackUI implements MouseWheelListener {
+             // ... gambar tombol "Diary" ...
+         } else {
+             settingsBtnRect = null;
++            musicVolumePercent = GameSettings.musicVolume();
+ 
+             g2.setFont(new Font("Monospaced", Font.BOLD, 11));
+             g2.setColor(colorAccent);
+@@ -1022,14 +1023,9 @@ public class BackpackUI implements MouseWheelListener {
+ 
+     // terapkan volume musik ke GamePanel.music (SFX.MusicManager)
+     private void applyMusicVolume(GamePanel gp) {
+-        if (gp != null && gp.music != null) {
+-            gp.music.setVolume(percentToDb(musicVolumePercent));
+-        }
+-    }
+-
+-    // 0% = -40dB (nyaris hening), 100% = 0dB (paling keras)
+-    private float percentToDb(int percent) {
+-        return (percent / 100f) * 40f - 40f;
++        if (gp != null && gp.music != null) {
++            gp.setMusicVolume(musicVolumePercent);
++        }
+     }
+ 
+     public void handleKeyPress(int keyCode) {

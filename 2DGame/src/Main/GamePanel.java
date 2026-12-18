@@ -12,7 +12,6 @@ import Item.DropItem;
 import java.util.ArrayList;
 
 import java.util.List;
-import java.util.ArrayList;
 
 import World.DomainManager;
 
@@ -29,7 +28,6 @@ import java.util.Map;
 
 import World.HouseManager;
 import World.RainDrop;
-import World.WorldSystem;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
