@@ -262,6 +262,11 @@ public class MiniMap {
 
     public void draw(Graphics2D g2) {
         if (gp.gameState != GamePanel.GameState.OUTSIDE) return; // di dalam rumah/domain koordinatnya beda dunia
+        if (!Main.GameSettings.showMinimap()) {
+            int quickWidth = 4 * ICON_SIZE + 3 * ICON_GAP;
+            drawQuickMenu(g2, gp.screenWidth - quickWidth - MARGIN, MARGIN, quickWidth);
+            return;
+        }
         ensureBaked();
 
         if (expanded) {
