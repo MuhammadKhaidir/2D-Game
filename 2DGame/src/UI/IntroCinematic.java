@@ -72,6 +72,8 @@ public class IntroCinematic {
 
     public void skip() { done = true; stopAudio(); }
 
+    public void muteAudio() { stopAudio(); }
+
     public void update() {
         if (done) return;
         frame++;
@@ -437,7 +439,7 @@ public class IntroCinematic {
     }
 
     private void startAudio() {
-        if (gp.mainMenu != null && !gp.mainMenu.sfxOn) return;
+        if (!gp.isSfxEnabled()) return;
         new Thread(() -> {
             try {
                 final int SR = 22050, N = (int) (DURATION * SR);
