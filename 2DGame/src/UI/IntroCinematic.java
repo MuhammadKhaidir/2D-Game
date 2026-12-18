@@ -8,6 +8,7 @@ import javax.imageio.ImageIO;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.FloatControl;
 import Main.GamePanel;
 import bahan.WaterCollision;
 import bahan.WorldGen;
@@ -468,6 +469,11 @@ public class IntroCinematic {
                 if (done) return;
                 clip = AudioSystem.getClip();
                 clip.open(new AudioFormat(SR, 16, 1, true, false), pcm, 0, pcm.length);
+                if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                    FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+                    float db = gp.sfxVolumeOffsetDb();
+                    gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), db)));
+                }
                 clip.start();
             } catch (Exception ignored) { }
         }, "intro-audio").start();
