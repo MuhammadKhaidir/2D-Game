@@ -278,7 +278,7 @@ public class Horse {
             break;
         }
         stopRiding();
-        if (sfxOn()) HorseSfx.neigh();
+        if (sfxOn()) gp.playSE("neigh.wav");
     }
 
     private boolean hitsNpc(int px, int py) {
