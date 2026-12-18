@@ -88,7 +88,8 @@ public final class Swimming {
 
     private boolean canBeInWater() {
         return gp.gameState == GamePanel.GameState.OUTSIDE && !p.isDead && !p.scripted
-                && !(gp.rowboat != null && gp.rowboat.isMounted());
+                && !(gp.rowboat != null && gp.rowboat.isMounted())
+                && !(gp.horse != null && gp.horse.isMounted());
     }
 
     private boolean onBridge() {
@@ -103,7 +104,10 @@ public final class Swimming {
     public boolean passes(Rectangle box) {
         if (!gp.waterBoxes.contains(box)) return false;
         Rectangle s = p.solidArea;
-        if (inWater || box.intersects(new Rectangle(p.x + s.x, p.y + s.y, s.width, s.height))) return true;
+        boolean touching = box.intersects(new Rectangle(p.x + s.x, p.y + s.y, s.width, s.height));
+        // Di atas kuda: air jadi tembok (kuda tidak bisa berenang), kecuali sudah terlanjur menempel supaya tidak nyangkut.
+        if (gp.horse != null && gp.horse.isMounted()) return touching;
+        if (inWater || touching) return true;
         return !onBridge() && !busyWithSkill();
     }
 

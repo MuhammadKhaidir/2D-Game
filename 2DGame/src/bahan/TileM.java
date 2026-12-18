@@ -1133,7 +1133,7 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.horse.getSortY(), 14, 0});
 			}
 
-			drawList.add(new int[]{p.y + gp.tileSize + (gp.horse != null && gp.horse.isMounted() ? 1 : 0), 4, 0}); // +1: penunggang selalu di atas kuda
+			drawList.add(new int[]{gp.horse != null && gp.horse.isMounted() ? gp.horse.getRiderSortY() : p.y + gp.tileSize, 4, 0}); // penunggang di atas kuda (dari depan: di belakangnya)
 			
 			// ── Sort by Y ascending ──
 			drawList.sort((a, b) -> Integer.compare(a[0], b[0]));
@@ -1195,8 +1195,11 @@ public TileM(GamePanel gp) {
                 if (gp.rowboat != null && gp.rowboat.isMounted()) {
                     gp.rowboat.applyPassengerMotion(passengerLayer);
                 }
-                if (gp.horse != null) gp.horse.applyRiderPose(passengerLayer);
-                p.draw(passengerLayer);
+                if (gp.horse != null && gp.horse.isMounted()) {
+                    gp.horse.drawRider(passengerLayer, gg -> p.draw(gg));   // duduk di pelana
+                } else {
+                    p.draw(passengerLayer);
+                }
                 passengerLayer.dispose();
 			    break;
 			}

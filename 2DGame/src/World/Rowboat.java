@@ -362,7 +362,7 @@ public final class Rowboat {
             if (mounted) {
                 tryDismount();
                 gp.KeyH.interactPressed = false;
-            } else if (!gp.player.isDead && isNearBoardingPoint()) {
+            } else if (!gp.player.isDead && !(gp.horse != null && gp.horse.isMounted()) && isNearBoardingPoint()) {
                 mounted = true;
                 velocityX = 0f;
                 velocityY = 0f;

@@ -441,6 +441,21 @@ public class player extends Entity {
                 && skillManager != null && !skillManager.skillV.isActive;
     }
 
+    /** Boleh naik kuda sekarang? (nggak lagi mati / berenang / lompat / nyerang / cutscene / wujud ras / di perahu / pakai skill) */
+    public boolean canRideHorse() {
+        if (isDead || scripted || isSwimming() || jumpState != JumpState.NONE || attackState != AttackState.NONE) return false;
+        if (isRaceFormActive() || (gp.rowboat != null && gp.rowboat.isMounted())) return false;
+        if (gp.fishing != null && (gp.fishing.isRodReady() || gp.fishing.isFishing())) return false;
+        if (skillManager == null) return true;
+        return !skillManager.isSpellCasting() && !skillManager.skillV.isActive && !skillManager.skillZ.isActive
+                && !skillManager.skillX.isActive && !skillManager.skillMaw.isActive;
+    }
+
+    /** Masih boleh duduk di atas kuda? Kalau false (mati, nyebur, cutscene, berubah wujud) Horse menurunkan player. */
+    public boolean canStayMounted() {
+        return !isDead && !scripted && !isSwimming() && !isRaceFormActive();
+    }
+
     public player(GamePanel gp, KeyHandler KeyH) {
         super(gp);
         this.KeyH = KeyH;
@@ -625,6 +640,7 @@ public class player extends Entity {
     }
     public void startPunch() {
         if (jumpState != JumpState.NONE || isSwimming()) return;
+        if (gp.horse != null && gp.horse.isMounted()) return;   // di atas kuda tidak bisa menyerang
         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: input dikunci
 
         if (isGolemRaceFormActive()) {
@@ -1028,6 +1044,16 @@ public class player extends Entity {
             KeyH.fPressed = false;
             KeyH.gPressed = false;
         }
+        if (gp.horse != null && gp.horse.isMounted()) {   // di atas kuda: skill dikunci (turun dulu pakai E)
+            KeyH.vPressed = false;
+            KeyH.zPressed = false;
+            KeyH.xPressed = false;
+            KeyH.rPressed = false;
+            KeyH.fPressed = false;
+            KeyH.gPressed = false;
+            KeyH.tPressed = false;
+            if (!skillManager.skillC.auraOn) KeyH.cPressed = false;   // aura yang nyala masih bisa dimatikan
+        }
         if (KeyH.vPressed) {
             skillManager.activateV();
             KeyH.vPressed = false;
@@ -1089,7 +1115,7 @@ public class player extends Entity {
 
         // ===== JUMP INPUT =====
         int jumpStaminaCost = 120;
-        if (KeyH.spacePressed && !swim.isActive() && jumpState == JumpState.NONE && stamina >= jumpStaminaCost && jumpCooldown == 0) {
+        if (KeyH.spacePressed && !swim.isActive() && !(gp.horse != null && gp.horse.isMounted()) && jumpState == JumpState.NONE && stamina >= jumpStaminaCost && jumpCooldown == 0) {
             staminaLocked = true;
             showStaminaBar = true;
             stamina -= jumpStaminaCost;
@@ -1106,7 +1132,8 @@ public class player extends Entity {
         if (race == Race.GOLEMITE) currentBaseSpeed *= 0.95;
         // Bentuk Golemite/Golem berat: boleh berjalan, tetapi tidak boleh sprint.
         boolean sprintAllowedForRace = !(isRaceFormActive() && race == Race.GOLEMITE);
-        if (sprintAllowedForRace && KeyH.shiftPressed && stamina > 0 && canSprint && (KeyH.upPressed || KeyH.downPressed || KeyH.leftPressed || KeyH.rightPressed)) {
+        boolean onHorse = gp.horse != null && gp.horse.isMounted();   // gallop kuda gratis: stamina tidak terkuras, malah pulih
+        if (sprintAllowedForRace && !onHorse && KeyH.shiftPressed && stamina > 0 && canSprint && (KeyH.upPressed || KeyH.downPressed || KeyH.leftPressed || KeyH.rightPressed)) {
             speed = currentBaseSpeed * sprintMultiplier;
             stamina -= staminaDrain;
             showStaminaBar = true;
@@ -1469,10 +1496,9 @@ public class player extends Entity {
             return;
         }
 
-        // Saat naik kuda, Horse yang memindahkan posisi player.
+        // Saat naik kuda, player digeser lewat ridingStep() dan Horse mengikuti kakinya.
         if (gp.horse != null && gp.horse.isMounted()) {
-            isMoving = false;
-            wasMoving = false;
+            ridingStep();
             return;
         }
 
@@ -1620,6 +1646,73 @@ public class player extends Entity {
         wasMoving = moving;
     }
 
+    private double rideRemainderX = 0.0, rideRemainderY = 0.0;
+
+    /**
+     * Satu tick waktu naik kuda. Arah & collision sama seperti jalan biasa (moveWithCollision), tapi lebih cepat
+     * (trot, Shift = gallop tanpa stamina) dan badan kuda yang lebih lebar ikut dicek lewat Horse.canStandAt().
+     */
+    private void ridingStep() {
+        isMoving = false;
+        wasMoving = false;
+        isSprinting = false;
+        walkFrameIndex = 0;
+        runFrameIndex = 0;
+        walkAnimTimer = 0;
+        runAnimTimer = 0;
+
+        boolean gallop = KeyH.shiftPressed;
+        double v = gallop ? World.Horse.GALLOP_SPEED : World.Horse.TROT_SPEED;
+        v = buffs.scaleSpeed(v);
+        if (gp.devMode != null) v *= gp.devMode.speedMultiplier();
+
+        boolean moving = false;
+        double ddx = 0.0, ddy = 0.0;
+        if (KeyH.upPressed)    { ddy -= v; direction = "up";    moving = true; }
+        if (KeyH.downPressed)  { ddy += v; direction = "down";  moving = true; }
+        if (KeyH.leftPressed)  { ddx -= v; direction = "left";  moving = true; }
+        if (KeyH.rightPressed) { ddx += v; direction = "right"; moving = true; }
+        if (ddx == 0.0 || Math.signum(ddx) != Math.signum(rideRemainderX)) rideRemainderX = 0.0;
+        if (ddy == 0.0 || Math.signum(ddy) != Math.signum(rideRemainderY)) rideRemainderY = 0.0;
+        double accX = ddx + rideRemainderX, accY = ddy + rideRemainderY;
+        int dx = (int) accX, dy = (int) accY;
+        rideRemainderX = accX - dx;
+        rideRemainderY = accY - dy;
+
+        rideAxis(dx, 0);
+        rideAxis(0, dy);
+
+        if (!moving) {
+            idleAnimTimer++;
+            if (idleAnimTimer >= 10) {
+                idleFrameIndex = (idleFrameIndex + 1) % idleFrontFrames.length;
+                idleAnimTimer = 0;
+            }
+        }
+        gp.horse.syncRider(x, y, direction, moving, gallop && moving);
+    }
+
+    /** Geser satu sumbu per langkah <= 3 piksel (supaya tidak menembus benda tipis); berhenti kalau mentok. */
+    private void rideAxis(int dx, int dy) {
+        int total = Math.abs(dx != 0 ? dx : dy);
+        int sign = (dx != 0 ? dx : dy) < 0 ? -1 : 1;
+        while (total > 0) {
+            int step = Math.min(3, total);
+            total -= step;
+            int sx = dx != 0 ? sign * step : 0, sy = dy != 0 ? sign * step : 0;
+            int ox = x, oy = y;
+            moveWithCollision(sx, sy);
+            if (x == ox && y == oy) return;
+            // Badan kuda lebih lebar dari badan player: kalau di tujuan nabrak (dan sebelumnya tidak), batalkan.
+            int t = gp.tileSize;
+            if (!gp.horse.canStandAt(x + t / 2, y + t) && gp.horse.canStandAt(ox + t / 2, oy + t)) {
+                x = ox;
+                y = oy;
+                return;
+            }
+        }
+    }
+
     public Rectangle getAttackArea() {
         if (isGolemRaceFormActive() && golemFormAttackActive) {
             int centerX = x + solidArea.x + solidArea.width / 2;
@@ -1661,7 +1754,7 @@ public class player extends Entity {
 
     @Override
     public void drawShadow(Graphics2D g2) {
-        if (gp.horse != null && gp.horse.isMounted()) return;
+        if (gp.horse != null && gp.horse.isMounted()) return;   // di atas kuda: bayangannya bayangan kuda
         super.drawShadow(g2);
     }
 

@@ -1888,8 +1888,9 @@ private void drawOutsideOverlays(Graphics2D g2) {
     Graphics2D passengerOverlay = (Graphics2D) g2.create();
     if (rowboat != null && rowboat.isMounted()) {
         rowboat.applyPassengerMotion(passengerOverlay);
+    } else if (horse != null && horse.isMounted()) {
+        horse.applyRiderPose(passengerOverlay);   // nama / efek di atas kepala ikut duduk di kuda
     }
-    if (horse != null) horse.applyRiderPose(passengerOverlay);
     player.drawOverhead(passengerOverlay);
     passengerOverlay.dispose();
     if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
@@ -2186,6 +2187,7 @@ private void renderGame(Graphics g) {
         if (hotbar != null) hotbar.draw(g2);
         if (buffBar != null) buffBar.draw(g2);
         if (waterPortal != null) waterPortal.drawHint(g2);   // "Lompat ke dalam air ..." di dekat kolam portal
+        if (horse != null) horse.drawHint(g2);               // "[E] Naik kuda" / "[E] Turun"
         if (areaBanner != null) areaBanner.draw(g2);         // "NOW ENTERING ..." (dataran / laut / es)
         if (dialogOn) drawDialog(g2);
         if (inspectOn) drawInspectPanel(g2);
