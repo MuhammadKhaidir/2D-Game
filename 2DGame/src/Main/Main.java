@@ -66,6 +66,7 @@ public class Main {
             if (windowedBounds != null) frame.setBounds(windowedBounds);
         }
         fullscreen = !fullscreen;
+        GameSettings.saveBoolean("display.fullscreen", fullscreen);
         frame.setVisible(true);
         game.requestFocusInWindow();
     }
