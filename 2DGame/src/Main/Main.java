@@ -28,6 +28,7 @@ public class Main {
         frame.setMinimumSize(new Dimension(480, 360));  // jangan terlalu kecil sampai UI tidak terbaca
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
+        if (GameSettings.loadBoolean("display.fullscreen", false)) toggleFullscreen();
         game.requestFocusInWindow();
 
         // F11 atau Alt+Enter = full screen (tanpa border), tekan lagi untuk kembali ke window
@@ -42,6 +43,13 @@ public class Main {
 
         game.setupGame();
         game.startThread();
+    }
+
+    public static boolean isFullscreen() { return fullscreen; }
+
+    public static void setFullscreen(boolean enabled) {
+        if (fullscreen != enabled) toggleFullscreen();
+        GameSettings.saveBoolean("display.fullscreen", fullscreen);
     }
 
     private static void toggleFullscreen() {
