@@ -72,7 +72,12 @@ public final class Sfx {
             }
         }
         if (muted(gp)) return;
-        play("transform/" + name, TRANSFORM_DB);
+        if (gp != null) {
+            String key = "transform/" + name;
+            if (exists(key + "_1")) key += RANDOM.nextBoolean() && exists(key + "_2") ? "_2" : "_1";
+            if (trace != null) trace.accept(key);
+            gp.playSE(key + ".wav", TRANSFORM_DB);
+        }
     }
 
     /** Panggil sekali tiap update monster: bersuara saat mulai mengejar, menyerang, muncul, atau sesekali bergumam. */
@@ -142,7 +147,11 @@ public final class Sfx {
         if (muted(gp) || gp.player == null || gp.gameState == GamePanel.GameState.INSIDE) return false;
         double distance = Math.hypot(e.x - gp.player.x, e.y - gp.player.y);
         if (distance > range) return false;
-        return play("monster/" + name, baseDb - (float) (16 * distance / range));
+        String key = "monster/" + name;
+        if (exists(key + "_1")) key += RANDOM.nextBoolean() && exists(key + "_2") ? "_2" : "_1";
+        if (trace != null) trace.accept(key);
+        gp.playSE(key + ".wav", baseDb - (float) (16 * distance / range));
+        return true;
     }
 
     /** Tutup clip yang paling lama nganggur kalau sudah terlalu banyak yang terbuka. */
