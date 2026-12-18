@@ -690,7 +690,7 @@ public class Golemite extends Entity {
         g2.setComposite(oldComp);
 
         // ── HP bar ──
-        if (state != GolemiteState.DYING && life < maxLife) {
+        if (Main.GameSettings.showEnemyHealthBars() && state != GolemiteState.DYING && life < maxLife) {
             int barW   = 40, barH = 5;
             int hpFill = (int) ((double) life / maxLife * barW);
             int barX   = drawX + drawSize / 2 - barW / 2;
