@@ -3,6 +3,7 @@ package Item;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
+import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
@@ -12,17 +13,34 @@ import javax.sound.sampled.Clip;
  * file sendiri dengan nama sama). Clip dimuat sekali per nama lalu dipakai ulang.
  * Kalau file / perangkat audio gak ada, {@link #play} diam saja (game tetap jalan).
  */
-final class FishingSfx {
+public final class FishingSfx {
 
     private static final Map<String, Clip> CACHE = new HashMap<>();
+    private static volatile boolean enabled = true;
+    private static volatile float volumeOffsetDb = 0f;
+
+    public static synchronized void configureAudio(boolean on, float offsetDb) {
+        enabled = on;
+        volumeOffsetDb = offsetDb;
+        if (!on) {
+            for (Clip clip : CACHE.values()) {
+                try { if (clip != null && clip.isRunning()) clip.stop(); } catch (Exception ignored) { }
+            }
+        }
+    }
 
     private FishingSfx() {}
 
     static void play(String name) {
+        if (!enabled) return;
         Clip clip = get(name);
         if (clip == null) return;
         try {
             if (clip.isRunning()) clip.stop();
+            if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+                gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), volumeOffsetDb)));
+            }
             clip.setFramePosition(0);
             clip.start();
         } catch (Exception ignored) { /* audio bermasalah: lewati saja */ }
