@@ -996,7 +996,7 @@ public class Juggernaut extends Entity {
                 impact.worldY - gp.player.y + gp.player.screenY, ts);
         axe.draw(g2);
 
-        if (life < maxLife && Main.GameSettings.showEnemyHealthBars()) {
+        if (life < maxLife) {
             int barWidth = 58, barHeight = 5;
             int barX = sx + ts / 2 - barWidth / 2, barY = foot - lift - JuggernautLook.HEIGHT - 8;
             int hpWidth = (int) (Math.max(0, life) / (double) maxLife * barWidth);
