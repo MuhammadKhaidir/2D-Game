@@ -47,6 +47,10 @@ public class KeyHandler implements KeyListener {
     private boolean boatCallHeld;
     
     /** VK_1..VK_5 (atau numpad 1..5) → 0..4, selain itu -1. */
+    private boolean action(String id, int code, int fallback) {
+        return code == (gp == null || gp.controls == null ? fallback : gp.controls.code(id));
+    }
+
     private int hotbarIndexFor(int code) {
         if (code >= KeyEvent.VK_1 && code <= KeyEvent.VK_5) return code - KeyEvent.VK_1;
         if (code >= KeyEvent.VK_NUMPAD1 && code <= KeyEvent.VK_NUMPAD5) return code - KeyEvent.VK_NUMPAD1;
@@ -108,14 +112,14 @@ public class KeyHandler implements KeyListener {
             tabPressed = true;
         }
         // skill player, human btw
-        if (code == KeyEvent.VK_M && !mHeld) { mPressed = true; mHeld = true; }
+        if (action("map", code, KeyEvent.VK_M) && !mHeld) { mPressed = true; mHeld = true; }
         if (code == KeyEvent.VK_J && !juggernautCallHeld) { juggernautCallPressed = true; juggernautCallHeld = true; }
         if (code == KeyEvent.VK_B && !boatCallHeld) { boatCallPressed = true; boatCallHeld = true; }
         if (code == KeyEvent.VK_K && !warHeld) { warPressed = true; warHeld = true; }
-        if (code == KeyEvent.VK_Z) zPressed = true;
-        if (code == KeyEvent.VK_X) xPressed = true;
-        if (code == KeyEvent.VK_C) cPressed = true;
-        if (code == KeyEvent.VK_V) vPressed = true;
+        if (action("skill_z", code, KeyEvent.VK_Z)) zPressed = true;
+        if (action("skill_x", code, KeyEvent.VK_X)) xPressed = true;
+        if (action("skill_c", code, KeyEvent.VK_C)) cPressed = true;
+        if (action("skill_v", code, KeyEvent.VK_V)) vPressed = true;
         if (code == KeyEvent.VK_F && !fHeld) { fPressed = true; fHeld = true; }
         if (code == KeyEvent.VK_G) gPressed = true;
         if (code == KeyEvent.VK_R && !rHeld) { rPressed = true; rHeld = true; }
@@ -129,12 +133,12 @@ public class KeyHandler implements KeyListener {
         if(code == KeyEvent.VK_DOWN) mapDown = true;
         if(code == KeyEvent.VK_LEFT) mapLeft = true;
         if(code == KeyEvent.VK_RIGHT) mapRight = true;
-        if(code == KeyEvent.VK_W) upPressed = true;
-        if(code == KeyEvent.VK_S) downPressed = true;
-        if(code == KeyEvent.VK_A) leftPressed = true;
-        if(code == KeyEvent.VK_D) rightPressed = true;
+        if(action("move_up", code, KeyEvent.VK_W)) upPressed = true;
+        if(action("move_down", code, KeyEvent.VK_S)) downPressed = true;
+        if(action("move_left", code, KeyEvent.VK_A)) leftPressed = true;
+        if(action("move_right", code, KeyEvent.VK_D)) rightPressed = true;
         if(code == KeyEvent.VK_H) emoteHi = true;
-        if(code == KeyEvent.VK_E) interactPressed = true;
+        if(action("interact", code, KeyEvent.VK_E)) interactPressed = true;
         if(code == KeyEvent.VK_ESCAPE) {
             escPressed = true;
             // ◄ BARU: Kirim ESC ke BackpackUI biar bisa nutup panel/description/delete-confirm
@@ -162,10 +166,10 @@ public class KeyHandler implements KeyListener {
         
         if (code == KeyEvent.VK_ENTER) enterPressed = true;
         if (code == KeyEvent.VK_BACK_SPACE) backspacePressed = true;
-        if (e.getKeyCode() == KeyEvent.VK_SHIFT) {
+        if (action("run", code, KeyEvent.VK_SHIFT)) {
             shiftPressed = true;
         }
-        if (e.getKeyCode() == KeyEvent.VK_Y) {
+        if (action("inventory", code, KeyEvent.VK_Y)) {
             yPressed = true;
         }
         if (code == KeyEvent.VK_SPACE) spacePressed = true;
@@ -180,14 +184,14 @@ public class KeyHandler implements KeyListener {
         if (hbRel != -1) hotbarKeyDown[hbRel] = false;
         if (code == KeyEvent.VK_F5) f5Pressed = false;
         if (code == KeyEvent.VK_F6) f6Held = false;
-        if (code == KeyEvent.VK_M) mHeld = false;
+        if (action("map", code, KeyEvent.VK_M)) mHeld = false;
         if (code == KeyEvent.VK_B) boatCallHeld = false;
         if (code == KeyEvent.VK_K) warHeld = false;
         if (code == KeyEvent.VK_J) juggernautCallHeld = false;
-        if (code == KeyEvent.VK_Z) zPressed = false;
-        if (code == KeyEvent.VK_X) xPressed = false;
-        if (code == KeyEvent.VK_C) cPressed = false;
-        if (code == KeyEvent.VK_V) vPressed = false;
+        if (action("skill_z", code, KeyEvent.VK_Z)) zPressed = false;
+        if (action("skill_x", code, KeyEvent.VK_X)) xPressed = false;
+        if (action("skill_c", code, KeyEvent.VK_C)) cPressed = false;
+        if (action("skill_v", code, KeyEvent.VK_V)) vPressed = false;
         if (code == KeyEvent.VK_F) { fPressed = false; fHeld = false; }
         if (code == KeyEvent.VK_G) gPressed = false;
         if (code == KeyEvent.VK_R) { rPressed = false; rHeld = false; }
@@ -196,11 +200,11 @@ public class KeyHandler implements KeyListener {
         if(code == KeyEvent.VK_DOWN) mapDown = false;
         if(code == KeyEvent.VK_LEFT) mapLeft = false;
         if(code == KeyEvent.VK_RIGHT) mapRight = false;
-        if(code == KeyEvent.VK_W) upPressed = false;
-        if(code == KeyEvent.VK_S) downPressed = false;
-        if(code == KeyEvent.VK_A) leftPressed = false;
-        if(code == KeyEvent.VK_D) rightPressed = false;
-        if(code == KeyEvent.VK_E) interactPressed = false;
+        if(action("move_up", code, KeyEvent.VK_W)) upPressed = false;
+        if(action("move_down", code, KeyEvent.VK_S)) downPressed = false;
+        if(action("move_left", code, KeyEvent.VK_A)) leftPressed = false;
+        if(action("move_right", code, KeyEvent.VK_D)) rightPressed = false;
+        if(action("interact", code, KeyEvent.VK_E)) interactPressed = false;
         if(code == KeyEvent.VK_ESCAPE) escPressed = false;
         
         // ◄ BARU: Matikan status tPressed saat tombol dilepas
