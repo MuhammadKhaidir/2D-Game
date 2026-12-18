@@ -156,7 +156,6 @@ public class SettingsUI {
         if (tab == 0) {
             float z = 0.5f + pct / 100f * 1.5f;
             z = Math.round(z * 100f) / 100f;
-            GameSettings.saveFloat("zoom.default", z);
             gp.setDefaultZoom(z);
             return;
         }
