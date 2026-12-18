@@ -1143,8 +1143,19 @@ public class GamePanel extends JPanel implements Runnable{
         music.setSfxEnabled(enabled);
         syncAudioSettings();
     }
+    private static float percentDb(int value) {
+        return value <= 0 ? -80f : (float) (20.0 * Math.log10(value / 100.0));
+    }
+
     private void syncAudioSettings() {
-        SFX.HorseSfx.configure(isSfxEnabled(), 0f);
+        boolean on = isSfxEnabled();
+        float offset = on ? percentDb(GameSettings.masterVolume())
+                + percentDb(GameSettings.sfxVolume()) - percentDb(85) : -80f;
+        SFX.HorseSfx.configure(on, offset);
+        SFX.SoundManager.configureAudio(on, offset);
+        Item.FishingSfx.configureAudio(on, offset);
+        Object.Weapon.configureAudio(on, offset);
+        if (!on && mainMenu != null) mainMenu.stopTransientSounds();
     }
     public void refreshMusic() {
         lastTrack = null;
