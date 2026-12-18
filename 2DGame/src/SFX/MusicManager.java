@@ -50,6 +50,7 @@ public class MusicManager {
         GameSettings.saveInt("audio.master", masterPercent);
         applyMusicVolume();
         applySEVolumes();
+        if (masterPercent == 0) stop();
     }
     public synchronized void setMusicVolume(int percent) {
         musicPercent = GameSettings.clamp(percent, 0, 100);
@@ -146,7 +147,7 @@ public class MusicManager {
     public void stopAllSE() {
         seQueue.getQueue().clear();
         synchronized (activeSE) {
-            for (Clip c : activeSE.keySet()) {
+            for (Clip c : new ArrayList<>(activeSE.keySet())) {
                 try { if (c.isRunning()) c.stop(); c.close(); } catch (Exception ignored) { }
             }
             activeSE.clear();
