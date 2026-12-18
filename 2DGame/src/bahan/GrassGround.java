@@ -22,6 +22,11 @@ public final class GrassGround {
 
     private GrassGround() {}
 
+    /** Dipakai RoadGround untuk mengisi sisi rumput dari tile jalan dengan tekstur rumput yang sama. */
+    static int plainGrass(int gx, int gy) {
+        return grassColor(gx, gy, 1f);
+    }
+
     private static final int PPT = IceGround.PPT;
 
     // ------------------------------------------------------------------ palet (ARGB)
@@ -56,7 +61,7 @@ public final class GrassGround {
                              NS6 = 0x7A19, NS7 = 0x4F63, NS8 = 0x2B8D, NS9 = 0x61C7, NS10 = 0x1175;
 
     /** tile yang digambar sebagai rumput biasa oleh TileM (55 / 40 / 41 ditimpa rumput saat digambar) */
-    private static boolean eligible(int t) {
+    static boolean eligible(int t) {
         if (t == 62) return false;                      // rumput animasi (gif): biarkan bergoyang
         return WorldGen.isGrassLike(t) || t == 55 || t == 40 || t == 41;
     }

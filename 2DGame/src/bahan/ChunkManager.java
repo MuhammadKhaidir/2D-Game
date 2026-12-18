@@ -91,9 +91,9 @@ public final class ChunkManager {
      */
     /** Hasil bake satu chunk: kulit salju / es, pasir gurun, dan tanah terkutuk (masing-masing boleh null). */
     private static final class Baked {
-        final IceGround.Result grass, ice, desert, cursed, castle;
-        Baked(IceGround.Result grass, IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed, IceGround.Result castle) {
-            this.grass = grass; this.ice = ice; this.desert = desert; this.cursed = cursed; this.castle = castle;
+        final IceGround.Result grass, road, ice, desert, cursed, castle;
+        Baked(IceGround.Result grass, IceGround.Result road, IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed, IceGround.Result castle) {
+            this.grass = grass; this.road = road; this.ice = ice; this.desert = desert; this.cursed = cursed; this.castle = castle;
         }
     }
 
@@ -221,11 +221,12 @@ public final class ChunkManager {
         c.future = baker.submit(() -> {
             try {
                 IceGround.Result grass = GrassGround.bake(gen, col0, row0, CH);
+                IceGround.Result road = RoadGround.bake(gen, col0, row0, CH);
                 IceGround.Result ice = IceGround.bake(gen, col0, row0, CH);
                 IceGround.Result desert = DesertGround.bake(gen, col0, row0, CH);
                 IceGround.Result cursed = CursedGround.bake(gen, col0, row0, CH);
                 IceGround.Result castle = CastleGround.bake(gen, col0, row0, CH);
-                return (grass == null && ice == null && desert == null && cursed == null && castle == null) ? null : new Baked(grass, ice, desert, cursed, castle);
+                return (grass == null && road == null && ice == null && desert == null && cursed == null && castle == null) ? null : new Baked(grass, road, ice, desert, cursed, castle);
             } catch (Throwable t) {
                 t.printStackTrace();
                 return null;
@@ -443,6 +444,7 @@ public final class ChunkManager {
             Baked b = c.baked;
             if (b == null) continue;
             if (b.grass != null) g2.drawImage(b.grass.image, sx, sy, size, size, null);
+            if (b.road != null) g2.drawImage(b.road.image, sx, sy, size, size, null);
             if (b.ice != null) g2.drawImage(b.ice.image, sx, sy, size, size, null);
             if (b.desert != null) g2.drawImage(b.desert.image, sx, sy, size, size, null);
             if (b.cursed != null) g2.drawImage(b.cursed.image, sx, sy, size, size, null);
