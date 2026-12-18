@@ -261,7 +261,7 @@ public class Horse {
         rideMoving = false;
         gallop = false;
         tick = 0;
-        if (sfxOn()) HorseSfx.neigh();
+        gp.playSE("neigh.wav");
     }
 
     private void dismount() {
@@ -395,7 +395,7 @@ public class Horse {
     }
 
     private boolean sfxOn() {
-        return gp.mainMenu == null || gp.mainMenu.sfxOn;
+        return gp.isSfxEnabled();
     }
 
     private int frameTicks() {
