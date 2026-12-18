@@ -883,7 +883,8 @@ public final class Renderer {
 
     /** Hujan (koordinat layar), panggil setelah end(). */
     public void weather(Graphics2D g) {
-        if (enabled() && raining) particles.rain(g, gp.screenWidth, gp.screenHeight, dt);
+        if (enabled() && GameSettings.particles() && raining)
+            particles.rain(g, gp.screenWidth, gp.screenHeight, dt);
     }
 
     /** Tulisan singkat setelah F8 ditekan. */
