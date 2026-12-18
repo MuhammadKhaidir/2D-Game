@@ -495,6 +495,11 @@ public class MainMenu {
         if (typingClip == null) return;
         try {
             if (typingClip.isRunning()) typingClip.stop();
+            if (typingClip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                FloatControl gain = (FloatControl) typingClip.getControl(FloatControl.Type.MASTER_GAIN);
+                float db = -12f + gp.sfxVolumeOffsetDb();
+                gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), db)));
+            }
             typingClip.setFramePosition(0);
             typingClip.start();
         } catch (IllegalStateException ignored) {
