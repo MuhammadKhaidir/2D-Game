@@ -14,7 +14,8 @@ import Main.GamePanel;
 
 /**
  * Kuda yang keluyuran di sekitar tempat dia muncul: diam sebentar, jalan ke salah satu dari 4 arah, diam lagi.
- * Belum bisa ditunggangi.
+ * Bisa ditunggangi: tekan E di dekat kuda untuk naik, E lagi untuk turun. Selama ditunggangi kuda tetap
+ * jalan sendiri secara acak, player cuma ikut duduk di punggungnya (tidak bisa mengendalikan).
  * Sheet /Aset/Kuda/Kuda_{Idle,Walk}.png: tiap frame 256x192, baris: bawah (depan), atas (belakang), kiri, kanan.
  */
 public class Horse {
@@ -28,6 +29,9 @@ public class Horse {
     private static final int SPEED = 1;                       // piksel per tick (game jalan 40 tick per detik)
     private static final int WANDER_TILES = 5;                // sejauh apa boleh pergi dari titik awal
     private static final int IDLE_FRAME_TICKS = 12, WALK_FRAME_TICKS = 5;
+    private static final int RIDE_REACH = 2;                  // sejauh apa (dalam tile) player boleh naik dari kuda
+    private static final int RIDE_LIFT = 34;                  // player terangkat segini piksel biar duduk di pelana
+    private static final String[] DIR_NAME = { "down", "up", "left", "right" };
 
     private static BufferedImage[][] idle, walk;              // [arah][frame]; dimuat sekali saja
 
@@ -38,6 +42,8 @@ public class Horse {
     private int dir = LEFT;
     private int timer = 60, tick;
     private boolean walking, placed;
+    private boolean mounted;
+    private int rideCooldown;
 
     public Horse(GamePanel gp) {
         this.gp = gp;
@@ -70,6 +76,77 @@ public class Horse {
     }
 
     public void update() {
+        if (gp.gameState != GamePanel.GameState.OUTSIDE) {
+            mounted = false;
+            return;
+        }
+        if (placed && !gp.mainMenu.active) handleRide();
+        wander();
+        if (mounted) seatPlayer();
+    }
+
+    /** E: naik kalau player dekat kuda, turun kalau sedang naik. */
+    private void handleRide() {
+        if (rideCooldown > 0) rideCooldown--;
+        if (mounted && gp.player.isDead) {
+            mounted = false;
+            return;
+        }
+        if (rideCooldown > 0 || !gp.KeyH.interactPressed || gp.player.isDead) return;
+        if (gp.backpack.visible || gp.statUI.visible || gp.mobIndexUI.visible) return;
+        if (gp.rowboat != null && gp.rowboat.isMounted()) return;
+
+        if (mounted) {
+            if (!dismount()) return;
+        } else if (isPlayerNear()) {
+            mounted = true;
+        } else {
+            return;
+        }
+        gp.KeyH.interactPressed = false;
+        rideCooldown = 20;
+    }
+
+    private boolean isPlayerNear() {
+        int dx = gp.player.x + gp.tileSize / 2 - footX;
+        int dy = gp.player.y + gp.tileSize - footY;
+        int r = RIDE_REACH * gp.tileSize;
+        return dx * dx + dy * dy <= r * r;
+    }
+
+    /** Turun ke tanah kosong di samping kuda; kalau semua sisi penuh, tetap duduk sampai ada tempat. */
+    private boolean dismount() {
+        int t = gp.tileSize;
+        int[][] sides = { {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1} };
+        for (int d : new int[] { t * 3 / 2, t * 2 }) {
+            for (int[] s : sides) {
+                int x = footX + s[0] * d, y = footY + s[1] * d;
+                if (!isGroundFree(x, y)) continue;
+                gp.player.x = x - t / 2;
+                gp.player.y = y - t;
+                mounted = false;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Player ikut posisi kuda (kamera ngikut player), menghadap searah kuda. */
+    private void seatPlayer() {
+        gp.player.x = footX - gp.tileSize / 2;
+        gp.player.y = footY - gp.tileSize;
+        gp.player.direction = DIR_NAME[dir];
+        gp.player.collisionOn = false;
+    }
+
+    public boolean isMounted() { return mounted; }
+
+    /** Angkat gambar player (dan teks di atas kepalanya) ke pelana. Dipanggil pada Graphics2D salinan. */
+    public void applyRiderPose(Graphics2D g2) {
+        if (mounted) g2.translate(0, -RIDE_LIFT);
+    }
+
+    private void wander() {
         if (gp.gameState != GamePanel.GameState.OUTSIDE) return;
         if (!placed) {
             place();
@@ -148,7 +225,7 @@ public class Horse {
     /** Badannya bakal menimpa NPC atau player. */
     private boolean isCrowded(int x, int y) {
         Rectangle body = new Rectangle(x - 40, y - 48, 80, 60);
-        if (body.intersects(new Rectangle(gp.player.x, gp.player.y, gp.tileSize, gp.tileSize))) return true;
+        if (!mounted && body.intersects(new Rectangle(gp.player.x, gp.player.y, gp.tileSize, gp.tileSize))) return true;
         for (Entitas.Entity n : gp.npc) {
             if (n != null && body.intersects(new Rectangle(n.x, n.y, gp.tileSize, gp.tileSize))) return true;
         }

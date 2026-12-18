@@ -1469,6 +1469,13 @@ public class player extends Entity {
             return;
         }
 
+        // Saat naik kuda, Horse yang memindahkan posisi player.
+        if (gp.horse != null && gp.horse.isMounted()) {
+            isMoving = false;
+            wasMoving = false;
+            return;
+        }
+
         // ===== JUMP STATE =====
      // ===== JUMP STATE =====
         if (jumpState != JumpState.NONE) {
@@ -1650,6 +1657,12 @@ public class player extends Entity {
             }
         }
         return null;
+    }
+
+    @Override
+    public void drawShadow(Graphics2D g2) {
+        if (gp.horse != null && gp.horse.isMounted()) return;
+        super.drawShadow(g2);
     }
 
     public void draw(Graphics2D g2) {

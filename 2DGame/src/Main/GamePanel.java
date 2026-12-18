@@ -1889,6 +1889,7 @@ private void drawOutsideOverlays(Graphics2D g2) {
     if (rowboat != null && rowboat.isMounted()) {
         rowboat.applyPassengerMotion(passengerOverlay);
     }
+    if (horse != null) horse.applyRiderPose(passengerOverlay);
     player.drawOverhead(passengerOverlay);
     passengerOverlay.dispose();
     if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur
