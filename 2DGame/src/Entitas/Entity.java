@@ -691,7 +691,7 @@ public class Entity {
 	        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f));
 	    }
 
-	    if (!isDead && maxLife > 0) {
+	    if (!isDead && maxLife > 0 && Main.GameSettings.showEnemyHealthBars()) {
 	        int barWidth  = gp.tileSize;
 	        int barHeight = 4;
 	        int hpX = screenX;
