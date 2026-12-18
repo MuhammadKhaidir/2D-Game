@@ -95,6 +95,7 @@ public class Juggernaut extends Entity {
     private int jumpTick = 0, jumpLength = 1;                // jumpTick > 0 = lagi lompat
     private int fromX, fromY, toX, toY;
     private int punchTick = 0, punchCooldown = 0;            // punchTick > 0 = lagi mukul (8 frame: pukulan ke-3 lalu ke-4)
+    private Entity punchTarget;                               // target dikunci sampai seluruh animasi pukulan selesai
     private String message = "";
     private int messageTimer = 0;
     private int homeX, homeY;
@@ -151,6 +152,7 @@ public class Juggernaut extends Entity {
         moving = false;
         jumpTick = 0;
         punchTick = 0;
+        punchTarget = null;
         throwTick = 0;
         axe.cancel();
     }
@@ -168,6 +170,7 @@ public class Juggernaut extends Entity {
         calmTicks = 0;
         jumpTick = 0;
         punchTick = 0;
+        punchTarget = null;
         punchCooldown = 0;
         throwTick = 0;
         axeCooldown = 0;
@@ -252,6 +255,14 @@ public class Juggernaut extends Entity {
             recoverTimer--;
             animTick++;
             moving = false;
+            return;
+        }
+        // Begitu ayunan dimulai, selesaikan seluruh animasi dan hit ke target yang dikunci.
+        // Gerakan target / perubahan jarak / pergantian state tidak boleh membatalkan pukulan.
+        if (punchTick > 0) {
+            animTick++;
+            moving = false;
+            updatePunch();
             return;
         }
         if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
@@ -432,20 +443,23 @@ public class Juggernaut extends Entity {
      */
     private void updatePunch() {
         if (punchTick == 0) {
-            if (punchCooldown == 0 && inPunchReach(enemy)) punchTick = 1;
+            if (punchCooldown == 0 && inPunchReach(enemy)) {
+                punchTarget = enemy;
+                punchTick = 1;
+            }
             return;
         }
         punchTick++;
+        // Hit memakai target saat ayunan dimulai, bukan posisi/jarak target sekarang.
         if ((punchTick == PUNCH_FRAME_TICKS * 2 + 1 || punchTick == PUNCH_FRAME_TICKS * 6 + 1)
-                && inPunchReach(enemy)) {
-            hurt(enemy, PUNCH_DAMAGE);
+                && punchTarget != null && RoyalWizard.isLive(punchTarget)) {
+            hurt(punchTarget, PUNCH_DAMAGE);
             gp.playSE("AxeSlash.wav");
         }
-        if (punchTick == PUNCH_FRAME_TICKS * (JuggernautLook.PUNCH_FRAMES / 2) + 1 && enemy != null && RoyalWizard.isLive(enemy))
-            face(enemy.x - x, enemy.y - y);                  // pukulan ke-4: bidik ulang musuh
         if (punchTick > PUNCH_FRAME_TICKS * JuggernautLook.PUNCH_FRAMES) {
             punchTick = 0;
             punchCooldown = PUNCH_COOLDOWN;
+            punchTarget = null;
         }
     }
 
