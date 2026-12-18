@@ -170,6 +170,7 @@ public class MonsterBatu extends Entity {
     }
 
     public void drawHPBar(Graphics2D g2, int x, int y){
+        if (!Main.GameSettings.showEnemyHealthBars()) return;
 
         int width = 40;
 
