@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 
 import Main.GamePanel;
+import SFX.HorseSfx;
 
 /**
  * Kuda yang keluyuran di sekitar tempat dia muncul: diam sebentar, jalan ke salah satu dari 4 arah, diam lagi.
@@ -35,16 +36,6 @@ public class Horse {
 
     public static final double TROT_SPEED = 3.6, GALLOP_SPEED = 5.6;   // piksel per tick waktu ditunggangi (jalan kaki 2, sprint 4)
     private static final int TROT_FRAME_TICKS = 4, GALLOP_FRAME_TICKS = 3;
-
-    // ---- suara tapak: satu bunyi tiap kali kaki menyentuh tanah di animasi. Frame jatuhnya kaki mengikuti gait di sheet:
-    // walk 4 ketukan (HL, FL, HR, FR), trot 2 ketukan (diagonal), gallop 4 ketukan (2 pasang rapat) lalu melayang.
-    private static final boolean[][] FOOTFALL = {
-        {},                                                                      // diam: nggak ada suara
-        { true, false, true, false, true, false, true, false },                  // walk
-        { true, false, false, false, true, false, false, false },                // trot
-        { true, true, false, true, true, false, false, false } };                // gallop
-    private static final float[] HOOF_DB = { 0f, -7f, -3f, -1f };                // volume (dB) per gait: diam, walk, trot, gallop
-    private static final int HOOF_HEAR_TILES = 14;                               // kuda liar lebih jauh dari ini nggak kedengaran
 
     // ---- gaya duduk penunggang (gambar player 96 piksel = sprite 64 x 1.5, atasnya di screenY - tileSize/3) ----
     private static final int HIP_ROW = 54;                    // baris selangkangan di gambar player; di bawahnya cuma kaki
@@ -75,7 +66,6 @@ public class Horse {
     private boolean walking, placed;
     private boolean mounted, rideMoving, gallop;              // lagi ditunggangi / kuda sedang melaju / mode lari
     private int rideCooldown;
-    private int beatFrame = -1, beatGait, lastVariant;           // buat suara tapak
 
     public Horse(GamePanel gp) {
         this.gp = gp;
@@ -220,7 +210,6 @@ public class Horse {
             timer = 40 + random.nextInt(walking ? 81 : 121);   // jalan 1-3 detik, diam 1-4 detik
             tick = 0;
         }
-        hoofSound();
         if (!walking) return;
 
         int nx = footX + DX[dir] * SPEED, ny = footY + DY[dir] * SPEED;
@@ -272,6 +261,7 @@ public class Horse {
         rideMoving = false;
         gallop = false;
         tick = 0;
+        if (sfxOn()) HorseSfx.neigh();
     }
 
     private void dismount() {
@@ -288,6 +278,7 @@ public class Horse {
             break;
         }
         stopRiding();
+        if (sfxOn()) HorseSfx.neigh();
     }
 
     private boolean hitsNpc(int px, int py) {
@@ -308,6 +299,7 @@ public class Horse {
         homeY = footY;
         timer = 60;
         tick = 0;
+        HorseSfx.gallop(false);                                // suara lari langsung mati
     }
 
     /** Dipanggil player tiap tick waktu naik kuda: kuda mengikuti kaki player. */
@@ -397,30 +389,13 @@ public class Horse {
     /** Garis kaki, buat urutan gambar (Y-sort) bareng player dan objek lain. */
     public int getSortY() { return footY; }
 
-    /** Bunyi tapak tepat di frame kaki menyentuh tanah. Kuda liar mengecil sesuai jarak dari player, kuda tunggangan penuh. */
+    /** Suara lari (gallop.wav) diulang selama kuda ditunggangi dan lagi lari (Shift). Jalan belum ada suaranya. */
     private void hoofSound() {
-        int gait = mounted ? (rideMoving ? (gallop ? 3 : 2) : 0) : (walking ? 1 : 0);
-        if (gait == 0 || !isPlaced()) {
-            beatFrame = -1;
-            beatGait = 0;
-            return;
-        }
-        int frame = currentFrame(currentSheet());
-        if (gait == beatGait && frame == beatFrame) return;      // frame sama = belum ada kaki baru yang mendarat
-        beatGait = gait;
-        beatFrame = frame;
-        if (frame >= FOOTFALL[gait].length || !FOOTFALL[gait][frame]) return;
-        float db = HOOF_DB[gait];
-        if (!mounted) {
-            double dx = footX - (gp.player.x + gp.tileSize / 2), dy = footY - (gp.player.y + gp.tileSize);
-            double tiles = Math.hypot(dx, dy) / gp.tileSize;
-            if (tiles > HOOF_HEAR_TILES) return;
-            db -= 2.4f * (float) Math.max(0, tiles - 2);
-        }
-        int v;
-        do { v = 1 + random.nextInt(3); } while (v == lastVariant);   // 3 variasi, nggak ngulang yang sama berturut-turut
-        lastVariant = v;
-        gp.playSE((gait == 3 ? "HorseRun" : "HorseStep") + v + ".wav", db);
+        HorseSfx.gallop(mounted && rideMoving && gallop && isPlaced() && sfxOn());
+    }
+
+    private boolean sfxOn() {
+        return gp.mainMenu == null || gp.mainMenu.sfxOn;
     }
 
     private int frameTicks() {
