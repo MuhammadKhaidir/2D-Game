@@ -478,6 +478,7 @@ public class GamePanel extends JPanel implements Runnable{
 
             @Override
             public void mouseReleased(MouseEvent e) {
+                settingsUI.handleMouseReleased(e);
                 // lepas klik: selesaiin drag & drop ke hotbar (kalau lagi ada)
                 if (miniMap != null) miniMap.handleMouseReleased(e);
                 // drag & drop antar kotak backpack: harus SEBELUM hotbar, soalnya hotbar mereset status drag
@@ -1122,15 +1123,14 @@ public class GamePanel extends JPanel implements Runnable{
     public void setMasterVolume(int value) {
         music.setMasterVolume(value);
         syncAudioSettings();
+        refreshMusic();
     }
     public void setMusicVolume(int value) {
         music.setMusicVolume(value);
-        if (mainMenu != null) mainMenu.musicOn = value > 0;
         refreshMusic();
     }
     public void setSfxVolume(int value) {
         music.setSfxVolume(value);
-        if (mainMenu != null) mainMenu.sfxOn = value > 0;
         syncAudioSettings();
     }
     public void setMusicEnabled(boolean enabled) {
@@ -2264,7 +2264,7 @@ private void renderGame(Graphics g) {
 
         // Minimap di kanan atas. Digambar SETELAH drop item supaya tidak tertimpa,
         // dan disembunyikan saat panel besar (tas, stat, mob index, totem) terbuka.
-        if (GameSettings.showMinimap() && miniMap != null && !miniMap.isExpanded() && !isMinimapHidden()) miniMap.draw(g2);
+        if (miniMap != null && !miniMap.isExpanded() && !isMinimapHidden()) miniMap.draw(g2);
 
         drawLeftHud(g2, true);   // koordinat + jam + cuaca, semuanya di kiri (kanan khusus minimap)
         drawZoomHint(g2);
@@ -2276,12 +2276,12 @@ private void renderGame(Graphics g) {
         if (heroGacha != null) heroGacha.draw(g2);
     }
     // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
-    if (GameSettings.showMinimap() && miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
+    if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
         miniMap.drawUtilityIcons(g2);
     }
     if (hotbar != null) hotbar.drawOverlay(g2); // tooltip + ikon yang lagi diseret, di atas semua UI
     // Overlay peta digambar paling atas supaya tetap terlihat jelas dan tidak tertutup HUD lain.
-    if (GameSettings.showMinimap() && miniMap != null && miniMap.isExpanded()) miniMap.draw(g2);
+    if (miniMap != null && miniMap.isExpanded()) miniMap.draw(g2);
     if (deathScreenUI != null) {
         deathScreenUI.draw(g2);
     }
