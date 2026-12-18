@@ -766,7 +766,7 @@ public class SkeletonKing extends Entity {
                 && state != KingState.HAND_VANISH && state != KingState.HAND_RETURN;
 
         if (showUiAndShadow) {
-            drawBossUI(g2, sx, sy, drawSize);
+            if (Main.GameSettings.showEnemyHealthBars()) drawBossUI(g2, sx, sy, drawSize);
         }
 
         if (showUiAndShadow) {
