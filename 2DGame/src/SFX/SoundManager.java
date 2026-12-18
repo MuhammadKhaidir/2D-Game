@@ -5,11 +5,39 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 public class SoundManager {
     // Clip dimuat sekali per file lalu dipakai bersama semua SoundManager.
     // Sebelumnya tiap Skeleton/UndeadMinion yang dibuat memuat 7 Clip baru (7 thread + memori audio)
     // yang tidak pernah ditutup.
     private static final Map<String, Clip> CACHE = new HashMap<>();
+    private static final Set<Clip> ALL_CLIPS = Collections.newSetFromMap(new IdentityHashMap<Clip, Boolean>());
+    private static volatile boolean globallyEnabled = true;
+    private static volatile float globalVolumeOffsetDb = 0f;
+
+    /** Called by GamePanel whenever the master/SFX settings change. */
+    public static void configureAudio(boolean enabled, float volumeOffsetDb) {
+        globallyEnabled = enabled;
+        globalVolumeOffsetDb = volumeOffsetDb;
+        synchronized (CACHE) {
+            if (!enabled) {
+                for (Clip c : ALL_CLIPS) {
+                    try { if (c.isRunning()) c.stop(); } catch (Exception ignored) { }
+                }
+            } else {
+                for (Clip c : ALL_CLIPS) applyGlobalGain(c);
+            }
+        }
+    }
+
+    private static void applyGlobalGain(Clip clip) {
+        if (clip == null || !clip.isOpen() || !clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) return;
+        FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+        float value = globalVolumeOffsetDb;
+        gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), value)));
+    }
 
     // ===== VOLUME SUARA SKILL V (dB, 0 = sesuai file aslinya) =====
     // Kurang gede? Naikin angkanya (+6 dB = 2x lebih keras). Kalau mulai kasar / pecah, turunin lagi.
@@ -62,6 +90,7 @@ public class SoundManager {
             if (CACHE.containsKey(path)) return CACHE.get(path);
             Clip c = loadClipUncached(path);
             CACHE.put(path, c); // null juga disimpan, supaya file yang gagal tidak dicoba terus
+            if (c != null) ALL_CLIPS.add(c);
             return c;
         }
     }
@@ -99,6 +128,7 @@ public class SoundManager {
             if (CACHE.containsKey(key)) return CACHE.get(key);
             Clip c = loadClipLoudUncached(path, gainDb);
             CACHE.put(key, c);
+            if (c != null) ALL_CLIPS.add(c);
             return c;
         }
     }
@@ -224,10 +254,11 @@ public class SoundManager {
     }
     /** Helper: reset ke awal lalu play */
     private void playClip(Clip clip) {
-        if (clip == null) return;
+        if (!globallyEnabled || clip == null) return;
         if (clip.isRunning()) {
             clip.stop();
         }
+        applyGlobalGain(clip);
         clip.flush();           // NEW: bersihin buffer biar restart-nya konsisten
         clip.setFramePosition(0);
         clip.start();
