@@ -1789,9 +1789,10 @@ public class player extends Entity {
         transformFx.drawFront(g2);
     }
 
-    /** Senjata yang lagi dipakai, buat digambar di tangan; null kalau tangan kosong atau lagi megang pancingan. */
+    /** Senjata yang lagi dipakai, buat digambar di tangan; null kalau tangan kosong, lagi megang pancingan, atau naik kuda. */
     private Weapon heldWeapon() {
         if (!isWeaponEquipped || (gp.fishing != null && (gp.fishing.isRodReady() || gp.fishing.isFishing()))) return null;
+        if (gp.horse != null && gp.horse.isMounted()) return null;   // di atas kuda tangan kosong, senjata tidak digambar
         return currentWeapon;
     }
 

@@ -1133,7 +1133,7 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.horse.getSortY(), 14, 0});
 			}
 
-			drawList.add(new int[]{gp.horse != null && gp.horse.isMounted() ? gp.horse.getRiderSortY() : p.y + gp.tileSize, 4, 0}); // penunggang di atas kuda (dari depan: di belakangnya)
+			drawList.add(new int[]{gp.horse != null && gp.horse.isMounted() ? gp.horse.getRiderSortY() : p.y + gp.tileSize, 4, 0}); // penunggang digambar sesudah kuda
 			
 			// ── Sort by Y ascending ──
 			drawList.sort((a, b) -> Integer.compare(a[0], b[0]));

@@ -36,6 +36,16 @@ public class Horse {
     public static final double TROT_SPEED = 3.6, GALLOP_SPEED = 5.6;   // piksel per tick waktu ditunggangi (jalan kaki 2, sprint 4)
     private static final int TROT_FRAME_TICKS = 4, GALLOP_FRAME_TICKS = 3;
 
+    // ---- suara tapak: satu bunyi tiap kali kaki menyentuh tanah di animasi. Frame jatuhnya kaki mengikuti gait di sheet:
+    // walk 4 ketukan (HL, FL, HR, FR), trot 2 ketukan (diagonal), gallop 4 ketukan (2 pasang rapat) lalu melayang.
+    private static final boolean[][] FOOTFALL = {
+        {},                                                                      // diam: nggak ada suara
+        { true, false, true, false, true, false, true, false },                  // walk
+        { true, false, false, false, true, false, false, false },                // trot
+        { true, true, false, true, true, false, false, false } };                // gallop
+    private static final float[] HOOF_DB = { 0f, -7f, -3f, -1f };                // volume (dB) per gait: diam, walk, trot, gallop
+    private static final int HOOF_HEAR_TILES = 14;                               // kuda liar lebih jauh dari ini nggak kedengaran
+
     // ---- gaya duduk penunggang (gambar player 96 piksel = sprite 64 x 1.5, atasnya di screenY - tileSize/3) ----
     private static final int HIP_ROW = 54;                    // baris selangkangan di gambar player; di bawahnya cuma kaki
     private static final int LEG_ROW = 49;                    // kaki luar mulai digambar lagi dari baris ini
@@ -44,7 +54,7 @@ public class Horse {
     /** Selangkangan penunggang dipasang segini piksel di bawah titik duduk (per arah: bawah, atas, kiri, kanan). */
     private static final int[] CROTCH_DY = { 0, 2, 2, 2 };
     /** Garis punggung kuda = titik duduk dikurangi ini; di bawah garis ini badan kuda menutupi pinggul penunggang. */
-    private static final int[] BACK_UP = { 0, 3, 3, 3 };
+    private static final int[] BACK_UP = { 2, 3, 3, 3 };
     /** Geser halus titik duduk per arah (bawah, atas, kiri, kanan) kalau penunggang terlihat kurang pas. */
     private static final int[] SEAT_NUDGE_X = { 0, 0, 0, 0 }, SEAT_NUDGE_Y = { 0, 0, 0, 0 };
     private static final int RIDE_COOLDOWN = 20;              // tick; cegah naik-turun beruntun kalau E ketekan dobel
@@ -65,6 +75,7 @@ public class Horse {
     private boolean walking, placed;
     private boolean mounted, rideMoving, gallop;              // lagi ditunggangi / kuda sedang melaju / mode lari
     private int rideCooldown;
+    private int beatFrame = -1, beatGait, lastVariant;           // buat suara tapak
 
     public Horse(GamePanel gp) {
         this.gp = gp;
@@ -209,6 +220,7 @@ public class Horse {
             timer = 40 + random.nextInt(walking ? 81 : 121);   // jalan 1-3 detik, diam 1-4 detik
             tick = 0;
         }
+        hoofSound();
         if (!walking) return;
 
         int nx = footX + DX[dir] * SPEED, ny = footY + DY[dir] * SPEED;
@@ -307,6 +319,7 @@ public class Horse {
         rideMoving = moving;
         gallop = run;
         tick++;
+        hoofSound();
     }
 
     /** Boleh berdiri di sini? Dipakai player buat mengecek badan kuda (lebih lebar dari badan player). */
@@ -384,6 +397,32 @@ public class Horse {
     /** Garis kaki, buat urutan gambar (Y-sort) bareng player dan objek lain. */
     public int getSortY() { return footY; }
 
+    /** Bunyi tapak tepat di frame kaki menyentuh tanah. Kuda liar mengecil sesuai jarak dari player, kuda tunggangan penuh. */
+    private void hoofSound() {
+        int gait = mounted ? (rideMoving ? (gallop ? 3 : 2) : 0) : (walking ? 1 : 0);
+        if (gait == 0 || !isPlaced()) {
+            beatFrame = -1;
+            beatGait = 0;
+            return;
+        }
+        int frame = currentFrame(currentSheet());
+        if (gait == beatGait && frame == beatFrame) return;      // frame sama = belum ada kaki baru yang mendarat
+        beatGait = gait;
+        beatFrame = frame;
+        if (frame >= FOOTFALL[gait].length || !FOOTFALL[gait][frame]) return;
+        float db = HOOF_DB[gait];
+        if (!mounted) {
+            double dx = footX - (gp.player.x + gp.tileSize / 2), dy = footY - (gp.player.y + gp.tileSize);
+            double tiles = Math.hypot(dx, dy) / gp.tileSize;
+            if (tiles > HOOF_HEAR_TILES) return;
+            db -= 2.4f * (float) Math.max(0, tiles - 2);
+        }
+        int v;
+        do { v = 1 + random.nextInt(3); } while (v == lastVariant);   // 3 variasi, nggak ngulang yang sama berturut-turut
+        lastVariant = v;
+        gp.playSE((gait == 3 ? "HorseRun" : "HorseStep") + v + ".wav", db);
+    }
+
     private int frameTicks() {
         if (mounted) return rideMoving ? (gallop ? GALLOP_FRAME_TICKS : TROT_FRAME_TICKS) : IDLE_FRAME_TICKS;
         return walking ? WALK_FRAME_TICKS : IDLE_FRAME_TICKS;
@@ -419,9 +458,9 @@ public class Horse {
 
     // ============================================================ penunggang
 
-    /** Garis jahitan antara kuda dan penunggang: untuk menghadap bawah penunggang digambar SEBELUM kuda. */
+    /** Penunggang selalu digambar sesudah kuda (+1 supaya menang dari kuda di urutan Y-sort yang sama). */
     public int getRiderSortY() {
-        return footY + (mounted && dir == DOWN ? -1 : 1);
+        return footY + 1;
     }
 
     /** Titik pasang penunggang di layar: {geser x, angkat y, titik duduk y, garis punggung y}. */
@@ -444,10 +483,11 @@ public class Horse {
     }
 
     /**
-     * Gambar player dalam pose duduk. Badan atas (kepala sampai selangkangan) duduk di pelana. Dari belakang dan dari
-     * samping badan kuda digambar lagi dari garis punggung ke bawah, di atas penunggang, jadi pinggulnya "masuk" ke
-     * pelana; dari samping kaki luar digambar lagi di atas badan kuda, dirapatkan dan menggantung. Kaki dalam tidak
-     * digambar. Dari depan penunggang digambar sebelum kuda (lihat getRiderSortY), jadi kepala kuda menutupi pinggulnya.
+     * Gambar player dalam pose duduk, dipanggil sesudah kuda digambar. Badan atas (kepala sampai selangkangan) duduk di
+     * pelana, DI DEPAN pantat kuda (di gambar kuda dari depan, pantatnya ada di atas pelana karena lebih jauh dari kamera).
+     * Lalu badan kuda digambar lagi dari garis punggung ke bawah (kepala dan leher dari depan, pantat dari belakang, badan
+     * dari samping) di atas penunggang, jadi pinggulnya "masuk" ke pelana. Dari samping kaki luar digambar lagi di atas
+     * badan kuda, dirapatkan dan menggantung; kaki dalam tidak digambar.
      * {@code paint} menggambar player apa adanya (semua lapisan: baju, armor, senjata).
      */
     public void drawRider(Graphics2D g2, Consumer<Graphics2D> paint) {
@@ -465,7 +505,6 @@ public class Horse {
         paint.accept(upper);
         upper.dispose();
 
-        if (d == DOWN) return;
         redrawBelowBack(g2, backY);
 
         if (d == LEFT || d == RIGHT) {
