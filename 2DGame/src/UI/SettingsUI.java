@@ -105,7 +105,7 @@ public class SettingsUI {
             }
             if (inside(toggleRects[0], e)) setOption("display.shadows", !GameSettings.shadows());
             else if (inside(toggleRects[1], e)) setOption("display.particles", !GameSettings.particles());
-            else if (inside(toggleRects[2], e)) gp.setScreenShakeEnabled(!GameSettings.screenShake());
+            else if (inside(toggleRects[2], e)) setOption("display.screenShake", !GameSettings.screenShake());
             else if (inside(toggleRects[3], e)) Main.setFullscreen(!Main.isFullscreen());
             else if (inside(sliderRect(0), e)) { draggingSlider = 0; updateSlider(e.getX()); }
         } else if (tab == 1) {

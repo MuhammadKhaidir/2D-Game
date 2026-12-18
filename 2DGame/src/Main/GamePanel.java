@@ -16,8 +16,10 @@ import java.util.List;
 import World.DomainManager;
 
 import Item.Item;
+import Item.FishingSfx;
 import Item.ItemManager;
 import Item.ItemStack;
+import Object.Weapon;
 import Entitas.monster;
 import World.WorldSystem;
 
@@ -1155,8 +1157,8 @@ public class GamePanel extends JPanel implements Runnable{
         float offset = sfxVolumeOffsetDb();
         SFX.HorseSfx.configure(on, offset);
         SFX.SoundManager.configureAudio(on, offset);
-        Item.FishingSfx.configureAudio(on, offset);
-        Object.Weapon.configureAudio(on, offset);
+        FishingSfx.configureAudio(on, offset);
+        Weapon.configureAudio(on, offset);
         if (!on && mainMenu != null) mainMenu.stopTransientSounds();
     }
     public void refreshMusic() {
