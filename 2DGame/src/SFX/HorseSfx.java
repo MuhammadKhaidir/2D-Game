@@ -24,6 +24,31 @@ public final class HorseSfx {
 
     // ===== VOLUME (dB; 0 = penuh, makin kecil makin pelan). Kurang keras atau kekencangan? Ubah angkanya di sini. =====
     private static final float GALLOP_DB = -5f;
+    private static volatile boolean enabled = true;
+    private static volatile float volumeOffsetDb = 0f;
+
+    public static void configure(boolean on, float offsetDb) {
+        enabled = on;
+        volumeOffsetDb = offsetDb;
+        if (!on) {
+            wantGallop = false;
+            deadline = System.nanoTime();
+            ScheduledExecutorService p = pool;
+            if (p != null) p.execute(() -> {
+                try {
+                    if (clip != null && clip.isRunning()) clip.stop();
+                    running = false;
+                    db = SILENT;
+                } catch (Exception ignored) { }
+            });
+        } else if (wantGallop) {
+            gallop(true);
+        }
+    }
+
+    private static float gallopDb() {
+        return Math.max(-80f, Math.min(6f, GALLOP_DB + volumeOffsetDb));
+    }
     private static final float NEIGH_DB = -3f;
     private static final float NEIGH_BOOST_DB = 9f;          // neigh.wav aslinya pelan, dikeraskan lewat datanya
     // ===== Titik ulang gallop.wav (detik): 13 siklus lari utuh biar sambungannya nggak ada jeda. Kalau file diganti, isi 0 dan 0. =====
@@ -57,7 +82,7 @@ public final class HorseSfx {
 
     /** Panggil tiap tick: true = kuda lagi lari (suara lari nyala), false = berhenti. */
     public static void gallop(boolean on) {
-        wantGallop = on;
+        wantGallop = on && enabled;
         if (on) {
             deadline = System.nanoTime() + KEEPALIVE_NS;
             pool();
@@ -72,7 +97,7 @@ public final class HorseSfx {
                     neighTried = true;
                     neighPcm = loadFile("/SFX/neigh.wav", NEIGH_BOOST_DB);
                 }
-                if (neighPcm == null) return;
+                if (!enabled || neighPcm == null) return;
                 Clip c = AudioSystem.getClip();
                 c.open(neighPcm.format, neighPcm.data, 0, neighPcm.data.length);
                 if (c.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
@@ -104,12 +129,12 @@ public final class HorseSfx {
     private static void tick() {
         try {
             if (failed) return;
-            boolean on = wantGallop && System.nanoTime() - deadline < 0;   // panggilan berhenti = diam
+            boolean on = enabled && wantGallop && System.nanoTime() - deadline < 0;   // panggilan berhenti = diam
             if (!running) {
                 if (on) start();
                 return;
             }
-            db = on ? GALLOP_DB : Math.max(SILENT, db - FADE_DB_PER_TICK);  // naik langsung, turun pelan
+            db = on ? gallopDb() : Math.max(SILENT, db - FADE_DB_PER_TICK);  // naik langsung, turun pelan
             apply();
             if (!on && db <= SILENT) {
                 clip.stop();
@@ -136,7 +161,7 @@ public final class HorseSfx {
             gain = clip.isControlSupported(FloatControl.Type.MASTER_GAIN)
                     ? (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN) : null;
         }
-        db = GALLOP_DB;
+        db = gallopDb();
         apply();
         clip.setFramePosition(loopFrom);
         clip.loop(Clip.LOOP_CONTINUOUSLY);
