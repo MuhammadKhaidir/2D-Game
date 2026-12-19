@@ -139,6 +139,9 @@ public class Guardian extends Entity {
     private int specialCooldown = 90;
     private int attackCooldown = 0;
     private final int homeX, homeY;
+    private boolean kingdomWar = false;
+    private boolean kingdomWarReleased = false;
+    private boolean warWasStationed = false;
     private boolean stationed = false;       // pengawal istana: berdiri diam di pos (homeX, homeY) menghadap postDir, nggak patroli
     private int postDir = 0;
     private static final int POST_LEASH_TILES = 7;   // pengawal cuma meladeni monster yang masuk sejauh ini dari posnya
@@ -176,6 +179,67 @@ public class Guardian extends Entity {
 
     public boolean isHostile() { return hostile; }
     public boolean isStationed() { return stationed; }
+
+    /** Pindahkan Guardian ke formasi perang sementara tanpa mengubah pos asli / save. */
+    public void prepareKingdomWar(int worldX, int worldY, int facing, boolean released) {
+        if (!kingdomWar) warWasStationed = stationed;
+        kingdomWar = true;
+        kingdomWarReleased = released;
+        stationed = false;
+        x = worldX;
+        y = worldY;
+        dir = Math.max(0, Math.min(3, facing));
+        monsterTarget = null;
+        ignoreTarget = null;
+        ignoreTimer = 0;
+        blockedTicks = 0;
+        detourTicks = 0;
+        attacking = false;
+        giantSlash = false;
+        giantFired = false;
+        isKnockback = false;
+        moving = false;
+        isAngry = false;
+        state = State.IDLE;
+        attackTimer = 0;
+    }
+
+    /** Perintah serbu: kedua pihak baru mulai bergerak dan menyerang setelah komando dilepas. */
+    public void setKingdomWarOrder(boolean released) {
+        if (!kingdomWar) return;
+        kingdomWarReleased = released;
+        monsterTarget = null;
+        blockedTicks = 0;
+        detourTicks = 0;
+    }
+
+    /** Akhiri perang dan kembalikan Guardian ke home / pos asalnya. */
+    public void endKingdomWar() {
+        if (!kingdomWar) return;
+        kingdomWar = false;
+        kingdomWarReleased = false;
+        stationed = warWasStationed;
+        monsterTarget = null;
+        ignoreTarget = null;
+        ignoreTimer = 0;
+        blockedTicks = 0;
+        detourTicks = 0;
+        attacking = false;
+        giantSlash = false;
+        giantFired = false;
+        isKnockback = false;
+        isAngry = false;
+        moving = false;
+        attackTimer = 0;
+        if (!isDead) {
+            x = homeX;
+            y = homeY;
+            dir = stationed ? postDir : dir;
+            state = State.IDLE;
+            idleTimer = 60;
+        }
+    }
+
     @Override
     public void facePlayer(player p) {
         if (p != null) faceToward(p.x - x, p.y - y);
@@ -519,6 +583,7 @@ public class Guardian extends Entity {
         int ts = gp.tileSize;
         int dx = x - gp.player.x, dy = y - gp.player.y;
         boolean near = Math.abs(dx) < NEAR_TILES * ts && Math.abs(dy) < NEAR_TILES * ts;
+        if (kingdomWar) near = true; // selama perang, kedua pasukan memakai collision area pertempuran
         if (stationed && !near && findNearestMonster() != null) near = true; // pengawal tetap aktif saat kastil diserang jauh dari player
         if (near && !wasNear) unstick();   // baru masuk jangkauan: pastikan nggak nyangkut di pohon / batu yang baru dimuat
         wasNear = near;
@@ -539,8 +604,17 @@ public class Guardian extends Entity {
             return;
         }
 
+        // Pasukan menahan formasi sampai komandan memberi perintah serbu.
+        if (kingdomWar && !kingdomWarReleased) {
+            monsterTarget = null;
+            attacking = false;
+            moving = false;
+            isAngry = false;
+            return;
+        }
+
         // pengawal istana yang jauh dari player (collision dunia belum dimuat): diparkir rapi di posnya
-        if (stationed && !near) {
+        if (stationed && !near && !kingdomWar) {
             parkAtPost();
             return;
         }
@@ -575,6 +649,7 @@ public class Guardian extends Entity {
         }
         isAngry = false;
         angryTimer = 0;
+        if (kingdomWar) { moving = false; return; } // tetap menahan posisi sampai musuh masuk jangkauan
 
         // lagi tenang: HP pulih pelan
         if (life < maxLife && ++regenTimer >= REGEN_DELAY) life = Math.min(maxLife, life + REGEN_RATE);
@@ -656,6 +731,19 @@ public class Guardian extends Entity {
         isAngry = true;
         angryTimer = 0;
         // sengaja nggak terpental: lagi ngelawan monster, Guardian berdiri mantap di tempat
+    }
+
+    /** Damage antar-Guardian hanya berlaku saat perang dan langsung membuat pihak yang diserang membalas. */
+    @Override
+    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+        applyDamage(dmg);
+        if (!kingdomWar || isDead || attacker == null || !attacker.kingdomWar
+                || attacker.hostile == hostile || isLockValid(monsterTarget)) return;
+        monsterTarget = attacker;
+        blockedTicks = 0;
+        detourTicks = 0;
+        isAngry = true;
+        angryTimer = 0;
     }
 
     private void applyDamage(int dmg) {
@@ -782,9 +870,32 @@ public class Guardian extends Entity {
 
     private static final int MONSTER_AGGRO_RADIUS = 220;
     private static final int MONSTER_LEASH_RADIUS = 320;
+    private static final double WAR_AGGRO_RADIUS = 1800.0;
 
     /** Guardian merah: player yang hidup, ada di dunia luar, dan masuk jarak pandang = target. Guardian biru: monster terdekat. */
     private Entity findNearestMonster() {
+        if (kingdomWar) {
+            Entity nearest = null;
+            double best = WAR_AGGRO_RADIUS;
+            if (gp.guardians != null) {
+                for (Guardian candidate : gp.guardians) {
+                    if (candidate == null || candidate == this || !candidate.kingdomWar
+                            || candidate.hostile == hostile || candidate.isDead || candidate.life <= 0) continue;
+                    double d = distanceToMonster(candidate);
+                    if (d < best) { best = d; nearest = candidate; }
+                }
+            }
+            if (hostile) {
+                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard };
+                for (Entity candidate : heroes) {
+                    if (candidate == null || candidate == ignoreTarget || candidate.isDead
+                            || candidate.life <= 0 || candidate.solidArea == null) continue;
+                    double d = distanceToMonster(candidate);
+                    if (d < best) { best = d; nearest = candidate; }
+                }
+            }
+            return nearest;
+        }
         if (hostile && !isHired()) {
             if (!gp.inOutsideWorld()) return null;
             player p = gp.player;
@@ -941,6 +1052,7 @@ public class Guardian extends Entity {
 
     /** True kalau Guardian nggak bisa berdiri di (nx, ny): dekat player = collision dunia + badan player/monster, jauh = cuma bentuk daratan. */
     private boolean blockedAt(int nx, int ny, boolean near) {
+        if (kingdomWar) return gp.colision.isBlockedByWorld(solidArea, nx, ny) || blockedByBodies(nx, ny);
         if (!near) return !landAt(nx, ny);
         // Guardian merah juga dibatasi daratannya waktu ngejar, jadi nggak pernah nyebur ke sungai atau nyeberang ke utara
         return gp.colision.isBlockedByWorld(solidArea, nx, ny) || blockedByBodies(nx, ny) || (hostile && !landAt(nx, ny));
@@ -949,6 +1061,14 @@ public class Guardian extends Entity {
     /** Kunci masih sah: monsternya hidup dan masih dalam batas leash. */
     private boolean isLockValid(Entity t) {
         if (t == null || t.isDead || t.life <= 0 || t.solidArea == null) return false;
+        if (kingdomWar) {
+            if (t instanceof Guardian) {
+                Guardian other = (Guardian) t;
+                return other.kingdomWar && other.hostile != hostile && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+            }
+            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard)
+                    && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+        }
         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
         if (hostile && !isHired() && !gp.inOutsideWorld()) return false;   // player masuk rumah / domain: tentara merah berhenti mengejar
         if (stationed && distanceToPost(t) > (POST_LEASH_TILES + 2) * gp.tileSize) return false;   // monster kabur dari pos: biarkan, balik jaga
@@ -1224,6 +1344,15 @@ public class Guardian extends Entity {
         return hostile ? gen.isLowerMainland(c, r) : gen.isUpperMainland(c, r);
     }
 
+    /** Perang boleh berlangsung di daratan kedua kerajaan, bukan hanya wilayah patroli asal. */
+    private boolean anyLandAt(int px, int py) {
+        WorldGen gen = gp.tileM.gen;
+        if (gen == null) return true;
+        int ts = gp.tileSize, c = (px + ts / 2) / ts, r = (py + ts) / ts;
+        return c >= 4 && r >= 4 && c < WorldGen.WORLD_COLS - 4 && r < WorldGen.WORLD_ROWS - 4
+                && gen.isLand(c, r) && !gen.isVoid(c, r);
+    }
+
     /** Kalau lagi nabrak sesuatu, geser ke spot kosong terdekat (spiral). */
     private void unstick() {
         if (!gp.colision.isBlockedByWorld(solidArea, x, y)) return;
@@ -1231,7 +1360,7 @@ public class Guardian extends Entity {
         for (int ring = 1; ring <= 40; ring++) {
             for (int[] o : around) {
                 int nx = x + o[0] * ring * 8, ny = y + o[1] * ring * 8;
-                if (!gp.colision.isBlockedByWorld(solidArea, nx, ny) && landAt(nx, ny)) {
+                if (!gp.colision.isBlockedByWorld(solidArea, nx, ny) && (kingdomWar ? anyLandAt(nx, ny) : landAt(nx, ny))) {
                     x = nx;
                     y = ny;
                     return;

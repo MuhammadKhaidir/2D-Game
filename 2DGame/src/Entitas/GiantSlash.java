@@ -5,14 +5,16 @@ import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import Main.GamePanel;
 
 /**
  * Tebasan raksasa Panglima Merah: bulan sabit merah-putih selebar ~3,5 tile yang melaju lurus ke arah hadap Panglima sejauh
- * {@link #RANGE_TILES} tile, menembus apa saja, dan melukai player / Juggernaut / Nyx yang dilewatinya (sekali per tebasan).
+ * {@link #RANGE_TILES} tile, menembus apa saja, dan melukai player / pahlawan / pasukan biru yang dilewatinya saat perang.
  * Dibuat oleh Guardian.updateGiantSlash(). Daftar tebasan yang hidup disimpan statis: di-update dari GamePanel.update(),
  * digambar lewat draw list TileM (Y-sort) supaya urutan tumpukannya benar.
  */
@@ -35,6 +37,7 @@ public final class GiantSlash {
     private double px, py;                       // titik tengah di dunia
     private int age = 0;
     private boolean hitPlayer, hitJuggernaut, hitNyx;
+    private final Set<Guardian> hitGuardians = new HashSet<>();
 
     private GiantSlash(GamePanel gp, Guardian owner, int dir, double px, double py) {
         this.gp = gp;
@@ -114,6 +117,15 @@ public final class GiantSlash {
         if (!hitNyx && n != null && n.isAlive() && n.solidArea != null && hb.intersects(box(n))) {
             hitNyx = true;
             owner.hurt(n, DAMAGE);
+        }
+        // Panglima juga harus bisa membelah barisan Guardian biru saat perang; di luar perang perilaku lama tetap sama.
+        if (gp.kingdomWar != null && gp.kingdomWar.isBattleActive() && gp.guardians != null) {
+            for (Guardian g : gp.guardians) {
+                if (g == null || g.isHostile() || g.isDead || g.life <= 0 || g.solidArea == null
+                        || hitGuardians.contains(g) || !hb.intersects(box(g))) continue;
+                hitGuardians.add(g);
+                owner.hurt(g, DAMAGE);
+            }
         }
     }
 

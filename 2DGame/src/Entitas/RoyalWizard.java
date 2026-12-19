@@ -110,6 +110,7 @@ public class RoyalWizard extends Entity {
     private final RoyalWizardLook look = RoyalWizardLook.get();
 
     private State state = State.PAUSE;
+    private boolean kingdomWarEscort = false;
     private boolean toGate = true;          // arah patroli: true = menuju gerbang (selatan), false = balik ke air mancur (utara)
     private int pauseTimer = 120;
     private int laneOffset = 0;             // 0 = tengah jalan, +-LANE_SHIFT = lagi menghindari yang menghalangi
@@ -163,6 +164,25 @@ public class RoyalWizard extends Entity {
         return w;
     }
 
+    /** Ikut ekspedisi perang: tetap di formasi sampai musuh masuk jangkauan sihir. */
+    public void setKingdomWarEscort(boolean active) {
+        kingdomWarEscort = active;
+        monsterTarget = null;
+        ignoreTarget = null;
+        ignoreTimer = 0;
+        noShotTicks = 0;
+        if (active) {
+            state = State.PAUSE;
+            pauseTimer = Integer.MAX_VALUE;
+            moving = false;
+        } else {
+            if (state == State.CAST || state == State.METEOR) resumeState = State.PAUSE;
+            else if (state != State.DYING && state != State.ABSENT) state = State.PAUSE;
+            pauseTimer = 120;
+            toGate = true;
+        }
+    }
+
     // =====================================================================  logika
 
     public void update() {
@@ -205,6 +225,7 @@ public class RoyalWizard extends Entity {
             fightMonster();
             return;
         }
+        if (kingdomWarEscort) { moving = false; return; }
         if (life < maxLife) {                       // lagi tenang: HP pulih pelan
             if (regenTimer < REGEN_DELAY) regenTimer++;
             else if (animTick % 20 == 0) life = Math.min(maxLife, life + REGEN_RATE);
@@ -364,13 +385,22 @@ public class RoyalWizard extends Entity {
 
     /** Monster terdekat di dalam AGGRO_RADIUS yang bisa ditembak (nggak terhalang tembok). */
     private Entity findMonster() {
-        if (gp.monsters == null || !gp.inOutsideWorld()) return null;
+        if (!gp.inOutsideWorld()) return null;
         Entity best = null;
         double bestD = AGGRO_RADIUS;
-        for (Entity m : gp.monsters) {
-            if (!validMonster(m)) continue;
-            double d = distTo(m);
-            if (d < bestD && clearShot(m)) { bestD = d; best = m; }
+        if (gp.monsters != null) {
+            for (Entity m : gp.monsters) {
+                if (!validMonster(m)) continue;
+                double d = distTo(m);
+                if (d < bestD && clearShot(m)) { bestD = d; best = m; }
+            }
+        }
+        if (gp.kingdomWar != null && gp.kingdomWar.isBattleActive() && gp.guardians != null) {
+            for (Guardian g : gp.guardians) {
+                if (g == null || !g.isHostile() || !isLive(g)) continue;
+                double d = distTo(g);
+                if (d < bestD && clearShot(g)) { bestD = d; best = g; }
+            }
         }
         return best;
     }
@@ -420,6 +450,25 @@ public class RoyalWizard extends Entity {
             return;
         }
         if (!lockValid(monsterTarget) && validMonster(attacker)) {
+            monsterTarget = attacker;
+            noShotTicks = 0;
+        }
+    }
+
+    /** Serangan Guardian merah saat perang memakai efek luka dan state mati Royal Wizard. */
+    @Override
+    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+        if (!isAlive() || dmg <= 0) return;
+        life -= dmg;
+        whiteFlashTimer = HIT_FLASH_FRAMES;
+        regenTimer = 0;
+        if (gp.damagePopups != null) gp.damagePopups.spawnAt(centerX(), y + solidArea.y, dmg, Main.DamagePopup.Type.ENEMY);
+        if (life <= 0) {
+            life = 0;
+            die();
+            return;
+        }
+        if (attacker != null && attacker.isHostile() && !lockValid(monsterTarget)) {
             monsterTarget = attacker;
             noShotTicks = 0;
         }
@@ -697,9 +746,15 @@ public class RoyalWizard extends Entity {
     /** Semua monster hidup di dunia luar: yang kena bola api / ledakan Royal Wizard. Player, Guardian, dan minion player aman. */
     private List<Entity> victims() {
         List<Entity> out = new ArrayList<>();
-        if (gp.monsters == null) return out;
-        for (Entity m : gp.monsters) {
-            if (m != null && m != this && isLive(m)) out.add(m);
+        if (gp.monsters != null) {
+            for (Entity m : gp.monsters) {
+                if (m != null && m != this && isLive(m)) out.add(m);
+            }
+        }
+        if (gp.kingdomWar != null && gp.kingdomWar.isBattleActive() && gp.guardians != null) {
+            for (Guardian g : gp.guardians) {
+                if (g != null && g.isHostile() && isLive(g)) out.add(g);
+            }
         }
         return out;
     }

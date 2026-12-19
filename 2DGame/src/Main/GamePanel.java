@@ -108,6 +108,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public World.RaceAltar raceAltar;     // altar reroll ras di ruin dekat spawn
 	public UI.BountyBoardUI bountyUI;
 	public World.WarArena war;   // perang 50 vs 50 di arena (tekan K). Lihat World/WarArena.java
+	public World.KingdomWar kingdomWar; // perang dunia nyata: pertahanan istana / serbuan benteng musuh
 	public UI.BuffBar buffBar;
 	
 	public HouseManager houseManager;
@@ -301,6 +302,7 @@ public class GamePanel extends JPanel implements Runnable{
 		raceAltar = new World.RaceAltar(this);
 		bountyUI = new UI.BountyBoardUI(this);
 		war = new World.WarArena(this);
+		kingdomWar = new World.KingdomWar(this);
 		buffBar = new UI.BuffBar(this);
 
 		this.addMouseWheelListener(backpack);
@@ -372,6 +374,7 @@ public class GamePanel extends JPanel implements Runnable{
                 // ── DEV MENU ── (menu terbuka menelan semua klik)
                 if (devMenu.handleMousePressed(e)) return;
 
+                if (kingdomWar != null && kingdomWar.handleMousePressed(e)) return;
                 // ── PERANG ── (dialog persetujuan / arena / hasil menelan semua klik)
                 if (war != null && war.handleMousePressed(e)) return;
 
@@ -1368,6 +1371,10 @@ public class GamePanel extends JPanel implements Runnable{
 		if (heroSummonUI.visible) return; // pilihan hero terbuka: dunia dijeda
 		if (devMenu.visible) return;    // Dev Menu terbuka: dunia dijeda
 		if (war != null && war.isActive()) { war.update(); return; } // perang / dialog perang: dunia berhenti
+		if (kingdomWar != null) {
+		    kingdomWar.update();
+		    if (kingdomWar.isBlockingWorld()) return;
+		}
 
 		// B: panggil kapal. Hanya bisa dari dunia luar dan saat tidak ada panel/dialog aktif.
 		if (KeyH.boatCallPressed) {
@@ -1388,10 +1395,9 @@ public class GamePanel extends JPanel implements Runnable{
 		    KeyH.boatCallPressed = false;
 		}
 
-		// K: ajukan perang 50 vs 50 di arena. Perang BARU mulai kalau player setuju lewat dialog (WarArena.openConfirm).
-		// Hanya dari dunia luar dan saat tidak ada panel/dialog aktif.
+		// K: buka pilihan strategi perang. Menu hanya muncul di dunia luar saat UI lain tertutup.
 		if (KeyH.warPressed) {
-		    if (war != null && gameState == GameState.OUTSIDE && !isWorldFrozen()
+		    if (kingdomWar != null && gameState == GameState.OUTSIDE && !isWorldFrozen()
 		            && !dialogOn && !inspectOn && !chatMode
 		            && (backpack == null || !backpack.visible)
 		            && (statUI == null || !statUI.visible)
@@ -1403,7 +1409,7 @@ public class GamePanel extends JPanel implements Runnable{
 		            && (armorShop == null || !armorShop.visible)
 		            && (heroGacha == null || !heroGacha.visible)
 		            && (deathScreenUI == null || !deathScreenUI.visible)) {
-		        war.openConfirm();
+		        kingdomWar.openMenu();
 		    }
 		    KeyH.warPressed = false;
 		}
@@ -1844,10 +1850,11 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
 	        for (Entitas.Guardian g : guardians) g.update();
 	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
-	        if (royalWizard != null) royalWizard.update();
+	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
+	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
 	        if (KeyH.juggernautCallPressed && canZoom()) heroSummonUI.open();
-	        if (juggernaut != null) juggernaut.update();
-	        if (nyx != null) nyx.update();
+	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
+	        if (nyx != null && !holdWarHeroes) nyx.update();
 	    }
 	    KeyH.juggernautCallPressed = false;   // ditekan di menu / dalam rumah = diabaikan
 	    if (armorEffects != null && !isWorldFrozen()) {
@@ -2296,6 +2303,7 @@ private void renderGame(Graphics g) {
         deathScreenUI.draw(g2);
     }
     if (war != null) war.draw(g2);   // dialog persetujuan perang (di atas dunia; arena penuh ditangani di atas)
+    if (kingdomWar != null) kingdomWar.draw(g2);
     devMode.drawHud(g2);   // chip "DEV", panel info, toast (di atas semua UI game)
     devMenu.draw(g2);
     settingsUI.draw(g2);
