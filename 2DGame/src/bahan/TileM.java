@@ -1118,6 +1118,11 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.juggernaut.getSortY(), 12, 0});
 			}
 
+			// Nyx
+			if (gp.nyx != null && gp.nyx.isOnScreen()) {
+			    drawList.add(new int[]{gp.nyx.getSortY(), 15, 0});
+			}
+
 			// Royal Wizard (penyihir baik patroli istana)
 			if (gp.royalWizard != null && gp.royalWizard.isOnScreen()) {
 			    drawList.add(new int[]{gp.royalWizard.getSortY(), 11, 0});
@@ -1225,6 +1230,10 @@ public TileM(GamePanel gp) {
 			}
 			case 12: { // Juggernaut
 			    gp.juggernaut.draw(g2);
+			    break;
+			}
+			case 15: { // Nyx
+			    gp.nyx.draw(g2);
 			    break;
 			}
 			case 11: { // Royal Wizard

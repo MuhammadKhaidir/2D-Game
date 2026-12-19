@@ -75,6 +75,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
 	public Entitas.RoyalWizard royalWizard; // penyihir baik yang patroli di jalan utama istana, air mancur sampai gerbang (Entitas/RoyalWizard.java)
 	public Entitas.Juggernaut juggernaut; // raksasa berzirah yang baik, jalan-jalan dekat spawn (Entitas/Juggernaut.java)
+	public Entitas.Nyx nyx; // Nyx the Shadowblade (assassin), tampilan + animasi serang (Entitas/Nyx.java)
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
 	public Skill.FireGround fireGround;  // tanah terbakar bekas ledakan Fireball (player & Wizard)
 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
@@ -585,6 +586,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
 	    horse = new World.Horse(this); // diletakkan di samping player pada update pertama di dunia luar
 	    heroRoster.reset();   // Juggernaut & Eldrin baru muncul setelah didapat dari gacha Seraphine
+	    nyx = Entitas.Nyx.spawn(this);   // Nyx belum masuk gacha: langsung ada di dunia
 	    castleNightRaid = new World.CastleNightRaid(this);
 
 	    setupDialogs();
