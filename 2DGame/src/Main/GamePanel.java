@@ -231,6 +231,7 @@ public class GamePanel extends JPanel implements Runnable{
 	
 	public MobIndexUI mobIndexUI = new MobIndexUI(this);
 	public final UI.SettingsUI settingsUI = new UI.SettingsUI(this);   // panel pengaturan (ikon gerigi)
+	public final UI.HeroSummonUI heroSummonUI = new UI.HeroSummonUI(this);
 	
 	
 	UICommandButton btnStay;
@@ -366,6 +367,7 @@ public class GamePanel extends JPanel implements Runnable{
 
                 // ── PENGATURAN ── (panel terbuka menangkap semua klik; di menu utama: ikon gerigi)
                 if (settingsUI.handleMousePressed(e)) return;
+                if (heroSummonUI.handleMousePressed(e)) return;
 
                 // ── DEV MENU ── (menu terbuka menelan semua klik)
                 if (devMenu.handleMousePressed(e)) return;
@@ -585,8 +587,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
 	    horse = new World.Horse(this); // diletakkan di samping player pada update pertama di dunia luar
-	    heroRoster.reset();   // Juggernaut & Eldrin baru muncul setelah didapat dari gacha Seraphine
-	    nyx = Entitas.Nyx.spawn(this);   // Nyx belum masuk gacha: langsung ada di dunia
+	    heroRoster.reset();   // Juggernaut, Nyx & Eldrin baru muncul setelah didapat dari gacha Seraphine
 	    castleNightRaid = new World.CastleNightRaid(this);
 
 	    setupDialogs();
@@ -615,6 +616,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public boolean canZoom() {
 	    if (mainMenu != null && mainMenu.active) return false;
 	    if (settingsUI.visible) return false;
+	    if (heroSummonUI.visible) return false;
 	    if (devMenu.visible) return false;
 	    if (isSkillVActive()) return false; // zoom lagi dikendalikan skill
 	    if (war != null && war.isActive()) return false; // lagi perang / dialog perang
@@ -1362,6 +1364,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    return;
 		}
 		if (settingsUI.visible) return; // panel pengaturan terbuka: dunia dijeda
+		if (heroSummonUI.visible) return; // pilihan hero terbuka: dunia dijeda
 		if (devMenu.visible) return;    // Dev Menu terbuka: dunia dijeda
 		if (war != null && war.isActive()) { war.update(); return; } // perang / dialog perang: dunia berhenti
 
@@ -1840,10 +1843,9 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
 	        for (Entitas.Guardian g : guardians) g.update();
 	        if (royalWizard != null) royalWizard.update();
-	        if (juggernaut != null) {
-	            if (KeyH.juggernautCallPressed) juggernaut.toggleCall();
-	            juggernaut.update();
-	        }
+	        if (KeyH.juggernautCallPressed && canZoom()) heroSummonUI.open();
+	        if (juggernaut != null) juggernaut.update();
+	        if (nyx != null) nyx.update();
 	    }
 	    KeyH.juggernautCallPressed = false;   // ditekan di menu / dalam rumah = diabaikan
 	    if (armorEffects != null && !isWorldFrozen()) {
@@ -2296,6 +2298,7 @@ private void renderGame(Graphics g) {
     devMenu.draw(g2);
     settingsUI.draw(g2);
     if (heroSkillCommand != null) heroSkillCommand.drawScreen(g2);
+    heroSummonUI.draw(g2);
     gfx.toast(g2);
     if (mainMenu != null && mainMenu.isFadingIn()) mainMenu.drawFade(g2);
     g2.dispose();

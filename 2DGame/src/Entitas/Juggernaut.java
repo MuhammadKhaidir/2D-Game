@@ -144,6 +144,7 @@ public class Juggernaut extends Entity {
     public boolean isAlive() {
         return !isDead && life > 0;
     }
+    public boolean isFollowing() { return isAlive() && state == State.FOLLOW; }
 
     @Override
     public void onDeath() {

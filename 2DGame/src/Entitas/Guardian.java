@@ -786,6 +786,11 @@ public class Guardian extends Entity {
                 }
             }
             Juggernaut juggernaut = gp.juggernaut;
+            Nyx nyx = gp.nyx;
+            if (nyx != null && nyx.isAlive() && nyx != ignoreTarget && nyx.solidArea != null) {
+                double d = distanceToMonster(nyx);
+                if (d < best) { best = d; nearest = nyx; }
+            }
             if (juggernaut != null && juggernaut.isAlive() && juggernaut != ignoreTarget
                     && juggernaut.solidArea != null) {
                 double d = distanceToMonster(juggernaut);

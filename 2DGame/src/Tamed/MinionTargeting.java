@@ -32,6 +32,16 @@ public final class MinionTargeting {
             }
         }
 
+        // Nyx juga bisa menjadi target monster; sistem dodge dan HP ada di class Nyx.
+        if (gp.inOutsideWorld() && gp.nyx != null && gp.nyx != hunter
+                && gp.nyx.isAlive() && gp.nyx.solidArea != null) {
+            double d = distance(hunter, gp.nyx);
+            if (d < bestDistance) {
+                bestDistance = d;
+                nearest = gp.nyx;
+            }
+        }
+
         if (gp.guardians != null) {
             // Guardian yang sedang diserang monster itu memprioritaskan monster penyerangnya.
             for (Guardian guardian : gp.guardians) {
@@ -99,6 +109,8 @@ public final class MinionTargeting {
             ((GolemMinion) target).takeDamage(damage);
         } else if (target instanceof Juggernaut) {
             ((Juggernaut) target).takeDamageFromMonster(damage, attacker);
+        } else if (target instanceof Entitas.Nyx) {
+            ((Entitas.Nyx) target).takeDamageFromMonster(damage, attacker);
         }
     }
 }

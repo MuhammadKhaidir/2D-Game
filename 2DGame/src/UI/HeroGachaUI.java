@@ -21,8 +21,8 @@ public class HeroGachaUI {
 
     public boolean visible = false;
 
-    private static final int PANEL_W = 540, PANEL_H = 420;
-    private static final int CARD_W = 230, CARD_H = 210;
+    private static final int PANEL_W = 720, PANEL_H = 420;
+    private static final int CARD_W = 215, CARD_H = 210;
     private static final int ROLL_FRAMES = 70;           // lama animasi pemanggilan
 
     private static final Font TITLE = new Font("Monospaced", Font.BOLD, 18);
@@ -116,9 +116,10 @@ public class HeroGachaUI {
         text(g2, "Coin kamu: " + im.count(im.COIN), BOLD, TEXT, mid, py + 54);
 
         HeroRoster.Hero[] heroes = HeroRoster.Hero.values();
+        int cardRowW = heroes.length * CARD_W + (heroes.length - 1) * 10;
         for (int i = 0; i < heroes.length; i++) {
             HeroRoster.Hero h = heroes[i];
-            int cx = px + 30 + i * (CARD_W + 20), cy = py + 68;
+            int cx = px + (PANEL_W - cardRowW) / 2 + i * (CARD_W + 10), cy = py + 68;
             // selama animasi, pahlawan yang baru didapat masih ditutup
             boolean has = roster.has(h) && !(roll > 0 && result != null && result.hero == h);
             boolean fresh = roll == 0 && result != null && result.hero == h;

@@ -80,9 +80,10 @@ public class HeroGachaKeeper extends Entity {
     /** Potret pahlawan (menghadap depan) buat layar gacha. */
     public static BufferedImage portrait(Main.HeroRoster.Hero h) {
         // potong rapat ke badannya (ukuran kanvas tiap hero beda)
-        return h == Main.HeroRoster.Hero.JUGGERNAUT
-                ? JuggernautLook.get().idle[0].getSubimage(JuggernautLook.FOOT_X - 64, JuggernautLook.FOOT_Y - 103, 128, 128)
-                : RoyalWizardLook.get().idle[0].getSubimage(12, 8, 40, 40);
+        if (h == Main.HeroRoster.Hero.JUGGERNAUT)
+            return JuggernautLook.get().idle[0].getSubimage(JuggernautLook.FOOT_X - 64, JuggernautLook.FOOT_Y - 103, 128, 128);
+        if (h == Main.HeroRoster.Hero.NYX) return Nyx.portrait();
+        return RoyalWizardLook.get().idle[0].getSubimage(12, 8, 40, 40);
     }
 
     private static BufferedImage paint(String[] rows, boolean mirror) {

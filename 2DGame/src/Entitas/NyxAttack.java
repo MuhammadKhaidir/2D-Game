@@ -5,67 +5,63 @@ import java.awt.image.BufferedImage;
 
 import Object.Weapon;
 
-/**
- * Animasi serang Nyx, diambil dari serangan player: state 1 (tusuk) lalu state 4 (tebas dari atas), berurutan kayak combo player.
- *
- * Badan = frame serang badan polos player yang sudah didandani NyxLook (look.attack1 / look.attack4), pedang = frame serang
- * "Basic Sword" yang sama persis dipakai player. Ukuran dan posisi gambar sama kayak player pas nyerang (2 petak).
- * Waktu pakai hitungan tick player: 1 frame = 5 tick, 1 state = 19 tick (WINDUP 4 + HIT 5 + RECOVER 10), 40 tick = 1 detik.
- *
- * Arah: "down" / "up" / "left" / "right". Belum ada AI / damage / suara: cuma animasi.
- */
+/** Combo dua tebasan Nyx: frame dan arah mengikuti animasi serangan player. */
 final class NyxAttack {
 
-    /** true = Nyx nyerang sendiri tiap jeda (biar animasinya kelihatan selama belum ada AI). Ganti false kalau udah dipicu dari luar. */
-    private static final boolean DEMO_LOOP = true;
+    private static final int FRAME_TICKS = 5;
+    private static final int STATE_TICKS = 19;
+    private static final int TOTAL_TICKS = STATE_TICKS * 2;
 
-    private static final long TICK_NS = 25_000_000L;   // 1 tick = 1/40 detik
-    private static final int FRAME_TICKS = 5;          // sama kayak player: attackFrameIndex = attackTotalTimer / 5
-    private static final int STATE_TICKS = 19;         // sama kayak player: WINDUP 4 + HIT 5 + RECOVER 10 (pegang senjata)
-    private static final int PAUSE_TICKS = 60;         // jeda antar combo (demo)
-    private static final int[] COMBO = { 1, 4 };       // urutan state serang player yang dipakai
-
-    private long startNs = -1;
-    private long endNs = System.nanoTime();
+    private boolean active;
+    private boolean firstHit, secondHit;
+    private int tick;
     private String dir = "down";
 
-    /** Mulai combo serang menghadap dir. */
-    void start(String dir) {
-        this.dir = dir;
-        this.startNs = System.nanoTime();
+    void start(String direction) {
+        dir = direction == null ? "down" : direction;
+        tick = 0;
+        firstHit = false;
+        secondHit = false;
+        active = true;
     }
 
-    boolean active() {
-        return startNs >= 0;
+    boolean active() { return active; }
+
+    /** Tick combat; mengembalikan jumlah hit yang jatuh pada tick ini. */
+    int update() {
+        if (!active) return 0;
+        tick++;
+        int hits = 0;
+        if (!firstHit && tick >= 10) { firstHit = true; hits++; }
+        if (!secondHit && tick >= 29) { secondHit = true; hits++; }
+        if (tick >= TOTAL_TICKS) active = false;
+        return hits;
     }
 
-    /** Gambar frame serang kalau lagi nyerang. Return true = sudah digambar (jangan gambar idle lagi). */
+    void cancel() {
+        active = false;
+        tick = 0;
+        firstHit = false;
+        secondHit = false;
+    }
+
+    /** Gambar frame serangan yang sesuai dengan tick combat saat ini. */
     boolean draw(Graphics2D g2, NyxLook look, int x, int y, int size) {
-        long now = System.nanoTime();
-        if (!active()) {
-            if (!DEMO_LOOP || now - endNs < PAUSE_TICKS * TICK_NS) return false;
-            start("down");
-        }
-        long tick = (now - startNs) / TICK_NS;
-        int step = (int) (tick / STATE_TICKS);
-        if (step >= COMBO.length) {
-            startNs = -1;
-            endNs = now;
-            return false;
-        }
-        int state = COMBO[step];
-        int frame = Math.min(3, (int) (tick % STATE_TICKS) / FRAME_TICKS);
-        int d = dir.equals("up") ? 1 : dir.equals("left") ? 2 : dir.equals("right") ? 3 : 0;   // urutan sama kayak NyxLook
+        if (!active) return false;
+        int step = tick / STATE_TICKS;
+        int state = step == 0 ? 1 : 4;
+        int frame = Math.min(3, (tick % STATE_TICKS) / FRAME_TICKS);
+        int d = "up".equals(dir) ? 1 : "left".equals(dir) ? 2 : "right".equals(dir) ? 3 : 0;
 
         BufferedImage body = (state == 1 ? look.attack1 : look.attack4)[d][frame];
         Gfx.Fx.sprite(g2, body, x, y, size, size);
 
         Weapon w = Nyx.sword();
         BufferedImage[][] set = state == 1
-            ? new BufferedImage[][] { w.wpState1Down, w.wpState1Up, w.wpState1Left, w.wpState1Right }
-            : new BufferedImage[][] { w.wpState4Down, w.wpState4Up, w.wpState4Left, w.wpState4Right };
+                ? new BufferedImage[][] { w.wpState1Down, w.wpState1Up, w.wpState1Left, w.wpState1Right }
+                : new BufferedImage[][] { w.wpState4Down, w.wpState4Up, w.wpState4Left, w.wpState4Right };
         BufferedImage blade = set[d][frame];
-        if (blade != null) g2.drawImage(blade, x, y, size, size, null);   // sama kayak player: di atas badan
+        if (blade != null) g2.drawImage(blade, x, y, size, size, null);
         return true;
     }
 }

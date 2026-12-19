@@ -10,13 +10,14 @@ import Item.PotionType;
 
 /**
  * Daftar pahlawan yang sudah didapat player + aturan gacha di Seraphine (Entitas/HeroGachaKeeper).
- * Pahlawan yang belum didapat nggak ada di dunia (gp.juggernaut / gp.royalWizard = null).
+ * Pahlawan yang belum didapat nggak ada di dunia (gp.juggernaut / gp.nyx / gp.royalWizard = null).
  * Nambah pahlawan baru: tambah satu nilai di Hero, lalu satu case di spawn().
  */
 public class HeroRoster {
 
     public enum Hero {
-        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "[J] panggil / pulangkan"),
+        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "[J] pilih untuk memanggil"),
+        NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "20% dodge / [J] panggil"),
         ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang");
 
         public final String title, desc, hint;
@@ -52,6 +53,7 @@ public class HeroRoster {
         owned.clear();
         misses = 0;
         gp.juggernaut = null;
+        gp.nyx = null;
         gp.royalWizard = null;
     }
 
@@ -84,6 +86,7 @@ public class HeroRoster {
     private void spawn(Hero h) {
         switch (h) {
             case JUGGERNAUT: gp.juggernaut = Entitas.Juggernaut.spawn(gp); break;
+            case NYX:        gp.nyx = Entitas.Nyx.spawn(gp); break;
             case ELDRIN:     gp.royalWizard = Entitas.RoyalWizard.spawn(gp); break;
         }
     }

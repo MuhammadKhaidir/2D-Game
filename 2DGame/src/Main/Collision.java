@@ -151,6 +151,7 @@ public class Collision {
      */
     public boolean blockedByGuardian(Entity e, int nx, int ny) {
         if (blockedByJuggernaut(e, nx, ny)) return true;   // dicek di sini supaya semua pemanggil (player & monster) ikut kena
+        if (blockedByNyx(e, nx, ny)) return true;
         if (e == null || e instanceof Guardian || e.solidArea == null) return false;
         if (gp.guardians == null || gp.guardians.isEmpty() || !gp.inOutsideWorld()) return false;
         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
@@ -186,6 +187,18 @@ public class Collision {
         if (gp.juggernaut == null || gp.juggernaut.isDead || gp.juggernaut.life <= 0
                 || gp.juggernaut.isAirborne() || !gp.inOutsideWorld()) return false;
         Rectangle body = gp.juggernaut.getBodyBox();
+        Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        if (!next.intersects(body)) return false;
+        if (!cur.intersects(body)) return true;
+        return centerDistance(next, body) < centerDistance(cur, body);
+    }
+
+    /** Badan Nyx juga padat supaya player dan monster tidak menembus hero assassin. */
+    public boolean blockedByNyx(Entity e, int nx, int ny) {
+        if (e == null || e instanceof Entitas.Nyx || e.solidArea == null) return false;
+        if (gp.nyx == null || !gp.nyx.isAlive() || !gp.inOutsideWorld()) return false;
+        Rectangle body = gp.nyx.getBodyBox();
         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
         Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
         if (!next.intersects(body)) return false;

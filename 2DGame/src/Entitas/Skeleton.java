@@ -203,6 +203,10 @@ public class Skeleton extends Entity {
                 if (d < best) { best = d; nearest = guard; }
             }
         }
+        if (gp.inOutsideWorld() && gp.nyx != null && gp.nyx.isAlive() && gp.nyx.solidArea != null) {
+            double d = Tamed.MinionTargeting.distance(this, gp.nyx);
+            if (d < best) nearest = gp.nyx;
+        }
         // Raid juga bisa memilih Juggernaut sebagai defender, bukan cuma Guardian pos.
         if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
                 && gp.juggernaut.solidArea != null) {
@@ -310,6 +314,14 @@ public class Skeleton extends Entity {
         	        distY   = mDistY;
         	    }
         	}
+        }
+
+        if (!castleRaider && gp.inOutsideWorld() && gp.nyx != null && gp.nyx.isAlive()) {
+            int nx = gp.nyx.x + gp.nyx.solidArea.x + gp.nyx.solidArea.width / 2;
+            int ny = gp.nyx.y + gp.nyx.solidArea.y + gp.nyx.solidArea.height / 2;
+            int ndx = nx - skCX, ndy = ny - skCY;
+            double nd = Math.hypot(ndx, ndy);
+            if (nd < minDist) { minDist = nd; target = gp.nyx; distX = ndx; distY = ndy; }
         }
 
         // Penyerbu kastil mengabaikan player/minion dan terus mencari Guardian pos yang masih hidup.
@@ -552,6 +564,8 @@ public class Skeleton extends Entity {
             if (target instanceof player) ((player) target).takeDamageFrom(this.attackDamage, this);
             else if (target instanceof Juggernaut)
                 ((Juggernaut) target).takeDamageFromMonster(this.attackDamage, this);
+            else if (target instanceof Nyx)
+                ((Nyx) target).takeDamageFromMonster(this.attackDamage, this);
             else target.takeDamage(this.attackDamage);
         }
     }

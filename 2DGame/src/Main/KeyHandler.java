@@ -77,6 +77,10 @@ public class KeyHandler implements KeyListener {
             gp.settingsUI.handleKey(code);
             return;
         }
+        if (gp != null && gp.heroSummonUI.visible) {
+            gp.heroSummonUI.handleKey(code);
+            return;
+        }
         if (gp != null && gp.mainMenu != null && gp.mainMenu.active) {
             gp.mainMenu.handleInput(e.getKeyCode());
             return;
