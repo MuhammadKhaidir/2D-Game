@@ -231,7 +231,7 @@ public class Juggernaut extends Entity {
         walkTicks = 0;
         if (state == State.FOLLOW) {
             state = State.RETURN;
-            say("Juggernaut kembali ke pos.  [J] panggil lagi");
+            say(sparPartner != null ? "Juggernaut lanjut latihan.  [J] panggil lagi" : "Juggernaut kembali ke pos.  [J] panggil lagi");
         } else {
             state = State.FOLLOW;
             if (distToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
@@ -279,7 +279,14 @@ public class Juggernaut extends Entity {
             updatePunch();
             return;
         }
-        if (sparPartner != null) {
+        if (sparPartner != null && state == State.FOLLOW) {   // dipanggil player: latihan ditunda (Nyx nunggu di ring)
+            sparArrived = false;                             // begitu dipulangkan, jalan langsung ke ring, bukan ke pos dulu
+            sparBusy = false;
+            bestDist = Double.MAX_VALUE;
+            stuckTicks = 0;
+        }
+        if (sparPartner != null && state != State.FOLLOW) {
+            if (state == State.RETURN) state = State.POST;   // dipulangkan di tengah latihan: langsung ke ring, nggak mampir ke pos
             boolean wasBusy = sparBusy;
             if (animTick % 8 == 0) sparBusy = findEnemy() != null;   // musuh asli masuk: lawan dulu, jangan latihan
             if (sparBusy) {
@@ -336,6 +343,7 @@ public class Juggernaut extends Entity {
             return;
         }
         punchTick = 0;                               // harus jalan (ikut player / pulang): pukulan dibatalkan
+        if (sparPartner != null && state != State.FOLLOW) { moving = false; return; }   // latihan ditunda gara-gara musuh asli, musuhnya baru hilang: diam dulu, jangan keliling pos, sebentar lagi balik ke ring
 
         if (state == State.FOLLOW) updateFollow();
         else if (state == State.RETURN) updateReturn();
@@ -344,16 +352,17 @@ public class Juggernaut extends Entity {
 
     // =====================================================================  latihan tanding (HeroSparring)
 
-    /** Hidup dan lagi di pos = boleh diajak latihan. */
-    boolean sparOk() { return isAlive() && state == State.POST; }
+    /** Hidup dan nggak lagi ikut player (di pos atau lagi dipulangkan) = boleh diajak latihan. */
+    boolean sparOk() { return isAlive() && state != State.FOLLOW; }
 
-    /** Lagi latihan beneran (bukan lagi ngelawan musuh asli): damage antar hero dimatikan. */
-    private boolean sparring() { return sparPartner != null && !sparBusy; }
+    /** Lagi latihan beneran (bukan lagi ngelawan musuh asli / dipanggil player): damage antar hero dimatikan. */
+    private boolean sparring() { return sparPartner != null && !sparBusy && state != State.FOLLOW; }
 
-    /** Sudah berdiri di posisi di ring dan siap tanding. */
-    boolean sparIsReady() { return sparPartner != null && sparArrived; }
+    /** Sudah berdiri di posisi di ring dan siap tanding (dipanggil player = nggak siap, lawannya nunggu). */
+    boolean sparIsReady() { return sparPartner != null && sparArrived && state != State.FOLLOW; }
 
     void beginSpar(Nyx partner, double col, double row) {
+        if (state == State.RETURN) state = State.POST;       // lagi pulang ke pos: langsung ke ring saja
         sparPartner = partner;
         sparCol = col;
         sparRow = row;
@@ -425,7 +434,11 @@ public class Juggernaut extends Entity {
         }
         Nyx p = sparPartner;
         if (!p.isAlive()) { moving = false; return; }
-        if (!p.sparIsReady()) { moving = false; face(p.x - x, p.y - y); return; }   // tunggu Nyx sampai di posisi
+        if (!p.sparIsReady()) {                              // tunggu Nyx sampai di posisi / selesai dipanggil player
+            moving = false;
+            if (!p.isFollowing()) face(p.x - x, p.y - y);    // dia lagi pergi ikut player: jangan ikut menoleh ke mana dia jalan
+            return;
+        }
         enemy = p;
         crowd = 0;
         if (tryStartThrow(false)) return;                    // ulti 1: lempar kapak

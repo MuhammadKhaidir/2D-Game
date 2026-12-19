@@ -145,6 +145,12 @@ public class Guardian extends Entity {
     private boolean stationed = false;       // pengawal istana: berdiri diam di pos (homeX, homeY) menghadap postDir, nggak patroli
     private int postDir = 0;
     private static final int POST_LEASH_TILES = 7;   // pengawal cuma meladeni monster yang masuk sejauh ini dari posnya
+    // Minggir waktu latihan tanding (HeroSparring): pengawal yang posnya di dalam ring pindah ke titik aman di luar ring
+    // sampai latihan selesai, lalu balik ke pos aslinya.
+    private boolean yielding = false;
+    private boolean yieldSettled = false;    // titik aman sudah dicek ke collision dunia (baru bisa kalau player cukup dekat)
+    private double yieldCol, yieldRow, yieldSafeTiles;   // pusat ring (tile) dan jarak aman dari pusatnya
+    private int yieldX, yieldY, yieldDir;    // titik aman (piksel) dan arah hadap (ke ring)
     private long hireStartedAt = 0L;
     private long hireEndsAt = 0L;
     private int storedCoins = 0;
@@ -179,6 +185,64 @@ public class Guardian extends Entity {
 
     public boolean isHostile() { return hostile; }
     public boolean isStationed() { return stationed; }
+    public boolean isYielding() { return yielding; }
+
+    /** Pos pengawal ini ada dalam jarak `tiles` tile dari titik (col, row)? Dipakai HeroSparring buat cari penjaga ring. */
+    public boolean postWithin(double col, double row, double tiles) {
+        int ts = gp.tileSize;
+        return Math.hypot(homeX + ts / 2.0 - col * ts, homeY + ts / 2.0 - row * ts) <= tiles * ts;
+    }
+
+    /**
+     * Minggir dari ring latihan (pusat col, row dalam tile) ke titik aman `safeTiles` dari pusat, hadap ke ring, dan tetap
+     * di sana sampai {@link #endYield()}. Cuma buat pengawal istana; yang lain diabaikan.
+     */
+    public void yieldFromRing(double col, double row, double safeTiles) {
+        if (!stationed || hostile || kingdomWar) return;
+        yielding = true;
+        yieldSettled = false;
+        yieldCol = col;
+        yieldRow = row;
+        yieldSafeTiles = safeTiles;
+        pickYieldSpot(false);
+    }
+
+    /** Latihan selesai: balik ke pos asli (jalan, bukan teleport). */
+    public void endYield() {
+        yielding = false;
+    }
+
+    /**
+     * Pilih titik aman di lingkaran radius yieldSafeTiles dari pusat ring. Arah pertama = dari pusat ke pos (pos pas di pusat
+     * ring = ke selatan), lalu geser tiap 22,5 derajat bolak-balik sampai ketemu yang bebas. checkWorld = false: belum bisa
+     * cek collision (player jauh), pakai arah pertama dulu; nanti dicek ulang lewat settleYield().
+     */
+    private void pickYieldSpot(boolean checkWorld) {
+        int ts = gp.tileSize;
+        double cx = yieldCol * ts, cy = yieldRow * ts, r = yieldSafeTiles * ts;
+        double hx = homeX + ts / 2.0 - cx, hy = homeY + ts / 2.0 - cy;
+        double pref = Math.hypot(hx, hy) > ts ? Math.atan2(hy, hx) : Math.PI / 2;
+        boolean found = false;
+        for (int k = 0; k < 16 && !found; k++) {
+            int step = k == 0 ? 0 : (k % 2 == 1 ? (k + 1) / 2 : -k / 2);
+            double a = pref + step * Math.PI / 8;
+            int px = (int) Math.round(cx + Math.cos(a) * r - ts / 2.0), py = (int) Math.round(cy + Math.sin(a) * r - ts / 2.0);
+            if (checkWorld && gp.colision.isBlockedByWorld(solidArea, px, py)) continue;
+            yieldX = px;
+            yieldY = py;
+            found = true;
+        }
+        if (!found) return;                      // semua sisi buntu: pakai titik yang lama
+        double vx = cx - (yieldX + ts / 2.0), vy = cy - (yieldY + ts / 2.0);
+        yieldDir = Math.abs(vy) >= Math.abs(vx) ? (vy > 0 ? 0 : 1) : (vx > 0 ? 3 : 2);
+    }
+
+    /** Player sudah dekat = collision dunia dimuat: cek ulang titik aman, dan geser kalau lagi berdiri di tempat yang buntu. */
+    private void settleYield() {
+        yieldSettled = true;
+        pickYieldSpot(true);
+        unstick();
+    }
 
     /** Pindahkan Guardian ke formasi perang sementara tanpa mengubah pos asli / save. */
     public void prepareKingdomWar(int worldX, int worldY, int facing, boolean released) {
@@ -587,6 +651,7 @@ public class Guardian extends Entity {
         if (stationed && !near && findNearestMonster() != null) near = true; // pengawal tetap aktif saat kastil diserang jauh dari player
         if (near && !wasNear) unstick();   // baru masuk jangkauan: pastikan nggak nyangkut di pohon / batu yang baru dimuat
         wasNear = near;
+        if (yielding && near && !yieldSettled) settleYield();   // minggir dari ring: titik aman dicek ke collision begitu player dekat
         animTick++;
         if (hitFlashTimer > 0) hitFlashTimer--;
         if (attackCooldown > 0) attackCooldown--;
@@ -789,8 +854,8 @@ public class Guardian extends Entity {
     @Override
     public void respawn() {
         super.respawn();
-        x = homeX;
-        y = homeY;
+        x = yielding ? yieldX : homeX;
+        y = yielding ? yieldY : homeY;
         life = maxLife;
         deadTimer = 0;
         monsterTarget = null;
@@ -821,7 +886,8 @@ public class Guardian extends Entity {
     /** Jarak titik tengah badan target ke pos pengawal (piksel). */
     private double distanceToPost(Entity t) {
         int bx = t.x + t.solidArea.x + t.solidArea.width / 2, by = t.y + t.solidArea.y + t.solidArea.height / 2;
-        return Math.hypot(bx - (homeX + solidArea.x + solidArea.width / 2), by - (homeY + solidArea.y + solidArea.height / 2));
+        int px = yielding ? yieldX : homeX, py = yielding ? yieldY : homeY;   // lagi minggir: titik amannya yang jadi pos
+        return Math.hypot(bx - (px + solidArea.x + solidArea.width / 2), by - (py + solidArea.y + solidArea.height / 2));
     }
 
     private void parkAtPost() {
@@ -829,33 +895,34 @@ public class Guardian extends Entity {
         attacking = false;
         isAngry = false;
         moving = false;
-        x = homeX;
-        y = homeY;
+        x = yielding ? yieldX : homeX;
+        y = yielding ? yieldY : homeY;
         accX = 0;
         accY = 0;
-        dir = postDir;
+        dir = yielding ? yieldDir : postDir;
         state = State.IDLE;
     }
 
     /** Jalan balik ke pos (memutari kios / pilar seperti waktu ngejar), sampai di sana berdiri diam menghadap arah posnya. */
     private void returnToPost() {
         state = State.IDLE;
-        int tx = homeX - x, ty = homeY - y;
+        int postX = yielding ? yieldX : homeX, postY = yielding ? yieldY : homeY;   // lagi minggir dari ring: tujuannya titik aman
+        int tx = postX - x, ty = postY - y;
         if (Math.abs(tx) <= 2 && Math.abs(ty) <= 2) {
-            x = homeX;
-            y = homeY;
+            x = postX;
+            y = postY;
             moving = false;
             stuck = 0;
             detourTicks = 0;
-            if (!isTalking) dir = postDir;
+            if (!isTalking) dir = yielding ? yieldDir : postDir;
             return;
         }
         faceToward(tx, ty);
         moving = chaseStep(tx, ty, true);
         if (moving) stuck = 0;
         else if (++stuck > 120) {                 // buntu total lama: langsung kembali ke pos
-            x = homeX;
-            y = homeY;
+            x = postX;
+            y = postY;
             stuck = 0;
         }
     }

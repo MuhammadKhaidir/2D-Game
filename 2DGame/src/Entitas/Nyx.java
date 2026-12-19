@@ -233,7 +233,13 @@ public class Nyx extends Entity {
             return;
         }
 
-        if (sparPartner != null) {
+        if (sparPartner != null && state == State.FOLLOW) {   // dipanggil player: latihan ditunda (Juggernaut nunggu di ring)
+            sparArrived = false;                             // begitu dipulangkan, jalan langsung ke ring, bukan ke pos dulu
+            sparBusy = false;
+            sparWalkTicks = 0;
+        }
+        if (sparPartner != null && state != State.FOLLOW) {
+            if (state == State.RETURN) state = State.POST;   // dipulangkan di tengah latihan: langsung ke ring, nggak mampir ke pos
             boolean wasBusy = sparBusy;
             if (animTick % 8 == 0) sparBusy = findEnemy() != null;   // musuh asli masuk: lawan dulu, jangan latihan
             if (sparBusy) {
@@ -382,7 +388,7 @@ public class Nyx extends Entity {
             if (skillTick >= LEAVE_TICKS) {
                 if (state == State.FOLLOW) warpNearPlayer();
                 else if (sparring()) { x = sparX; y = sparY; }            // latihan: balik ke tempat berdiri di ring
-                else { x = homeX; y = homeY; }
+                else if (sparPartner == null) { x = homeX; y = homeY; }   // bukan latihan: balik ke pos. Latihan ditunda gara-gara musuh asli: muncul di tempat, jangan teleport ke pos
                 setSkill(Skill.ARRIVE);
             }
             break;
@@ -501,7 +507,7 @@ public class Nyx extends Entity {
     /** Musuh hidup yang kena kotak shuriken di titik (px, py), atau null. */
     private Entity enemyAt(int px, int py) {
         Rectangle box = new Rectangle(px + SHURIKEN_BOX.x, py + SHURIKEN_BOX.y, SHURIKEN_BOX.width, SHURIKEN_BOX.height);
-        if (sparPartner != null && sparPartner.isAlive() && box.intersects(bodyOf(sparPartner))) return sparPartner;   // latihan: kena Juggernaut = nggak ada damage
+        if (sparring() && sparPartner.isAlive() && box.intersects(bodyOf(sparPartner))) return sparPartner;   // latihan: kena Juggernaut = nggak ada damage
         if (gp.monsters != null) {
             for (Entity e : gp.monsters) {
                 if (e != null && e.solidArea != null && RoyalWizard.isLive(e) && box.intersects(bodyOf(e))) return e;
@@ -546,16 +552,17 @@ public class Nyx extends Entity {
 
     // =====================================================================  latihan tanding (HeroSparring)
 
-    /** Hidup dan lagi di pos = boleh diajak latihan. */
-    boolean sparOk() { return isAlive() && state == State.POST; }
+    /** Hidup dan nggak lagi ikut player (di pos atau lagi dipulangkan) = boleh diajak latihan. */
+    boolean sparOk() { return isAlive() && state != State.FOLLOW; }
 
-    /** Lagi latihan beneran (bukan lagi ngelawan musuh asli): damage antar hero dimatikan. */
-    private boolean sparring() { return sparPartner != null && !sparBusy; }
+    /** Lagi latihan beneran (bukan lagi ngelawan musuh asli / dipanggil player): damage antar hero dimatikan. */
+    private boolean sparring() { return sparPartner != null && !sparBusy && state != State.FOLLOW; }
 
-    /** Sudah berdiri di posisi di ring dan siap tanding. */
-    boolean sparIsReady() { return sparPartner != null && sparArrived; }
+    /** Sudah berdiri di posisi di ring dan siap tanding (dipanggil player = nggak siap, lawannya nunggu). */
+    boolean sparIsReady() { return sparPartner != null && sparArrived && state != State.FOLLOW; }
 
     void beginSpar(Juggernaut partner, double col, double row) {
+        if (state == State.RETURN) state = State.POST;       // lagi pulang ke pos: langsung ke ring saja
         sparPartner = partner;
         sparCol = col;
         sparRow = row;
@@ -624,7 +631,11 @@ public class Nyx extends Entity {
         }
         Juggernaut p = sparPartner;
         if (!p.isAlive()) { moving = false; return; }
-        if (!p.sparIsReady()) { moving = false; face(p.x - x, p.y - y); return; }   // tunggu Juggernaut sampai di posisi
+        if (!p.sparIsReady()) {                              // tunggu Juggernaut sampai di posisi / selesai dipanggil player
+            moving = false;
+            if (!p.isFollowing()) face(p.x - x, p.y - y);    // dia lagi pergi ikut player: jangan ikut menoleh ke mana dia jalan
+            return;
+        }
         enemy = p;
         if (skillCooldown == 0 && startSkill(p)) return;     // ulti terus-menerus: Shadow Strike
         moving = false;
