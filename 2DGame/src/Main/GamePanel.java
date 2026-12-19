@@ -582,6 +582,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    bahan.EnemyCastle.registerCollisions(this);
 	    bahan.Village.registerCollisions(this);     // desa-desa tim baik: collision rumah / pagar dll, pohon lama di dusun peta lama dibuang
 	    bahan.RoyalCastle.registerCollisions(this); // Istana Kerajaan: tembok istana, kios, menara, pagar jembatan // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
+	    Entitas.GiantSlash.clear();
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
@@ -1842,6 +1843,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    }
 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
 	        for (Entitas.Guardian g : guardians) g.update();
+	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
 	        if (royalWizard != null) royalWizard.update();
 	        if (KeyH.juggernautCallPressed && canZoom()) heroSummonUI.open();
 	        if (juggernaut != null) juggernaut.update();

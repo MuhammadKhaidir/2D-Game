@@ -60,6 +60,11 @@ public class Guardian extends Entity {
     private static final int ATTACK_TICKS = 20;      // satu ayunan = 4 frame x 5 tick, sama kayak animasi serang player
     private static final int ATTACK_HIT_TICK = 9;    // pedang kena di tick ini (frame ke-2), sama kayak timing HIT player
     private static final int ATTACK_COOLDOWN = 30;   // jeda sebelum ayunan berikutnya
+    private static final int GIANT_WINDUP_TICKS = 75;   // Panglima Merah: lama "stuck" di pose awal tebasan (tanda dia mau mengeluarkan tebasan raksasa)
+    private static final int GIANT_FIRE_AFTER = 5;       // tebasan raksasa keluar 5 tick setelah pose awal dilepas (frame ke-3 ayunan)
+    private static final int GIANT_TOTAL_AFTER = 25;     // ayunan selesai 25 tick setelah pose awal dilepas
+    private static final int GIANT_COOLDOWN = 360;       // jeda antar tebasan raksasa (9 detik)
+    private static final int GIANT_TRIGGER_TILES = 7;    // target harus sejauh ini atau lebih dekat, dan lurus di depannya
     private static final int ATTACK_REACH = 15;      // jangkauan pedang dari tepi badan (sama kayak getAttackArea() player)
     private static final int HOLD_GAP = 24;          // target cuma geser segini di luar jangkauan pedang: tunggu di tempat sampai cooldown habis
     // Hadap 8 arah kayak player: serong = hadap kiri/kanan, hadap atas/bawah cuma kalau geraknya hampir lurus vertikal.
@@ -128,6 +133,10 @@ public class Guardian extends Entity {
     private int attackTimer = 0;
     private int attackStyle = 1;             // 0 = tusuk, 1 = tebas; dibalik tiap ayunan baru, jadi ayunan pertama = tusuk
     private boolean attackHitDone = false;
+    private boolean commander = false;       // Panglima Merah: punya tebasan raksasa
+    private boolean giantSlash = false;      // lagi menjalankan tebasan raksasa (attacking juga true)
+    private boolean giantFired = false;
+    private int specialCooldown = 90;
     private int attackCooldown = 0;
     private final int homeX, homeY;
     private boolean stationed = false;       // pengawal istana: berdiri diam di pos (homeX, homeY) menghadap postDir, nggak patroli
@@ -477,6 +486,7 @@ public class Guardian extends Entity {
             g.postDir = p[2];
             g.dir = p[2];
             if (list.isEmpty()) {
+                g.commander = true;
                 g.name = "Panglima Merah";
                 g.maxLife = g.life = 10000;
                 g.getExpValue = 500;
@@ -515,6 +525,7 @@ public class Guardian extends Entity {
         animTick++;
         if (hitFlashTimer > 0) hitFlashTimer--;
         if (attackCooldown > 0) attackCooldown--;
+        if (specialCooldown > 0) specialCooldown--;
 
         // mati: menghilang, lalu hidup lagi di tempat awal (kayak NPC: respawnTimer sampai RESPAWN_TIME)
         if (isDead) {
@@ -551,7 +562,8 @@ public class Guardian extends Entity {
         // lain, fight() nggak dipanggil lagi dan `attacking` nyangkut true selamanya, jadi Guardian terus digambar menyerang.)
         if (attacking) {
             moving = false;
-            updateAttack(monsterTarget);
+            if (giantSlash) updateGiantSlash();
+            else updateAttack(monsterTarget);
             return;
         }
 
@@ -840,6 +852,8 @@ public class Guardian extends Entity {
         }
         Rectangle box = entityBox(target);
 
+        if (commander && tryGiantSlash(target)) return;   // Panglima Merah: tebasan raksasa didahulukan kalau sudah siap
+
         // Target sudah kena jangkauan pedang ke arah hadap sekarang: JANGAN menoleh lagi (target yang goyang sedikit nggak boleh
         // bikin hadap kedip-kedip), diam dan ayun kalau sudah siap.
         if (swordBox(false).intersects(box)) {
@@ -978,11 +992,64 @@ public class Guardian extends Entity {
     }
 
     private void startAttack() {
+        giantSlash = false;
         attacking = true;
         attackTimer = 0;
         attackHitDone = false;
         attackStyle ^= 1;
         moving = false;
+    }
+
+    /**
+     * Panglima Merah: kalau target lurus di depan (dalam {@link #GIANT_TRIGGER_TILES} tile, selisih samping maksimal 1,5 tile) dia
+     * menoleh, lalu berhenti lama di pose awal tebasan (GIANT_WINDUP_TICKS, nggak ikut terpental, arah tebasan sudah terkunci).
+     * Setelah itu tebasannya diayunkan dan keluar tebasan raksasa ({@link GiantSlash}) yang melaju lurus ke depan.
+     */
+    private boolean tryGiantSlash(Entity target) {
+        if (specialCooldown > 0 || attackCooldown > 0 || attacking || target.solidArea == null) return false;
+        int ts = gp.tileSize;
+        int tx = target.x + target.solidArea.x + target.solidArea.width / 2 - (x + solidArea.x + solidArea.width / 2);
+        int ty = target.y + target.solidArea.y + target.solidArea.height / 2 - (y + solidArea.y + solidArea.height / 2);
+        faceToward(tx, ty);
+        int forward = dir == 0 ? ty : dir == 1 ? -ty : dir == 2 ? -tx : tx;
+        int across = Math.abs(dir < 2 ? tx : ty);
+        if (forward <= 0 || forward > GIANT_TRIGGER_TILES * ts || across > ts * 3 / 2) return false;
+        attacking = true;
+        giantSlash = true;
+        giantFired = false;
+        attackTimer = 0;
+        attackHitDone = true;
+        attackStyle = 1;                  // gaya tebas: frame pertamanya pedang terangkat
+        moving = false;
+        return true;
+    }
+
+    private void updateGiantSlash() {
+        attackTimer++;
+        int released = attackTimer - GIANT_WINDUP_TICKS;
+        if (!giantFired && released >= GIANT_FIRE_AFTER) {
+            giantFired = true;
+            gp.playSE("AxeSlash.wav");
+            GiantSlash.spawn(gp, this, dir);
+        }
+        if (released >= GIANT_TOTAL_AFTER) {
+            attacking = false;
+            giantSlash = false;
+            attackCooldown = ATTACK_COOLDOWN;
+            specialCooldown = GIANT_COOLDOWN;
+        }
+    }
+
+    /** Frame ayunan tebasan raksasa: tahan di frame 0 selama GIANT_WINDUP_TICKS, sisanya 5 tick per frame. */
+    private int giantFrame() {
+        int released = attackTimer - GIANT_WINDUP_TICKS;
+        return released < 0 ? 0 : Math.min(3, 1 + released / 5);
+    }
+
+    /** Lukai player / pahlawan (Juggernaut, Nyx) oleh serangan Guardian ini. */
+    void hurt(Entity target, int damage) {
+        if (target instanceof player) ((player) target).takeDamageFrom(damage, this);   // kena DEF / armor / dodge player
+        else target.takeDamageFromGuardian(damage, this);
     }
 
     /** Satu ayunan: timing dan animasi tetap sama, tetapi targetnya monster yang sedang dikunci. */
@@ -1202,7 +1269,7 @@ public class Guardian extends Entity {
         // serang: badan + pedang dari frame serang player (badan dulu, pedang di atasnya, urutan sama kayak player.draw())
         BufferedImage img, blade = null;
         if (attacking) {
-            int f = Math.min(3, attackTimer / 5);
+            int f = giantSlash ? giantFrame() : Math.min(3, attackTimer / 5);
             img = look.attack[dir][attackStyle][f];
             blade = look.swordFx[dir][attackStyle][f];
         } else {

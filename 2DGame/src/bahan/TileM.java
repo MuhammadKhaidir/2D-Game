@@ -1112,6 +1112,12 @@ public TileM(GamePanel gp) {
 			    }
 			}
 
+			// Tebasan raksasa Panglima Merah
+			for (int i = 0; i < Entitas.GiantSlash.count(); i++) {
+			    Entitas.GiantSlash gs = Entitas.GiantSlash.at(i);
+			    if (gs != null && gs.isOnScreen()) drawList.add(new int[]{gs.getSortY(), 16, i});
+			}
+
 			// Player
 			// Juggernaut
 			if (gp.juggernaut != null && gp.juggernaut.isOnScreen()) {
@@ -1226,6 +1232,11 @@ public TileM(GamePanel gp) {
 			}
 			case 10: { // Guardian
 			    gp.guardians.get(index).draw(g2);
+			    break;
+			}
+			case 16: { // tebasan raksasa Panglima Merah
+			    Entitas.GiantSlash gs = Entitas.GiantSlash.at(index);
+			    if (gs != null) gs.draw(g2);
 			    break;
 			}
 			case 12: { // Juggernaut
