@@ -222,7 +222,7 @@ public class Nyx extends Entity {
             while (hits-- > 0) {
                 if (attackTarget != null && RoyalWizard.isLive(attackTarget)) {
                     hurt(attackTarget, HIT_DAMAGE);
-                    gp.playSE("SwordSfx1.wav");
+                    gp.playSEAt(this, "SwordSfx1.wav");
                 }
             }
             if (!attack.active()) {
@@ -334,7 +334,7 @@ public class Nyx extends Entity {
     private void skillHit() {
         if (!RoyalWizard.isLive(skillTarget)) return;
         hurt(skillTarget, HIT_DAMAGE);
-        gp.playSE("SwordSfx1.wav");
+        gp.playSEAt(this, "SwordSfx1.wav");
     }
 
     private void updateSkill() {
@@ -496,7 +496,7 @@ public class Nyx extends Entity {
             Entity hit = s.age > 1 ? enemyAt((int) s.x, (int) s.y) : null;
             if (hit != null) {
                 hurt(hit, SHURIKEN_DAMAGE);
-                gp.playSE("SwordSfx1.wav");
+                gp.playSEAt(this, "SwordSfx1.wav");
             }
             if (hit != null || s.age >= SHURIKEN_LIFE || gp.colision.isBlockedByWorld(SIGHT_BOX, (int) s.x, (int) s.y)) {
                 shurikens.remove(i);

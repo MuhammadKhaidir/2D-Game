@@ -141,7 +141,7 @@ final class JuggernautAxe {
         hitOut.clear();
         hitBack.clear();
         phase = Phase.OUT;
-        gp.playSE("ribhavagrawal-woosh-230554.wav", 0.9f);
+        gp.playSEAt((int) sx, (int) sy, "ribhavagrawal-woosh-230554.wav", 0.9f);
     }
 
     /** Batalkan semuanya (Juggernaut mati / respawn). */
@@ -216,7 +216,7 @@ final class JuggernautAxe {
             catchFx = 10;
             catchX = ox;
             catchY = oy;
-            gp.playSE("AxeSlash.wav", 0.5f);
+            gp.playSEAt((int) ox, (int) oy, "AxeSlash.wav", 0.5f);
         }
         return true;
     }
@@ -238,7 +238,7 @@ final class JuggernautAxe {
             if (!isBoss(e) && RoyalWizard.isLive(e)) startPush(e, owner);
         }
         if (any && hitSoundCooldown == 0) {
-            gp.playSE("AxeSlash.wav", 0.8f);
+            gp.playSEAt((int) x, (int) y, "AxeSlash.wav", 0.8f);
             hitSoundCooldown = 6;
         }
     }

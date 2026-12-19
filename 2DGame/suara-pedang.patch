@@ -1,0 +1,206 @@
+diff --git a/2DGame/src/Entitas/DrownedSoldier.java b/2DGame/src/Entitas/DrownedSoldier.java
+index 0858aca..d70a315 100644
+--- a/2DGame/src/Entitas/DrownedSoldier.java
++++ b/2DGame/src/Entitas/DrownedSoldier.java
+@@ -486,7 +486,7 @@ public class DrownedSoldier extends Entity {
+         atkFrame++;
+         if (atkFrame == HIT_FRAME && !swingHitDone) {
+             swingHitDone = true;
+-            gp.playSE("SwordSfx2.wav");
++            gp.playSEAt(this, "SwordSfx2.wav");
+             if (targetValid) hitTarget(target);
+         }
+         if (atkFrame >= FRAME_COUNT[A_ATTACK]) {
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index f7b7dea..587f7de 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -1216,7 +1216,7 @@ public class Guardian extends Entity {
+         int released = attackTimer - GIANT_WINDUP_TICKS;
+         if (!giantFired && released >= GIANT_FIRE_AFTER) {
+             giantFired = true;
+-            gp.playSE("AxeSlash.wav");
++            gp.playSEAt(this, "AxeSlash.wav");
+             GiantSlash.spawn(gp, this, dir);
+         }
+         if (released >= GIANT_TOTAL_AFTER) {
+@@ -1244,7 +1244,7 @@ public class Guardian extends Entity {
+         attackTimer++;
+         if (!attackHitDone && attackTimer >= ATTACK_HIT_TICK) {
+             attackHitDone = true;
+-            gp.playSE(attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
++            gp.playSEAt(this, attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
+             if (target != null && !target.isDead && target.life > 0
+                     && swordBox(attackStyle == 1).intersects(entityBox(target))) {
+                 int base = hostile && target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index c51eecb..ffba8e3 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -548,7 +548,7 @@ public class Juggernaut extends Entity {
+             recoverTimer = RECOVER_TICKS;
+             crushTreesAtLanding();
+             impact.start(x + gp.tileSize / 2, y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64);
+-            gp.playSE("GolemSmash.wav");
++            gp.playSEAt(this, "GolemSmash.wav");
+             slam();
+         }
+     }
+@@ -600,7 +600,7 @@ public class Juggernaut extends Entity {
+         if ((punchTick == PUNCH_FRAME_TICKS * 2 + 1 || punchTick == PUNCH_FRAME_TICKS * 6 + 1)
+                 && punchTarget != null && RoyalWizard.isLive(punchTarget)) {
+             hurt(punchTarget, PUNCH_DAMAGE);
+-            gp.playSE("AxeSlash.wav");
++            gp.playSEAt(this, "AxeSlash.wav");
+         }
+         if (punchTick > PUNCH_FRAME_TICKS * JuggernautLook.PUNCH_FRAMES) {
+             punchTick = 0;
+diff --git a/2DGame/src/Entitas/JuggernautAxe.java b/2DGame/src/Entitas/JuggernautAxe.java
+index b7686e0..55e53d6 100644
+--- a/2DGame/src/Entitas/JuggernautAxe.java
++++ b/2DGame/src/Entitas/JuggernautAxe.java
+@@ -141,7 +141,7 @@ final class JuggernautAxe {
+         hitOut.clear();
+         hitBack.clear();
+         phase = Phase.OUT;
+-        gp.playSE("ribhavagrawal-woosh-230554.wav", 0.9f);
++        gp.playSEAt((int) sx, (int) sy, "ribhavagrawal-woosh-230554.wav", 0.9f);
+     }
+ 
+     /** Batalkan semuanya (Juggernaut mati / respawn). */
+@@ -216,7 +216,7 @@ final class JuggernautAxe {
+             catchFx = 10;
+             catchX = ox;
+             catchY = oy;
+-            gp.playSE("AxeSlash.wav", 0.5f);
++            gp.playSEAt((int) ox, (int) oy, "AxeSlash.wav", 0.5f);
+         }
+         return true;
+     }
+@@ -238,7 +238,7 @@ final class JuggernautAxe {
+             if (!isBoss(e) && RoyalWizard.isLive(e)) startPush(e, owner);
+         }
+         if (any && hitSoundCooldown == 0) {
+-            gp.playSE("AxeSlash.wav", 0.8f);
++            gp.playSEAt((int) x, (int) y, "AxeSlash.wav", 0.8f);
+             hitSoundCooldown = 6;
+         }
+     }
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 572ec5d..db95386 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -222,7 +222,7 @@ public class Nyx extends Entity {
+             while (hits-- > 0) {
+                 if (attackTarget != null && RoyalWizard.isLive(attackTarget)) {
+                     hurt(attackTarget, HIT_DAMAGE);
+-                    gp.playSE("SwordSfx1.wav");
++                    gp.playSEAt(this, "SwordSfx1.wav");
+                 }
+             }
+             if (!attack.active()) {
+@@ -334,7 +334,7 @@ public class Nyx extends Entity {
+     private void skillHit() {
+         if (!RoyalWizard.isLive(skillTarget)) return;
+         hurt(skillTarget, HIT_DAMAGE);
+-        gp.playSE("SwordSfx1.wav");
++        gp.playSEAt(this, "SwordSfx1.wav");
+     }
+ 
+     private void updateSkill() {
+@@ -496,7 +496,7 @@ public class Nyx extends Entity {
+             Entity hit = s.age > 1 ? enemyAt((int) s.x, (int) s.y) : null;
+             if (hit != null) {
+                 hurt(hit, SHURIKEN_DAMAGE);
+-                gp.playSE("SwordSfx1.wav");
++                gp.playSEAt(this, "SwordSfx1.wav");
+             }
+             if (hit != null || s.age >= SHURIKEN_LIFE || gp.colision.isBlockedByWorld(SIGHT_BOX, (int) s.x, (int) s.y)) {
+                 shurikens.remove(i);
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+index 602e44c..44865fa 100644
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -437,7 +437,7 @@ public class Skeleton extends Entity {
+ 
+         if (skState == SkeletonState.ATTACK1 || skState == SkeletonState.ATTACK2) {
+         	if (attackFrameIndex == 0 && attackTimer == 0) {
+-                sfx.swingSound();
++                if (gp.isOnScreenWorld(this)) sfx.swingSound();
+             }
+             attackTimer++;
+             if (attackTimer >= 6) {
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+index 04ca2fc..36d38a0 100644
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -338,7 +338,7 @@ public class SkeletonKing extends Entity {
+                     hitTarget();
+                     hasHitThisSwing = true;
+                     // raid bisa jalan jauh dari player: suara cuma kalau dekat
+-                    if (!castleRaider || Math.hypot(x - gp.player.x, y - gp.player.y) < gp.tileSize * 15) {
++                    if (!castleRaider || gp.isOnScreenWorld(this)) {
+                         sfx.kingAttackSound();
+                     }
+ 
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 18c94d5..79b8c7e 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1129,6 +1129,34 @@ public class GamePanel extends JPanel implements Runnable{
+         if (isSfxEnabled()) music.playSE(fileName, volume);
+     }
+ 
++    /**
++     * Suara yang punya posisi di dunia (ayunan pedang / kapak NPC dan pahlawan): hanya terdengar kalau titik
++     * (worldX, worldY) ada di dalam layar player (+1 tile). Pertarungan di luar layar tidak bersuara.
++     */
++    public boolean isOnScreenWorld(int worldX, int worldY) {
++        if (player == null || !inOutsideWorld()) return false;
++        int m = tileSize;
++        int sx = worldToScreenX(worldX), sy = worldToScreenY(worldY);
++        return sx >= -m && sx <= screenWidth + m && sy >= -m && sy <= screenHeight + m;
++    }
++
++    public void playSEAt(int worldX, int worldY, String fileName) {
++        if (isOnScreenWorld(worldX, worldY)) playSE(fileName);
++    }
++    public void playSEAt(int worldX, int worldY, String fileName, float volume) {
++        if (isOnScreenWorld(worldX, worldY)) playSE(fileName, volume);
++    }
++    /** Sama, posisi diambil dari titik tengah badan entitas. */
++    public boolean isOnScreenWorld(Entity e) {
++        return e != null && isOnScreenWorld(e.x + e.solidArea.x + e.solidArea.width / 2, e.y + e.solidArea.y + e.solidArea.height / 2);
++    }
++    public void playSEAt(Entity e, String fileName) {
++        if (isOnScreenWorld(e)) playSE(fileName);
++    }
++    public void playSEAt(Entity e, String fileName, float volume) {
++        if (isOnScreenWorld(e)) playSE(fileName, volume);
++    }
++
+     public void setMasterVolume(int value) {
+         music.setMasterVolume(value);
+         syncAudioSettings();
+diff --git a/2DGame/src/Tamed/UndeadMinion.java b/2DGame/src/Tamed/UndeadMinion.java
+index 6ab9d7e..7995845 100644
+--- a/2DGame/src/Tamed/UndeadMinion.java
++++ b/2DGame/src/Tamed/UndeadMinion.java
+@@ -252,7 +252,7 @@ public class UndeadMinion extends Entity {
+             int lifeBefore = target.life;
+             target.takeDamage(ATTACK_DAMAGE);
+             target.knockbackFrom(this);
+-            sfx.swingSound();
++            if (gp.isOnScreenWorld(this)) sfx.swingSound();
+             // EXP hanya kalau target mati akibat hit ini
+             if (lifeBefore > 0 && target.life <= 0 && gp.deathTotemManager != null) {
+                 gp.deathTotemManager.onPawnKill(target.getExpValue);
+@@ -297,7 +297,7 @@ public class UndeadMinion extends Entity {
+         life -= dmg;
+         isHit = true;
+         hitFlashTimer = 8;
+-        sfx.playWoosh();
++        if (gp.isOnScreenWorld(this)) sfx.playWoosh();
+         if (life > 0) {
+             state = MinionState.HURT;
+             hurtTimer = HURT_DUR;

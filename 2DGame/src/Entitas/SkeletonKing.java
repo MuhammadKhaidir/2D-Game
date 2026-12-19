@@ -338,7 +338,7 @@ public class SkeletonKing extends Entity {
                     hitTarget();
                     hasHitThisSwing = true;
                     // raid bisa jalan jauh dari player: suara cuma kalau dekat
-                    if (!castleRaider || Math.hypot(x - gp.player.x, y - gp.player.y) < gp.tileSize * 15) {
+                    if (!castleRaider || gp.isOnScreenWorld(this)) {
                         sfx.kingAttackSound();
                     }
 

@@ -37,9 +37,9 @@ public final class RoyalCastle {
 
     // ------------------------------------------------------------------ jenis hiasan (lanjutan WorldGen.K_*)
     public static final int K_CASTLE = 40, K_COLONNADE = 41, K_ARCH = 42, K_STALL = 43, K_CRATES = 44, K_GATEHOUSE = 45,
-            K_TOWER = 46, K_SENTRY = 47, K_FOUNTAIN = 48, K_LAMP = 49, K_DUMMY = 50, K_TARGET = 51, K_RACK = 52, K_BRIDGE = 53;
+            K_TOWER = 46, K_SENTRY = 47, K_FOUNTAIN = 48, K_LAMP = 49, K_DUMMY = 50, K_TARGET = 51, K_RACK = 52, K_BRIDGE = 53, K_PORTAL = 54;
 
-    public static boolean isKind(int k) { return k >= K_CASTLE && k <= K_BRIDGE; }
+    public static boolean isKind(int k) { return k >= K_CASTLE && k <= K_PORTAL; }
 
     /**
      * Pos Pengawal Istana {kolom, baris, arah hadap}: arah 0 = bawah, 1 = atas, 2 = kiri, 3 = kanan (urutan Guardian.DIRS).
@@ -86,6 +86,8 @@ public final class RoyalCastle {
         for (int i = 0; i < crates.length; i++) add(K_CRATES, crates[i][0], crates[i][1], 2, 2, i & 1);
         // alun-alun
         add(K_FOUNTAIN, 698, 148, 5, 5, 0);
+        // gerbang portal di jalan utama, antara istana dan air mancur (7 x 9 tile, animasi; art: PortalArt)
+        add(K_PORTAL, 697, 134, 7, 9, 0);
         // lapangan latihan
         for (int i = 0; i < 6; i++) add(K_DUMMY, 715 + i * 4, 140, 2, 3, 0);
         for (int i = 0; i < 4; i++) add(K_TARGET, 750, 143 + i * 6, 2, 3, 0);
@@ -203,6 +205,7 @@ public final class RoyalCastle {
             case K_TOWER:     return new float[][] {{0.4f, 4.6f, 3.2f, 2.2f}};
             case K_SENTRY:    return new float[][] {{0.2f, 2.5f, 2.6f, 1.3f}};
             case K_FOUNTAIN:  return new float[][] {{0.3f, 1.9f, 4.4f, 2.9f}};
+            case K_PORTAL:    return new float[][] {{0.7f, 5.9f, 5.6f, 2.7f}};
             case K_LAMP:      return new float[][] {{0.3f, 2.55f, 0.4f, 0.35f}};
             case K_DUMMY:     return new float[][] {{0.6f, 2.5f, 0.8f, 0.4f}};
             case K_TARGET:    return new float[][] {{0.3f, 2.4f, 1.4f, 0.5f}};

@@ -503,7 +503,7 @@ public final class ChunkManager {
         int sx = d.x[i] - camX + gp.player.screenX, sy = d.y[i] - camY + gp.player.screenY;
         if (sx + d.w[i] < gp.viewMinX() || sx > gp.viewMaxX() || sy + d.h[i] < gp.viewMinY() || sy > gp.viewMaxY()) return;
         Gfx.Fx.flat(isFlatDecor(kind));
-        Gfx.Fx.prop(g2, kind == RoyalCastle.K_FOUNTAIN ? cas.fountainFrame() : d.img[i], sx, sy, d.w[i], d.h[i]);
+        Gfx.Fx.prop(g2, kind == RoyalCastle.K_FOUNTAIN ? cas.fountainFrame() : kind == RoyalCastle.K_PORTAL ? cas.portalFrame() : d.img[i], sx, sy, d.w[i], d.h[i]);
         Gfx.Fx.flat(false);
     }
 

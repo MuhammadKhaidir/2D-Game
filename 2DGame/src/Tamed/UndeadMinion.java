@@ -252,7 +252,7 @@ public class UndeadMinion extends Entity {
             int lifeBefore = target.life;
             target.takeDamage(ATTACK_DAMAGE);
             target.knockbackFrom(this);
-            sfx.swingSound();
+            if (gp.isOnScreenWorld(this)) sfx.swingSound();
             // EXP hanya kalau target mati akibat hit ini
             if (lifeBefore > 0 && target.life <= 0 && gp.deathTotemManager != null) {
                 gp.deathTotemManager.onPawnKill(target.getExpValue);
@@ -297,7 +297,7 @@ public class UndeadMinion extends Entity {
         life -= dmg;
         isHit = true;
         hitFlashTimer = 8;
-        sfx.playWoosh();
+        if (gp.isOnScreenWorld(this)) sfx.playWoosh();
         if (life > 0) {
             state = MinionState.HURT;
             hurtTimer = HURT_DUR;

@@ -1129,6 +1129,34 @@ public class GamePanel extends JPanel implements Runnable{
         if (isSfxEnabled()) music.playSE(fileName, volume);
     }
 
+    /**
+     * Suara yang punya posisi di dunia (ayunan pedang / kapak NPC dan pahlawan): hanya terdengar kalau titik
+     * (worldX, worldY) ada di dalam layar player (+1 tile). Pertarungan di luar layar tidak bersuara.
+     */
+    public boolean isOnScreenWorld(int worldX, int worldY) {
+        if (player == null || !inOutsideWorld()) return false;
+        int m = tileSize;
+        int sx = worldToScreenX(worldX), sy = worldToScreenY(worldY);
+        return sx >= -m && sx <= screenWidth + m && sy >= -m && sy <= screenHeight + m;
+    }
+
+    public void playSEAt(int worldX, int worldY, String fileName) {
+        if (isOnScreenWorld(worldX, worldY)) playSE(fileName);
+    }
+    public void playSEAt(int worldX, int worldY, String fileName, float volume) {
+        if (isOnScreenWorld(worldX, worldY)) playSE(fileName, volume);
+    }
+    /** Sama, posisi diambil dari titik tengah badan entitas. */
+    public boolean isOnScreenWorld(Entity e) {
+        return e != null && isOnScreenWorld(e.x + e.solidArea.x + e.solidArea.width / 2, e.y + e.solidArea.y + e.solidArea.height / 2);
+    }
+    public void playSEAt(Entity e, String fileName) {
+        if (isOnScreenWorld(e)) playSE(fileName);
+    }
+    public void playSEAt(Entity e, String fileName, float volume) {
+        if (isOnScreenWorld(e)) playSE(fileName, volume);
+    }
+
     public void setMasterVolume(int value) {
         music.setMasterVolume(value);
         syncAudioSettings();

@@ -35,6 +35,7 @@ public final class CastleArt {
     public final BufferedImage tower = tower();
     public final BufferedImage[] sentry = {sentry(false), sentry(true)};
     public final BufferedImage[] fountain = {fountain(0), fountain(1), fountain(2), fountain(3)};
+    public final BufferedImage[] portal = PortalArt.frames();   // gerbang portal: 12 frame animasi (lihat PortalArt)
     public final BufferedImage[] lamp = {lamp(false), lamp(true)};
     public final BufferedImage dummy = dummy();
     public final BufferedImage target = target();
@@ -52,6 +53,7 @@ public final class CastleArt {
             case RoyalCastle.K_TOWER:     return tower;
             case RoyalCastle.K_SENTRY:    return sentry[v & 1];
             case RoyalCastle.K_FOUNTAIN:  return fountain[0];
+            case RoyalCastle.K_PORTAL:    return portal[0];
             case RoyalCastle.K_LAMP:      return lamp[v & 1];
             case RoyalCastle.K_DUMMY:     return dummy;
             case RoyalCastle.K_TARGET:    return target;
@@ -59,6 +61,11 @@ public final class CastleArt {
             case RoyalCastle.K_BRIDGE:    return bridge;
             default:                      return null;
         }
+    }
+
+    /** Frame portal saat ini (berganti tiap 100 ms, satu putaran 1,2 detik). */
+    public BufferedImage portalFrame() {
+        return portal[(int) ((System.nanoTime() / 100_000_000L) % portal.length)];
     }
 
     /** Frame air mancur saat ini (4 frame, berganti tiap 160 ms). */

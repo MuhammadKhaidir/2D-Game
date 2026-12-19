@@ -437,7 +437,7 @@ public class Skeleton extends Entity {
 
         if (skState == SkeletonState.ATTACK1 || skState == SkeletonState.ATTACK2) {
         	if (attackFrameIndex == 0 && attackTimer == 0) {
-                sfx.swingSound();
+                if (gp.isOnScreenWorld(this)) sfx.swingSound();
             }
             attackTimer++;
             if (attackTimer >= 6) {

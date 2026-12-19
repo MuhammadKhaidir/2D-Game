@@ -486,7 +486,7 @@ public class DrownedSoldier extends Entity {
         atkFrame++;
         if (atkFrame == HIT_FRAME && !swingHitDone) {
             swingHitDone = true;
-            gp.playSE("SwordSfx2.wav");
+            gp.playSEAt(this, "SwordSfx2.wav");
             if (targetValid) hitTarget(target);
         }
         if (atkFrame >= FRAME_COUNT[A_ATTACK]) {

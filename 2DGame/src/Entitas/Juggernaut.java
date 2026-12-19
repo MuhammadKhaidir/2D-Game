@@ -548,7 +548,7 @@ public class Juggernaut extends Entity {
             recoverTimer = RECOVER_TICKS;
             crushTreesAtLanding();
             impact.start(x + gp.tileSize / 2, y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64);
-            gp.playSE("GolemSmash.wav");
+            gp.playSEAt(this, "GolemSmash.wav");
             slam();
         }
     }
@@ -600,7 +600,7 @@ public class Juggernaut extends Entity {
         if ((punchTick == PUNCH_FRAME_TICKS * 2 + 1 || punchTick == PUNCH_FRAME_TICKS * 6 + 1)
                 && punchTarget != null && RoyalWizard.isLive(punchTarget)) {
             hurt(punchTarget, PUNCH_DAMAGE);
-            gp.playSE("AxeSlash.wav");
+            gp.playSEAt(this, "AxeSlash.wav");
         }
         if (punchTick > PUNCH_FRAME_TICKS * JuggernautLook.PUNCH_FRAMES) {
             punchTick = 0;

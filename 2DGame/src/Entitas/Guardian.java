@@ -1216,7 +1216,7 @@ public class Guardian extends Entity {
         int released = attackTimer - GIANT_WINDUP_TICKS;
         if (!giantFired && released >= GIANT_FIRE_AFTER) {
             giantFired = true;
-            gp.playSE("AxeSlash.wav");
+            gp.playSEAt(this, "AxeSlash.wav");
             GiantSlash.spawn(gp, this, dir);
         }
         if (released >= GIANT_TOTAL_AFTER) {
@@ -1244,7 +1244,7 @@ public class Guardian extends Entity {
         attackTimer++;
         if (!attackHitDone && attackTimer >= ATTACK_HIT_TICK) {
             attackHitDone = true;
-            gp.playSE(attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
+            gp.playSEAt(this, attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
             if (target != null && !target.isDead && target.life > 0
                     && swordBox(attackStyle == 1).intersects(entityBox(target))) {
                 int base = hostile && target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
