@@ -74,6 +74,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
 	public Entitas.RoyalWizard royalWizard; // penyihir baik yang patroli di jalan utama istana, air mancur sampai gerbang (Entitas/RoyalWizard.java)
+	public Entitas.HeroSparring heroSparring = new Entitas.HeroSparring(this); // latihan tanding Juggernaut vs Nyx jam 10-12 (Entitas/HeroSparring.java)
 	public Entitas.Juggernaut juggernaut; // raksasa berzirah yang baik, jalan-jalan dekat spawn (Entitas/Juggernaut.java)
 	public Entitas.Nyx nyx; // Nyx the Shadowblade (assassin), tampilan + animasi serang (Entitas/Nyx.java)
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
@@ -1853,6 +1854,7 @@ public class GamePanel extends JPanel implements Runnable{
 	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
 	        if (KeyH.juggernautCallPressed && canZoom()) heroSummonUI.open();
+	        if (!holdWarHeroes) heroSparring.update();
 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
 	        if (nyx != null && !holdWarHeroes) nyx.update();
 	    }

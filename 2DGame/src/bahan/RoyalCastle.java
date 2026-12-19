@@ -29,7 +29,7 @@ public final class RoyalCastle {
     public static final int AVE0 = 697, AVE1 = 704;                   // jalan utama (kolom, eksklusif di kanan)
     static final int ROAD_ROW0 = 240, ROAD_ROW1 = 247, ROAD_WEST = 455;  // jalan utama ke barat
     static final float PLAZA_X = 700.5f, PLAZA_Y = 150.5f, PLAZA_R = 10.5f;
-    static final float RING_X = 733.5f, RING_Y = 176.5f, RING_R = 6f;
+    public static final float RING_X = 733.5f, RING_Y = 176.5f, RING_R = 6f;
 
     // ------------------------------------------------------------------ tile lantai
     public static final int TILE_PAVE = 170, TILE_ROAD = 171, TILE_DIRT = 172, TILE_CURB = 173, TILE_PLAZA = 174;

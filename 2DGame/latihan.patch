@@ -434,7 +434,7 @@ index e6f2194..37530b2 100644
              g2.drawString(name, tx + 1, ty + 1);
              g2.setColor(new Color(190, 170, 255));
 diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
-index b479f0f..0a750fd 100644
+index e81f638..18c94d5 100644
 --- a/2DGame/src/Main/GamePanel.java
 +++ b/2DGame/src/Main/GamePanel.java
 @@ -74,6 +74,7 @@ public class GamePanel extends JPanel implements Runnable{
@@ -445,13 +445,13 @@ index b479f0f..0a750fd 100644
  	public Entitas.Juggernaut juggernaut; // raksasa berzirah yang baik, jalan-jalan dekat spawn (Entitas/Juggernaut.java)
  	public Entitas.Nyx nyx; // Nyx the Shadowblade (assassin), tampilan + animasi serang (Entitas/Nyx.java)
  	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
-@@ -1846,6 +1847,7 @@ public class GamePanel extends JPanel implements Runnable{
- 	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
- 	        if (royalWizard != null) royalWizard.update();
+@@ -1853,6 +1854,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
+ 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
  	        if (KeyH.juggernautCallPressed && canZoom()) heroSummonUI.open();
-+	        heroSparring.update();
- 	        if (juggernaut != null) juggernaut.update();
- 	        if (nyx != null) nyx.update();
++	        if (!holdWarHeroes) heroSparring.update();
+ 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
+ 	        if (nyx != null && !holdWarHeroes) nyx.update();
  	    }
 diff --git a/2DGame/src/bahan/RoyalCastle.java b/2DGame/src/bahan/RoyalCastle.java
 index b8082e2..4e3ccda 100644

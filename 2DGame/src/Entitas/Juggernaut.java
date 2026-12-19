@@ -69,6 +69,12 @@ public class Juggernaut extends Entity {
     private static final int THROW_FRAMES = 4;               // pakai frame pukulan ke-3 player (4 frame pertama)
     private static final int THROW_RELEASE_TICK = THROW_FRAME_TICKS * 2 + 1;   // kapak lepas dari tangan di frame ke-3
 
+    // Latihan tanding lawan Nyx (HeroSparring): cuma skill ulti (loncat + lempar kapak), damage dimatikan
+    private static final int SPAR_AXE_COOLDOWN = 30;         // jeda lempar kapak waktu latihan (jauh lebih pendek)
+    private static final int SPAR_JUMP_COOLDOWN = 90;        // jeda antar loncat waktu latihan
+    private static final double SPAR_PUNCH_CHANCE = 0.005;   // peluang per tick mukul biasa kalau lawan di jangkauan (jarang)
+    private static final double SPAR_KEEP_TILES = 3.5;       // lawan lebih dekat dari ini = mundur ke tempat berdiri
+
     private final Random rnd = new Random();
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
     private int recoverTimer = 0;                            // > 0 = masih di pose mendarat
@@ -81,6 +87,12 @@ public class Juggernaut extends Entity {
     private Entity throwAim;                                 // musuh yang dibidik; null = lempar ke arah kerumunan
     private int crowd = 0;                                   // jumlah musuh yang mengepung (dihitung ulang tiap 8 tick)
     private final List<Entity> enemyBuf = new ArrayList<>();
+    private Nyx sparPartner;                                 // != null = lagi latihan tanding lawan Nyx
+    private double sparCol, sparRow;                         // tempat berdiri di ring (tile)
+    private int sparX, sparY;                                // tempat berdiri di ring (piksel)
+    private boolean sparArrived = false, sparSettled = false;
+    private boolean sparBusy = false;                        // true = ada musuh asli: lawan dulu, latihan nunggu
+    private int sparJumpCooldown = 0;
 
     private enum State { POST, FOLLOW, RETURN }
 
@@ -149,6 +161,7 @@ public class Juggernaut extends Entity {
     @Override
     public void onDeath() {
         respawnTimer = 0;
+        sparPartner = null;
         enemy = null;
         moving = false;
         jumpTick = 0;
@@ -246,7 +259,7 @@ public class Juggernaut extends Entity {
         if (punchCooldown > 0) punchCooldown--;
         if (commandSlamCooldown > 0) commandSlamCooldown--;
         if (axeCooldown > 0 && !axe.isActive()) axeCooldown--;     // cooldown baru jalan setelah kapaknya balik
-        if (axe.update(this)) axeCooldown = AXE_COOLDOWN;          // true = kapak baru saja kembali ke tangan
+        if (axe.update(this)) axeCooldown = sparring() ? SPAR_AXE_COOLDOWN : AXE_COOLDOWN;          // true = kapak baru saja kembali ke tangan
         if (jumpTick > 0) {
             animTick++;
             updateJump();
@@ -265,6 +278,24 @@ public class Juggernaut extends Entity {
             moving = false;
             updatePunch();
             return;
+        }
+        if (sparPartner != null) {
+            boolean wasBusy = sparBusy;
+            if (animTick % 8 == 0) sparBusy = findEnemy() != null;   // musuh asli masuk: lawan dulu, jangan latihan
+            if (sparBusy) {
+                sparArrived = false;                         // habis musuhnya beres, jalan balik ke ring dulu
+                if (!wasBusy) enemy = null;
+            } else {
+                if (wasBusy) {                               // musuh sudah habis: lanjut latihan (bukan berhenti)
+                    enemy = null;
+                    alerted = false;
+                    calmTicks = 0;
+                    bestDist = Double.MAX_VALUE;
+                    stuckTicks = 0;
+                }
+                updateSpar();
+                return;
+            }
         }
         if (state == State.FOLLOW && gp.player.isDead) state = State.RETURN;
         boolean raidActive = gp.castleNightRaid != null && gp.castleNightRaid.isActive();
@@ -309,6 +340,106 @@ public class Juggernaut extends Entity {
         if (state == State.FOLLOW) updateFollow();
         else if (state == State.RETURN) updateReturn();
         else updatePost();
+    }
+
+    // =====================================================================  latihan tanding (HeroSparring)
+
+    /** Hidup dan lagi di pos = boleh diajak latihan. */
+    boolean sparOk() { return isAlive() && state == State.POST; }
+
+    /** Lagi latihan beneran (bukan lagi ngelawan musuh asli): damage antar hero dimatikan. */
+    private boolean sparring() { return sparPartner != null && !sparBusy; }
+
+    /** Sudah berdiri di posisi di ring dan siap tanding. */
+    boolean sparIsReady() { return sparPartner != null && sparArrived; }
+
+    void beginSpar(Nyx partner, double col, double row) {
+        sparPartner = partner;
+        sparCol = col;
+        sparRow = row;
+        int[] s = HeroSparring.freeSpot(gp, this, col, row);
+        sparX = s[0];
+        sparY = s[1];
+        sparArrived = false;
+        sparSettled = false;
+        sparBusy = false;
+        sparJumpCooldown = 0;
+        alerted = false;
+        calmTicks = 0;
+        enemy = null;
+        punchTick = 0;
+        punchTarget = null;
+        throwTick = 0;
+        bestDist = Double.MAX_VALUE;
+        stuckTicks = 0;
+    }
+
+    /** Latihan selesai / batal: kalau masih di pos, pulang jalan kaki. */
+    void endSpar() {
+        if (sparPartner == null) return;
+        sparPartner = null;
+        sparBusy = false;
+        enemy = null;
+        punchTick = 0;
+        punchTarget = null;
+        throwTick = 0;
+        moving = false;
+        if (state == State.POST) {
+            state = State.RETURN;
+            bestDist = Double.MAX_VALUE;
+            stuckTicks = 0;
+        }
+    }
+
+    /** Begitu player cukup dekat, collision ring sudah dimuat: cari ulang tempat berdiri yang benar-benar kosong. */
+    private void sparSettle() {
+        if (sparSettled) return;
+        sparSettled = true;
+        int[] s = HeroSparring.freeSpot(gp, this, sparCol, sparRow);
+        sparX = s[0];
+        sparY = s[1];
+        if (sparArrived && gp.colision.isBlockedByWorld(solidArea, x, y)) { x = sparX; y = sparY; }
+    }
+
+    private void updateSpar() {
+        int ts = gp.tileSize;
+        animTick++;
+        if (sparJumpCooldown > 0) sparJumpCooldown--;
+        if (distToPlayer() > ACTIVE_TILES * ts) {            // player jauh: langsung berdiri di ring, simulasi diam
+            if (!sparArrived) { x = sparX; y = sparY; sparArrived = true; }
+            moving = false;
+            return;
+        }
+        sparSettle();
+        if (throwTick > 0) { moving = false; updateThrow(); return; }
+        if (!sparArrived) {                                  // jalan ke ring
+            double d = Math.hypot(sparX - x, sparY - y);
+            if (d <= ts / 2.0 || stuck(d)) {
+                if (d > ts / 2.0) { x = sparX; y = sparY; puffTimer = 24; }
+                sparArrived = true;
+                moving = false;
+                return;
+            }
+            walk(sparX - x, sparY - y, RUSH_SPEED);
+            return;
+        }
+        Nyx p = sparPartner;
+        if (!p.isAlive()) { moving = false; return; }
+        if (!p.sparIsReady()) { moving = false; face(p.x - x, p.y - y); return; }   // tunggu Nyx sampai di posisi
+        enemy = p;
+        crowd = 0;
+        if (tryStartThrow(false)) return;                    // ulti 1: lempar kapak
+        if (sparJumpCooldown == 0) {                         // ulti 2: loncat + hantam
+            startJump(p);
+            if (jumpTick > 0) { sparJumpCooldown = SPAR_JUMP_COOLDOWN; return; }
+        }
+        if (inPunchReach(p) && rnd.nextDouble() < SPAR_PUNCH_CHANCE) {   // serangan biasa: jarang sekali
+            updatePunch();
+            if (punchTick > 0) return;
+        }
+        if (Math.hypot(p.x - x, p.y - y) < SPAR_KEEP_TILES * ts) walk(sparX - x, sparY - y, RUSH_SPEED);   // kedekatan: mundur
+        else moving = false;
+        if (!moving) face(p.x - x, p.y - y);
     }
 
     // =====================================================================  lihat musuh + lompat
@@ -433,6 +564,7 @@ public class Juggernaut extends Entity {
     }
 
     private void hurt(Entity e, int damage) {
+        if (e == sparPartner && e != null) return;           // latihan: nggak ada damage
         if (e.life <= damage) e.noRewardKill = true;
         e.takeDamageFromGuardian(damage, null);
         if (e.life > 0 && !e.isDead) e.noRewardKill = false;
@@ -605,6 +737,10 @@ public class Juggernaut extends Entity {
     /** Monster hidup + tentara musuh. Daftarnya dipakai ulang tiap panggilan: jangan disimpan, langsung dipakai. */
     List<Entity> liveEnemies() {
         enemyBuf.clear();
+        if (sparring()) {                                    // latihan: yang dilawan cuma Nyx
+            if (sparPartner.isAlive()) enemyBuf.add(sparPartner);
+            return enemyBuf;
+        }
         if (gp.monsters != null)
             for (Entity m : gp.monsters) if (m != null && RoyalWizard.isLive(m)) enemyBuf.add(m);
         if (gp.guardians != null)
@@ -997,7 +1133,7 @@ public class Juggernaut extends Entity {
                 impact.worldY - gp.player.y + gp.player.screenY, ts);
         axe.draw(g2);
 
-        if (life < maxLife) {
+        if (life < maxLife && !sparring()) {
             int barWidth = 58, barHeight = 5;
             int barX = sx + ts / 2 - barWidth / 2, barY = foot - lift - JuggernautLook.HEIGHT - 8;
             int hpWidth = (int) (Math.max(0, life) / (double) maxLife * barWidth);
@@ -1012,7 +1148,7 @@ public class Juggernaut extends Entity {
         if (Math.abs(x - gp.player.x) < 5 * ts && Math.abs(y - gp.player.y) < 5 * ts) {
             g2.setFont(new Font("Monospaced", Font.BOLD, 12));
             FontMetrics fm = g2.getFontMetrics();
-            int tx = sx + ts / 2 - fm.stringWidth(name) / 2, ty = foot - lift - JuggernautLook.HEIGHT - (life < maxLife ? 11 : 4);
+            int tx = sx + ts / 2 - fm.stringWidth(name) / 2, ty = foot - lift - JuggernautLook.HEIGHT - (life < maxLife && !sparring() ? 11 : 4);
             g2.setColor(new Color(0, 0, 0, 170));
             g2.drawString(name, tx + 1, ty + 1);
             g2.setColor(new Color(255, 214, 107));
