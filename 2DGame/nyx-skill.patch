@@ -1,0 +1,271 @@
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 593b6a2..f02a326 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -1,6 +1,8 @@
+ package Entitas;
+ 
++import java.awt.AlphaComposite;
+ import java.awt.Color;
++import java.awt.Composite;
+ import java.awt.Font;
+ import java.awt.FontMetrics;
+ import java.awt.Graphics2D;
+@@ -31,7 +33,14 @@ public class Nyx extends Entity {
+     private static final int FAR_TILES = 16;
+     private static final int ACTIVE_TILES = 30;
+ 
++    // Skill Shadow Strike: hilang, muncul di belakang musuh, tusuk, dash tembus, tebas, balik ke player.
++    private static final int SKILL_COOLDOWN = 400;
++    private static final int VANISH_TICKS = 10, APPEAR_TICKS = 6, STAB_TICKS = 19, DASH_TICKS = 8;
++    private static final int SLASH_TICKS = 19, LEAVE_TICKS = 8, ARRIVE_TICKS = 8;
++    private static final int SKILL_HIT_TICK = 10;
++
+     private enum State { POST, FOLLOW, RETURN }
++    private enum Skill { NONE, VANISH, APPEAR, STAB, DASH, SLASH, LEAVE, ARRIVE }
+ 
+     private static NyxLook sharedLook;
+     private static Weapon sword;
+@@ -52,6 +61,13 @@ public class Nyx extends Entity {
+     private int dodgeTimer = 0;
+     private boolean moving = false;
+ 
++    private Skill skill = Skill.NONE;
++    private int skillTick = 0, skillCooldown = 0;
++    private Entity skillTarget;
++    private int behindX, behindY;               // titik muncul di belakang musuh (x, y entity)
++    private double skillFX, skillFY;            // arah maju (dari belakang musuh menembus ke depan)
++    private int dashFromX, dashFromY, dashToX, dashToY;
++
+     /** Pedang dasar player, dibuat sekali untuk semua frame Nyx. */
+     static synchronized Weapon sword() {
+         if (sword == null) sword = new Weapon("Basic Sword", "Sword");
+@@ -135,6 +151,7 @@ public class Nyx extends Entity {
+             enemy = null;
+             attackTarget = null;
+             attack.cancel();
++            cancelSkill();
+         } else {
+             state = State.FOLLOW;
+             if (distanceToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
+@@ -150,6 +167,9 @@ public class Nyx extends Entity {
+         animTick++;
+         if (dodgeTimer > 0) dodgeTimer--;
+         if (attackCooldown > 0) attackCooldown--;
++        if (skillCooldown > 0) skillCooldown--;
++
++        if (skill != Skill.NONE) { updateSkill(); return; }
+ 
+         // Kunci target sampai kedua tebasan selesai; gerakan target tidak membatalkan combo.
+         if (attack.active()) {
+@@ -179,6 +199,7 @@ public class Nyx extends Entity {
+                 if (candidate != null || enemy == null) enemy = candidate;
+             }
+             if (enemy != null) {
++                if (skillCooldown == 0 && startSkill(enemy)) return;
+                 if (edgeDistanceTo(enemy) <= ATTACK_TILES * gp.tileSize) {
+                     moving = false;
+                     face(enemy.x - x, enemy.y - y);
+@@ -201,6 +222,130 @@ public class Nyx extends Entity {
+         else moving = false;
+     }
+ 
++    /** Mulai Shadow Strike ke target. false = nggak ada tempat muncul di belakang musuh. */
++    private boolean startSkill(Entity target) {
++        if (!findBehind(target)) { skillCooldown = 60; return false; }
++        skillTarget = target;
++        attack.cancel();
++        face(centerX(target) - centerX(), centerY(target) - centerY());
++        setSkill(Skill.VANISH);
++        return true;
++    }
++
++    private void setSkill(Skill s) { skill = s; skillTick = 0; }
++
++    private void cancelSkill() { skill = Skill.NONE; skillTarget = null; }
++
++    /** Jarak pusat Nyx ke pusat musuh pas berdiri nempel di sisinya. */
++    private double standoff(Entity e) {
++        return Math.max(e.solidArea.width, e.solidArea.height) / 2.0 + solidArea.width / 2.0 + 6;
++    }
++
++    /** Cari titik di sisi seberang musuh (dari posisi Nyx). Geser sudut kalau kena tembok. */
++    private boolean findBehind(Entity e) {
++        if (e == null || e.solidArea == null) return false;
++        double dx = centerX(e) - centerX(), dy = centerY(e) - centerY();
++        double len = Math.hypot(dx, dy);
++        if (len < 1) { dx = 0; dy = 1; len = 1; }
++        double ux = dx / len, uy = dy / len, gap = standoff(e);
++        for (int deg : new int[] { 0, 40, -40, 80, -80, 120, -120 }) {
++            double a = Math.toRadians(deg), c = Math.cos(a), s = Math.sin(a);
++            double vx = ux * c - uy * s, vy = ux * s + uy * c;
++            int px = (int) (centerX(e) + vx * gap) - solidArea.x - solidArea.width / 2;
++            int py = (int) (centerY(e) + vy * gap) - solidArea.y - solidArea.height / 2;
++            if (!gp.colision.isBlockedByWorld(solidArea, px, py)) {
++                behindX = px;
++                behindY = py;
++                skillFX = -vx;
++                skillFY = -vy;
++                return true;
++            }
++        }
++        return false;
++    }
++
++    private void skillHit() {
++        if (!RoyalWizard.isLive(skillTarget)) return;
++        hurt(skillTarget, HIT_DAMAGE);
++        gp.playSE("SwordSfx1.wav");
++    }
++
++    private void updateSkill() {
++        if (skill != Skill.LEAVE && skill != Skill.ARRIVE && !RoyalWizard.isLive(skillTarget)) setSkill(Skill.LEAVE);
++        skillTick++;
++        moving = false;
++        switch (skill) {
++        case VANISH:
++            if (skillTick >= VANISH_TICKS) {
++                x = behindX;
++                y = behindY;
++                face((int) (skillFX * 100), (int) (skillFY * 100));
++                setSkill(Skill.APPEAR);
++            }
++            break;
++        case APPEAR:
++            if (skillTick >= APPEAR_TICKS) setSkill(Skill.STAB);
++            break;
++        case STAB:
++            if (skillTick == SKILL_HIT_TICK) skillHit();
++            if (skillTick >= STAB_TICKS) {
++                double gap = standoff(skillTarget);
++                dashFromX = x;
++                dashFromY = y;
++                dashToX = (int) (centerX(skillTarget) + skillFX * gap) - solidArea.x - solidArea.width / 2;
++                dashToY = (int) (centerY(skillTarget) + skillFY * gap) - solidArea.y - solidArea.height / 2;
++                setSkill(Skill.DASH);
++            }
++            break;
++        case DASH: {
++            moving = true;
++            double t = (double) skillTick / DASH_TICKS;
++            int nx = dashFromX + (int) ((dashToX - dashFromX) * t);
++            int ny = dashFromY + (int) ((dashToY - dashFromY) * t);
++            if (gp.colision.isBlockedByWorld(solidArea, nx, ny)) skillTick = DASH_TICKS;
++            else { x = nx; y = ny; }
++            if (skillTick >= DASH_TICKS) {
++                moving = false;
++                face(centerX(skillTarget) - centerX(), centerY(skillTarget) - centerY());   // tebas balik ke musuh
++                setSkill(Skill.SLASH);
++            }
++            break;
++        }
++        case SLASH:
++            if (skillTick == SKILL_HIT_TICK) skillHit();
++            if (skillTick >= SLASH_TICKS) setSkill(Skill.LEAVE);
++            break;
++        case LEAVE:
++            if (skillTick >= LEAVE_TICKS) {
++                if (state == State.FOLLOW) warpNearPlayer();
++                else { x = homeX; y = homeY; }
++                setSkill(Skill.ARRIVE);
++            }
++            break;
++        case ARRIVE:
++            if (skillTick >= ARRIVE_TICKS) {
++                cancelSkill();
++                enemy = null;
++                skillCooldown = SKILL_COOLDOWN;
++                attackCooldown = ATTACK_COOLDOWN;
++            }
++            break;
++        default:
++            break;
++        }
++    }
++
++    /** 0..1: transparansi badan pas hilang / muncul. */
++    private float skillAlpha() {
++        switch (skill) {
++        case VANISH: return 1f - (float) skillTick / VANISH_TICKS;
++        case APPEAR: return (float) skillTick / APPEAR_TICKS;
++        case LEAVE:  return 1f - (float) skillTick / LEAVE_TICKS;
++        case ARRIVE: return (float) skillTick / ARRIVE_TICKS;
++        default:     return 1f;
++        }
++    }
++
+     private void updateFollow() {
+         int dx = centerX(gp.player) - centerX();
+         int dy = centerY(gp.player) - centerY();
+@@ -342,6 +487,7 @@ public class Nyx extends Entity {
+         enemy = null;
+         attackTarget = null;
+         attack.cancel();
++        cancelSkill();
+         moving = false;
+         state = State.POST;
+     }
+@@ -355,7 +501,9 @@ public class Nyx extends Entity {
+         enemy = null;
+         attackTarget = null;
+         attack.cancel();
++        cancelSkill();
+         attackCooldown = 0;
++        skillCooldown = 0;
+         moving = false;
+         state = State.POST;
+     }
+@@ -393,11 +541,17 @@ public class Nyx extends Entity {
+         int sy = y - gp.player.y + gp.player.screenY;
+         int size = ts * 2, drawX = sx - ts / 2, drawY = sy - ts / 3;
+ 
++        Composite oldComposite = g2.getComposite();
++        float alpha = skillAlpha();
++        if (alpha < 1f) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, alpha)));
++
+         int shadowW = ts - 20, shadowH = ts / 4;
+         g2.setColor(new Color(0, 0, 0, 100));
+         Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
+ 
+-        if (!attack.draw(g2, look, drawX, drawY, size)) {
++        if (skill == Skill.STAB || skill == Skill.SLASH) {
++            NyxAttack.drawState(g2, look, directionName(), skill == Skill.STAB ? 1 : 4, skillTick, drawX, drawY, size);
++        } else if (!attack.draw(g2, look, drawX, drawY, size)) {
+             String dir = directionName();
+             BufferedImage body;
+             String animation;
+@@ -413,6 +567,7 @@ public class Nyx extends Entity {
+             }
+             drawFrame(g2, body, animation, dir, frame, drawX, drawY, size);
+         }
++        g2.setComposite(oldComposite);
+ 
+         if (life < maxLife) {
+             int bw = 54, bh = 5, bx = drawX + (size - bw) / 2, by = drawY - 8;
+diff --git a/2DGame/src/Entitas/NyxAttack.java b/2DGame/src/Entitas/NyxAttack.java
+index 1a0f55d..12f68ba 100644
+--- a/2DGame/src/Entitas/NyxAttack.java
++++ b/2DGame/src/Entitas/NyxAttack.java
+@@ -49,8 +49,13 @@ final class NyxAttack {
+     boolean draw(Graphics2D g2, NyxLook look, int x, int y, int size) {
+         if (!active) return false;
+         int step = tick / STATE_TICKS;
+-        int state = step == 0 ? 1 : 4;
+-        int frame = Math.min(3, (tick % STATE_TICKS) / FRAME_TICKS);
++        drawState(g2, look, dir, step == 0 ? 1 : 4, tick % STATE_TICKS, x, y, size);
++        return true;
++    }
++
++    /** Gambar satu pose serang: state 1 (tusuk) atau 4 (tebas), stateTick = tick sejak pose mulai. */
++    static void drawState(Graphics2D g2, NyxLook look, String dir, int state, int stateTick, int x, int y, int size) {
++        int frame = Math.min(3, stateTick / FRAME_TICKS);
+         int d = "up".equals(dir) ? 1 : "left".equals(dir) ? 2 : "right".equals(dir) ? 3 : 0;
+ 
+         BufferedImage body = (state == 1 ? look.attack1 : look.attack4)[d][frame];
+@@ -62,6 +67,5 @@ final class NyxAttack {
+                 : new BufferedImage[][] { w.wpState4Down, w.wpState4Up, w.wpState4Left, w.wpState4Right };
+         BufferedImage blade = set[d][frame];
+         if (blade != null) g2.drawImage(blade, x, y, size, size, null);
+-        return true;
+     }
+ }

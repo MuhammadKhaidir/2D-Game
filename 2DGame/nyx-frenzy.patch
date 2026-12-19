@@ -1,0 +1,129 @@
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 8b33798..0c6fab4 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -59,13 +59,18 @@ public class Nyx extends Entity {
+         }
+     }
+ 
++    // Frenzy: HP di bawah 50% -> tebas (state 4) berkali-kali, tiap tebasan teleport ke sisi lain target acak.
++    private static final int FRENZY_SLASHES = 20;
++    private static final int FRENZY_SLASH_TICKS = 5, FRENZY_HIT_TICK = 3;
++    private static final int FRENZY_COOLDOWN = 1200;
++
+     private static final class Shuriken {
+         double x, y, vx, vy;
+         int age;
+     }
+ 
+     private enum State { POST, FOLLOW, RETURN }
+-    private enum Skill { NONE, VANISH, APPEAR, STAB, DASH, SLASH, LEAVE, ARRIVE, THROW }
++    private enum Skill { NONE, VANISH, APPEAR, STAB, DASH, SLASH, LEAVE, ARRIVE, THROW, FRENZY }
+ 
+     private static NyxLook sharedLook;
+     private static Weapon sword;
+@@ -93,6 +98,7 @@ public class Nyx extends Entity {
+     private double skillFX, skillFY;            // arah maju (dari belakang musuh menembus ke depan)
+     private int dashFromX, dashFromY, dashToX, dashToY;
+     private final List<Shuriken> shurikens = new ArrayList<>();
++    private int frenzyCooldown = 0, frenzyCount = 0, frenzyTick = 0;
+ 
+     /** Pedang dasar player, dibuat sekali untuk semua frame Nyx. */
+     static synchronized Weapon sword() {
+@@ -195,6 +201,7 @@ public class Nyx extends Entity {
+         if (dodgeTimer > 0) dodgeTimer--;
+         if (attackCooldown > 0) attackCooldown--;
+         if (skillCooldown > 0) skillCooldown--;
++        if (frenzyCooldown > 0) frenzyCooldown--;
+ 
+         if (skill != Skill.NONE) { updateSkill(); return; }
+ 
+@@ -226,6 +233,7 @@ public class Nyx extends Entity {
+                 if (candidate != null || enemy == null) enemy = candidate;
+             }
+             if (enemy != null) {
++                if (frenzyCooldown == 0 && life * 2 < maxLife && startFrenzy()) return;
+                 if (skillCooldown == 0 && startSkill(enemy)) return;
+                 if (edgeDistanceTo(enemy) <= ATTACK_TILES * gp.tileSize) {
+                     moving = false;
+@@ -298,7 +306,7 @@ public class Nyx extends Entity {
+     }
+ 
+     private void updateSkill() {
+-        if (skill != Skill.LEAVE && skill != Skill.ARRIVE && skill != Skill.THROW
++        if (skill != Skill.LEAVE && skill != Skill.ARRIVE && skill != Skill.THROW && skill != Skill.FRENZY
+                 && (skillTarget == null || !RoyalWizard.isLive(skillTarget))) setSkill(Skill.LEAVE);
+         skillTick++;
+         moving = false;
+@@ -360,6 +368,22 @@ public class Nyx extends Entity {
+                 }
+             }
+             break;
++        case FRENZY:
++            if (frenzyTick == 0) {   // mulai tebasan baru: pilih target acak, teleport ke sisi seberangnya
++                Entity t = pickFrenzyTarget();
++                if (t == null || !findBehind(t)) { skillTarget = null; setSkill(Skill.LEAVE); break; }
++                skillTarget = t;
++                x = behindX;
++                y = behindY;
++                face((int) (skillFX * 100), (int) (skillFY * 100));
++            }
++            frenzyTick++;
++            if (frenzyTick == FRENZY_HIT_TICK) skillHit();
++            if (frenzyTick >= FRENZY_SLASH_TICKS) {
++                frenzyTick = 0;
++                if (++frenzyCount >= FRENZY_SLASHES) { skillTarget = null; setSkill(Skill.LEAVE); }
++            }
++            break;
+         case THROW:
+             if (skillTick == THROW_RELEASE_TICK) throwShurikens();
+             if (skillTick >= THROW_TICKS) finishSkill();
+@@ -369,6 +393,35 @@ public class Nyx extends Entity {
+         }
+     }
+ 
++    /** Mulai Frenzy kalau ada musuh yang kelihatan. */
++    private boolean startFrenzy() {
++        if (pickFrenzyTarget() == null) return false;
++        attack.cancel();
++        frenzyCooldown = FRENZY_COOLDOWN;
++        frenzyCount = 0;
++        frenzyTick = 0;
++        setSkill(Skill.FRENZY);
++        return true;
++    }
++
++    /** Satu musuh acak dari semua musuh yang kelihatan Nyx sekarang, atau null. */
++    private Entity pickFrenzyTarget() {
++        if (!gp.inOutsideWorld()) return null;
++        Entity pick = null;
++        int n = 0;
++        if (gp.monsters != null) {
++            for (Entity e : gp.monsters) {
++                if (canSee(e) && random.nextInt(++n) == 0) pick = e;
++            }
++        }
++        if (gp.guardians != null) {
++            for (Guardian g : gp.guardians) {
++                if (g != null && g.isHostile() && canSee(g) && random.nextInt(++n) == 0) pick = g;
++            }
++        }
++        return pick;
++    }
++
+     private void finishSkill() {
+         cancelSkill();
+         enemy = null;
+@@ -657,8 +710,10 @@ public class Nyx extends Entity {
+         g2.setColor(new Color(0, 0, 0, 100));
+         Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
+ 
+-        if (skill == Skill.STAB || skill == Skill.SLASH || skill == Skill.THROW) {
+-            NyxAttack.drawState(g2, look, directionName(), skill == Skill.SLASH ? 4 : 1, skillTick, drawX, drawY, size);
++        if (skill == Skill.STAB || skill == Skill.SLASH || skill == Skill.THROW || skill == Skill.FRENZY) {
++            boolean slash = skill == Skill.SLASH || skill == Skill.FRENZY;
++            int poseTick = skill == Skill.FRENZY ? frenzyTick * SLASH_TICKS / FRENZY_SLASH_TICKS : skillTick;
++            NyxAttack.drawState(g2, look, directionName(), slash ? 4 : 1, poseTick, drawX, drawY, size);
+         } else if (!attack.draw(g2, look, drawX, drawY, size)) {
+             String dir = directionName();
+             BufferedImage body;

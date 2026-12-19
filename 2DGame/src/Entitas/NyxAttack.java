@@ -49,8 +49,13 @@ final class NyxAttack {
     boolean draw(Graphics2D g2, NyxLook look, int x, int y, int size) {
         if (!active) return false;
         int step = tick / STATE_TICKS;
-        int state = step == 0 ? 1 : 4;
-        int frame = Math.min(3, (tick % STATE_TICKS) / FRAME_TICKS);
+        drawState(g2, look, dir, step == 0 ? 1 : 4, tick % STATE_TICKS, x, y, size);
+        return true;
+    }
+
+    /** Gambar satu pose serang: state 1 (tusuk) atau 4 (tebas), stateTick = tick sejak pose mulai. */
+    static void drawState(Graphics2D g2, NyxLook look, String dir, int state, int stateTick, int x, int y, int size) {
+        int frame = Math.min(3, stateTick / FRAME_TICKS);
         int d = "up".equals(dir) ? 1 : "left".equals(dir) ? 2 : "right".equals(dir) ? 3 : 0;
 
         BufferedImage body = (state == 1 ? look.attack1 : look.attack4)[d][frame];
@@ -62,6 +67,5 @@ final class NyxAttack {
                 : new BufferedImage[][] { w.wpState4Down, w.wpState4Up, w.wpState4Left, w.wpState4Right };
         BufferedImage blade = set[d][frame];
         if (blade != null) g2.drawImage(blade, x, y, size, size, null);
-        return true;
     }
 }
