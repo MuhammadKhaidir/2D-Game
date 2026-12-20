@@ -239,6 +239,28 @@ public class Juggernaut extends Entity {
         }
     }
 
+    /**
+     * Player pindah ke rumah / domain / balik ke luar (HeroEscort): kalau lagi ikut, Juggernaut langsung muncul di (nx, ny)
+     * dekat player. Serangan / lompatan / kapak yang lagi jalan dibatalkan.
+     */
+    public void escortArrive(int nx, int ny) {
+        x = nx;
+        y = ny;
+        enemy = null;
+        alerted = false;
+        calmTicks = 0;
+        jumpTick = 0;
+        recoverTimer = 0;
+        punchTick = 0;
+        punchTarget = null;
+        throwTick = 0;
+        axe.cancel();
+        moving = false;
+        bestDist = Double.MAX_VALUE;
+        stuckTicks = 0;
+        puffTimer = 24;
+    }
+
     private void say(String text) {
         message = text;
         messageTimer = 100;
@@ -484,6 +506,13 @@ public class Juggernaut extends Entity {
     private Entity findEnemy() {
         Entity best = null;
         double bestD = Double.MAX_VALUE;
+        if (!gp.inOutsideWorld()) {                // di dalam domain: cuma monster domain yang agresif (nyerang duluan)
+            for (Entity m : gp.heroEscort.domainEnemies()) {
+                double d = Math.hypot(m.x - x, m.y - y);
+                if (d < bestD && canSee(m)) { best = m; bestD = d; }
+            }
+            return best;
+        }
         if (gp.monsters != null)
             for (Entity m : gp.monsters) {
                 if (m == null) continue;
@@ -555,6 +584,10 @@ public class Juggernaut extends Entity {
 
     /** Hantaman mendarat: semua monster & tentara musuh di sekitar kaki Juggernaut kena JUMP_DAMAGE. */
     private void slam() {
+        if (!gp.inOutsideWorld()) {
+            for (Entity m : gp.heroEscort.domainEnemies()) if (inSlam(m)) hurt(m);
+            return;
+        }
         if (gp.monsters != null)
             for (Entity m : gp.monsters) if (inSlam(m)) hurt(m);
         if (gp.guardians != null)
@@ -736,6 +769,7 @@ public class Juggernaut extends Entity {
 
     /** Pohon yang tepat tertimpa hitbox saat mendarat langsung masuk animasi tumbang dan melepas collision. */
     private void crushTreesAtLanding() {
+        if (!gp.inOutsideWorld()) return;       // pohon cuma ada di dunia luar
         if (gp.tileM == null || gp.tileM.breakables == null || gp.tileM.breakableTile == null) return;
         breakable[] objects = gp.tileM.breakables;
         int[] types = gp.tileM.breakableTile;
@@ -750,6 +784,10 @@ public class Juggernaut extends Entity {
     /** Monster hidup + tentara musuh. Daftarnya dipakai ulang tiap panggilan: jangan disimpan, langsung dipakai. */
     List<Entity> liveEnemies() {
         enemyBuf.clear();
+        if (!gp.inOutsideWorld()) {
+            enemyBuf.addAll(gp.heroEscort.domainEnemies());
+            return enemyBuf;
+        }
         if (sparring()) {                                    // latihan: yang dilawan cuma Nyx
             if (sparPartner.isAlive()) enemyBuf.add(sparPartner);
             return enemyBuf;
@@ -1009,6 +1047,10 @@ public class Juggernaut extends Entity {
     /** Ada badan lain di petak itu? */
     private boolean bodyAt(int nx, int ny) {
         Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+        if (!gp.inOutsideWorld()) {
+            for (Entity m : gp.heroEscort.domainMonsters()) if (overlaps(box, m)) return true;
+            return false;
+        }
         if (gp.monsters != null)
             for (Entity m : gp.monsters) if (m != null && !m.isDead && overlaps(box, m)) return true;
         if (gp.guardians != null)
@@ -1068,6 +1110,10 @@ public class Juggernaut extends Entity {
         Rectangle cur = getBodyBox();
         Rectangle next = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
         if (hits(cur, next, gp.player)) return true;
+        if (!gp.inOutsideWorld()) {
+            for (Entity m : gp.heroEscort.domainMonsters()) if (hits(cur, next, m)) return true;
+            return false;
+        }
         if (gp.guardians != null)
             for (Guardian g : gp.guardians) if (g != null && !g.isDead && hits(cur, next, g)) return true;
         if (gp.monsters != null)

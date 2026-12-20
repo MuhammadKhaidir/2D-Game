@@ -89,6 +89,11 @@ public class Golemite extends Entity {
     public boolean isAlive() {
         return active;
     }
+
+    /** Golemite pasif sampai dipukul; true kalau lagi ngamuk (ngejar / mukul). */
+    public boolean isEnraged() {
+        return state == GolemiteState.CHASE || state == GolemiteState.ATTACK;
+    }
     
     @Override
     public int getSortY() {

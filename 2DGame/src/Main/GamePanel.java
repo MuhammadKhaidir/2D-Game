@@ -74,6 +74,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entitas.Guardian guardianRewardSource; // sumber kill sementara saat Guardian memberikan damage (reward diproses sinkron)
 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
 	public Entitas.RoyalWizard royalWizard; // penyihir baik yang patroli di jalan utama istana, air mancur sampai gerbang (Entitas/RoyalWizard.java)
+	public Entitas.HeroEscort heroEscort = new Entitas.HeroEscort(this); // Juggernaut / Nyx ikut player masuk rumah & domain (Entitas/HeroEscort.java)
 	public Entitas.HeroSparring heroSparring = new Entitas.HeroSparring(this); // latihan tanding Juggernaut vs Nyx jam 10-12 (Entitas/HeroSparring.java)
 	public Entitas.Juggernaut juggernaut; // raksasa berzirah yang baik, jalan-jalan dekat spawn (Entitas/Juggernaut.java)
 	public Entitas.Nyx nyx; // Nyx the Shadowblade (assassin), tampilan + animasi serang (Entitas/Nyx.java)
@@ -1869,6 +1870,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	    houseManager.update();
 	    domainManager.update(); 
+	    heroEscort.update();   // pahlawan yang dipanggil ikut pindah ke / dari rumah & domain
 	    
 	    if (deathTotemManager != null && !isWorldFrozen()) { // minion ikut berhenti pas SkillV nge-freeze dunia
             deathTotemManager.update();
@@ -2115,7 +2117,10 @@ private void renderGame(Graphics g) {
         AffineTransform insideTx = applyWorldZoom(g2);
         if (fireGround != null) fireGround.draw(g2);   // tanah terbakar (rata di lantai, di bawah pemain)
         gfx.shadows(g2);
-        player.draw(g2);
+        List<Entity> insideList = new ArrayList<>(heroEscort.followers());   // pahlawan yang ikut masuk, diurut dengan player
+        insideList.add(player);
+        insideList.sort((a, b) -> a.getSortY() - b.getSortY());
+        for (Entity e : insideList) e.draw(g2);
         if (!gfx.enabled()) player.transformFx.drawGlow(g2);
         if (!gfx.enabled() && speechBubble != null) speechBubble.draw(g2);
         g2.setTransform(insideTx);
@@ -2156,6 +2161,7 @@ private void renderGame(Graphics g) {
         // Y-sort semua entity
         List<Entity> sortList = new ArrayList<>();
         sortList.add(player);
+        sortList.addAll(heroEscort.followers());   // pahlawan yang ikut masuk domain
         for (Entitas.Skeleton sk : domainManager.getSkeletons()) {
             if (sk != null) sortList.add(sk);
         }

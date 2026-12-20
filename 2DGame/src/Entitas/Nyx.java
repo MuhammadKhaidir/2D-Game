@@ -448,9 +448,14 @@ public class Nyx extends Entity {
 
     /** Satu musuh acak dari semua musuh yang kelihatan Nyx sekarang, atau null. */
     private Entity pickFrenzyTarget() {
-        if (!gp.inOutsideWorld()) return null;
         Entity pick = null;
         int n = 0;
+        if (!gp.inOutsideWorld()) {                // di dalam domain: cuma monster domain yang agresif
+            for (Entity e : gp.heroEscort.domainEnemies()) {
+                if (canSee(e) && random.nextInt(++n) == 0) pick = e;
+            }
+            return pick;
+        }
         if (gp.monsters != null) {
             for (Entity e : gp.monsters) {
                 if (canSee(e) && random.nextInt(++n) == 0) pick = e;
@@ -508,6 +513,12 @@ public class Nyx extends Entity {
     private Entity enemyAt(int px, int py) {
         Rectangle box = new Rectangle(px + SHURIKEN_BOX.x, py + SHURIKEN_BOX.y, SHURIKEN_BOX.width, SHURIKEN_BOX.height);
         if (sparring() && sparPartner.isAlive() && box.intersects(bodyOf(sparPartner))) return sparPartner;   // latihan: kena Juggernaut = nggak ada damage
+        if (!gp.inOutsideWorld()) {
+            for (Entity e : gp.heroEscort.domainEnemies()) {
+                if (e.solidArea != null && box.intersects(bodyOf(e))) return e;
+            }
+            return null;
+        }
         if (gp.monsters != null) {
             for (Entity e : gp.monsters) {
                 if (e != null && e.solidArea != null && RoyalWizard.isLive(e) && box.intersects(bodyOf(e))) return e;
@@ -682,9 +693,19 @@ public class Nyx extends Entity {
     }
 
     private Entity findEnemy() {
-        if (!gp.inOutsideWorld()) return null;
         Entity best = null;
         double bestDistance = SIGHT_TILES * gp.tileSize;
+        if (!gp.inOutsideWorld()) {                // di dalam domain: cuma monster domain yang agresif (nyerang duluan)
+            for (Entity candidate : gp.heroEscort.domainEnemies()) {
+                if (!canSee(candidate)) continue;
+                double d = distanceTo(candidate);
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    best = candidate;
+                }
+            }
+            return best;
+        }
         if (gp.monsters != null) {
             for (Entity candidate : gp.monsters) {
                 if (!canSee(candidate)) continue;
@@ -808,6 +829,20 @@ public class Nyx extends Entity {
         skillCooldown = 0;
         moving = false;
         state = State.POST;
+    }
+
+    /**
+     * Player pindah ke rumah / domain / balik ke luar (HeroEscort): kalau lagi ikut, Nyx langsung muncul di (nx, ny)
+     * dekat player. Serangan / skill yang lagi jalan dibatalkan.
+     */
+    public void escortArrive(int nx, int ny) {
+        x = nx;
+        y = ny;
+        enemy = null;
+        attackTarget = null;
+        attack.cancel();
+        cancelSkill();
+        moving = false;
     }
 
     private void warpNearPlayer() {

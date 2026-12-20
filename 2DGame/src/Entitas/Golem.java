@@ -143,6 +143,11 @@ public class Golem extends Entity {
     /** Dipakai DomainManager / skill / minion buat ngecek golem masih hidup (isDead sengaja gak di-set pas mati). */
     public boolean isAlive() { return alive; }
 
+    /** Golem pasif sampai dipukul; true kalau lagi ngamuk (ngejar / mukul / smash). */
+    public boolean isEnraged() {
+        return golemState == GolemState.CHASE || golemState == GolemState.ATTACK || golemState == GolemState.SMASH;
+    }
+
     @Override
     public int getSortY() {
         return this.y + solidArea.y + solidArea.height;

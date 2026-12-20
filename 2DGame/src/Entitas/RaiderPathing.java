@@ -150,6 +150,12 @@ public final class RaiderPathing {
         Rectangle cur = box(self, self.x, self.y);
         Rectangle next = box(self, nx, ny);
         if (!gp.player.isDead && bodyHits(cur, next, box(gp.player, gp.player.x, gp.player.y))) return true;
+        if (!gp.inOutsideWorld()) {                           // di dalam rumah / domain: yang jadi penghalang monster domain
+            for (Entity m : gp.heroEscort.domainMonsters()) {
+                if (m != self && bodyHits(cur, next, box(m, m.x, m.y))) return true;
+            }
+            return false;
+        }
         if (gp.monsters != null) {
             for (Entity m : gp.monsters) {
                 if (m == null || m == self || m.isDead || m.life <= 0 || m.solidArea == null) continue;
