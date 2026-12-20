@@ -363,6 +363,10 @@ public class Hellflame extends Entity {
                 < Math.hypot(current.getCenterX() - playerBox.getCenterX(), current.getCenterY() - playerBox.getCenterY());
     }
 
+    private static double centerDistance(Rectangle a, Rectangle b) {
+        return Math.hypot(a.getCenterX() - b.getCenterX(), a.getCenterY() - b.getCenterY());
+    }
+
     public void takeDamageFromMonster(int damage, Entity attacker) {
         if (!isAlive() || damage <= 0) return;
         takeDamage(damage, (player) null);
