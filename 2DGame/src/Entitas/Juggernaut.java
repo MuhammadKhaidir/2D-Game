@@ -270,6 +270,17 @@ public class Juggernaut extends Entity {
         puffTimer = 24;
     }
 
+    /**
+     * Gugur waktu ikut player di dunia dalam (domain / rumah) lalu player pindah tempat (HeroEscort): badannya dikirim
+     * pulang ke pos dunia luar dan bangkit di sana. Badan yang roboh disembunyikan, supaya nggak nongol di koordinat
+     * dunia lama; timer bangkit tetap jalan.
+     */
+    public void escortLeaveDead() {
+        x = homeX;
+        y = homeY;
+        respawnTimer = Math.max(respawnTimer, Math.min(RESPAWN_TIME - 1, DEATH_SHOW_TICKS));
+    }
+
     private void say(String text) {
         message = text;
         messageTimer = 100;

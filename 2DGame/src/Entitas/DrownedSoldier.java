@@ -511,6 +511,8 @@ public class DrownedSoldier extends Entity {
     private void hitTarget(Entity target) {
         if (!attackBox().intersects(box(target))) return;
         if (target instanceof player) ((player) target).takeDamageFrom(ATTACK_DAMAGE, this);
+        else if (target instanceof Juggernaut) ((Juggernaut) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+        else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
         else target.takeDamage(ATTACK_DAMAGE);
     }
 

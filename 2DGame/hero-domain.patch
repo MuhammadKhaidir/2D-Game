@@ -1,0 +1,253 @@
+diff --git a/2DGame/src/Entitas/DrownedSoldier.java b/2DGame/src/Entitas/DrownedSoldier.java
+index d70a315..b9e4fa8 100644
+--- a/2DGame/src/Entitas/DrownedSoldier.java
++++ b/2DGame/src/Entitas/DrownedSoldier.java
+@@ -511,6 +511,8 @@ public class DrownedSoldier extends Entity {
+     private void hitTarget(Entity target) {
+         if (!attackBox().intersects(box(target))) return;
+         if (target instanceof player) ((player) target).takeDamageFrom(ATTACK_DAMAGE, this);
++        else if (target instanceof Juggernaut) ((Juggernaut) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
++        else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else target.takeDamage(ATTACK_DAMAGE);
+     }
+ 
+diff --git a/2DGame/src/Entitas/HeroEscort.java b/2DGame/src/Entitas/HeroEscort.java
+index 2934596..c86c4a1 100644
+--- a/2DGame/src/Entitas/HeroEscort.java
++++ b/2DGame/src/Entitas/HeroEscort.java
+@@ -12,7 +12,10 @@ import Main.GamePanel;
+  * Dunia dalam (rumah / domain) punya koordinat sendiri dan nggak ada monster dunia luar. Di dalam, pahlawan ikut jalan di
+  * belakang player (lewat update() masing-masing, yang sudah memakai tabrakan dunia dalam lewat Collision) dan di domain
+  * menyerang monster domain yang AGRESIF (nyerang duluan): Skeleton, Skeleton King, Drowned Soldier. Golem & Golemite pasif
+- * sampai dipukul, jadi baru diserang kalau sudah ngamuk (ngejar / mukul). Monster domain nggak membalas ke pahlawan.
++ * sampai dipukul, jadi baru diserang kalau sudah ngamuk (ngejar / mukul).
++ * Pahlawan yang ikut itu diperlakukan sama kayak player: monster domain juga bisa mengincar dan melukai mereka
++ * (lihat MinionTargeting.heroTargetable). Kalau gugur di dalam, badannya tetap di dunia dalam sampai bangkit lagi
++ * (timer respawn tetap jalan); kalau player keluar duluan, dia langsung dikirim pulang ke posnya dan bangkit di sana.
+  * Pahlawan yang lagi di pos (nggak dipanggil) diam di dunia luar menunggu.
+  *
+  * Tiap pindah tempat (rumah / domain / room / keluar) pahlawan yang ikut langsung dimunculkan di dekat player.
+@@ -21,6 +24,8 @@ public final class HeroEscort {
+ 
+     private final GamePanel gp;
+     private String lastPlace = "out";
++    /** Pahlawan ini lagi ikut player di dunia dalam (termasuk yang gugur di dalam dan belum bangkit). */
++    private boolean jugIn, nyxIn;
+ 
+     public HeroEscort(GamePanel gp) {
+         this.gp = gp;
+@@ -42,17 +47,33 @@ public final class HeroEscort {
+             lastPlace = now;
+             arrive();
+         }
+-        if (gp.inOutsideWorld() || gp.isWorldFrozen()) return;    // di luar: GamePanel yang menggerakkan mereka
+-        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) gp.juggernaut.update();
+-        if (gp.nyx != null && gp.nyx.isFollowing()) gp.nyx.update();
++        if (gp.inOutsideWorld()) return;    // di luar: GamePanel yang menggerakkan mereka
++        jugIn = stays(jugIn, gp.juggernaut != null && gp.juggernaut.isFollowing(), gp.juggernaut != null && gp.juggernaut.isAlive());
++        nyxIn = stays(nyxIn, gp.nyx != null && gp.nyx.isFollowing(), gp.nyx != null && gp.nyx.isAlive());
++        if (gp.isWorldFrozen()) return;
++        if (jugIn) gp.juggernaut.update();    // yang gugur juga di-update: timer bangkit & animasi roboh tetap jalan
++        if (nyxIn) gp.nyx.update();
+     }
+ 
+-    /** Pahlawan yang ikut dan ikut digambar di dunia dalam (rumah / domain). */
++    /** Masih ikut kalau lagi ikut jalan; yang gugur di dalam tetap "di dalam" sampai bangkit (setelah bangkit dia di pos dunia luar). */
++    private static boolean stays(boolean was, boolean following, boolean alive) {
++        return following || (was && !alive);
++    }
++
++    /** Pahlawan ini lagi ikut player di dunia dalam, jadi koordinatnya sekarang koordinat dunia dalam (dipakai buat target monster domain). */
++    public boolean isEscorted(Entity hero) {
++        if (hero == null || gp.inOutsideWorld()) return false;
++        if (hero == gp.juggernaut) return jugIn;
++        if (hero == gp.nyx) return nyxIn;
++        return false;
++    }
++
++    /** Pahlawan yang ikut dan ikut digambar di dunia dalam (rumah / domain), termasuk yang baru gugur. */
+     public List<Entity> followers() {
+         List<Entity> out = new ArrayList<>(2);
+         if (gp.inOutsideWorld()) return out;
+-        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) out.add(gp.juggernaut);
+-        if (gp.nyx != null && gp.nyx.isFollowing()) out.add(gp.nyx);
++        if (jugIn && gp.juggernaut != null) out.add(gp.juggernaut);
++        if (nyxIn && gp.nyx != null) out.add(gp.nyx);
+         return out;
+     }
+ 
+@@ -90,12 +111,19 @@ public final class HeroEscort {
+ 
+     private void arrive() {
+         List<int[]> taken = new ArrayList<>(2);
+-        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) {
++        // Yang gugur di tempat lama nggak ikut pindah: badannya dikirim pulang ke pos (jangan nongol di koordinat tempat lama).
++        boolean jugFallen = jugIn && gp.juggernaut != null && !gp.juggernaut.isAlive();
++        boolean nyxFallen = nyxIn && gp.nyx != null && !gp.nyx.isAlive();
++        jugIn = gp.juggernaut != null && gp.juggernaut.isFollowing();
++        nyxIn = gp.nyx != null && gp.nyx.isFollowing();
++        if (jugFallen) gp.juggernaut.escortLeaveDead();
++        if (nyxFallen) gp.nyx.escortLeaveDead();
++        if (jugIn) {
+             int[] s = spot(gp.juggernaut.solidArea, taken);
+             gp.juggernaut.escortArrive(s[0], s[1]);
+             taken.add(s);
+         }
+-        if (gp.nyx != null && gp.nyx.isFollowing()) {
++        if (nyxIn) {
+             int[] s = spot(gp.nyx.solidArea, taken);
+             gp.nyx.escortArrive(s[0], s[1]);
+             taken.add(s);
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index bd60def..7ef9d59 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -270,6 +270,17 @@ public class Juggernaut extends Entity {
+         puffTimer = 24;
+     }
+ 
++    /**
++     * Gugur waktu ikut player di dunia dalam (domain / rumah) lalu player pindah tempat (HeroEscort): badannya dikirim
++     * pulang ke pos dunia luar dan bangkit di sana. Badan yang roboh disembunyikan, supaya nggak nongol di koordinat
++     * dunia lama; timer bangkit tetap jalan.
++     */
++    public void escortLeaveDead() {
++        x = homeX;
++        y = homeY;
++        respawnTimer = Math.max(respawnTimer, Math.min(RESPAWN_TIME - 1, DEATH_SHOW_TICKS));
++    }
++
+     private void say(String text) {
+         message = text;
+         messageTimer = 100;
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index be86203..8441125 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -845,6 +845,12 @@ public class Nyx extends Entity {
+         moving = false;
+     }
+ 
++    /** Gugur waktu ikut player di dunia dalam lalu player pindah tempat (HeroEscort): dikirim pulang ke pos dunia luar, bangkit di sana. */
++    public void escortLeaveDead() {
++        x = homeX;
++        y = homeY;
++    }
++
+     private void warpNearPlayer() {
+         int ts = gp.tileSize;
+         int[] rings = { 4, 3, 2 };
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+index 15f310c..6e08751 100644
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -316,7 +316,7 @@ public class Skeleton extends Entity {
+         	}
+         }
+ 
+-        if (!castleRaider && gp.inOutsideWorld() && gp.nyx != null && gp.nyx.isAlive()) {
++        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.nyx)) {
+             int nx = gp.nyx.x + gp.nyx.solidArea.x + gp.nyx.solidArea.width / 2;
+             int ny = gp.nyx.y + gp.nyx.solidArea.y + gp.nyx.solidArea.height / 2;
+             int ndx = nx - skCX, ndy = ny - skCY;
+@@ -324,8 +324,7 @@ public class Skeleton extends Entity {
+             if (nd < minDist) { minDist = nd; target = gp.nyx; distX = ndx; distY = ndy; }
+         }
+ 
+-        if (!castleRaider && gp.inOutsideWorld() && gp.juggernaut != null
+-                && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) {
++        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.juggernaut)) {
+             int jx = gp.juggernaut.x + gp.juggernaut.solidArea.x + gp.juggernaut.solidArea.width / 2;
+             int jy = gp.juggernaut.y + gp.juggernaut.solidArea.y + gp.juggernaut.solidArea.height / 2;
+             int jdx = jx - skCX, jdy = jy - skCY;
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+index 19739fc..54264b7 100644
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -580,12 +580,11 @@ public class SkeletonKing extends Entity {
+                 if (d < minDist) { minDist = d; nearest = e; }
+             }
+         }
+-        if (gp.inOutsideWorld() && gp.nyx != null && gp.nyx.isAlive() && gp.nyx.solidArea != null) {
++        if (Tamed.MinionTargeting.heroTargetable(gp, gp.nyx)) {
+             double d = Tamed.MinionTargeting.distance(gp.nyx, this);
+             if (d < minDist) { minDist = d; nearest = gp.nyx; }
+         }
+-        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
+-                && gp.juggernaut.solidArea != null) {
++        if (Tamed.MinionTargeting.heroTargetable(gp, gp.juggernaut)) {
+             double d = Tamed.MinionTargeting.distance(gp.juggernaut, this);
+             if (d < minDist) { minDist = d; nearest = gp.juggernaut; }
+         }
+diff --git a/2DGame/src/Tamed/MinionTargeting.java b/2DGame/src/Tamed/MinionTargeting.java
+index 25cf81b..825df3f 100644
+--- a/2DGame/src/Tamed/MinionTargeting.java
++++ b/2DGame/src/Tamed/MinionTargeting.java
+@@ -11,6 +11,19 @@ public final class MinionTargeting {
+ 
+     private MinionTargeting() {}
+ 
++    /**
++     * Pahlawan (Juggernaut / Nyx) boleh jadi sasaran monster kalau dia hidup dan satu dunia dengan player: di dunia luar,
++     * atau ikut player masuk dungeon / domain (HeroEscort). Pahlawan yang nunggu di pos dunia luar nggak ikut, jadi
++     * koordinatnya nggak dibandingkan dengan koordinat domain.
++     */
++    public static boolean heroTargetable(GamePanel gp, Entity hero) {
++        if (gp == null || hero == null || hero.solidArea == null) return false;
++        boolean alive = hero instanceof Juggernaut ? ((Juggernaut) hero).isAlive()
++                : hero instanceof Entitas.Nyx && ((Entitas.Nyx) hero).isAlive();
++        if (!alive) return false;
++        return gp.inOutsideWorld() || (gp.heroEscort != null && gp.heroEscort.isEscorted(hero));
++    }
++
+     /** Hero hanya boleh jadi prioritas kalau sudah berada dalam radius aggro mob. */
+     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter, Entity currentTarget) {
+         return prioritizeNearbyHero(gp, hunter, currentTarget, 0.0);
+@@ -18,7 +31,7 @@ public final class MinionTargeting {
+ 
+     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter,
+                                                Entity currentTarget, double aggroRange) {
+-        if (gp == null || hunter == null || !gp.inOutsideWorld()
++        if (gp == null || hunter == null
+                 || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx
+                 || gp.tileSize <= 0 || aggroRange <= 0) return currentTarget;
+ 
+@@ -26,8 +39,7 @@ public final class MinionTargeting {
+         double heroDistance = aggroRange;
+ 
+         Juggernaut juggernaut = gp.juggernaut;
+-        if (juggernaut != null && juggernaut != hunter && juggernaut.isAlive()
+-                && juggernaut.solidArea != null) {
++        if (juggernaut != null && juggernaut != hunter && heroTargetable(gp, juggernaut)) {
+             double d = distance(hunter, juggernaut);
+             if (d < heroDistance) {
+                 heroDistance = d;
+@@ -36,7 +48,7 @@ public final class MinionTargeting {
+         }
+ 
+         Entitas.Nyx nyx = gp.nyx;
+-        if (nyx != null && nyx != hunter && nyx.isAlive() && nyx.solidArea != null) {
++        if (nyx != null && nyx != hunter && heroTargetable(gp, nyx)) {
+             double d = distance(hunter, nyx);
+             if (d < heroDistance) {
+                 heroDistance = d;
+@@ -63,8 +75,7 @@ public final class MinionTargeting {
+         }
+ 
+         // Juggernaut ikut menjadi sasaran supaya monster bisa benar-benar menguji HP dan defense tank-nya.
+-        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut != hunter
+-                && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) {
++        if (gp.juggernaut != null && gp.juggernaut != hunter && heroTargetable(gp, gp.juggernaut)) {
+             double d = distance(hunter, gp.juggernaut);
+             if (d < bestDistance) {
+                 bestDistance = d;
+@@ -73,8 +84,7 @@ public final class MinionTargeting {
+         }
+ 
+         // Nyx juga bisa menjadi target monster; sistem dodge dan HP ada di class Nyx.
+-        if (gp.inOutsideWorld() && gp.nyx != null && gp.nyx != hunter
+-                && gp.nyx.isAlive() && gp.nyx.solidArea != null) {
++        if (gp.nyx != null && gp.nyx != hunter && heroTargetable(gp, gp.nyx)) {
+             double d = distance(hunter, gp.nyx);
+             if (d < bestDistance) {
+                 bestDistance = d;

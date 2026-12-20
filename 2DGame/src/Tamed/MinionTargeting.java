@@ -11,6 +11,19 @@ public final class MinionTargeting {
 
     private MinionTargeting() {}
 
+    /**
+     * Pahlawan (Juggernaut / Nyx) boleh jadi sasaran monster kalau dia hidup dan satu dunia dengan player: di dunia luar,
+     * atau ikut player masuk dungeon / domain (HeroEscort). Pahlawan yang nunggu di pos dunia luar nggak ikut, jadi
+     * koordinatnya nggak dibandingkan dengan koordinat domain.
+     */
+    public static boolean heroTargetable(GamePanel gp, Entity hero) {
+        if (gp == null || hero == null || hero.solidArea == null) return false;
+        boolean alive = hero instanceof Juggernaut ? ((Juggernaut) hero).isAlive()
+                : hero instanceof Entitas.Nyx && ((Entitas.Nyx) hero).isAlive();
+        if (!alive) return false;
+        return gp.inOutsideWorld() || (gp.heroEscort != null && gp.heroEscort.isEscorted(hero));
+    }
+
     /** Hero hanya boleh jadi prioritas kalau sudah berada dalam radius aggro mob. */
     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter, Entity currentTarget) {
         return prioritizeNearbyHero(gp, hunter, currentTarget, 0.0);
@@ -18,7 +31,7 @@ public final class MinionTargeting {
 
     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter,
                                                Entity currentTarget, double aggroRange) {
-        if (gp == null || hunter == null || !gp.inOutsideWorld()
+        if (gp == null || hunter == null
                 || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx
                 || gp.tileSize <= 0 || aggroRange <= 0) return currentTarget;
 
@@ -26,8 +39,7 @@ public final class MinionTargeting {
         double heroDistance = aggroRange;
 
         Juggernaut juggernaut = gp.juggernaut;
-        if (juggernaut != null && juggernaut != hunter && juggernaut.isAlive()
-                && juggernaut.solidArea != null) {
+        if (juggernaut != null && juggernaut != hunter && heroTargetable(gp, juggernaut)) {
             double d = distance(hunter, juggernaut);
             if (d < heroDistance) {
                 heroDistance = d;
@@ -36,7 +48,7 @@ public final class MinionTargeting {
         }
 
         Entitas.Nyx nyx = gp.nyx;
-        if (nyx != null && nyx != hunter && nyx.isAlive() && nyx.solidArea != null) {
+        if (nyx != null && nyx != hunter && heroTargetable(gp, nyx)) {
             double d = distance(hunter, nyx);
             if (d < heroDistance) {
                 heroDistance = d;
@@ -63,8 +75,7 @@ public final class MinionTargeting {
         }
 
         // Juggernaut ikut menjadi sasaran supaya monster bisa benar-benar menguji HP dan defense tank-nya.
-        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut != hunter
-                && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) {
+        if (gp.juggernaut != null && gp.juggernaut != hunter && heroTargetable(gp, gp.juggernaut)) {
             double d = distance(hunter, gp.juggernaut);
             if (d < bestDistance) {
                 bestDistance = d;
@@ -73,8 +84,7 @@ public final class MinionTargeting {
         }
 
         // Nyx juga bisa menjadi target monster; sistem dodge dan HP ada di class Nyx.
-        if (gp.inOutsideWorld() && gp.nyx != null && gp.nyx != hunter
-                && gp.nyx.isAlive() && gp.nyx.solidArea != null) {
+        if (gp.nyx != null && gp.nyx != hunter && heroTargetable(gp, gp.nyx)) {
             double d = distance(hunter, gp.nyx);
             if (d < bestDistance) {
                 bestDistance = d;

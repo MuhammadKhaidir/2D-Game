@@ -845,6 +845,12 @@ public class Nyx extends Entity {
         moving = false;
     }
 
+    /** Gugur waktu ikut player di dunia dalam lalu player pindah tempat (HeroEscort): dikirim pulang ke pos dunia luar, bangkit di sana. */
+    public void escortLeaveDead() {
+        x = homeX;
+        y = homeY;
+    }
+
     private void warpNearPlayer() {
         int ts = gp.tileSize;
         int[] rings = { 4, 3, 2 };

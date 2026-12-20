@@ -580,12 +580,11 @@ public class SkeletonKing extends Entity {
                 if (d < minDist) { minDist = d; nearest = e; }
             }
         }
-        if (gp.inOutsideWorld() && gp.nyx != null && gp.nyx.isAlive() && gp.nyx.solidArea != null) {
+        if (Tamed.MinionTargeting.heroTargetable(gp, gp.nyx)) {
             double d = Tamed.MinionTargeting.distance(gp.nyx, this);
             if (d < minDist) { minDist = d; nearest = gp.nyx; }
         }
-        if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
-                && gp.juggernaut.solidArea != null) {
+        if (Tamed.MinionTargeting.heroTargetable(gp, gp.juggernaut)) {
             double d = Tamed.MinionTargeting.distance(gp.juggernaut, this);
             if (d < minDist) { minDist = d; nearest = gp.juggernaut; }
         }

@@ -12,7 +12,10 @@ import Main.GamePanel;
  * Dunia dalam (rumah / domain) punya koordinat sendiri dan nggak ada monster dunia luar. Di dalam, pahlawan ikut jalan di
  * belakang player (lewat update() masing-masing, yang sudah memakai tabrakan dunia dalam lewat Collision) dan di domain
  * menyerang monster domain yang AGRESIF (nyerang duluan): Skeleton, Skeleton King, Drowned Soldier. Golem & Golemite pasif
- * sampai dipukul, jadi baru diserang kalau sudah ngamuk (ngejar / mukul). Monster domain nggak membalas ke pahlawan.
+ * sampai dipukul, jadi baru diserang kalau sudah ngamuk (ngejar / mukul).
+ * Pahlawan yang ikut itu diperlakukan sama kayak player: monster domain juga bisa mengincar dan melukai mereka
+ * (lihat MinionTargeting.heroTargetable). Kalau gugur di dalam, badannya tetap di dunia dalam sampai bangkit lagi
+ * (timer respawn tetap jalan); kalau player keluar duluan, dia langsung dikirim pulang ke posnya dan bangkit di sana.
  * Pahlawan yang lagi di pos (nggak dipanggil) diam di dunia luar menunggu.
  *
  * Tiap pindah tempat (rumah / domain / room / keluar) pahlawan yang ikut langsung dimunculkan di dekat player.
@@ -21,6 +24,8 @@ public final class HeroEscort {
 
     private final GamePanel gp;
     private String lastPlace = "out";
+    /** Pahlawan ini lagi ikut player di dunia dalam (termasuk yang gugur di dalam dan belum bangkit). */
+    private boolean jugIn, nyxIn;
 
     public HeroEscort(GamePanel gp) {
         this.gp = gp;
@@ -42,17 +47,33 @@ public final class HeroEscort {
             lastPlace = now;
             arrive();
         }
-        if (gp.inOutsideWorld() || gp.isWorldFrozen()) return;    // di luar: GamePanel yang menggerakkan mereka
-        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) gp.juggernaut.update();
-        if (gp.nyx != null && gp.nyx.isFollowing()) gp.nyx.update();
+        if (gp.inOutsideWorld()) return;    // di luar: GamePanel yang menggerakkan mereka
+        jugIn = stays(jugIn, gp.juggernaut != null && gp.juggernaut.isFollowing(), gp.juggernaut != null && gp.juggernaut.isAlive());
+        nyxIn = stays(nyxIn, gp.nyx != null && gp.nyx.isFollowing(), gp.nyx != null && gp.nyx.isAlive());
+        if (gp.isWorldFrozen()) return;
+        if (jugIn) gp.juggernaut.update();    // yang gugur juga di-update: timer bangkit & animasi roboh tetap jalan
+        if (nyxIn) gp.nyx.update();
     }
 
-    /** Pahlawan yang ikut dan ikut digambar di dunia dalam (rumah / domain). */
+    /** Masih ikut kalau lagi ikut jalan; yang gugur di dalam tetap "di dalam" sampai bangkit (setelah bangkit dia di pos dunia luar). */
+    private static boolean stays(boolean was, boolean following, boolean alive) {
+        return following || (was && !alive);
+    }
+
+    /** Pahlawan ini lagi ikut player di dunia dalam, jadi koordinatnya sekarang koordinat dunia dalam (dipakai buat target monster domain). */
+    public boolean isEscorted(Entity hero) {
+        if (hero == null || gp.inOutsideWorld()) return false;
+        if (hero == gp.juggernaut) return jugIn;
+        if (hero == gp.nyx) return nyxIn;
+        return false;
+    }
+
+    /** Pahlawan yang ikut dan ikut digambar di dunia dalam (rumah / domain), termasuk yang baru gugur. */
     public List<Entity> followers() {
         List<Entity> out = new ArrayList<>(2);
         if (gp.inOutsideWorld()) return out;
-        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) out.add(gp.juggernaut);
-        if (gp.nyx != null && gp.nyx.isFollowing()) out.add(gp.nyx);
+        if (jugIn && gp.juggernaut != null) out.add(gp.juggernaut);
+        if (nyxIn && gp.nyx != null) out.add(gp.nyx);
         return out;
     }
 
@@ -90,12 +111,19 @@ public final class HeroEscort {
 
     private void arrive() {
         List<int[]> taken = new ArrayList<>(2);
-        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) {
+        // Yang gugur di tempat lama nggak ikut pindah: badannya dikirim pulang ke pos (jangan nongol di koordinat tempat lama).
+        boolean jugFallen = jugIn && gp.juggernaut != null && !gp.juggernaut.isAlive();
+        boolean nyxFallen = nyxIn && gp.nyx != null && !gp.nyx.isAlive();
+        jugIn = gp.juggernaut != null && gp.juggernaut.isFollowing();
+        nyxIn = gp.nyx != null && gp.nyx.isFollowing();
+        if (jugFallen) gp.juggernaut.escortLeaveDead();
+        if (nyxFallen) gp.nyx.escortLeaveDead();
+        if (jugIn) {
             int[] s = spot(gp.juggernaut.solidArea, taken);
             gp.juggernaut.escortArrive(s[0], s[1]);
             taken.add(s);
         }
-        if (gp.nyx != null && gp.nyx.isFollowing()) {
+        if (nyxIn) {
             int[] s = spot(gp.nyx.solidArea, taken);
             gp.nyx.escortArrive(s[0], s[1]);
             taken.add(s);

@@ -78,6 +78,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entitas.HeroSparring heroSparring = new Entitas.HeroSparring(this); // latihan tanding Juggernaut vs Nyx jam 10-12 (Entitas/HeroSparring.java)
 	public Entitas.Juggernaut juggernaut; // raksasa berzirah yang baik, jalan-jalan dekat spawn (Entitas/Juggernaut.java)
 	public Entitas.Nyx nyx; // Nyx the Shadowblade (assassin), tampilan + animasi serang (Entitas/Nyx.java)
+	public Entitas.Hellflame hellflame; // Hellflame (tengkorak merah), baru gambar idle di istana (Entitas/Hellflame.java)
 	public ArmorSetEffects armorEffects; // set effect Iron Armor (Iron Will) & Umbral Armor (Ember Verdict)
 	public Skill.FireGround fireGround;  // tanah terbakar bekas ledakan Fireball (player & Wizard)
 	public DamagePopup damagePopups;    // angka damage melayang (musuh kuning, player merah, bayangan ungu)
@@ -594,6 +595,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
 	    horse = new World.Horse(this); // diletakkan di samping player pada update pertama di dunia luar
 	    heroRoster.reset();   // Juggernaut, Nyx & Eldrin baru muncul setelah didapat dari gacha Seraphine
+	    hellflame = Entitas.Hellflame.spawn(this);   // Hellflame belum masuk gacha: langsung ada di istana
 	    castleNightRaid = new World.CastleNightRaid(this);
 
 	    setupDialogs();

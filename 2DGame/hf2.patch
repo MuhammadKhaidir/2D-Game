@@ -1,0 +1,149 @@
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index 4e255da..aa2b7bf 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -3,7 +3,6 @@ package Entitas;
+ import java.awt.Color;
+ import java.awt.Graphics2D;
+ import java.awt.Rectangle;
+-import java.awt.image.BufferedImage;
+ 
+ import Main.GamePanel;
+ 
+@@ -67,8 +66,11 @@ public class Hellflame {
+         g2.setColor(new Color(0, 0, 0, 100));
+         Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
+ 
+-        // napas idle: ganti frame tiap 0,25 detik, sama kayak player
+-        BufferedImage body = look.idle[0][(int) ((System.nanoTime() / 250_000_000L) % 2)];
+-        Gfx.Fx.sprite(g2, body, drawX, drawY, size, size);
++        // napas idle: ganti frame tiap 0,25 detik, sama kayak player. Api di kepala berkobar lebih cepat (0,09 detik per frame).
++        long now = System.nanoTime();
++        int breath = (int) ((now / 250_000_000L) % 2);
++        int flame = (int) ((now / 90_000_000L) % HellflameLook.FIRE_FRAMES);
++        Gfx.Fx.sprite(g2, look.idle[0][breath], drawX, drawY, size, size);
++        Gfx.Fx.sprite(g2, look.fire[0][breath][flame], drawX, drawY, size, size);
+     }
+ }
+diff --git a/2DGame/src/Entitas/HellflameLook.java b/2DGame/src/Entitas/HellflameLook.java
+index 018d043..f8c63dc 100644
+--- a/2DGame/src/Entitas/HellflameLook.java
++++ b/2DGame/src/Entitas/HellflameLook.java
+@@ -10,7 +10,8 @@ import javax.imageio.ImageIO;
+  * sabuk api, leher tulang, sepatu merah gelap.
+  *
+  * Pose, ukuran, dan animasi PERSIS badan polos player (kayak NyxLook): tiap pixel badan polos player diganti warnanya
+- * lewat kode, jadi nggak ada gambar baru. Baru idle (2 frame x 4 arah).
++ * lewat kode, jadi nggak ada gambar baru. Baru idle (2 frame x 4 arah). Kepalanya berapi-api: lapisan api terpisah
++ * (fire), 6 frame berkobar, digambar di atas badan.
+  *
+  * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan.
+  */
+@@ -20,6 +21,9 @@ final class HellflameLook {
+ 
+     /** idle[arah][frame 0..1]. Dibuat sekali. */
+     final BufferedImage[][] idle = new BufferedImage[4][2];
++    /** Api di kepala [arah][frame badan idle][frame api 0..FIRE_FRAMES-1]. Digambar SETELAH badan. */
++    final BufferedImage[][][] fire = new BufferedImage[4][2][FIRE_FRAMES];
++    static final int FIRE_FRAMES = 6;
+ 
+     static synchronized HellflameLook get() {
+         if (instance == null) instance = new HellflameLook();
+@@ -36,6 +40,9 @@ final class HellflameLook {
+     private static final int[] BOOTS  = { 0x5A1812, 0x38100C, 0x1C0806 };
+     private static final int SOCKET = 0x1B0808, NOSE = 0x2A1010, GAP = 0x3A2A22;
+     private static final int FLAME_HOT = 0xFFE070, FLAME = 0xFF7A1A;
++    // api di kepala, dari pangkal (panas) ke ujung
++    private static final int FIRE_CORE = 0xFFF0A0, FIRE_YELLOW = 0xFFC23C, FIRE_ORANGE = 0xFF7A1A, FIRE_RED = 0xD2300F;
++    private static final double TAU = Math.PI * 2;
+ 
+     private static final int HEAD_ROWS = 12;     // tinggi kepala dari puncak badan
+     private static final int NECK_ROWS = 2;      // leher tulang di bahu
+@@ -45,7 +52,86 @@ final class HellflameLook {
+     private HellflameLook() {
+         String[] prefix = { "Front", "Back", "Left", "Right" };
+         for (int d = 0; d < 4; d++)
+-            for (int i = 0; i < idle[d].length; i++) idle[d][i] = dress(load("/Aset/" + prefix[d] + "Idle" + (i + 1) + ".png"), d);
++            for (int i = 0; i < idle[d].length; i++) {
++                idle[d][i] = dress(load("/Aset/" + prefix[d] + "Idle" + (i + 1) + ".png"), d);
++                for (int f = 0; f < FIRE_FRAMES; f++) fire[d][i][f] = fireFrame(idle[d][i], f);
++            }
++    }
++
++    /**
++     * Satu frame api di atas kepala: mahkota api dengan beberapa lidah yang naik-turun dan goyang, pangkalnya kuning-putih,
++     * ujungnya merah, plus sedikit cahaya di sekelilingnya dan dua percikan yang naik. Bentuknya ngikut puncak kepala
++     * di gambar badan itu, jadi tetap pas di semua arah dan di kedua frame napas.
++     */
++    private static BufferedImage fireFrame(BufferedImage body, int f) {
++        int w = body.getWidth(), h = body.getHeight();
++        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++        int top = h;
++        for (int y = 0; y < h; y++)
++            for (int x = 0; x < w; x++)
++                if (solid(body, x, y)) top = Math.min(top, y);
++        int[] colTop = new int[w];
++        int minX = w, maxX = -1;
++        for (int x = 0; x < w; x++) {
++            colTop[x] = -1;
++            for (int y = top; y < top + HEAD_ROWS; y++)
++                if (solid(body, x, y)) { colTop[x] = y; break; }
++            if (colTop[x] >= 0) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
++        }
++        if (maxX < 0) return out;
++        double ph = TAU * f / FIRE_FRAMES;
++        int n = 4;
++        double[] c = new double[n], hh = new double[n];
++        for (int k = 0; k < n; k++) {
++            c[k] = minX + 0.5 + (maxX - minX) * (k + 0.5) / n + 0.8 * Math.sin(ph + k * 2.1);
++            hh[k] = 4.0 + (k == 1 || k == 2 ? 2.5 : 0.0) + 1.8 * Math.sin(ph * (k % 2 == 0 ? 1 : 2) + k * 1.3);
++        }
++        final double half = 2.3;
++        int[] flameTop = new int[w];
++        java.util.Arrays.fill(flameTop, Integer.MAX_VALUE);
++        int[][] px = new int[h][w];                                   // 0 = kosong, selain itu ARGB
++        for (int x = Math.max(0, minX - 1); x <= Math.min(w - 1, maxX + 1); x++) {
++            int base = colTop[x] >= 0 ? colTop[x] : (x < minX ? colTop[minX] : colTop[maxX]) + 2;   // di luar kepala: api menjilat turun sedikit
++            double height = 1.6 + 0.6 * Math.sin(ph + x * 1.1);        // mahkota rendah yang nyambung
++            double near = 0;
++            for (int k = 0; k < n; k++) {
++                double t = 1.0 - Math.abs(x - c[k]) / half;
++                if (t > 0) {
++                    double hk = hh[k] * Math.pow(t, 0.9);
++                    if (hk > height) { height = hk; near = Math.abs(x - c[k]) / half; }
++                }
++            }
++            int rows = (int) Math.round(height);
++            for (int r = 0; r <= rows; r++) {
++                int y = base - r;
++                if (y < 0 || y >= h) continue;
++                if (r == rows && rows >= 3 && (((x * 31 + f * 17) ^ (x + f)) & 1) == 0) continue;   // ujung api berkedip
++                double rel = rows == 0 ? 0 : (double) r / rows;
++                double heat = rel * 0.75 + near * 0.45;
++                int col = heat < 0.20 ? FIRE_CORE : heat < 0.42 ? FIRE_YELLOW : heat < 0.68 ? FIRE_ORANGE : FIRE_RED;
++                px[y][x] = 0xFF000000 | col;
++                flameTop[x] = Math.min(flameTop[x], y);
++            }
++        }
++        for (int y = 0; y < h; y++)
++            for (int x = 0; x < w; x++) {
++                if (px[y][x] != 0) { out.setRGB(x, y, px[y][x]); continue; }
++                if (solid(body, x, y)) continue;
++                boolean next = (y > 0 && px[y - 1][x] != 0) || (y + 1 < h && px[y + 1][x] != 0)
++                            || (x > 0 && px[y][x - 1] != 0) || (x + 1 < w && px[y][x + 1] != 0);
++                if (next) out.setRGB(x, y, (70 << 24) | FIRE_ORANGE);   // cahaya tipis di tepi api
++            }
++        // percikan naik
++        int cx = (minX + maxX) / 2, highest = h;
++        for (int x = 0; x < w; x++) highest = Math.min(highest, flameTop[x]);
++        for (int k = 0; k < 2; k++) {
++            double p = ((f + 3 * k) % FIRE_FRAMES) / (double) FIRE_FRAMES;
++            int ex = cx + (k == 0 ? -3 : 4) + (int) Math.round(Math.sin(p * TAU + k));
++            int ey = (int) Math.round(highest - 2 - p * 5);
++            if (ex >= 0 && ex < w && ey >= 0 && ey < h && (out.getRGB(ex, ey) >>> 24) == 0)
++                out.setRGB(ex, ey, (((int) (255 * (1 - p))) << 24) | 0xFFB030);
++        }
++        return out;
+     }
+ 
+     private static boolean solid(BufferedImage img, int x, int y) {

@@ -316,7 +316,7 @@ public class Skeleton extends Entity {
         	}
         }
 
-        if (!castleRaider && gp.inOutsideWorld() && gp.nyx != null && gp.nyx.isAlive()) {
+        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.nyx)) {
             int nx = gp.nyx.x + gp.nyx.solidArea.x + gp.nyx.solidArea.width / 2;
             int ny = gp.nyx.y + gp.nyx.solidArea.y + gp.nyx.solidArea.height / 2;
             int ndx = nx - skCX, ndy = ny - skCY;
@@ -324,8 +324,7 @@ public class Skeleton extends Entity {
             if (nd < minDist) { minDist = nd; target = gp.nyx; distX = ndx; distY = ndy; }
         }
 
-        if (!castleRaider && gp.inOutsideWorld() && gp.juggernaut != null
-                && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) {
+        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.juggernaut)) {
             int jx = gp.juggernaut.x + gp.juggernaut.solidArea.x + gp.juggernaut.solidArea.width / 2;
             int jy = gp.juggernaut.y + gp.juggernaut.solidArea.y + gp.juggernaut.solidArea.height / 2;
             int jdx = jx - skCX, jdy = jy - skCY;
