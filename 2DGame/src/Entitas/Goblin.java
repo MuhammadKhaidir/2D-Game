@@ -176,7 +176,7 @@ public class Goblin extends Entity {
         if (attackCd > 0) attackCd--;
         if (provokedTimer > 0) provokedTimer--;
 
-        Entity target = MinionTargeting.findNearestTarget(gp, this);
+        Entity target = MinionTargeting.findNearestTarget(gp, this, AGGRO_RADIUS);
         boolean hunting = target != null;
         double dist = hunting ? MinionTargeting.distance(this, target) : Double.MAX_VALUE;
 

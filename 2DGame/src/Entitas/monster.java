@@ -562,7 +562,7 @@ public class monster extends Entity {
             }
             return nearest;
         }
-        return MinionTargeting.findNearestTarget(gp, this);
+        return MinionTargeting.findNearestTarget(gp, this, aggroRadius);
     }
 
     // =====================

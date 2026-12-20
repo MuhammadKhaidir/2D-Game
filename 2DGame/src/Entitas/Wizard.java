@@ -266,7 +266,7 @@ public class Wizard extends Entity {
         if (castCd > 0) castCd--;
         if (provokedTimer > 0) provokedTimer--;
 
-        Entity target = MinionTargeting.findNearestTarget(gp, this);
+        Entity target = MinionTargeting.findNearestTarget(gp, this, AGGRO_RADIUS);
         boolean hunting = target != null;
         double dist = hunting ? MinionTargeting.distance(this, target) : Double.MAX_VALUE;
         boolean playerInCurse = curseAtPlayer() > LEAVE_CURSE;

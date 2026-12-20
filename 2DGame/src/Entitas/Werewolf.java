@@ -260,7 +260,7 @@ public class Werewolf extends Entity {
         if (lungeCd > 0) lungeCd--;
         if (provokedTimer > 0) provokedTimer--;
 
-        Entity target = MinionTargeting.findNearestTarget(gp, this);
+        Entity target = MinionTargeting.findNearestTarget(gp, this, AGGRO_RADIUS * (isNight() ? NIGHT_AGGRO : 1.0));
         boolean hunting = target != null;
         double dist = hunting ? MinionTargeting.distance(this, target) : Double.MAX_VALUE;
         boolean playerInIce = iceAtPlayer() > LEAVE_ICE;

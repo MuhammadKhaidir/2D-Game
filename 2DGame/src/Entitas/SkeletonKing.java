@@ -589,7 +589,7 @@ public class SkeletonKing extends Entity {
             double d = Tamed.MinionTargeting.distance(gp.juggernaut, this);
             if (d < minDist) { minDist = d; nearest = gp.juggernaut; }
         }
-        return Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, nearest);
+        return Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, nearest, gp.tileSize * 8.0);
     }
 
     private void performSummonSkill() {

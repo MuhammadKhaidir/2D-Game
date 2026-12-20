@@ -81,7 +81,7 @@ public class MonsterBatu extends Entity {
 
         if(state == MonsterState.DEAD) return;
 
-        Entity target = MinionTargeting.findNearestTarget(gp, this);
+        Entity target = MinionTargeting.findNearestTarget(gp, this, aggroRadius);
         if (target == null) return;
         double targetDist = MinionTargeting.distance(this, target);
 

@@ -173,7 +173,7 @@ public class Golemite extends Entity {
     //  TARGET
     // ────────────────────────────────────────────────────────────
     private Entity findNearestThreat() {
-        return MinionTargeting.findNearestTarget(gp, this);
+        return MinionTargeting.findNearestTarget(gp, this, DETECTION_RANGE);
     }
 
     private double distCenterToCenter(Entity a, Entity b) {

@@ -334,7 +334,7 @@ public class Skeleton extends Entity {
         }
 
         if (!castleRaider) {
-            target = Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, target);
+            target = Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, target, detectionRange);
             if (target != null) {
                 distX = target.x + target.solidArea.x + target.solidArea.width / 2 - skCX;
                 distY = target.y + target.solidArea.y + target.solidArea.height / 2 - skCY;

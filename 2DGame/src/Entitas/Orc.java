@@ -370,7 +370,7 @@ public class Orc extends Entity {
         // Tidak ada gerakan, tidak ada super.update() (supaya
         // animasi walk/idle di Entity tidak ikut jalan & ganggu).
         // Satu-satunya yang update adalah frame attack.
-        Entity target = MinionTargeting.findNearestTarget(gp, this);
+        Entity target = MinionTargeting.findNearestTarget(gp, this, AGGRO_RADIUS);
         double dist = target == null ? Double.MAX_VALUE : distanceTo(target);
 
         if (state == OrcState.ATTACKING) {
