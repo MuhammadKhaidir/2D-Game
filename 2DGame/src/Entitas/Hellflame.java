@@ -38,6 +38,12 @@ public class Hellflame {
     private static final int DETECT_TILES = 7;       // musuh sedekat ini = dia nyerang (animasi doang)
     private static final int ATTACK_GAP = 20;        // jeda antar ayunan selama musuh masih dekat (0,5 detik)
 
+    /** true = Hellflame napas api sendiri tiap kali diam (cuma buat lihat animasinya selama belum ada pemicu skill). */
+    private static final boolean DEMO_BREATH = false;
+    // napas api (skill): badan state 1 player, api keluar dari mulut. Satu semburan = persiapan, api tumbuh, tahan, menyusut.
+    private static final int BREATH_PRE = 15, BREATH_GROW = 12, BREATH_HOLD = 40, BREATH_FADE = 14;
+    private static final int BREATH_TOTAL = BREATH_PRE + BREATH_GROW + BREATH_HOLD + BREATH_FADE;   // 81 tick, sekitar 2 detik
+
     private static HellflameLook look;
 
     private final GamePanel gp;
@@ -50,6 +56,7 @@ public class Hellflame {
     private boolean moving = false;
     private int attackTick = 0;                      // > 0 = lagi nyerang (state 3 lalu state 4)
     private int attackGap = 0;                       // > 0 = lagi jeda sebelum ayunan berikutnya
+    private int breathTick = 0;                      // > 0 = lagi napas api (skill)
 
     private Hellflame(GamePanel gp) {
         this.gp = gp;
@@ -88,6 +95,15 @@ public class Hellflame {
         if (Math.hypot(gp.player.x - x, gp.player.y - y) > ACTIVE_TILES * ts) { moving = false; return; }
         animTick++;
         if (attackGap > 0) attackGap--;
+        if (breathTick > 0) {                          // napas api: diam di tempat sampai selesai
+            moving = false;
+            if (++breathTick > BREATH_TOTAL) {
+                breathTick = 0;
+                attackGap = ATTACK_GAP;
+                rest();
+            }
+            return;
+        }
         if (attackTick > 0) {
             moving = false;
             if (++attackTick > STATE_TICKS * 2) {
@@ -109,6 +125,7 @@ public class Hellflame {
 
         if (waitTimer > 0) {
             moving = false;
+            if (DEMO_BREATH && waitTimer == 20) { breatheFire(facing); return; }
             if (DEMO_LOOP && waitTimer == 20) { attack(facing); return; }
             if (--waitTimer == 0) pickTarget();
             return;
@@ -134,13 +151,45 @@ public class Hellflame {
 
     /** Mulai animasi serang menghadap dir (0 bawah, 1 atas, 2 kiri, 3 kanan): state 3 lalu state 4, tangan kosong. */
     public void attack(int dir) {
-        if (attackTick > 0) return;
+        if (attackTick > 0 || breathTick > 0) return;
         facing = Math.max(0, Math.min(3, dir));
         moving = false;
         attackTick = 1;
     }
 
     public boolean isAttacking() { return attackTick > 0; }
+
+    /**
+     * Skill napas api: menghadap dir (0 bawah, 1 atas, 2 kiri, 3 kanan), pose state 1 player, lalu semburan api raksasa
+     * lurus ke depan dari mulut (jenis api sama kayak api kepala dan trail serangnya). Cuma tampilan: belum ada yang
+     * memicu skill ini dan belum ada damage. Panggil ini dari pemicunya nanti; diabaikan kalau lagi nyerang / napas.
+     */
+    public void breatheFire(int dir) {
+        if (attackTick > 0 || breathTick > 0) return;
+        facing = Math.max(0, Math.min(3, dir));
+        moving = false;
+        breathTick = 1;
+    }
+
+    public boolean isBreathing() { return breathTick > 0; }
+
+    /** Tahap panjang api (0..BREATH_PHASES-1) di tick ini, atau -1 kalau belum / sudah nggak ada api. */
+    private int breathPhase() {
+        int t = breathTick;
+        double frac;
+        if (t < BREATH_PRE) return -1;
+        if (t < BREATH_PRE + BREATH_GROW) {
+            double p = (t - BREATH_PRE) / (double) BREATH_GROW;
+            frac = 1 - (1 - p) * (1 - p);                          // tumbuh cepat di awal
+        } else if (t < BREATH_PRE + BREATH_GROW + BREATH_HOLD) {
+            frac = 1;
+        } else {
+            double p = (t - BREATH_PRE - BREATH_GROW - BREATH_HOLD) / (double) BREATH_FADE;
+            frac = 1 - p * p;                                      // menyusut
+        }
+        int ph = (int) Math.ceil(frac * HellflameLook.BREATH_PHASES) - 1;
+        return ph < 0 ? -1 : Math.min(HellflameLook.BREATH_PHASES - 1, ph);
+    }
 
     // ───────────────────────── Deteksi musuh (cuma buat memicu animasi) ─────────────────────────
 
@@ -209,7 +258,8 @@ public class Hellflame {
     public boolean isOnScreen() {
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
-        return sx > -3 * ts && sx < gp.screenWidth + 3 * ts && sy > -3 * ts && sy < gp.screenHeight + 3 * ts;
+        int m = (breathTick > 0 ? 9 : 3) * ts;   // api napas menjulur jauh, tetap digambar walau badannya sudah di pinggir layar
+        return sx > -m && sx < gp.screenWidth + m && sy > -m && sy < gp.screenHeight + m;
     }
 
     public void draw(Graphics2D g2) {
@@ -225,7 +275,13 @@ public class Hellflame {
         long now = System.nanoTime();
         int flame = (int) ((now / 90_000_000L) % HellflameLook.FIRE_FRAMES);
         BufferedImage body, fire, trail = null;
-        if (attackTick > 0) {
+        int breathFr = 0, breathPh = -1;
+        if (breathTick > 0) {
+            breathFr = Math.min(3, (breathTick - 1) / FRAME_TICKS);       // state 1 player: 4 frame, frame terakhir ditahan
+            body = look.attack1[facing][breathFr];
+            fire = look.attack1Fire[facing][breathFr][flame];
+            breathPh = breathPhase();
+        } else if (attackTick > 0) {
             boolean second = attackTick > STATE_TICKS;
             int fr = Math.min(3, ((attackTick - 1) % STATE_TICKS) / FRAME_TICKS);
             body = (second ? look.attack4 : look.attack3)[facing][fr];
@@ -240,7 +296,10 @@ public class Hellflame {
             body = look.idle[facing][fr];
             fire = look.fire[facing][fr][flame];
         }
+        // napas api: dari belakang kepala kalau menghadap atas (api menjauhi kamera), selain itu di depan badan
+        if (breathPh >= 0 && facing == 1) look.drawBreath(g2, facing, breathFr, breathPh, flame, drawX, drawY, size);
         Gfx.Fx.sprite(g2, body, drawX, drawY, size, size);
+        if (breathPh >= 0 && facing != 1) look.drawBreath(g2, facing, breathFr, breathPh, flame, drawX, drawY, size);
         if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
         Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size);
     }

@@ -17,6 +17,9 @@ import javax.imageio.ImageIO;
  * Pas serang ada trail api (trail3 / trail4): bentuknya busur tebasan pedang player di state yang sama (cuma dipakai sebagai
  * cetakan, pedangnya nggak ikut), tapi isinya api kayak di kepala. Lihat trailFrame().
  *
+ * Skill napas api (belum ada pemicunya): badan state 1 player (attack1) + api raksasa dari mulut ke depan, lihat drawBreath().
+ * Apinya satu jenis sama api kepala dan trail serang (palet FIRE_*, heatColor).
+ *
  * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan.
  */
 final class HellflameLook {
@@ -38,6 +41,9 @@ final class HellflameLook {
     /** Trail api ayunan [arah][frame serang 0..3][frame api]: trail3 buat state 3, trail4 buat state 4. Digambar di atas badan, di bawah api kepala. */
     final BufferedImage[][][] trail3 = new BufferedImage[4][4][FIRE_FRAMES];
     final BufferedImage[][][] trail4 = new BufferedImage[4][4][FIRE_FRAMES];
+    /** Frame badan state 1 player (Front/Back/Left/Right Attack 1-4) [arah][frame 0..3], dipakai skill napas api. Api kepalanya [arah][frame][frame api]. */
+    final BufferedImage[][] attack1 = new BufferedImage[4][4];
+    final BufferedImage[][][] attack1Fire = new BufferedImage[4][4][FIRE_FRAMES];
     static final int FIRE_FRAMES = 6;
 
     static synchronized HellflameLook get() {
@@ -80,6 +86,9 @@ final class HellflameLook {
             for (int i = 0; i < 4; i++) {
                 attack3[d][i] = dress(load("/Aset/" + prefix[d] + " (" + (i + 1) + ").png"), d);
                 attack4[d][i] = dress(load("/Aset/" + prefix[d] + " (" + (i + 5) + ").png"), d);
+                attack1[d][i] = dress(load("/Aset/" + prefix[d] + "Attack (" + (i + 1) + ").png"), d);
+                for (int f = 0; f < FIRE_FRAMES; f++) attack1Fire[d][i][f] = fireFrame(attack1[d][i], f);
+                mouth[d][i] = mouthOf(attack1[d][i], d);
                 for (int f = 0; f < FIRE_FRAMES; f++) {
                     attack3Fire[d][i][f] = fireFrame(attack3[d][i], f);
                     attack4Fire[d][i][f] = fireFrame(attack4[d][i], f);
@@ -95,6 +104,160 @@ final class HellflameLook {
                     if (i < 4) trail3[d][i][f] = t; else trail4[d][i - 4][f] = t;
                 }
             }
+        }
+    }
+
+    // =====================================================================  napas api (skill)
+
+    /** Jumlah tahap panjang napas api: dari semburan pendek sampai penuh (dipakai buat tumbuh dan menyusut). */
+    static final int BREATH_PHASES = 6;
+    private static final int BREATH_LEN = 160;                       // panjang penuh, piksel seni player (5 petak)
+    private static final int BREATH_HALF = 44;                       // setengah lebar di ujung (sekitar 2,75 petak lebar total)
+    private static final int BREATH_ORG_X = 8;                       // pangkal api ada segini di dalam kanvas (dari kiri)
+    private static final int BREATH_W = BREATH_LEN + 24, BREATH_H = 2 * BREATH_HALF + 16;
+
+    /** Napas api [arah][tahap][frame api], dibuat sekali pas arah itu pertama dipakai (bentuk dasar menghadap kanan, lainnya diputar). */
+    private final BufferedImage[][][] breath = new BufferedImage[4][][];
+    /** Titik pangkal api di kanvas napas tiap arah {x, y}. */
+    private final int[][] breathOrigin = new int[4][];
+    /** Posisi mulut tengkorak di frame badan state 1 [arah][frame 0..3] {x, y}, piksel seni player (sel 64 x 64). */
+    private final int[][][] mouth = new int[4][4][];
+
+    /**
+     * Gambar napas api raksasa dari mulut Hellflame ke arah dir. Dipakai pas skill napas api: badannya state 1 player
+     * (attack1), apinya keluar dari mulut lurus ke depan, makin panjang sampai penuh lalu menyusut.
+     *
+     * @param bodyFrame frame badan state 1 (0..3), buat posisi mulutnya
+     * @param phase     tahap panjang api 0..BREATH_PHASES-1
+     * @param flame     frame api 0..FIRE_FRAMES-1
+     * @param drawX     pojok kiri-atas sprite badan di layar, size = ukurannya (64 piksel seni)
+     */
+    void drawBreath(java.awt.Graphics2D g2, int dir, int bodyFrame, int phase, int flame, int drawX, int drawY, int size) {
+        BufferedImage[][] b = breath(dir);
+        BufferedImage img = b[Math.max(0, Math.min(BREATH_PHASES - 1, phase))][flame % FIRE_FRAMES];
+        int[] o = breathOrigin[dir], m = mouth[dir][Math.max(0, Math.min(3, bodyFrame))];
+        double s = size / 64.0;
+        int x = drawX + (int) Math.round((m[0] - o[0]) * s), y = drawY + (int) Math.round((m[1] - o[1]) * s);
+        g2.drawImage(img, x, y, (int) Math.round(img.getWidth() * s), (int) Math.round(img.getHeight() * s), null);
+    }
+
+    private BufferedImage[][] breath(int dir) {
+        BufferedImage[][] b = breath[dir];
+        if (b != null) return b;
+        b = new BufferedImage[BREATH_PHASES][FIRE_FRAMES];
+        int ox = BREATH_ORG_X, oy = BREATH_H / 2;
+        for (int p = 0; p < BREATH_PHASES; p++)
+            for (int f = 0; f < FIRE_FRAMES; f++) {
+                BufferedImage img = breathRight((p + 1) / (double) BREATH_PHASES, f);
+                b[p][f] = dir == 3 ? img : dir == 2 ? flipH(img) : dir == 0 ? rotCW(img) : rotCCW(img);
+            }
+        // titik pangkal ikut berpindah waktu gambarnya dibalik / diputar
+        breathOrigin[dir] = dir == 3 ? new int[] { ox, oy }
+                          : dir == 2 ? new int[] { BREATH_W - 1 - ox, oy }
+                          : dir == 0 ? new int[] { BREATH_H - 1 - oy, ox }
+                          :            new int[] { oy, BREATH_W - 1 - ox };
+        breath[dir] = b;
+        return b;
+    }
+
+    /**
+     * Satu frame napas api menghadap kanan: deretan gumpalan api yang makin besar ke ujung dan bergeser ke depan tiap frame
+     * (jadi apinya kelihatan mengalir), tepinya bergelombang. Pangkal putih-kuning, ke ujung oranye lalu merah (palet api
+     * kepala, heatColor), warnanya datar berundak. Ada cahaya tipis di tepi dan percikan yang terbang.
+     * frac = seberapa panjang dari panjang penuh (0..1).
+     */
+    private static BufferedImage breathRight(double frac, int f) {
+        int w = BREATH_W, h = BREATH_H, cy = h / 2;
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int[][] px = new int[h][w];                                   // 0 = kosong, selain itu ARGB
+        double ph = TAU * f / FIRE_FRAMES;
+        double len = BREATH_LEN * frac;
+        final int n = 14;                                             // jumlah gumpalan sepanjang semburan (rapat, saling menimpa jadi satu semburan)
+        double[] gx = new double[n], gy = new double[n], gr = new double[n], gu = new double[n];
+        for (int k = 0; k < n; k++) {
+            double u = (k + f / (double) FIRE_FRAMES) / n;            // bergeser 1 gumpalan tiap putaran frame api, jadi mengalir mulus
+            double cx = BREATH_ORG_X + u * BREATH_LEN;
+            double r = 7 + (BREATH_HALF - 7) * Math.pow(u, 0.75) * (0.86 + 0.14 * Math.sin(k * 2.3));
+            r *= Math.min(1, (len - (cx - BREATH_ORG_X)) / (r * 0.8) + 0.35);        // gumpalan di ujung mengecil: ujung membulat
+            gx[k] = cx;
+            gy[k] = cy + Math.sin(k * 1.7 + ph) * u * 7;               // berkelok pelan
+            gr[k] = Math.max(0, r);
+            gu[k] = u;
+        }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                double depth = 0, uu = 0;
+                for (int k = 0; k < n; k++) {
+                    if (gr[k] <= 0) continue;
+                    double d = 1 - Math.hypot(x - gx[k], y - gy[k]) / gr[k];
+                    if (d > depth) { depth = d; uu = gu[k]; }
+                }
+                if (depth <= 0) continue;
+                double hot = (1 - uu) * 2.4 + depth * 2.0 + ((hash(x / 3, y / 3, f) % 100) / 100.0 - 0.5) * 0.5;
+                px[y][x] = 0xFF000000 | heatColor(hot);
+            }
+        // cahaya tipis di tepi api
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                if (px[y][x] != 0) continue;
+                boolean next = (y > 0 && (px[y - 1][x] >>> 24) == 0xFF) || (y + 1 < h && (px[y + 1][x] >>> 24) == 0xFF)
+                            || (x > 0 && (px[y][x - 1] >>> 24) == 0xFF) || (x + 1 < w && (px[y][x + 1] >>> 24) == 0xFF);
+                if (next) px[y][x] = (70 << 24) | FIRE_ORANGE;
+            }
+        // percikan terbang
+        for (int k = 0; k < 9; k++) {
+            double p = ((f + k) % FIRE_FRAMES) / (double) FIRE_FRAMES;
+            double u = ((k * 0.19 + p * 0.45) % 1.0);
+            int sx = BREATH_ORG_X + (int) Math.round(u * len);
+            double hwk = 3 + (BREATH_HALF - 3) * Math.pow(Math.min(1, u * frac), 0.7);
+            int sy = (int) Math.round(cy + ((hash(k, 5, 1) % 200) / 100.0 - 1.0) * hwk - p * 7);
+            if (sx >= 0 && sx < w && sy >= 0 && sy < h && px[sy][sx] == 0)
+                px[sy][sx] = (((int) (255 * (1 - p))) << 24) | 0xFFB030;
+        }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) if (px[y][x] != 0) out.setRGB(x, y, px[y][x]);
+        return out;
+    }
+
+    private static BufferedImage flipH(BufferedImage a) {
+        int w = a.getWidth(), h = a.getHeight();
+        BufferedImage o = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) o.setRGB(w - 1 - x, y, a.getRGB(x, y));
+        return o;
+    }
+
+    /** Putar 90 derajat searah jarum jam (kanan -> bawah). */
+    private static BufferedImage rotCW(BufferedImage a) {
+        int w = a.getWidth(), h = a.getHeight();
+        BufferedImage o = new BufferedImage(h, w, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) o.setRGB(h - 1 - y, x, a.getRGB(x, y));
+        return o;
+    }
+
+    /** Putar 90 derajat lawan jarum jam (kanan -> atas). */
+    private static BufferedImage rotCCW(BufferedImage a) {
+        int w = a.getWidth(), h = a.getHeight();
+        BufferedImage o = new BufferedImage(h, w, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) o.setRGB(y, w - 1 - x, a.getRGB(x, y));
+        return o;
+    }
+
+    /** Posisi mulut tengkorak di satu frame badan: muka paling depan (kiri/kanan) di baris wajah, atau dagu (depan) / puncak kepala (belakang). */
+    private static int[] mouthOf(BufferedImage body, int dir) {
+        int w = body.getWidth(), h = body.getHeight();
+        int top = h;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (solid(body, x, y)) top = Math.min(top, y);
+        int rows = dir == 1 ? HEAD_ROWS_BACK : HEAD_ROWS;
+        int minX = w, maxX = -1;
+        for (int y = top; y < Math.min(h, top + rows); y++)
+            for (int x = 0; x < w; x++) if (solid(body, x, y)) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
+        if (maxX < 0) return new int[] { w / 2, h / 2 };
+        int face = top + (int) Math.round(rows * 0.6);
+        switch (dir) {
+            case 3:  return new int[] { maxX + 1, face };
+            case 2:  return new int[] { minX - 1, face };
+            case 0:  return new int[] { (minX + maxX) / 2, top + rows - 1 };
+            default: return new int[] { (minX + maxX) / 2, top + 2 };
         }
     }
 
