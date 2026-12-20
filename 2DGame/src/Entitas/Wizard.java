@@ -764,6 +764,8 @@ public class Wizard extends Entity {
                 && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) out.add(gp.juggernaut);
         if (gp.inOutsideWorld() && gp.nyx != null
                 && gp.nyx.isAlive() && gp.nyx.solidArea != null) out.add(gp.nyx);
+        if (gp.inOutsideWorld() && gp.hellflame != null && gp.hellflame.isAlive()
+                && gp.hellflame.solidArea != null) out.add(gp.hellflame);
         if (gp.guardians != null) {
             for (Guardian g : gp.guardians) {
                 if (g != null && !g.isDead && g.life > 0 && !g.isHostile()) out.add(g);

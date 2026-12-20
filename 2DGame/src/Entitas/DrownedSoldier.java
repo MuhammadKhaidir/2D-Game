@@ -513,6 +513,7 @@ public class DrownedSoldier extends Entity {
         if (target instanceof player) ((player) target).takeDamageFrom(ATTACK_DAMAGE, this);
         else if (target instanceof Juggernaut) ((Juggernaut) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
         else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+        else if (target instanceof Hellflame) ((Hellflame) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
         else target.takeDamage(ATTACK_DAMAGE);
     }
 

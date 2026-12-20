@@ -213,6 +213,10 @@ public class Skeleton extends Entity {
             double d = Tamed.MinionTargeting.distance(this, gp.juggernaut);
             if (d < best) { best = d; nearest = gp.juggernaut; }
         }
+        if (gp.inOutsideWorld() && Tamed.MinionTargeting.heroTargetable(gp, gp.hellflame)) {
+            double d = Tamed.MinionTargeting.distance(this, gp.hellflame);
+            if (d < best) { best = d; nearest = gp.hellflame; }
+        }
         return nearest;
     }
 
@@ -330,6 +334,14 @@ public class Skeleton extends Entity {
             int jdx = jx - skCX, jdy = jy - skCY;
             double jd = Math.hypot(jdx, jdy);
             if (jd < minDist) { minDist = jd; target = gp.juggernaut; distX = jdx; distY = jdy; }
+        }
+
+        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.hellflame)) {
+            int hx = gp.hellflame.x + gp.hellflame.solidArea.x + gp.hellflame.solidArea.width / 2;
+            int hy = gp.hellflame.y + gp.hellflame.solidArea.y + gp.hellflame.solidArea.height / 2;
+            int hdx = hx - skCX, hdy = hy - skCY;
+            double hd = Math.hypot(hdx, hdy);
+            if (hd < minDist) { minDist = hd; target = gp.hellflame; distX = hdx; distY = hdy; }
         }
 
         if (!castleRaider) {
@@ -583,6 +595,8 @@ public class Skeleton extends Entity {
                 ((Juggernaut) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Nyx)
                 ((Nyx) target).takeDamageFromMonster(this.attackDamage, this);
+            else if (target instanceof Hellflame)
+                ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
             else target.takeDamage(this.attackDamage);
         }
     }

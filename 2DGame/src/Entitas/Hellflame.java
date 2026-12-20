@@ -12,22 +12,23 @@ import Main.GamePanel;
  * Hellflame (pahlawan baru): kepala tengkorak berapi, badan serba merah. Muncul di Istana Kerajaan, mondar-mandir acak
  * di sekitar posnya: diam sebentar, jalan ke titik acak, diam lagi, dst. Menghindari tembok / halangan dunia.
  *
- * Animasi serang tangan kosong (state 3 lalu state 4 serangan player): panggil attack(arah). Kalau ada musuh (monster dunia luar
- * yang masih hidup) masuk DETECT_TILES, dia berhenti, menghadap musuh, dan mengayun terus tiap ATTACK_GAP tick selama musuh
- * masih dekat. Ayunannya CUMA animasi: nggak ada damage, nggak ngejar, nggak ngubah musuh (musuh juga gak bisa nargetin dia,
- * karena dia bukan Entity dan gak ada di daftar monster / target mana pun). Tiap ayunan ada trail api (lihat HellflameLook.trailFrame).
- *
- * Belum ada: stat / HP, interaksi, collision dengan makhluk lain (bisa ditembus, bukan Entity), damage, gacha.
+ * Hellflame memakai Entity agar memiliki HP, hitbox, collision, dan dapat dipilih monster sebagai target.
+ * Serangan tangan kosong memakai animasi yang sudah ada; satu ayunan memberi 200 damage.
  * Nggak disimpan di save: dibuat ulang lewat gp.setupGame().
  */
-public class Hellflame {
+public class Hellflame extends Entity {
 
     private static final int HOME_COL = 701, HOME_ROW = 157;   // di jalan utama istana, 4 petak dari pos Nyx (697, 157)
     private static final Rectangle PLACE_BOX = new Rectangle(8, 16, 32, 32);   // cuma buat cari petak kosong
 
-    private static final int ROAM_TILES = 5;        // radius mondar-mandir dari pos
-    private static final int ACTIVE_TILES = 30;      // lebih jauh dari player = diam saja (data dunia di sana belum tentu dimuat)
-    private static final double SPEED = 0.7;         // piksel per tick (40 tick = 1 detik)
+    private static final int MAX_LIFE = 1500;
+    private static final int HIT_DAMAGE = 200;
+    private static final int RESPAWN_TICKS = 600;
+    private static final int ROAM_TILES = 5;
+    private static final int ACTIVE_TILES = 30;
+    private static final double SPEED = 0.7;
+    private static final double COMBAT_SPEED = 1.8;
+    private static final int ATTACK_REACH = 64, ATTACK_SPREAD = 30;
     private static final int MAX_WALK_TICKS = 400;
 
     /** true = Hellflame nyerang sendiri tiap kali diam (cuma buat lihat animasinya selama belum ada pemicu). */
@@ -54,12 +55,22 @@ public class Hellflame {
     private int waitTimer, walkTicks, stuckTicks, animTick;
     private int facing = 0;                          // 0 bawah, 1 atas, 2 kiri, 3 kanan
     private boolean moving = false;
-    private int attackTick = 0;                      // > 0 = lagi nyerang (state 3 lalu state 4)
-    private int attackGap = 0;                       // > 0 = lagi jeda sebelum ayunan berikutnya
-    private int breathTick = 0;                      // > 0 = lagi napas api (skill)
+    private int attackTick = 0;
+    private int attackGap = 0;
+    private int breathTick = 0;
+    private int respawnTimer = 0;
+    private Entity attackTarget;
+    private boolean attackHitDone = false;
 
     private Hellflame(GamePanel gp) {
+        super(gp);
         this.gp = gp;
+        name = "Hellflame";
+        maxLife = MAX_LIFE;
+        life = MAX_LIFE;
+        solidArea = new Rectangle(8, 16, 32, 32);
+        solidAreaDefaultX = solidArea.x;
+        solidAreaDefaultY = solidArea.y;
         if (look == null) look = HellflameLook.get();
     }
 
@@ -90,7 +101,18 @@ public class Hellflame {
         return h;
     }
 
+    public boolean isAlive() { return !isDead && life > 0; }
+
+    public Rectangle getBodyBox() {
+        return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
+    }
+
     public void update() {
+        if (isDead) {
+            moving = false;
+            if (++respawnTimer >= RESPAWN_TICKS) respawn();
+            return;
+        }
         int ts = gp.tileSize;
         if (Math.hypot(gp.player.x - x, gp.player.y - y) > ACTIVE_TILES * ts) { moving = false; return; }
         animTick++;
@@ -106,20 +128,33 @@ public class Hellflame {
         }
         if (attackTick > 0) {
             moving = false;
+            if (!attackHitDone && attackTick == FRAME_TICKS * 2 + 1) {
+                dealAttackDamage();
+                attackHitDone = true;
+            }
             if (++attackTick > STATE_TICKS * 2) {
                 attackTick = 0;
                 attackGap = ATTACK_GAP;
+                attackTarget = null;
+                attackHitDone = false;
                 rest();
             }
             return;
         }
 
-        // ada musuh dekat: diam, hadap musuh, ayun (animasi doang, nggak ada damage)
         Entity foe = findNearbyEnemy();
         if (foe != null) {
-            moving = false;
             faceToward(foe);
-            if (attackGap == 0) attack(facing);
+            if (distanceTo(foe) > gp.tileSize * 1.2) {
+                moveToward(foe);
+            } else {
+                moving = false;
+                if (attackGap == 0) {
+                    attackTarget = foe;
+                    attackHitDone = false;
+                    attack(facing);
+                }
+            }
             return;
         }
 
@@ -158,6 +193,64 @@ public class Hellflame {
     }
 
     public boolean isAttacking() { return attackTick > 0; }
+
+    private void moveToward(Entity target) {
+        double dx = target.x + target.solidArea.x + target.solidArea.width / 2.0
+                - (x + solidArea.x + solidArea.width / 2.0);
+        double dy = target.y + target.solidArea.y + target.solidArea.height / 2.0
+                - (y + solidArea.y + solidArea.height / 2.0);
+        double len = Math.hypot(dx, dy);
+        if (len <= 1) return;
+
+        double sx = dx / len * COMBAT_SPEED, sy = dy / len * COMBAT_SPEED;
+        int ox = x, oy = y;
+        double nfx = fx + sx, nfy = fy + sy;
+        if (!blocked((int) Math.round(nfx), y)) fx = nfx;
+        if (!blocked(x, (int) Math.round(nfy))) fy = nfy;
+        x = (int) Math.round(fx);
+        y = (int) Math.round(fy);
+        moving = x != ox || y != oy;
+        if (moving) {
+            stuckTicks = 0;
+            facing = Math.abs(sy) > Math.abs(sx) ? (sy > 0 ? 0 : 1) : (sx < 0 ? 2 : 3);
+        } else if (++stuckTicks > 40) {
+            rest();
+        }
+    }
+
+    private double distanceTo(Entity target) {
+        double dx = target.x + target.solidArea.x + target.solidArea.width / 2.0
+                - (x + solidArea.x + solidArea.width / 2.0);
+        double dy = target.y + target.solidArea.y + target.solidArea.height / 2.0
+                - (y + solidArea.y + solidArea.height / 2.0);
+        return Math.hypot(dx, dy);
+    }
+
+    private Rectangle attackBox() {
+        int cx = x + solidArea.x + solidArea.width / 2;
+        int cy = y + solidArea.y + solidArea.height / 2;
+        switch (facing) {
+            case 1: return new Rectangle(cx - ATTACK_SPREAD, cy - solidArea.height / 2 - ATTACK_REACH,
+                    ATTACK_SPREAD * 2, ATTACK_REACH);
+            case 2: return new Rectangle(cx - solidArea.width / 2 - ATTACK_REACH, cy - ATTACK_SPREAD,
+                    ATTACK_REACH, ATTACK_SPREAD * 2);
+            case 3: return new Rectangle(cx + solidArea.width / 2, cy - ATTACK_SPREAD,
+                    ATTACK_REACH, ATTACK_SPREAD * 2);
+            default: return new Rectangle(cx - ATTACK_SPREAD, cy + solidArea.height / 2,
+                    ATTACK_SPREAD * 2, ATTACK_REACH);
+        }
+    }
+
+    private void dealAttackDamage() {
+        Entity target = attackTarget;
+        if (!isLiveEnemy(target)) return;
+        Rectangle box = new Rectangle(target.x + target.solidArea.x, target.y + target.solidArea.y,
+                target.solidArea.width, target.solidArea.height);
+        if (!attackBox().intersects(box)) return;
+        if (target.life <= HIT_DAMAGE) target.noRewardKill = true;
+        target.takeDamageFromGuardian(HIT_DAMAGE, null);
+        if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+    }
 
     /**
      * Skill napas api: menghadap dir (0 bawah, 1 atas, 2 kiri, 3 kanan), pose state 1 player, lalu semburan api raksasa
@@ -250,12 +343,61 @@ public class Hellflame {
     }
 
     private boolean blocked(int px, int py) {
-        return gp.colision.isBlockedByWorld(PLACE_BOX, px, py);
+        if (gp.colision.isBlockedByWorld(this, px, py)) return true;
+        Rectangle current = getBodyBox();
+        Rectangle next = new Rectangle(px + solidArea.x, py + solidArea.y, solidArea.width, solidArea.height);
+        for (Entity mob : gp.outsideMonsters()) {
+            if (mob == null || mob == this || !isLiveEnemy(mob)) continue;
+            Rectangle mobBox = new Rectangle(mob.x + mob.solidArea.x, mob.y + mob.solidArea.y,
+                    mob.solidArea.width, mob.solidArea.height);
+            if (!next.intersects(mobBox)) continue;
+            if (!current.intersects(mobBox) || centerDistance(next, mobBox) < centerDistance(current, mobBox)) return true;
+        }
+        if (gp.player == null || gp.player.isDead || gp.player.solidArea == null) return false;
+
+        Rectangle playerBox = new Rectangle(gp.player.x + gp.player.solidArea.x,
+                gp.player.y + gp.player.solidArea.y, gp.player.solidArea.width, gp.player.solidArea.height);
+        if (!next.intersects(playerBox)) return false;
+        if (!current.intersects(playerBox)) return true;
+        return Math.hypot(next.getCenterX() - playerBox.getCenterX(), next.getCenterY() - playerBox.getCenterY())
+                < Math.hypot(current.getCenterX() - playerBox.getCenterX(), current.getCenterY() - playerBox.getCenterY());
+    }
+
+    public void takeDamageFromMonster(int damage, Entity attacker) {
+        if (!isAlive() || damage <= 0) return;
+        takeDamage(damage, (player) null);
+    }
+
+    @Override
+    public void onDeath() {
+        respawnTimer = 0;
+        attackTarget = null;
+        attackTick = 0;
+        attackHitDone = false;
+        moving = false;
+    }
+
+    @Override
+    public void respawn() {
+        super.respawn();
+        x = homeX;
+        y = homeY;
+        fx = x;
+        fy = y;
+        respawnTimer = 0;
+        collisionOn = false;
+        attackTarget = null;
+        attackTick = 0;
+        attackGap = 0;
+        attackHitDone = false;
+        moving = false;
+        rest();
     }
 
     public int getSortY() { return y + gp.tileSize; }
 
     public boolean isOnScreen() {
+        if (!isAlive()) return false;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         int m = (breathTick > 0 ? 9 : 3) * ts;   // api napas menjulur jauh, tetap digambar walau badannya sudah di pinggir layar
@@ -263,6 +405,7 @@ public class Hellflame {
     }
 
     public void draw(Graphics2D g2) {
+        if (!isAlive()) return;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         int size = ts * 2, drawX = sx - ts / 2, drawY = sy - ts / 3;   // sama kayak player.draw()

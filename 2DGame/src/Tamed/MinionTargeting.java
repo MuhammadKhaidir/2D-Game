@@ -2,6 +2,7 @@ package Tamed;
 
 import Entitas.Entity;
 import Entitas.Juggernaut;
+import Entitas.Hellflame;
 import Entitas.Guardian;
 import Entitas.RoyalWizard;
 import Entitas.player;
@@ -19,7 +20,8 @@ public final class MinionTargeting {
     public static boolean heroTargetable(GamePanel gp, Entity hero) {
         if (gp == null || hero == null || hero.solidArea == null) return false;
         boolean alive = hero instanceof Juggernaut ? ((Juggernaut) hero).isAlive()
-                : hero instanceof Entitas.Nyx && ((Entitas.Nyx) hero).isAlive();
+                : hero instanceof Entitas.Nyx ? ((Entitas.Nyx) hero).isAlive()
+                : hero instanceof Hellflame && ((Hellflame) hero).isAlive();
         if (!alive) return false;
         return gp.inOutsideWorld() || (gp.heroEscort != null && gp.heroEscort.isEscorted(hero));
     }
@@ -32,7 +34,7 @@ public final class MinionTargeting {
     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter,
                                                Entity currentTarget, double aggroRange) {
         if (gp == null || hunter == null
-                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx
+                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame
                 || gp.tileSize <= 0 || aggroRange <= 0) return currentTarget;
 
         Entity hero = null;
@@ -53,6 +55,15 @@ public final class MinionTargeting {
             if (d < heroDistance) {
                 heroDistance = d;
                 hero = nyx;
+            }
+        }
+
+        Hellflame hellflame = gp.hellflame;
+        if (hellflame != null && hellflame != hunter && heroTargetable(gp, hellflame)) {
+            double d = distance(hunter, hellflame);
+            if (d < heroDistance) {
+                heroDistance = d;
+                hero = hellflame;
             }
         }
 
@@ -89,6 +100,14 @@ public final class MinionTargeting {
             if (d < bestDistance) {
                 bestDistance = d;
                 nearest = gp.nyx;
+            }
+        }
+
+        if (gp.hellflame != null && gp.hellflame != hunter && heroTargetable(gp, gp.hellflame)) {
+            double d = distance(hunter, gp.hellflame);
+            if (d < bestDistance) {
+                bestDistance = d;
+                nearest = gp.hellflame;
             }
         }
 
@@ -161,6 +180,8 @@ public final class MinionTargeting {
             ((Juggernaut) target).takeDamageFromMonster(damage, attacker);
         } else if (target instanceof Entitas.Nyx) {
             ((Entitas.Nyx) target).takeDamageFromMonster(damage, attacker);
+        } else if (target instanceof Hellflame) {
+            ((Hellflame) target).takeDamageFromMonster(damage, attacker);
         }
     }
 }
