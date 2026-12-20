@@ -44,6 +44,7 @@ public class Hellflame extends Entity {
     // napas api (skill): badan state 1 player, api keluar dari mulut. Satu semburan = persiapan, api tumbuh, tahan, menyusut.
     private static final int BREATH_PRE = 15, BREATH_GROW = 12, BREATH_HOLD = 40, BREATH_FADE = 14;
     private static final int BREATH_TOTAL = BREATH_PRE + BREATH_GROW + BREATH_HOLD + BREATH_FADE;   // 81 tick, sekitar 2 detik
+    private static final int BREATH_RANGE_TILES = 5;
 
     private static HellflameLook look;
 
@@ -60,6 +61,9 @@ public class Hellflame extends Entity {
     private int breathTick = 0;
     private int respawnTimer = 0;
     private Entity attackTarget;
+    private Entity combatTarget;
+    private boolean firstBreathPending = false;
+    private boolean breathHitDone = false;
     private boolean attackHitDone = false;
 
     private Hellflame(GamePanel gp) {
@@ -119,8 +123,13 @@ public class Hellflame extends Entity {
         if (attackGap > 0) attackGap--;
         if (breathTick > 0) {                          // napas api: diam di tempat sampai selesai
             moving = false;
+            if (!breathHitDone && breathTick >= BREATH_PRE + BREATH_GROW + 1) {
+                dealBreathDamage();
+                breathHitDone = true;
+            }
             if (++breathTick > BREATH_TOTAL) {
                 breathTick = 0;
+                breathHitDone = false;
                 attackGap = ATTACK_GAP;
                 rest();
             }
@@ -144,8 +153,15 @@ public class Hellflame extends Entity {
 
         Entity foe = findNearbyEnemy();
         if (foe != null) {
+            if (foe != combatTarget) firstBreathPending = true;
+            combatTarget = foe;
             faceToward(foe);
-            if (distanceTo(foe) > gp.tileSize * 1.2) {
+            double distance = distanceTo(foe);
+            boolean canBreathe = distance <= gp.tileSize * BREATH_RANGE_TILES && isInBreathLine(foe);
+            if (attackGap == 0 && canBreathe && (firstBreathPending || distance > gp.tileSize * 1.2)) {
+                firstBreathPending = false;
+                breatheFire(facing);
+            } else if (distance > gp.tileSize * 1.2) {
                 moveToward(foe);
             } else {
                 moving = false;
@@ -157,6 +173,8 @@ public class Hellflame extends Entity {
             }
             return;
         }
+        combatTarget = null;
+        firstBreathPending = false;
 
         if (waitTimer > 0) {
             moving = false;
@@ -252,15 +270,12 @@ public class Hellflame extends Entity {
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }
 
-    /**
-     * Skill napas api: menghadap dir (0 bawah, 1 atas, 2 kiri, 3 kanan), pose state 1 player, lalu semburan api raksasa
-     * lurus ke depan dari mulut (jenis api sama kayak api kepala dan trail serangnya). Cuma tampilan: belum ada yang
-     * memicu skill ini dan belum ada damage. Panggil ini dari pemicunya nanti; diabaikan kalau lagi nyerang / napas.
-     */
+    /** Mulai napas api ke arah dir; damage area diberikan saat semburan mencapai panjang penuh. */
     public void breatheFire(int dir) {
         if (attackTick > 0 || breathTick > 0) return;
         facing = Math.max(0, Math.min(3, dir));
         moving = false;
+        breathHitDone = false;
         breathTick = 1;
     }
 
@@ -284,7 +299,41 @@ public class Hellflame extends Entity {
         return ph < 0 ? -1 : Math.min(HellflameLook.BREATH_PHASES - 1, ph);
     }
 
-    // ───────────────────────── Deteksi musuh (cuma buat memicu animasi) ─────────────────────────
+    /** Area semburan mengikuti arah visual napas api: panjang 5 tile dan lebar sekitar 2,75 tile. */
+    private Rectangle breathBox() {
+        Rectangle body = getBodyBox();
+        int cx = (int) body.getCenterX(), cy = (int) body.getCenterY();
+        int half = Math.max(1, (int) Math.round(gp.tileSize * 1.375));
+        int range = gp.tileSize * BREATH_RANGE_TILES;
+        switch (facing) {
+            case 1: return new Rectangle(cx - half, body.y - range, half * 2, range);
+            case 2: return new Rectangle(body.x - range, cy - half, range, half * 2);
+            case 3: return new Rectangle(body.x + body.width, cy - half, range, half * 2);
+            default: return new Rectangle(cx - half, body.y + body.height, half * 2, range);
+        }
+    }
+
+    private boolean isInBreathLine(Entity target) {
+        Rectangle targetBox = new Rectangle(target.x + target.solidArea.x,
+                target.y + target.solidArea.y, target.solidArea.width, target.solidArea.height);
+        return breathBox().intersects(targetBox);
+    }
+
+    /** Satu semburan melukai setiap musuh hidup yang berada di jalur api, masing-masing satu kali. */
+    private void dealBreathDamage() {
+        Rectangle area = breathBox();
+        for (Entity target : gp.outsideMonsters()) {
+            if (!isLiveEnemy(target)) continue;
+            Rectangle targetBox = new Rectangle(target.x + target.solidArea.x,
+                    target.y + target.solidArea.y, target.solidArea.width, target.solidArea.height);
+            if (!area.intersects(targetBox)) continue;
+            if (target.life <= HIT_DAMAGE) target.noRewardKill = true;
+            target.takeDamageFromGuardian(HIT_DAMAGE, null);
+            if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+        }
+    }
+
+    // ───────────────────────── Deteksi musuh ─────────────────────────
 
     /** Musuh hidup terdekat di dunia luar dalam DETECT_TILES, atau null. Cuma dibaca: musuh gak diubah sama sekali. */
     private Entity findNearbyEnemy() {
@@ -378,6 +427,10 @@ public class Hellflame extends Entity {
         attackTarget = null;
         attackTick = 0;
         attackHitDone = false;
+        breathTick = 0;
+        breathHitDone = false;
+        combatTarget = null;
+        firstBreathPending = false;
         moving = false;
     }
 
@@ -394,6 +447,10 @@ public class Hellflame extends Entity {
         attackTick = 0;
         attackGap = 0;
         attackHitDone = false;
+        breathTick = 0;
+        breathHitDone = false;
+        combatTarget = null;
+        firstBreathPending = false;
         moving = false;
         rest();
     }
