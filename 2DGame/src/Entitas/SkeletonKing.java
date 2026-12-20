@@ -201,13 +201,13 @@ public class SkeletonKing extends Entity {
         }
         if (gp.inOutsideWorld() && gp.nyx != null && gp.nyx.isAlive() && gp.nyx.solidArea != null) {
             double d = Tamed.MinionTargeting.distance(this, gp.nyx);
-            if (d < best) nearest = gp.nyx;
+            if (d < best) { best = d; nearest = gp.nyx; }
         }
         // Raid juga bisa memilih Juggernaut sebagai defender, bukan cuma Guardian pos.
         if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
                 && gp.juggernaut.solidArea != null) {
             double d = Tamed.MinionTargeting.distance(this, gp.juggernaut);
-            if (d < best) nearest = gp.juggernaut;
+            if (d < best) { best = d; nearest = gp.juggernaut; }
         }
         return nearest;
     }
@@ -587,9 +587,9 @@ public class SkeletonKing extends Entity {
         if (gp.inOutsideWorld() && gp.juggernaut != null && gp.juggernaut.isAlive()
                 && gp.juggernaut.solidArea != null) {
             double d = Tamed.MinionTargeting.distance(gp.juggernaut, this);
-            if (d < minDist) nearest = gp.juggernaut;
+            if (d < minDist) { minDist = d; nearest = gp.juggernaut; }
         }
-        return nearest;
+        return Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, nearest);
     }
 
     private void performSummonSkill() {

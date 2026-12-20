@@ -9,7 +9,50 @@ import Main.GamePanel;
 
 public final class MinionTargeting {
 
+    private static final double HERO_PRIORITY_RADIUS_TILES = 5.0;
+    private static final double HERO_PRIORITY_MARGIN_TILES = 4.0;
+
     private MinionTargeting() {}
+
+    /**
+     * Kalau pahlawan sudah dekat dengan monster, jangan selalu mengutamakan player
+     * hanya karena jaraknya beberapa langkah lebih dekat. Di luar radius prioritas,
+     * perilaku target terdekat tetap dipakai seperti sebelumnya.
+     */
+    public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter, Entity currentTarget) {
+        if (gp == null || hunter == null || !gp.inOutsideWorld()
+                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx
+                || gp.tileSize <= 0) return currentTarget;
+
+        Entity hero = null;
+        double heroDistance = gp.tileSize * HERO_PRIORITY_RADIUS_TILES;
+
+        Juggernaut juggernaut = gp.juggernaut;
+        if (juggernaut != null && juggernaut != hunter && juggernaut.isAlive()
+                && juggernaut.solidArea != null) {
+            double d = distance(hunter, juggernaut);
+            if (d < heroDistance) {
+                heroDistance = d;
+                hero = juggernaut;
+            }
+        }
+
+        Entitas.Nyx nyx = gp.nyx;
+        if (nyx != null && nyx != hunter && nyx.isAlive() && nyx.solidArea != null) {
+            double d = distance(hunter, nyx);
+            if (d < heroDistance) {
+                heroDistance = d;
+                hero = nyx;
+            }
+        }
+
+        if (hero == null) return currentTarget;
+        if (currentTarget == null || currentTarget.solidArea == null) return hero;
+
+        double currentDistance = distance(hunter, currentTarget);
+        double allowedMargin = gp.tileSize * HERO_PRIORITY_MARGIN_TILES;
+        return heroDistance <= currentDistance + allowedMargin ? hero : currentTarget;
+    }
 
     public static Entity findNearestTarget(GamePanel gp, Entity hunter) {
         if (gp == null || hunter == null || hunter.solidArea == null) return null;
@@ -83,7 +126,7 @@ public final class MinionTargeting {
             }
         }
 
-        return nearest;
+        return prioritizeNearbyHero(gp, hunter, nearest);
     }
 
     public static int centerX(Entity e) {
