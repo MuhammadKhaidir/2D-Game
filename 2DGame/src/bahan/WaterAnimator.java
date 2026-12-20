@@ -1,24 +1,24 @@
 package bahan;
 
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.stream.IntStream;
 
 /**
- * Air dunia yang realistis untuk semua tile air (dan tepi pantainya), tanpa aset gambar baru.
+ * Air dunia gaya PIXEL ART untuk semua tile air (dan tepi pantainya), tanpa aset gambar baru.
  *
  * Cara kerja:
- *  1. Satu tekstur air "dunia" 6x6 tile dibuat sekali pas load, WF frame. Isinya tinggi permukaan dari jumlah gelombang
- *     (swell lebar, ombak sedang, riak halus) yang nyambung ke segala arah dan nyambung dari frame terakhir ke pertama.
- *     Tiap piksel dihitung dari kemiringan permukaannya: kilap matahari (specular), terang-gelap, warna kedalaman yang
- *     berubah pelan, pendar puncak ombak, dan jaring cahaya (caustic) tipis. Resolusi penuh, bukan piksel seni.
+ *  1. Satu tekstur air "dunia" 6x6 tile dibuat sekali pas load, WF frame. Isinya blok piksel BESAR (8 x 8 blok per tile,
+ *     tiap blok 6 px layar) dengan palet cuma 5 warna: biru dasar, dua petak lebih gelap/terang, garis ombak putus-putus
+ *     yang bergeser pelan, dan kilau putih jarang. Nyambung ke segala arah dan dari frame terakhir ke pertama.
  *  2. Tile air penuh cukup menggambar potongan 48x48 dari tekstur itu. Posisi potongan ditentukan dari kolom/baris tile,
- *     jadi danau yang luas kelihatan satu permukaan air yang sama.
+ *     jadi danau yang luas kelihatan satu permukaan air yang sama. Frame berganti pelan (WORLD_FRAME_MS) biar terasa piksel.
  *  3. Tile tepi pantai: air animasi digambar dulu, lalu "lapisan darat" di atasnya = gambar tile aslinya dengan piksel
- *     airnya dilubangi, ditambah air dangkal (hijau-kebiruan, memudar ke laut) dan buih ombak yang maju-mundur di garis pantai.
- *     Bentuk pantai (rumput, tebing coklat, dst.) tidak berubah sama sekali.
+ *     airnya dilubangi, ditambah air dangkal (satu pita toska) dan buih putih yang maju-mundur di garis pantai, semuanya
+ *     dalam blok yang sama. Bentuk pantai (rumput, tebing coklat, dst.) tidak berubah sama sekali.
  *
  * Warna air dibuat tetap biru (b > r + 40) supaya efek pantulan / tebing di Gfx.Renderer.water() tetap mengenali tile airnya.
  * artPixel() + palet lama dipertahankan karena masih dipakai WaterPortalArt.
@@ -34,9 +34,12 @@ public final class WaterAnimator {
     /** lama satu frame artPixel (ms) */
     public static final int FRAME_MS = 110;
 
-    /** jumlah frame air dunia (lebih rapat dari F supaya gerak halus). Satu putaran = WF * WORLD_FRAME_MS = 2,64 detik. */
-    static final int WF = 48;
-    static final int WORLD_FRAME_MS = 55;
+    /** jumlah frame air dunia. Satu putaran = WF * WORLD_FRAME_MS = 2,56 detik; geraknya sengaja patah-patah biar terasa piksel. */
+    static final int WF = 16;
+    static final int WORLD_FRAME_MS = 160;
+    /** blok air per sisi tile (tiap blok = 6 piksel layar kalau tile 48) dan per sisi tekstur dunia */
+    static final int BPT = 8;
+    static final int NB = (N / ART) * BPT;
 
     private static final double TAU = Math.PI * 2.0;
 
@@ -49,14 +52,14 @@ public final class WaterAnimator {
     static final int SWELL_L = 0x4195CE;
     static final int SWELL_D = 0x3689C5;
 
-    // warna air realistis (RGB 0..255) -- ubah di sini untuk menyetel tampilan
-    private static final double[] C_DEEP  = { 30, 100, 168 };   // laut dalam
-    private static final double[] C_MID   = { 50, 132, 196 };   // permukaan biasa
-    private static final double[] C_LIGHT = { 92, 176, 224 };   // pendar puncak ombak
-    private static final double[] C_SKY   = { 170, 214, 242 };  // pantulan langit
-    private static final double[] C_SUN   = { 255, 250, 236 };  // kilap matahari
-    private static final double[] C_SHALLOW = { 96, 206, 218 }; // air dangkal dekat pantai
-    private static final double[] C_FOAM  = { 244, 251, 255 };  // buih
+    // palet air pixel art (semua tetap b > r + 40 supaya dikenali Gfx.Renderer.water())
+    private static final int PX_DEEP  = 0x2C7CBC;   // petak dalam + bayangan garis ombak
+    private static final int PX_MID   = BASE;       // permukaan biasa
+    private static final int PX_MID_L = 0x4799D3;   // petak sedikit lebih terang
+    private static final int PX_LIGHT = 0x66B2E3;   // garis ombak
+    private static final int PX_FOAM  = 0xC4E6F8;   // kilau / buih
+    private static final int PX_SHALLOW_N = 0x58C3D8;   // air dangkal, dekat pantai
+    private static final int PX_SHALLOW_F = 0x45A9D4;   // air dangkal, agak jauh
     private static final double SHALLOW_RANGE = 5.5;            // lebar air dangkal (piksel seni)
     private static final double SHALLOW_ALPHA = 0.62;
 
@@ -114,6 +117,9 @@ public final class WaterAnimator {
     public void drawTile(Graphics2D g2, int tileIndex, int col, int row, int sx, int sy, int size) {
         int tx = Math.floorMod(col, period) * tile;
         int ty = Math.floorMod(row, period) * tile;
+        Object oldHint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+        boolean swap = oldHint != RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR;
+        if (swap) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);   // blok tetap tegas saat zoom
         g2.drawImage(frames[cur], sx, sy, sx + size, sy + size, tx, ty, tx + tile, ty + tile, null);
 
         BufferedImage[] ov = overlayOf[tileIndex];
@@ -122,117 +128,52 @@ public final class WaterAnimator {
             int f = Math.floorMod(cur + 3 * (col + row), WF);
             g2.drawImage(ov[f], sx, sy, size, size, null);
         }
+        if (swap && oldHint != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldHint);
     }
 
-    // ------------------------------------------------------------------ tekstur air dunia
+    // ------------------------------------------------------------------ tekstur air dunia (blok piksel)
 
-    /** Gelombang: kx, ky = jumlah siklus per tekstur (bilangan bulat), m = siklus waktu per loop, amp = tinggi (piksel), ph = fase awal. */
-    private static final double[][] WAVES = {
-        // swell lebar & pelan
-        { 1,  2, 1, 3.0, 0.4 }, { 2, -1, 1, 2.6, 2.0 }, { -2, -3, 1, 2.0, 4.1 }, { 3, -2, 1, 1.4, 1.3 },
-        // ombak sedang
-        { 4,  1, 2, 0.85, 1.1 }, { -3, 4, 2, 0.75, 3.3 }, { 5, -3, 2, 0.60, 5.2 }, { 1, -6, 1, 0.55, 0.9 },
-        // riak halus
-        { 13, 7, 3, 0.20, 2.2 }, { -11, 15, 4, 0.17, 4.4 }, { 21, -6, 3, 0.13, 0.3 }, { -9, -19, 5, 0.11, 5.9 }, { 17, 17, 4, 0.08, 1.7 },
-    };
+    /** Warna satu blok (bx, by) pada frame f. Periodik di bx, by (NB) dan f (WF), jadi tekstur nyambung ke segala arah. */
+    static int blockColor(int bx, int by, int f) {
+        double t = (double) f / WF, x = bx, y = by;
+        int c = PX_MID;
 
-    private static final int SWELLS = 4;                 // 4 gelombang pertama = swell lebar (nggak ikut bikin kilap)
-    private static final double SLOPE_GAIN = 1.5;
-    private static final double SPEC_SLOPE_GAIN = 3.4;
-    private static final double SPEC_POWER = 70;
-    private static final double SPEC_GAIN = 0.9;
+        // petak lebar yang geser pelan: sedikit lebih gelap / lebih terang
+        double pa = Math.sin(TAU * (x / NB + 2 * y / NB - t)) + 0.9 * Math.sin(TAU * (-2 * x / NB + y / NB + t) + 1.4);
+        if (pa > 1.05) c = PX_MID_L;
+        else if (pa < -1.10) c = PX_DEEP;
 
-    /** WF frame tekstur air dunia, tiap sisi N*px piksel layar. Periodik di x, y, dan waktu. */
+        // garis ombak: jalur 6 blok, bergoyang naik-turun satu blok, dash putus-putus yang geser ke samping
+        double wob = 0.9 * Math.sin(TAU * (2 * x / NB - t) + 0.5);
+        int row = Math.floorMod((int) Math.round(y + wob), NB);
+        int lane = row % 6, laneId = row / 6;
+        double dash = Math.sin(TAU * (3 * x / NB - t) + laneId * 2.1);
+        if (dash > 0.35) {
+            if (lane == 1) c = PX_LIGHT;
+            else if (lane == 2) c = PX_DEEP;
+            if (lane == 1 && dash > 0.93) c = PX_FOAM;
+        }
+
+        // kilau putih jarang, kedip beberapa frame
+        double h = Sprite3D.rnd(bx, by, 7);
+        if (h > 0.975 && Math.sin(TAU * (t + h * 40)) > 0.80) c = PX_FOAM;
+        return c;
+    }
+
+    /** WF frame tekstur air dunia, tiap sisi NB * blok piksel layar. Periodik di x, y, dan waktu. */
     static BufferedImage[] renderWorldFrames(int px) {
-        final int S = N * px;
-        final int P = S * S;
-        final int W = WAVES.length;
-
-        // bagian yang tidak tergantung waktu: sin/cos fase ruang tiap gelombang di tiap piksel
-        final float[][] sa = new float[W][P];
-        final float[][] ca = new float[W][P];
-        IntStream.range(0, S).parallel().forEach(y -> {
-            double v = (y + 0.5) / S;
-            for (int x = 0; x < S; x++) {
-                double u = (x + 0.5) / S;
-                int p = y * S + x;
-                for (int i = 0; i < W; i++) {
-                    double a = TAU * (WAVES[i][0] * u + WAVES[i][1] * v) + WAVES[i][4];
-                    sa[i][p] = (float) Math.sin(a);
-                    ca[i][p] = (float) Math.cos(a);
-                }
-            }
-        });
-
-        // arah cahaya (dari kiri-atas), vektor setengah buat kilap
-        final double[] L = norm(-0.50, -0.60, 0.62);
-        final double[] H = norm(L[0], L[1], L[2] + 1.0);
-        final double[] Ls = norm(-0.40, -0.50, 0.77);
-
+        final int blk = Math.max(1, px * ART / BPT);
+        final int S = NB * blk;
         final BufferedImage[] out = new BufferedImage[WF];
         IntStream.range(0, WF).parallel().forEach(f -> {
-            double tau = (double) f / WF;
-            double[] cb = new double[W], sb = new double[W];
-            for (int i = 0; i < W; i++) {
-                double b = TAU * WAVES[i][2] * tau;
-                cb[i] = Math.cos(b);
-                sb[i] = Math.sin(b);
-            }
-            int[] data = new int[P];
-            for (int y = 0; y < S; y++) {
-                double v = (y + 0.5) / S;
-                for (int x = 0; x < S; x++) {
-                    int p = y * S + x;
-                    double u = (x + 0.5) / S;
-                    double h = 0, hx = 0, hy = 0, fx2 = 0, fy2 = 0;   // fx2, fy2: kemiringan dari ombak sedang + riak saja (buat kilap)
-                    for (int i = 0; i < W; i++) {
-                        // sin(A - B), cos(A - B)
-                        double s = sa[i][p] * cb[i] - ca[i][p] * sb[i];
-                        double c = ca[i][p] * cb[i] + sa[i][p] * sb[i];
-                        double amp = WAVES[i][3];
-                        h += amp * s;
-                        double d = amp * TAU / S * c;
-                        hx += d * WAVES[i][0];
-                        hy += d * WAVES[i][1];
-                        if (i >= SWELLS) {
-                            fx2 += d * WAVES[i][0];
-                            fy2 += d * WAVES[i][1];
-                        }
+            int[] data = new int[S * S];
+            for (int by = 0; by < NB; by++) {
+                for (int bx = 0; bx < NB; bx++) {
+                    int c = 0xFF000000 | blockColor(bx, by, f);
+                    for (int y = by * blk; y < (by + 1) * blk; y++) {
+                        int o = y * S + bx * blk;
+                        for (int x = 0; x < blk; x++) data[o + x] = c;
                     }
-                    // normal permukaan
-                    double nx = -hx * SLOPE_GAIN, ny = -hy * SLOPE_GAIN, nz = 1.0;
-                    double il = 1.0 / Math.sqrt(nx * nx + ny * ny + 1.0);
-                    nx *= il; ny *= il; nz *= il;
-
-                    // warna dasar: kedalaman berubah pelan (patch lebar yang geser)
-                    double dv = 0.5 + 0.25 * Math.sin(TAU * (1 * u + 1 * v - tau) + 0.7)
-                                    + 0.25 * Math.sin(TAU * (-2 * u + 1 * v + tau) + 2.1);
-                    double[] col = mix(C_DEEP, C_MID, smooth(0.10, 0.90, dv));
-
-                    // terang-gelap dari kemiringan terhadap cahaya
-                    double lit = (nx * Ls[0] + ny * Ls[1] + nz * Ls[2]) - Ls[2];
-                    double k = Math.max(0.78, Math.min(1.32, 1.0 + 1.25 * lit));
-                    // pendar puncak ombak
-                    double crest = smooth(0.35, 1.0, h / 4.6 + 0.25);
-                    col = mix(col, C_LIGHT, 0.20 * crest);
-                    // pantulan langit di sisi yang miring
-                    col = mix(col, C_SKY, 0.03 + 0.9 * (1.0 - nz));
-                    double r = col[0] * k, g = col[1] * k, b = col[2] * k;
-
-                    // jaring cahaya tipis (caustic)
-                    double r1 = 1.0 - Math.abs(Math.sin(TAU * (6 * u - 2 * v + tau) + 0.8 * Math.sin(TAU * (2 * u + 3 * v) - tau)));
-                    double r2 = 1.0 - Math.abs(Math.sin(TAU * (-3 * u + 7 * v - tau) + 0.8 * Math.sin(TAU * (4 * u - v) + tau)));
-                    double web = Math.pow(Math.max(0.0, r1 * r2), 7.0);
-                    r += 14 * web; g += 18 * web; b += 17 * web;
-
-                    // kilap matahari
-                    double sx = -fx2 * SPEC_SLOPE_GAIN, sy = -fy2 * SPEC_SLOPE_GAIN;
-                    double sl = 1.0 / Math.sqrt(sx * sx + sy * sy + 1.0);
-                    double nh = Math.max(0.0, (sx * H[0] + sy * H[1] + H[2]) * sl);
-                    double spec = SPEC_GAIN * Math.pow(nh, SPEC_POWER);
-                    r += C_SUN[0] * spec; g += C_SUN[1] * spec; b += C_SUN[2] * spec;
-
-                    data[p] = (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
                 }
             }
             BufferedImage img = new BufferedImage(S, S, BufferedImage.TYPE_INT_RGB);
@@ -242,23 +183,9 @@ public final class WaterAnimator {
         return out;
     }
 
-    private static double[] norm(double x, double y, double z) {
-        double l = Math.sqrt(x * x + y * y + z * z);
-        return new double[] { x / l, y / l, z / l };
-    }
-
-    private static double[] mix(double[] a, double[] b, double t) {
-        t = Math.max(0, Math.min(1, t));
-        return new double[] { a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t };
-    }
-
     private static double smooth(double e0, double e1, double x) {
         double t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
         return t * t * (3 - 2 * t);
-    }
-
-    private static int clamp(double v) {
-        return v < 0 ? 0 : v > 255 ? 255 : (int) (v + 0.5);
     }
 
     /** Warna satu piksel seni (x,y) pada frame t. Rumusnya sengaja dibuat periodik di x, y (N) dan t (F). */
@@ -302,6 +229,25 @@ public final class WaterAnimator {
 
     // ------------------------------------------------------------------ lapisan darat + air dangkal + buih
 
+    private static final int LAND_G_DEEP = 0x3D873C, LAND_G_BASE = 0x42913F, LAND_G_LUSH = 0x479A42;
+
+    /**
+     * Ratakan warna darat gambar tile lama: rumputnya (bercak abu-hijau, hijau muda, hijau biasa) jadi tiga nada hijau yang sama
+     * dengan {@link GrassGround} supaya menyatu dengan rumput di sebelahnya; tebing coklat dibiarkan.
+     */
+    private static boolean isGreen(int rgb) {
+        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+        return g > r + 12 && g >= b;                    // rumput: hijau jelas lebih tinggi dari merah. Tebing coklat: merah >= hijau
+    }
+
+    private static int flatLand(int rgb) {
+        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255;
+        if (!isGreen(rgb)) return rgb;
+        if (g >= 145 && r >= 88) return LAND_G_LUSH;    // hijau muda (5C9355, 629D5A)
+        if (g < 135) return LAND_G_DEEP;                // bercak abu-hijau di pinggir (517C4C, 4D7648)
+        return LAND_G_BASE;
+    }
+
     /**
      * Bikin WF frame lapisan darat untuk satu gambar tile tepi pantai.
      * Piksel yang warnanya persis warna air dilubangi (transparan), sisanya (rumput, tebing, dll.) tetap.
@@ -319,14 +265,63 @@ public final class WaterAnimator {
             for (int ax = 0; ax < ART; ax++) {
                 int p = src.getRGB(Math.min(w - 1, ax * bw + bw / 2), Math.min(h - 1, ay * bh + bh / 2));
                 int i = ay * ART + ax;
-                rgb[i] = p & 0xFFFFFF;
+                rgb[i] = flatLand(p & 0xFFFFFF);
                 clear[i] = ((p >>> 24) & 0xFF) < 128;
-                boolean water = !clear[i] && (p & 0xFFFFFF) == BASE;
+                int pr = (p >> 16) & 255, pg = (p >> 8) & 255, pb = p & 255;
+                // piksel biru (sama dengan syarat Gfx.Renderer.water) = air; tile air 'water01' punya beberapa piksel biru muda
+                // yang kalau dianggap darat bikin bercak air dangkal / buih di tengah laut
+                boolean water = !clear[i] && ((p & 0xFFFFFF) == BASE || (pb > pr + 40 && pb >= pg - 6));
                 land[i] = !water && !clear[i];
                 if (land[i]) landCount++;
             }
         }
         if (landCount == 0) return null;
+
+        // haluskan pinggir darat: gigi-gigi 1 piksel (rumput / tebing / air selang-seling) disamakan dengan mayoritas 3x3
+        {
+            int[] cls = new int[ART * ART];          // 0 air, 1 rumput, 2 tebing, 3 transparan
+            for (int i = 0; i < cls.length; i++) {
+                if (clear[i]) cls[i] = 3;
+                else if (!land[i]) cls[i] = 0;
+                else cls[i] = isGreen(rgb[i]) ? 1 : 2;
+            }
+            int[] nc = cls.clone();
+            int[] nrgb = rgb.clone();
+            for (int ay = 0; ay < ART; ay++) {
+                for (int ax = 0; ax < ART; ax++) {
+                    int i = ay * ART + ax;
+                    if (cls[i] == 3) continue;
+                    int[] n = new int[4];
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int yy = Math.max(0, Math.min(ART - 1, ay + dy)), xx = Math.max(0, Math.min(ART - 1, ax + dx));
+                            n[cls[yy * ART + xx]]++;
+                        }
+                    }
+                    int best = cls[i];
+                    for (int k = 0; k < 3; k++) if (n[k] > n[best]) best = k;
+                    if (best == cls[i]) continue;
+                    nc[i] = best;
+                    if (best == 1) nrgb[i] = LAND_G_BASE;
+                    else if (best == 2) {
+                        int c2 = 0x7A4B1F;
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++) {
+                                int yy = Math.max(0, Math.min(ART - 1, ay + dy)), xx = Math.max(0, Math.min(ART - 1, ax + dx));
+                                if (cls[yy * ART + xx] == 2) c2 = rgb[yy * ART + xx];
+                            }
+                        nrgb[i] = c2;
+                    }
+                }
+            }
+            landCount = 0;
+            for (int i = 0; i < cls.length; i++) {
+                land[i] = nc[i] == 1 || nc[i] == 2;
+                rgb[i] = nrgb[i];
+                if (land[i]) landCount++;
+            }
+            if (landCount == 0) return null;
+        }
 
         // jarak tiap piksel seni ke piksel darat terdekat (satuan piksel seni)
         double[] dist = new double[ART * ART];
@@ -355,23 +350,20 @@ public final class WaterAnimator {
         }
 
         final int size = ART * px;
+        final int blk = Math.max(1, px * ART / BPT);      // piksel layar per blok air (6)
+        final int nb = Math.max(1, size / blk);           // blok per sisi tile (8)
         BufferedImage[] out = new BufferedImage[WF];
         final boolean fTop = topWater, fBot = botWater, fLeft = leftWater, fRight = rightWater;
         IntStream.range(0, WF).parallel().forEach(f -> {
             double phi = (double) f / WF;
             double swell = 0.5 - 0.5 * Math.cos(TAU * phi);   // 0..1: ombak maju lalu mundur
-            int[] data = new int[size * size];
-            for (int y = 0; y < size; y++) {
-                double fy = (y + 0.5) / px;
-                int ay = Math.min(ART - 1, (int) fy);
-                double v = (y + 0.5) / size;
-                for (int x = 0; x < size; x++) {
-                    double fx = (x + 0.5) / px;
-                    int ax = Math.min(ART - 1, (int) fx);
-                    int i = ay * ART + ax;
-                    if (land[i]) { data[y * size + x] = 0xFF000000 | rgb[i]; continue; }
-                    if (clear[i]) continue;
-                    double u = (x + 0.5) / size;
+
+            // warna air dangkal / buih per blok (0 = air biasa, tidak digambar)
+            int[] block = new int[nb * nb];
+            for (int by = 0; by < nb; by++) {
+                for (int bx = 0; bx < nb; bx++) {
+                    double fx = (bx + 0.5) * blk / px, fy = (by + 0.5) * blk / px;    // pusat blok (piksel seni)
+                    double u = (bx + 0.5) / nb, v = (by + 0.5) / nb;
 
                     double d = Math.max(0.0, bilinear(dist, fx - 0.5, fy - 0.5) - 0.5);   // jarak ke tepi darat (piksel seni)
                     double fade = 1.0;
@@ -389,16 +381,24 @@ public final class WaterAnimator {
                     double brk = 0.5 + 0.5 * Math.sin(TAU * (5 * u + 3 * v) - TAU * 3 * phi + 1.1);
                     double aF = Math.max(0.0, band) * (0.35 + 0.65 * brk) * 0.95;
                     double lace = Math.max(0.0, 1.0 - d / 0.85) * (0.55 + 0.45 * Math.sin(TAU * (7 * u - 4 * v) + TAU * phi)) * (0.45 + 0.5 * swell);
-                    double trail = Math.max(0.0, 1.0 - Math.abs(d - (front + 1.7)) / 0.45) * (0.25 + 0.75 * Math.max(0.0, Math.sin(TAU * (4 * u - 5 * v) - TAU * 2 * phi))) * 0.40 * (0.3 + 0.7 * swell);
-                    double a2 = Math.max(aF, Math.max(lace * 0.85, trail)) * (0.35 + 0.65 * fade);
-                    a2 = Math.min(0.96, a2);
+                    double a2 = Math.max(aF, lace * 0.85) * (0.35 + 0.65 * fade);
 
-                    double oa = a2 + aS * (1.0 - a2);
-                    if (oa < 0.004) continue;
-                    double r = (C_FOAM[0] * a2 + C_SHALLOW[0] * aS * (1 - a2)) / oa;
-                    double g = (C_FOAM[1] * a2 + C_SHALLOW[1] * aS * (1 - a2)) / oa;
-                    double b = (C_FOAM[2] * a2 + C_SHALLOW[2] * aS * (1 - a2)) / oa;
-                    data[y * size + x] = (clamp(oa * 255) << 24) | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
+                    int c = 0;
+                    if (a2 > 0.50) c = 0xFF000000 | PX_FOAM;
+                    else if (aS > 0.36) c = 0xFF000000 | PX_SHALLOW_N;
+                    else if (aS > 0.16) c = 0xFF000000 | PX_SHALLOW_F;
+                    block[by * nb + bx] = c;
+                }
+            }
+
+            int[] data = new int[size * size];
+            for (int y = 0; y < size; y++) {
+                int ay = Math.min(ART - 1, y / px), by = Math.min(nb - 1, y / blk);
+                for (int x = 0; x < size; x++) {
+                    int ax = Math.min(ART - 1, x / px), i = ay * ART + ax;
+                    if (land[i]) { data[y * size + x] = 0xFF000000 | rgb[i]; continue; }   // rgb[] sudah diratakan (flatLand)
+                    if (clear[i]) continue;
+                    data[y * size + x] = block[by * nb + Math.min(nb - 1, x / blk)];
                 }
             }
             BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);

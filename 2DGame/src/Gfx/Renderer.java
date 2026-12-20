@@ -332,19 +332,26 @@ public final class Renderer {
         final float t = time;
         final int glint = (int) (30 + 50 * sky.golden + 25 * sky.night);
 
-        // 1) kilau dan pantulan (per baris, bisa paralel)
+        // 1) kilau dan pantulan (per baris, bisa paralel). Semuanya per BLOK 6 px dunia, sama dengan blok air di WaterAnimator,
+        //    jadi pantulan jadi mozaik dan kilau jadi kotak (pixel art), bukan gradasi halus.
+        final int blkPx = Math.max(1, (int) Math.round(6 * k));
         IntStream.range(y0, y1).parallel().forEach(y -> {
             double wy = (y - ty) * inv + offY;
-            int wave = (int) Math.round(Math.sin(wy * 0.16 + t * 2.4) * 2.2 * k);
-            int ay = (int) Math.floor(wy / 3);
+            int wby = (int) Math.floor(wy / 6);
+            int yq = (int) Math.round(((wby * 6 + 3) - offY) * k + ty);
+            int wave = (int) Math.round(Math.sin((wby * 6 + 3) * 0.16 + t * 2.4) * 0.9) * blkPx;
             for (int x = x0, p = y * bw + x0; x < x1; x++, p++) {
                 if (mask[p] == 0) continue;
                 int c = pix[p];
                 int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
-                if (reflect) {
-                    int sx = (x + wave) >> 1;
-                    if (sx >= 0 && sx < hw) {
-                        int q = reflPix[(y >> 1) * hw + sx];
+                double wx = (x - tx) * inv + offX;
+                int wbx = (int) Math.floor(wx / 6);
+                if (reflect && yq >= 0) {
+                    int xq = (int) Math.round(((wbx * 6 + 3) - offX) * k + tx);
+                    int sx = (xq + wave) >> 1;
+                    int ry = yq >> 1;
+                    if (sx >= 0 && sx < hw && ry * hw + sx < reflPix.length) {
+                        int q = reflPix[ry * hw + sx];
                         int a = (q >>> 24) * 105 >> 8;
                         if (a > 0) {
                             int qa = q >>> 24;   // premultiplied
@@ -355,9 +362,8 @@ public final class Renderer {
                         }
                     }
                 }
-                int ax = (int) Math.floor(((x - tx) * inv + offX) / 3);
-                int hash = (ax * 73856093) ^ (ay * 19349663);
-                if (((hash >>> 8) & 511) < 3) {
+                int hash = (wbx * 73856093) ^ (wby * 19349663);
+                if (((hash >>> 8) & 511) < 6) {
                     float tw = (float) Math.sin(t * 3.1 + (hash & 1023) * 0.0123f);
                     if (tw > 0.55f) {
                         int add = (int) ((tw - 0.55f) * 2.2f * glint) + 20;

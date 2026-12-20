@@ -1,0 +1,367 @@
+diff --git a/2DGame/src/bahan/GrassGround.java b/2DGame/src/bahan/GrassGround.java
+index 0b9a2a1..dc44a87 100644
+--- a/2DGame/src/bahan/GrassGround.java
++++ b/2DGame/src/bahan/GrassGround.java
+@@ -70,6 +70,14 @@ public final class GrassGround {
+         return WorldGen.isGrassLike(t) || t == 55 || t == 40 || t == 41;
+     }
+ 
++    /**
++     * tile yang rumputnya digambar di sini: rumput biasa + tile tanah jalan. Di bawah tile jalan rumput digambar penuh juga
++     * (nada & bayangan sama persis dengan rumput di sebelahnya, tidak ada sambungan), lalu {@link RoadGround} menimpa tanahnya.
++     */
++    static boolean paintable(int t) {
++        return eligible(t) || RoadGround.isRoad(t);
++    }
++
+     /**
+      * @return gambar (size*PPT) x (size*PPT) beserta tile yang tertutup penuh, atau null kalau chunk ini tidak punya
+      *         tile rumput sama sekali. {@code covered} sengaja kosong (false) supaya genangan hujan dan tile dasar
+@@ -85,7 +93,7 @@ public final class GrassGround {
+                 int cc = col0 - 1 + c, rr = row0 - 1 + r;
+                 boolean ok = false;
+                 if (cc >= 0 && rr >= 0 && cc < WorldGen.WORLD_COLS && rr < WorldGen.WORLD_ROWS) {
+-                    ok = !gen.isVoid(cc, rr) && eligible(gen.baseTile(cc, rr));
++                    ok = !gen.isVoid(cc, rr) && paintable(gen.baseTile(cc, rr));
+                 }
+                 elig[r * TS + c] = ok;
+                 if (ok && r >= 1 && c >= 1 && r <= size && c <= size) any = true;
+@@ -93,6 +101,16 @@ public final class GrassGround {
+         }
+         if (!any) return null;
+ 
++        // tanah gembur dikecilkan pelan-pelan mendekati tanah jalan (warnanya beda, kalau bersebelahan jadi bertabrakan)
++        boolean[] road = new boolean[TS * TS];
++        for (int r = 0; r < TS; r++) {
++            for (int c = 0; c < TS; c++) {
++                int cc = col0 - 1 + c, rr = row0 - 1 + r;
++                if (cc >= 0 && rr >= 0 && cc < WorldGen.WORLD_COLS && rr < WorldGen.WORLD_ROWS && !gen.isVoid(cc, rr)
++                        && RoadGround.isRoad(gen.baseTile(cc, rr))) road[r * TS + c] = true;
++            }
++        }
++
+         int[] out = new int[W * W];
+         final int gx0 = col0 * PPT, gy0 = row0 * PPT;      // koordinat piksel seni dunia dari piksel (0,0)
+ 
+@@ -101,6 +119,10 @@ public final class GrassGround {
+                 if (!elig[(tr + 1) * TS + (tc + 1)]) continue;
+                 boolean eN = elig[tr * TS + (tc + 1)], eS = elig[(tr + 2) * TS + (tc + 1)];
+                 boolean eW = elig[(tr + 1) * TS + tc], eE = elig[(tr + 1) * TS + (tc + 2)];
++                boolean nearRoad = false;
++                for (int dr = 0; dr < 3 && !nearRoad; dr++)
++                    for (int dc = 0; dc < 3; dc++)
++                        if (road[(tr + dr) * TS + tc + dc]) { nearRoad = true; break; }
+                 boolean allIn = eN && eS && eW && eE
+                              && elig[tr * TS + tc] && elig[tr * TS + tc + 2]
+                              && elig[(tr + 2) * TS + tc] && elig[(tr + 2) * TS + tc + 2];
+@@ -117,7 +139,21 @@ public final class GrassGround {
+                             if (!eW) amp = Math.min(amp, edge(x));
+                             if (!eE) amp = Math.min(amp, edge(PPT - 1 - x));
+                         }
+-                        out[py * W + px] = grassColor(gx, gy, amp);
++                        float pen = 0f;
++                        if (nearRoad) {
++                            int dMin = SOIL_FADE;
++                            for (int dr = 0; dr < 3; dr++) {
++                                for (int dc = 0; dc < 3; dc++) {
++                                    if (!road[(tr + dr) * TS + tc + dc]) continue;
++                                    int rx0 = (tc + dc - 1) * PPT, ry0 = (tr + dr - 1) * PPT;       // kotak tile jalan (piksel, relatif tile ini)
++                                    int ddx = Math.max(0, Math.max(rx0 - x, x - (rx0 + PPT - 1)));
++                                    int ddy = Math.max(0, Math.max(ry0 - y, y - (ry0 + PPT - 1)));
++                                    dMin = Math.min(dMin, Math.max(ddx, ddy));
++                                }
++                            }
++                            pen = 0.30f * (1f - dMin / (float) SOIL_FADE);
++                        }
++                        out[py * W + px] = grassColor(gx, gy, amp, pen);
+                     }
+                 }
+             }
+@@ -135,7 +171,14 @@ public final class GrassGround {
+ 
+     // ------------------------------------------------------------------ warna
+ 
++    /** jarak (piksel) dari tanah jalan sampai tanah gembur tumbuh normal lagi */
++    private static final int SOIL_FADE = 16;
++
+     private static int grassColor(int gx, int gy, float amp) {
++        return grassColor(gx, gy, amp, 0f);
++    }
++
++    private static int grassColor(int gx, int gy, float amp, float soilPen) {
+         // petak lebar empat nada (puluhan piksel seni), dua oktaf supaya tidak kelihatan berulang
+         float lush = 0.70f * WorldGen.fbm(gx * 0.012f, gy * 0.012f, NS1, 2)
+                    + 0.30f * WorldGen.vnoise(gx * 0.030f + 11f, gy * 0.030f + 5f, NS2);
+@@ -146,6 +189,7 @@ public final class GrassGround {
+                    + 0.35f * WorldGen.vnoise(gx * 0.11f, gy * 0.11f, NS7);
+ 
+         // ---- tanah gembur coklat (hanya di dalam, tidak di tepi tile lama): petak datar, tanpa bintik
++        soil -= soilPen;
+         if (amp > 0.99f && soil > 0.715f && dry > 0.40f) {
+             if (soil < 0.745f) return DRY_1;                              // pinggir: rumput kering rata
+             if (soil > 0.80f) {                                           // kerikil 2 x 2 yang jarang
+@@ -165,7 +209,7 @@ public final class GrassGround {
+         int c = lush < 0.34f ? G_DEEP : (lush < 0.44f ? G_SHADE : (lush < 0.60f ? G_MID : G_LUSH));
+ 
+         // ---- rumput kering kekuningan: tiga nada rata
+-        if (dry > 0.585f && amp > 0.5f) {
++        if (dry > 0.585f) {
+             float k = (dry - 0.585f) / 0.10f;
+             c = k > 0.70f ? DRY_3 : (k > 0.30f ? DRY_2 : DRY_1);
+         }
+diff --git a/2DGame/src/bahan/RoadGround.java b/2DGame/src/bahan/RoadGround.java
+index 3cd455d..83cd865 100644
+--- a/2DGame/src/bahan/RoadGround.java
++++ b/2DGame/src/bahan/RoadGround.java
+@@ -14,11 +14,10 @@ import javax.imageio.ImageIO;
+  * kelihatan kotak-kotak dan beda gaya dengan rumput baru. Di sini semuanya digambar ulang jadi satu hamparan tanah:
+  *  - bentuk jalan dibaca dari gambar tile lama (tile tepi dipetakan ke 16x16 piksel), lalu tepinya digoyang noise
+  *    sampai ke tile rumput di sebelahnya, jadi pinggir jalan berkelok alami, bukan garis lurus per tile
+- *  - tanah: belang tua / muda besar, butiran halus, petak berdebu (pasir) dan petak lembap, retakan tipis di bagian kering
+- *  - kerikil kecil dengan highlight + bayangan, bintik gelap / terang
+- *  - tepi tanah menggelap (kesan jalan sedikit cekung), helai rumput kecil menjulur ke jalan
+- *  - tepi rumput di dekat jalan diberi bayangan tipis (semi transparan) supaya nyambung ke {@link GrassGround}
+- *  - bagian rumput di tile tepi digambar pakai warna rumput yang sama dengan {@link GrassGround}
++ *  - tanah: petak lebar bernada rata (3-4 nada coklat, petak pasir dan petak lembap), tanpa butiran / retakan / bintik;
++ *    kerikil 2x2 sangat jarang; pinggir tanah menggelap satu garis (kesan jalan sedikit cekung)
++ *  - rumput di sekitar jalan (termasuk di tile tepi) digambar penuh oleh {@link GrassGround} (nada sama persis), di sini cuma
++ *    ditambah bayangan tipis semi transparan di pinggir tanah
+  */
+ public final class RoadGround {
+ 
+@@ -30,6 +29,7 @@ public final class RoadGround {
+ 
+     // ------------------------------------------------------------------ palet (ARGB)
+     private static final int D_HI     = 0xFFC99A5E;
++    private static final int D_HI2    = 0xFFC0905A;
+     private static final int D_LIGHT  = 0xFFB98A50;
+     private static final int D_MID    = 0xFFA97B45;
+     private static final int D_MID_D  = 0xFF9A6C3C;
+@@ -43,11 +43,7 @@ public final class RoadGround {
+     private static final int PB_HI    = 0xFFBDB4A2;
+     private static final int PB       = 0xFF9C9382;
+     private static final int PB_SH    = 0xFF6D6455;
+-    private static final int PB_WARM  = 0xFF9A8468;
+ 
+-    private static final int BLADE_L  = 0xFF7CCB5A;
+-    private static final int BLADE_D  = 0xFF2A6830;
+-    private static final int G_MID    = 0xFF42913F;
+     private static final int RIM_G    = 0x1B4524;           // warna bayangan rumput (RGB, alpha dipasang terpisah)
+ 
+     private static final int NS1 = 0x3A11, NS2 = 0x6B27, NS3 = 0x1F59, NS4 = 0x5C83, NS5 = 0x2D4B,
+@@ -193,13 +189,10 @@ public final class RoadGround {
+                     out[y * W + x] = dirtColor(gx, gy, e);
+                     painted = true;
+                 } else {
++                    // rumput (juga di tile tepi jalan): GrassGround sudah menggambarnya penuh, di sini cuma bayangan tipis di pinggir tanah
+                     int e = distToDirt(dirt, PW, px, py);            // 1..3, 4 = jauh
+-                    if (k == 2) {
+-                        out[y * W + x] = shade(GrassGround.plainGrass(gx, gy), e);
+-                        painted = true;
+-                    } else if (e <= 2) {
+-                        // rumput biasa: cuma bayangan tipis di atas GrassGround
+-                        int a = e == 1 ? 0x96 : 0x34;
++                    if (e <= 2) {
++                        int a = e == 1 ? 0x78 : 0x26;
+                         out[y * W + x] = (a << 24) | RIM_G;
+                         painted = true;
+                     }
+@@ -250,73 +243,39 @@ public final class RoadGround {
+     // ------------------------------------------------------------------ warna
+ 
+     private static int dirtColor(int gx, int gy, int e) {
+-        float w = WorldGen.rnd(gx, gy, NS3);
+-
+-        // belang tua / muda berukuran besar + gumpalan tanah kecil
+-        float m = 0.55f * WorldGen.fbm(gx * 0.032f, gy * 0.032f, NS1, 3)
+-                + 0.45f * WorldGen.vnoise(gx * 0.115f + 9f, gy * 0.115f + 4f, NS2);
+-        float clod = WorldGen.vnoise(gx * 0.42f + 5f, gy * 0.42f + 13f, NS4) - 0.5f;
++        // tanah tenang: petak lebar bernada rata (tanpa butiran / retakan / bintik), dua-tiga nada saja
++        float m = 0.60f * WorldGen.fbm(gx * 0.030f, gy * 0.030f, NS1, 3)
++                + 0.40f * WorldGen.vnoise(gx * 0.085f + 9f, gy * 0.085f + 4f, NS2);
+         float dry = WorldGen.fbm(gx * 0.020f + 60f, gy * 0.020f + 10f, NS5, 3);
+         float damp = WorldGen.fbm(gx * 0.026f + 120f, gy * 0.026f + 40f, NS6, 3);
+ 
+-        float l = m + clod * 0.20f + (w - 0.5f) * 0.12f;
+         int c;
+-        if (l < 0.27f) c = D_DARK;
+-        else if (l < 0.40f) c = D_MID_D;
+-        else if (l < 0.60f) c = D_MID;
+-        else if (l < 0.74f) c = D_LIGHT;
+-        else c = D_HI;
+-
+-        // petak berdebu (pasir) dan petak lembap
+-        if (dry > 0.575f) {
+-            float k = Math.min(1f, (dry - 0.575f) / 0.09f);
+-            if (w < 0.18f + 0.62f * k) c = (l > 0.55f && w < 0.5f * k) ? D_SAND_L : D_SAND;
+-        } else if (damp > 0.60f) {
+-            float k = Math.min(1f, (damp - 0.60f) / 0.08f);
+-            if (w < 0.22f + 0.60f * k) c = l < 0.45f ? D_DAMP_D : D_DAMP;
+-        }
+-
+-        // retakan tipis di tanah kering
+-        if (dry > 0.545f) {
+-            float cr = Math.abs(WorldGen.vnoise(gx * 0.055f + 31f, gy * 0.055f + 77f, NS7) - 0.5f);
+-            if (cr < 0.011f && w > 0.15f) c = D_DARK;
++        if (m < 0.36f) c = D_MID_D;
++        else if (m < 0.56f) c = D_MID;
++        else if (m < 0.72f) c = D_LIGHT;
++        else c = D_HI2;
++
++        // petak berdebu (pasir) dan petak lembap: nada rata juga
++        if (dry > 0.600f) c = m > 0.60f ? D_SAND_L : D_SAND;
++        else if (damp > 0.625f) c = m < 0.45f ? D_DAMP_D : D_DAMP;
++
++        // kerikil 2 x 2 sangat jarang, jauh dari pinggir
++        if (e >= 3) {
++            int pcx = gx >> 1, pcy = gy >> 1;
++            if (WorldGen.rnd(pcx, pcy, NS8) < 0.0040f) {
++                int cx = gx & 1, cy = gy & 1;
++                if (cx == 0 && cy == 0) return PB_HI;
++                if (cx == 1 && cy == 1) return PB_SH;
++                return PB;
++            }
+         }
+ 
+-        // bintik gelap / terang
+-        if (w < 0.013f) c = D_DEEP;
+-        else if (w > 0.994f) c = D_HI;
+-
+-        // kerikil 2x2: terang di kiri atas, bayangan di kanan bawah
+-        float pr = WorldGen.rnd(gx >> 1, gy >> 1, NS8);
+-        if (pr < 0.0105f && e >= 2) {
+-            int cx = gx & 1, cy = gy & 1;
+-            boolean warm = WorldGen.rnd(gx >> 1, gy >> 1, NS9) > 0.6f;
+-            if (cx == 0 && cy == 0) return warm ? PB_WARM : PB_HI;
+-            if (cx == 1 && cy == 1) return PB_SH;
+-            return warm ? PB_WARM : PB;
+-        }
+-        // kerikil tunggal
+-        if (pr > 0.9935f && e >= 2) return (w > 0.5f) ? PB : PB_SH;
+-
+-        // rumput kecil tumbuh di pinggir jalan (dan sangat jarang di tengah)
+-        float tf = WorldGen.rnd(gx >> 1, gy >> 1, NS10);
+-        float tp = e <= 3 ? 0.11f * (4 - e) / 3f : 0.0016f;
+-        if (tf < tp) return ((gy & 1) == 0) ? BLADE_L : (w > 0.4f ? BLADE_D : G_MID);
+-
+-        // pinggir tanah menggelap: kesan jalan cekung
+-        if (e == 1) return mix(c, D_DEEP, 0.62f);
+-        if (e == 2) return mix(c, D_DARK, 0.34f);
+-        if (e == 3) return mix(c, D_DARK, 0.14f);
++        // pinggir tanah: satu garis lebih gelap (kesan jalan sedikit cekung)
++        if (e == 1) return mix(c, D_DEEP, 0.42f);
++        if (e == 2) return mix(c, D_DARK, 0.14f);
+         return c;
+     }
+ 
+-    /** rumput di tile tepi: bayangan di sebelah tanah, sama dengan yang dipasang di atas GrassGround */
+-    private static int shade(int grass, int e) {
+-        if (e == 1) return mix(grass, 0xFF000000 | RIM_G, 0.60f);
+-        if (e == 2) return mix(grass, 0xFF000000 | RIM_G, 0.20f);
+-        return grass;
+-    }
+-
+     // ------------------------------------------------------------------ util
+ 
+     private static int mix(int a, int b, float t) {
+diff --git a/2DGame/src/bahan/WaterAnimator.java b/2DGame/src/bahan/WaterAnimator.java
+index 13ee51d..9c1d00e 100644
+--- a/2DGame/src/bahan/WaterAnimator.java
++++ b/2DGame/src/bahan/WaterAnimator.java
+@@ -229,6 +229,25 @@ public final class WaterAnimator {
+ 
+     // ------------------------------------------------------------------ lapisan darat + air dangkal + buih
+ 
++    private static final int LAND_G_DEEP = 0x3D873C, LAND_G_BASE = 0x42913F, LAND_G_LUSH = 0x479A42;
++
++    /**
++     * Ratakan warna darat gambar tile lama: rumputnya (bercak abu-hijau, hijau muda, hijau biasa) jadi tiga nada hijau yang sama
++     * dengan {@link GrassGround} supaya menyatu dengan rumput di sebelahnya; tebing coklat dibiarkan.
++     */
++    private static boolean isGreen(int rgb) {
++        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
++        return g > r + 12 && g >= b;                    // rumput: hijau jelas lebih tinggi dari merah. Tebing coklat: merah >= hijau
++    }
++
++    private static int flatLand(int rgb) {
++        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255;
++        if (!isGreen(rgb)) return rgb;
++        if (g >= 145 && r >= 88) return LAND_G_LUSH;    // hijau muda (5C9355, 629D5A)
++        if (g < 135) return LAND_G_DEEP;                // bercak abu-hijau di pinggir (517C4C, 4D7648)
++        return LAND_G_BASE;
++    }
++
+     /**
+      * Bikin WF frame lapisan darat untuk satu gambar tile tepi pantai.
+      * Piksel yang warnanya persis warna air dilubangi (transparan), sisanya (rumput, tebing, dll.) tetap.
+@@ -246,7 +265,7 @@ public final class WaterAnimator {
+             for (int ax = 0; ax < ART; ax++) {
+                 int p = src.getRGB(Math.min(w - 1, ax * bw + bw / 2), Math.min(h - 1, ay * bh + bh / 2));
+                 int i = ay * ART + ax;
+-                rgb[i] = p & 0xFFFFFF;
++                rgb[i] = flatLand(p & 0xFFFFFF);
+                 clear[i] = ((p >>> 24) & 0xFF) < 128;
+                 int pr = (p >> 16) & 255, pg = (p >> 8) & 255, pb = p & 255;
+                 // piksel biru (sama dengan syarat Gfx.Renderer.water) = air; tile air 'water01' punya beberapa piksel biru muda
+@@ -258,6 +277,52 @@ public final class WaterAnimator {
+         }
+         if (landCount == 0) return null;
+ 
++        // haluskan pinggir darat: gigi-gigi 1 piksel (rumput / tebing / air selang-seling) disamakan dengan mayoritas 3x3
++        {
++            int[] cls = new int[ART * ART];          // 0 air, 1 rumput, 2 tebing, 3 transparan
++            for (int i = 0; i < cls.length; i++) {
++                if (clear[i]) cls[i] = 3;
++                else if (!land[i]) cls[i] = 0;
++                else cls[i] = isGreen(rgb[i]) ? 1 : 2;
++            }
++            int[] nc = cls.clone();
++            int[] nrgb = rgb.clone();
++            for (int ay = 0; ay < ART; ay++) {
++                for (int ax = 0; ax < ART; ax++) {
++                    int i = ay * ART + ax;
++                    if (cls[i] == 3) continue;
++                    int[] n = new int[4];
++                    for (int dy = -1; dy <= 1; dy++) {
++                        for (int dx = -1; dx <= 1; dx++) {
++                            int yy = Math.max(0, Math.min(ART - 1, ay + dy)), xx = Math.max(0, Math.min(ART - 1, ax + dx));
++                            n[cls[yy * ART + xx]]++;
++                        }
++                    }
++                    int best = cls[i];
++                    for (int k = 0; k < 3; k++) if (n[k] > n[best]) best = k;
++                    if (best == cls[i]) continue;
++                    nc[i] = best;
++                    if (best == 1) nrgb[i] = LAND_G_BASE;
++                    else if (best == 2) {
++                        int c2 = 0x7A4B1F;
++                        for (int dy = -1; dy <= 1; dy++)
++                            for (int dx = -1; dx <= 1; dx++) {
++                                int yy = Math.max(0, Math.min(ART - 1, ay + dy)), xx = Math.max(0, Math.min(ART - 1, ax + dx));
++                                if (cls[yy * ART + xx] == 2) c2 = rgb[yy * ART + xx];
++                            }
++                        nrgb[i] = c2;
++                    }
++                }
++            }
++            landCount = 0;
++            for (int i = 0; i < cls.length; i++) {
++                land[i] = nc[i] == 1 || nc[i] == 2;
++                rgb[i] = nrgb[i];
++                if (land[i]) landCount++;
++            }
++            if (landCount == 0) return null;
++        }
++
+         // jarak tiap piksel seni ke piksel darat terdekat (satuan piksel seni)
+         double[] dist = new double[ART * ART];
+         for (int ay = 0; ay < ART; ay++) {
+@@ -331,7 +396,7 @@ public final class WaterAnimator {
+                 int ay = Math.min(ART - 1, y / px), by = Math.min(nb - 1, y / blk);
+                 for (int x = 0; x < size; x++) {
+                     int ax = Math.min(ART - 1, x / px), i = ay * ART + ax;
+-                    if (land[i]) { data[y * size + x] = 0xFF000000 | rgb[i]; continue; }
++                    if (land[i]) { data[y * size + x] = 0xFF000000 | rgb[i]; continue; }   // rgb[] sudah diratakan (flatLand)
+                     if (clear[i]) continue;
+                     data[y * size + x] = block[by * nb + Math.min(nb - 1, x / blk)];
+                 }

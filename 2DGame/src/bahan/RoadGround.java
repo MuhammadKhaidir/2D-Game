@@ -14,11 +14,10 @@ import javax.imageio.ImageIO;
  * kelihatan kotak-kotak dan beda gaya dengan rumput baru. Di sini semuanya digambar ulang jadi satu hamparan tanah:
  *  - bentuk jalan dibaca dari gambar tile lama (tile tepi dipetakan ke 16x16 piksel), lalu tepinya digoyang noise
  *    sampai ke tile rumput di sebelahnya, jadi pinggir jalan berkelok alami, bukan garis lurus per tile
- *  - tanah: belang tua / muda besar, butiran halus, petak berdebu (pasir) dan petak lembap, retakan tipis di bagian kering
- *  - kerikil kecil dengan highlight + bayangan, bintik gelap / terang
- *  - tepi tanah menggelap (kesan jalan sedikit cekung), helai rumput kecil menjulur ke jalan
- *  - tepi rumput di dekat jalan diberi bayangan tipis (semi transparan) supaya nyambung ke {@link GrassGround}
- *  - bagian rumput di tile tepi digambar pakai warna rumput yang sama dengan {@link GrassGround}
+ *  - tanah: petak lebar bernada rata (3-4 nada coklat, petak pasir dan petak lembap), tanpa butiran / retakan / bintik;
+ *    kerikil 2x2 sangat jarang; pinggir tanah menggelap satu garis (kesan jalan sedikit cekung)
+ *  - rumput di sekitar jalan (termasuk di tile tepi) digambar penuh oleh {@link GrassGround} (nada sama persis), di sini cuma
+ *    ditambah bayangan tipis semi transparan di pinggir tanah
  */
 public final class RoadGround {
 
@@ -30,6 +29,7 @@ public final class RoadGround {
 
     // ------------------------------------------------------------------ palet (ARGB)
     private static final int D_HI     = 0xFFC99A5E;
+    private static final int D_HI2    = 0xFFC0905A;
     private static final int D_LIGHT  = 0xFFB98A50;
     private static final int D_MID    = 0xFFA97B45;
     private static final int D_MID_D  = 0xFF9A6C3C;
@@ -43,11 +43,7 @@ public final class RoadGround {
     private static final int PB_HI    = 0xFFBDB4A2;
     private static final int PB       = 0xFF9C9382;
     private static final int PB_SH    = 0xFF6D6455;
-    private static final int PB_WARM  = 0xFF9A8468;
 
-    private static final int BLADE_L  = 0xFF7CCB5A;
-    private static final int BLADE_D  = 0xFF2A6830;
-    private static final int G_MID    = 0xFF42913F;
     private static final int RIM_G    = 0x1B4524;           // warna bayangan rumput (RGB, alpha dipasang terpisah)
 
     private static final int NS1 = 0x3A11, NS2 = 0x6B27, NS3 = 0x1F59, NS4 = 0x5C83, NS5 = 0x2D4B,
@@ -193,13 +189,10 @@ public final class RoadGround {
                     out[y * W + x] = dirtColor(gx, gy, e);
                     painted = true;
                 } else {
+                    // rumput (juga di tile tepi jalan): GrassGround sudah menggambarnya penuh, di sini cuma bayangan tipis di pinggir tanah
                     int e = distToDirt(dirt, PW, px, py);            // 1..3, 4 = jauh
-                    if (k == 2) {
-                        out[y * W + x] = shade(GrassGround.plainGrass(gx, gy), e);
-                        painted = true;
-                    } else if (e <= 2) {
-                        // rumput biasa: cuma bayangan tipis di atas GrassGround
-                        int a = e == 1 ? 0x96 : 0x34;
+                    if (e <= 2) {
+                        int a = e == 1 ? 0x78 : 0x26;
                         out[y * W + x] = (a << 24) | RIM_G;
                         painted = true;
                     }
@@ -250,71 +243,37 @@ public final class RoadGround {
     // ------------------------------------------------------------------ warna
 
     private static int dirtColor(int gx, int gy, int e) {
-        float w = WorldGen.rnd(gx, gy, NS3);
-
-        // belang tua / muda berukuran besar + gumpalan tanah kecil
-        float m = 0.55f * WorldGen.fbm(gx * 0.032f, gy * 0.032f, NS1, 3)
-                + 0.45f * WorldGen.vnoise(gx * 0.115f + 9f, gy * 0.115f + 4f, NS2);
-        float clod = WorldGen.vnoise(gx * 0.42f + 5f, gy * 0.42f + 13f, NS4) - 0.5f;
+        // tanah tenang: petak lebar bernada rata (tanpa butiran / retakan / bintik), dua-tiga nada saja
+        float m = 0.60f * WorldGen.fbm(gx * 0.030f, gy * 0.030f, NS1, 3)
+                + 0.40f * WorldGen.vnoise(gx * 0.085f + 9f, gy * 0.085f + 4f, NS2);
         float dry = WorldGen.fbm(gx * 0.020f + 60f, gy * 0.020f + 10f, NS5, 3);
         float damp = WorldGen.fbm(gx * 0.026f + 120f, gy * 0.026f + 40f, NS6, 3);
 
-        float l = m + clod * 0.20f + (w - 0.5f) * 0.12f;
         int c;
-        if (l < 0.27f) c = D_DARK;
-        else if (l < 0.40f) c = D_MID_D;
-        else if (l < 0.60f) c = D_MID;
-        else if (l < 0.74f) c = D_LIGHT;
-        else c = D_HI;
+        if (m < 0.36f) c = D_MID_D;
+        else if (m < 0.56f) c = D_MID;
+        else if (m < 0.72f) c = D_LIGHT;
+        else c = D_HI2;
 
-        // petak berdebu (pasir) dan petak lembap
-        if (dry > 0.575f) {
-            float k = Math.min(1f, (dry - 0.575f) / 0.09f);
-            if (w < 0.18f + 0.62f * k) c = (l > 0.55f && w < 0.5f * k) ? D_SAND_L : D_SAND;
-        } else if (damp > 0.60f) {
-            float k = Math.min(1f, (damp - 0.60f) / 0.08f);
-            if (w < 0.22f + 0.60f * k) c = l < 0.45f ? D_DAMP_D : D_DAMP;
+        // petak berdebu (pasir) dan petak lembap: nada rata juga
+        if (dry > 0.600f) c = m > 0.60f ? D_SAND_L : D_SAND;
+        else if (damp > 0.625f) c = m < 0.45f ? D_DAMP_D : D_DAMP;
+
+        // kerikil 2 x 2 sangat jarang, jauh dari pinggir
+        if (e >= 3) {
+            int pcx = gx >> 1, pcy = gy >> 1;
+            if (WorldGen.rnd(pcx, pcy, NS8) < 0.0040f) {
+                int cx = gx & 1, cy = gy & 1;
+                if (cx == 0 && cy == 0) return PB_HI;
+                if (cx == 1 && cy == 1) return PB_SH;
+                return PB;
+            }
         }
 
-        // retakan tipis di tanah kering
-        if (dry > 0.545f) {
-            float cr = Math.abs(WorldGen.vnoise(gx * 0.055f + 31f, gy * 0.055f + 77f, NS7) - 0.5f);
-            if (cr < 0.011f && w > 0.15f) c = D_DARK;
-        }
-
-        // bintik gelap / terang
-        if (w < 0.013f) c = D_DEEP;
-        else if (w > 0.994f) c = D_HI;
-
-        // kerikil 2x2: terang di kiri atas, bayangan di kanan bawah
-        float pr = WorldGen.rnd(gx >> 1, gy >> 1, NS8);
-        if (pr < 0.0105f && e >= 2) {
-            int cx = gx & 1, cy = gy & 1;
-            boolean warm = WorldGen.rnd(gx >> 1, gy >> 1, NS9) > 0.6f;
-            if (cx == 0 && cy == 0) return warm ? PB_WARM : PB_HI;
-            if (cx == 1 && cy == 1) return PB_SH;
-            return warm ? PB_WARM : PB;
-        }
-        // kerikil tunggal
-        if (pr > 0.9935f && e >= 2) return (w > 0.5f) ? PB : PB_SH;
-
-        // rumput kecil tumbuh di pinggir jalan (dan sangat jarang di tengah)
-        float tf = WorldGen.rnd(gx >> 1, gy >> 1, NS10);
-        float tp = e <= 3 ? 0.11f * (4 - e) / 3f : 0.0016f;
-        if (tf < tp) return ((gy & 1) == 0) ? BLADE_L : (w > 0.4f ? BLADE_D : G_MID);
-
-        // pinggir tanah menggelap: kesan jalan cekung
-        if (e == 1) return mix(c, D_DEEP, 0.62f);
-        if (e == 2) return mix(c, D_DARK, 0.34f);
-        if (e == 3) return mix(c, D_DARK, 0.14f);
+        // pinggir tanah: satu garis lebih gelap (kesan jalan sedikit cekung)
+        if (e == 1) return mix(c, D_DEEP, 0.42f);
+        if (e == 2) return mix(c, D_DARK, 0.14f);
         return c;
-    }
-
-    /** rumput di tile tepi: bayangan di sebelah tanah, sama dengan yang dipasang di atas GrassGround */
-    private static int shade(int grass, int e) {
-        if (e == 1) return mix(grass, 0xFF000000 | RIM_G, 0.60f);
-        if (e == 2) return mix(grass, 0xFF000000 | RIM_G, 0.20f);
-        return grass;
     }
 
     // ------------------------------------------------------------------ util
