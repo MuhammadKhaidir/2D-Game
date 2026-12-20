@@ -102,6 +102,7 @@ public class Juggernaut extends Entity {
     private int stuckTicks = 0;
     private int puffTimer = 0;                               // efek muncul / mendarat
     private Entity enemy;                                    // musuh yang sedang dilihat
+    private Entity provokedAttacker;                          // monster yang lebih dulu memukul
     private boolean alerted = false;                         // sudah melihat musuh pertama (nggak lompat lagi sampai tenang)
     private int calmTicks = 0;
     private int jumpTick = 0, jumpLength = 1;                // jumpTick > 0 = lagi lompat
@@ -150,6 +151,11 @@ public class Juggernaut extends Entity {
 
     /** Dipakai oleh monster yang menyerang lewat MinionTargeting. */
     public void takeDamageFromMonster(int dmg, Entity attacker) {
+        if (attacker != null && RoyalWizard.isLive(attacker)) {
+            enemy = attacker;
+            provokedAttacker = attacker;
+            calmTicks = 0;
+        }
         takeDamage(dmg, (player) null);
     }
 
@@ -163,6 +169,7 @@ public class Juggernaut extends Entity {
         respawnTimer = 0;
         sparPartner = null;
         enemy = null;
+        provokedAttacker = null;
         moving = false;
         jumpTick = 0;
         punchTick = 0;
@@ -180,6 +187,7 @@ public class Juggernaut extends Entity {
         respawnTimer = 0;
         state = State.POST;
         enemy = null;
+        provokedAttacker = null;
         alerted = false;
         calmTicks = 0;
         jumpTick = 0;
@@ -247,6 +255,7 @@ public class Juggernaut extends Entity {
         x = nx;
         y = ny;
         enemy = null;
+        provokedAttacker = null;
         alerted = false;
         calmTicks = 0;
         jumpTick = 0;
@@ -338,9 +347,12 @@ public class Juggernaut extends Entity {
         }
         if (animTick % 8 == 0) lookForEnemy();
         if (jumpTick > 0) return;
-        if (enemy != null && (state == State.POST || (state == State.FOLLOW && distToPlayer() <= HOLD_TILES * ts))) {
+        if (enemy != null && (state == State.POST
+                || (state == State.FOLLOW && (distToPlayer() <= HOLD_TILES * ts || provokedAttacker != null))
+                || (state == State.RETURN && provokedAttacker != null))) {
             if (!RoyalWizard.isLive(enemy)) {
                 enemy = null;
+                provokedAttacker = null;
                 punchTick = 0;
             } else {
                 boolean inReach = inPunchReach(enemy);
@@ -481,7 +493,9 @@ public class Juggernaut extends Entity {
 
     private void lookForEnemy() {
         crowd = countCrowd();
-        Entity seen = findEnemy();                 // selalu dicari ulang: yang mati / sudah dihapus otomatis lepas
+        if (provokedAttacker != null && !RoyalWizard.isLive(provokedAttacker)) provokedAttacker = null;
+        Entity seen = provokedAttacker != null && canSee(provokedAttacker)
+                ? provokedAttacker : findEnemy();  // penyerang diprioritaskan sampai situasi tenang
         if (seen != null) {
             enemy = seen;
             calmTicks = 0;
@@ -493,6 +507,7 @@ public class Juggernaut extends Entity {
         }
         enemy = null;
         if (alerted && (calmTicks += 8) >= CALM_TICKS) {
+            provokedAttacker = null;
             alerted = false;
             if (state == State.POST && Math.hypot(homeX - x, homeY - y) > ROAM_TILES * gp.tileSize) {
                 state = State.RETURN;

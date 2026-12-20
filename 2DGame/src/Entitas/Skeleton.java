@@ -324,6 +324,15 @@ public class Skeleton extends Entity {
             if (nd < minDist) { minDist = nd; target = gp.nyx; distX = ndx; distY = ndy; }
         }
 
+        if (!castleRaider && gp.inOutsideWorld() && gp.juggernaut != null
+                && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) {
+            int jx = gp.juggernaut.x + gp.juggernaut.solidArea.x + gp.juggernaut.solidArea.width / 2;
+            int jy = gp.juggernaut.y + gp.juggernaut.solidArea.y + gp.juggernaut.solidArea.height / 2;
+            int jdx = jx - skCX, jdy = jy - skCY;
+            double jd = Math.hypot(jdx, jdy);
+            if (jd < minDist) { minDist = jd; target = gp.juggernaut; distX = jdx; distY = jdy; }
+        }
+
         // Penyerbu kastil mengabaikan player/minion dan terus mencari Guardian pos yang masih hidup.
         if (castleRaider) {
             target = findNearestCastleGuard();

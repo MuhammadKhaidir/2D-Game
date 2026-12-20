@@ -601,6 +601,10 @@ public class Golem extends Entity {
             ((player) target).takeDamageFrom(dmg, this);
         } else if (target instanceof GolemMinion) {
             ((GolemMinion) target).takeDamage(dmg);
+        } else if (target instanceof Juggernaut) {
+            ((Juggernaut) target).takeDamageFromMonster(dmg, this);
+        } else if (target instanceof Nyx) {
+            ((Nyx) target).takeDamageFromMonster(dmg, this);
         }
     }
 

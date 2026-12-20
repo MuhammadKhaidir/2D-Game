@@ -756,10 +756,14 @@ public class Wizard extends Entity {
         }
     }
 
-    /** Target yang bisa kena api wizard: player, minion Golem player, dan Guardian biru (sekutu player). Monster lain & Guardian merah aman. */
+    /** Target api: player, hero sekutu, minion Golem, dan Guardian biru. Monster lain & Guardian merah aman. */
     private List<Entity> victims() {
         List<Entity> out = new ArrayList<>();
         if (gp.player != null && !gp.player.isDead && gp.player.solidArea != null) out.add(gp.player);
+        if (gp.inOutsideWorld() && gp.juggernaut != null
+                && gp.juggernaut.isAlive() && gp.juggernaut.solidArea != null) out.add(gp.juggernaut);
+        if (gp.inOutsideWorld() && gp.nyx != null
+                && gp.nyx.isAlive() && gp.nyx.solidArea != null) out.add(gp.nyx);
         if (gp.guardians != null) {
             for (Guardian g : gp.guardians) {
                 if (g != null && !g.isDead && g.life > 0 && !g.isHostile()) out.add(g);
