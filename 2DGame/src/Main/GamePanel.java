@@ -1889,6 +1889,7 @@ public class GamePanel extends JPanel implements Runnable{
 	        if (!holdWarHeroes) heroSparring.update();
 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
 	        if (nyx != null && !holdWarHeroes) nyx.update();
+	        if (hellflame != null) hellflame.update();
 	    }
 	    KeyH.juggernautCallPressed = false;   // ditekan di menu / dalam rumah = diabaikan
 	    if (armorEffects != null && !isWorldFrozen()) {

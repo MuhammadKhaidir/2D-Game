@@ -10,7 +10,8 @@ import javax.imageio.ImageIO;
  * sabuk api, leher tulang, sepatu merah gelap.
  *
  * Pose, ukuran, dan animasi PERSIS badan polos player (kayak NyxLook): tiap pixel badan polos player diganti warnanya
- * lewat kode, jadi nggak ada gambar baru. Baru idle (2 frame x 4 arah). Kepalanya berapi-api: lapisan api terpisah
+ * lewat kode, jadi nggak ada gambar baru. Idle (2 frame x 4 arah), jalan (6 frame x 4 arah), dan serang tangan kosong
+ * (state 3 dan state 4 serangan player, masing-masing 4 frame x 4 arah). Kepalanya berapi-api: lapisan api terpisah
  * (fire), 6 frame berkobar, digambar di atas badan.
  *
  * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan.
@@ -23,6 +24,14 @@ final class HellflameLook {
     final BufferedImage[][] idle = new BufferedImage[4][2];
     /** Api di kepala [arah][frame badan idle][frame api 0..FIRE_FRAMES-1]. Digambar SETELAH badan. */
     final BufferedImage[][][] fire = new BufferedImage[4][2][FIRE_FRAMES];
+    /** walk[arah][frame 0..5] dan api-nya walkFire[arah][frame jalan][frame api]. */
+    final BufferedImage[][] walk = new BufferedImage[4][6];
+    final BufferedImage[][][] walkFire = new BufferedImage[4][6][FIRE_FRAMES];
+    /** Frame serang badan polos player [arah][frame 0..3]: attack3 = state 3 (Front 1-4), attack4 = state 4 (Front 5-8). Api-nya [arah][frame][frame api]. */
+    final BufferedImage[][] attack3 = new BufferedImage[4][4];
+    final BufferedImage[][] attack4 = new BufferedImage[4][4];
+    final BufferedImage[][][] attack3Fire = new BufferedImage[4][4][FIRE_FRAMES];
+    final BufferedImage[][][] attack4Fire = new BufferedImage[4][4][FIRE_FRAMES];
     static final int FIRE_FRAMES = 6;
 
     static synchronized HellflameLook get() {
@@ -51,11 +60,24 @@ final class HellflameLook {
 
     private HellflameLook() {
         String[] prefix = { "Front", "Back", "Left", "Right" };
-        for (int d = 0; d < 4; d++)
+        for (int d = 0; d < 4; d++) {
             for (int i = 0; i < idle[d].length; i++) {
                 idle[d][i] = dress(load("/Aset/" + prefix[d] + "Idle" + (i + 1) + ".png"), d);
                 for (int f = 0; f < FIRE_FRAMES; f++) fire[d][i][f] = fireFrame(idle[d][i], f);
             }
+            for (int i = 0; i < walk[d].length; i++) {
+                walk[d][i] = dress(load("/Aset/" + prefix[d] + "Walk" + (i + 1) + ".png"), d);
+                for (int f = 0; f < FIRE_FRAMES; f++) walkFire[d][i][f] = fireFrame(walk[d][i], f);
+            }
+            for (int i = 0; i < 4; i++) {
+                attack3[d][i] = dress(load("/Aset/" + prefix[d] + " (" + (i + 1) + ").png"), d);
+                attack4[d][i] = dress(load("/Aset/" + prefix[d] + " (" + (i + 5) + ").png"), d);
+                for (int f = 0; f < FIRE_FRAMES; f++) {
+                    attack3Fire[d][i][f] = fireFrame(attack3[d][i], f);
+                    attack4Fire[d][i][f] = fireFrame(attack4[d][i], f);
+                }
+            }
+        }
     }
 
     /**
