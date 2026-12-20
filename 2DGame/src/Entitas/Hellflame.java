@@ -12,7 +12,10 @@ import Main.GamePanel;
  * Hellflame (pahlawan baru): kepala tengkorak berapi, badan serba merah. Muncul di Istana Kerajaan, mondar-mandir acak
  * di sekitar posnya: diam sebentar, jalan ke titik acak, diam lagi, dst. Menghindari tembok / halangan dunia.
  *
- * Animasi serang tangan kosong (state 3 lalu state 4 serangan player) sudah ada: panggil attack(arah). Belum ada yang memicunya.
+ * Animasi serang tangan kosong (state 3 lalu state 4 serangan player): panggil attack(arah). Kalau ada musuh (monster dunia luar
+ * yang masih hidup) masuk DETECT_TILES, dia berhenti, menghadap musuh, dan mengayun terus tiap ATTACK_GAP tick selama musuh
+ * masih dekat. Ayunannya CUMA animasi: nggak ada damage, nggak ngejar, nggak ngubah musuh (musuh juga gak bisa nargetin dia,
+ * karena dia bukan Entity dan gak ada di daftar monster / target mana pun). Tiap ayunan ada trail api (lihat HellflameLook.trailFrame).
  *
  * Belum ada: stat / HP, interaksi, collision dengan makhluk lain (bisa ditembus, bukan Entity), damage, gacha.
  * Nggak disimpan di save: dibuat ulang lewat gp.setupGame().
@@ -32,6 +35,9 @@ public class Hellflame {
     private static final int FRAME_TICKS = 5;        // sama kayak player: 1 frame serang = 5 tick
     private static final int STATE_TICKS = 19;       // 1 state serang = 19 tick (4 frame, frame terakhir ditahan)
 
+    private static final int DETECT_TILES = 7;       // musuh sedekat ini = dia nyerang (animasi doang)
+    private static final int ATTACK_GAP = 20;        // jeda antar ayunan selama musuh masih dekat (0,5 detik)
+
     private static HellflameLook look;
 
     private final GamePanel gp;
@@ -43,6 +49,7 @@ public class Hellflame {
     private int facing = 0;                          // 0 bawah, 1 atas, 2 kiri, 3 kanan
     private boolean moving = false;
     private int attackTick = 0;                      // > 0 = lagi nyerang (state 3 lalu state 4)
+    private int attackGap = 0;                       // > 0 = lagi jeda sebelum ayunan berikutnya
 
     private Hellflame(GamePanel gp) {
         this.gp = gp;
@@ -80,14 +87,26 @@ public class Hellflame {
         int ts = gp.tileSize;
         if (Math.hypot(gp.player.x - x, gp.player.y - y) > ACTIVE_TILES * ts) { moving = false; return; }
         animTick++;
+        if (attackGap > 0) attackGap--;
         if (attackTick > 0) {
             moving = false;
             if (++attackTick > STATE_TICKS * 2) {
                 attackTick = 0;
+                attackGap = ATTACK_GAP;
                 rest();
             }
             return;
         }
+
+        // ada musuh dekat: diam, hadap musuh, ayun (animasi doang, nggak ada damage)
+        Entity foe = findNearbyEnemy();
+        if (foe != null) {
+            moving = false;
+            faceToward(foe);
+            if (attackGap == 0) attack(facing);
+            return;
+        }
+
         if (waitTimer > 0) {
             moving = false;
             if (DEMO_LOOP && waitTimer == 20) { attack(facing); return; }
@@ -122,6 +141,45 @@ public class Hellflame {
     }
 
     public boolean isAttacking() { return attackTick > 0; }
+
+    // ───────────────────────── Deteksi musuh (cuma buat memicu animasi) ─────────────────────────
+
+    /** Musuh hidup terdekat di dunia luar dalam DETECT_TILES, atau null. Cuma dibaca: musuh gak diubah sama sekali. */
+    private Entity findNearbyEnemy() {
+        int ts = gp.tileSize;
+        double best = DETECT_TILES * ts;
+        int myX = x + PLACE_BOX.x + PLACE_BOX.width / 2, myY = y + PLACE_BOX.y + PLACE_BOX.height / 2;
+        Entity found = null;
+        for (Entity m : gp.outsideMonsters()) {
+            if (!isLiveEnemy(m)) continue;
+            double d = Math.hypot(m.x + m.solidArea.x + m.solidArea.width / 2 - myX,
+                                  m.y + m.solidArea.y + m.solidArea.height / 2 - myY);
+            if (d <= best) { best = d; found = m; }
+        }
+        return found;
+    }
+
+    /** Sama kayak GolemMinion.isTargetableEnemy: tiap monster punya cara sendiri nandain dirinya mati / belum muncul. */
+    private static boolean isLiveEnemy(Entity e) {
+        if (e == null || e.solidArea == null || e.isDead || e.life <= 0) return false;
+        if (e instanceof Skeleton) return ((Skeleton) e).alive;
+        if (e instanceof SkeletonKing) return ((SkeletonKing) e).alive;
+        if (e instanceof Golem) return ((Golem) e).isAlive();
+        if (e instanceof Golemite) return ((Golemite) e).isAlive();
+        if (e instanceof Wolf) return ((Wolf) e).isAlive();
+        if (e instanceof Goblin) return ((Goblin) e).isAlive();
+        if (e instanceof Werewolf) return ((Werewolf) e).isAlive();
+        if (e instanceof Wizard) return ((Wizard) e).isAlive();
+        if (e instanceof DrownedSoldier) return ((DrownedSoldier) e).isAlive();
+        return true;
+    }
+
+    /** Hadap ke musuh: 0 bawah, 1 atas, 2 kiri, 3 kanan (sumbu yang lebih jauh menang). */
+    private void faceToward(Entity e) {
+        double dx = e.x + e.solidArea.x + e.solidArea.width / 2.0 - (x + PLACE_BOX.x + PLACE_BOX.width / 2.0);
+        double dy = e.y + e.solidArea.y + e.solidArea.height / 2.0 - (y + PLACE_BOX.y + PLACE_BOX.height / 2.0);
+        facing = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 0 : 1) : (dx < 0 ? 2 : 3);
+    }
 
     private void rest() {
         moving = false;
@@ -166,12 +224,13 @@ public class Hellflame {
         // api di kepala berkobar tiap 0,09 detik. Diam: napas idle tiap 0,25 detik. Jalan: 6 frame, ganti tiap 7 tick (sama kayak Nyx).
         long now = System.nanoTime();
         int flame = (int) ((now / 90_000_000L) % HellflameLook.FIRE_FRAMES);
-        BufferedImage body, fire;
+        BufferedImage body, fire, trail = null;
         if (attackTick > 0) {
             boolean second = attackTick > STATE_TICKS;
             int fr = Math.min(3, ((attackTick - 1) % STATE_TICKS) / FRAME_TICKS);
             body = (second ? look.attack4 : look.attack3)[facing][fr];
             fire = (second ? look.attack4Fire : look.attack3Fire)[facing][fr][flame];
+            trail = (second ? look.trail4 : look.trail3)[facing][fr][flame];   // trail api ayunan (cuma tampilan)
         } else if (moving) {
             int fr = (animTick / 7) % look.walk[facing].length;
             body = look.walk[facing][fr];
@@ -182,6 +241,7 @@ public class Hellflame {
             fire = look.fire[facing][fr][flame];
         }
         Gfx.Fx.sprite(g2, body, drawX, drawY, size, size);
+        if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
         Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size);
     }
 }
