@@ -1,0 +1,852 @@
+diff --git a/2DGame/src/Entitas/AshenPrison.java b/2DGame/src/Entitas/AshenPrison.java
+new file mode 100644
+index 0000000..c5326d7
+--- /dev/null
++++ b/2DGame/src/Entitas/AshenPrison.java
+@@ -0,0 +1,613 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.Graphics2D;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.Iterator;
++import java.util.List;
++import java.util.Map;
++import java.util.Random;
++
++import Main.GamePanel;
++
++/**
++ * Ashen Prison (skill Hellflame): bola api terbang dari tangan Hellflame ke satu musuh, lalu sangkar tiang arang
++ * menjepit musuh itu (musuh diam, nggak bisa gerak / nyerang), tiang makin membara, terus MELEDAK: damage area ke semua
++ * musuh di sekitarnya, tiang pecah jadi serpihan, bekas gosong tertinggal sebentar.
++ *
++ * Semua gambar dibuat lewat kode dengan blok piksel 3x3 yang nempel ke grid dunia (nggak getar waktu kamera gerak),
++ * dibagi dua lapis supaya sangkar ngelilingi musuh: lapis belakang (tanah + tiang belakang) dan lapis depan
++ * (tiang depan + api + serpihan). Dimiliki Hellflame, dijalankan dari Hellflame.update(), digambar lewat TileM.
++ */
++public class AshenPrison {
++
++    public static final int BLAST_DAMAGE = 700;
++    private static final double BLAST_RADIUS_TILES = 2.6;
++
++    // lama tiap tahap (tick, 40 tick = 1 detik)
++    private static final int TRAVEL = 16, RISE = 20, HOLD = 64, BURST = 42, SCORCH = 60;
++    private static final int IDLE = 0, P_TRAVEL = 1, P_RISE = 2, P_HOLD = 3, P_BURST = 4, P_SCORCH = 5;
++
++    private static final int PX = 3;       // 1 sel piksel = 3x3 layar (petak 48 = 16 sel)
++    private static final int BARS = 10;    // jumlah tiang sangkar
++
++    // jenis partikel
++    private static final int K_EMBER = 0, K_SHARD = 1, K_SMOKE = 2, K_ASH = 3, K_TRAIL = 4;
++
++    private static final int CHAR0 = 0x1a1210, CHAR1 = 0x24160f, CHAR2 = 0x3f2b25, CHAR3 = 0x5a4036;
++
++    private final GamePanel gp;
++    private final Random rnd = new Random();
++    private final List<double[]> parts = new ArrayList<>();   // x, y(tanah), z(tinggi), vx, vy, vz, umur, hidup, ukuran, jenis
++
++    private int phase = IDLE, t;
++    private Entity target;
++    private double cx, cy;                 // titik kaki musuh yang dipenjara (dunia)
++    private double rx, ry, barH;           // jari-jari sangkar (ellipse tanah) dan tinggi tiang
++    private double ox, oy, oz, sx0, sy0, sz0;   // bola api waktu terbang
++    private double spin;
++    private int seed, baseSortY, offX, offY;
++    private double blastR;
++    private double gcx, gcy;               // cx, cy yang sudah di-snap ke grid (dipakai waktu menggambar)
++
++    public AshenPrison(GamePanel gp) { this.gp = gp; }
++
++    // ───────────────────────── Kendali ─────────────────────────
++
++    /** Sedang berjalan (belum meledak). Bekas gosong setelah ledakan nggak dihitung. */
++    public boolean isBusy() { return phase >= P_TRAVEL && phase <= P_BURST; }
++
++    /** Lempar bola api dari (fromX, fromY) di tanah, setinggi fromZ, ke musuh t. */
++    public void start(Entity t, double fromX, double fromY, double fromZ) {
++        cancel();
++        target = t;
++        sizeFor(t);
++        trackTarget();
++        ox = sx0 = fromX;
++        oy = sy0 = fromY;
++        oz = sz0 = fromZ;
++        phase = P_TRAVEL;
++        this.t = 0;
++        spin = rnd.nextDouble() * Math.PI * 2;
++        seed = rnd.nextInt(1000);
++        parts.clear();
++        gp.playSEAt((int) fromX, (int) fromY, "FireWhoosh.wav", 0.8f);
++    }
++
++    /** Batalkan tanpa ledakan (Hellflame gugur): musuh dilepas. */
++    public void cancel() {
++        release();
++        phase = IDLE;
++        target = null;
++        parts.clear();
++    }
++
++    private void release() {
++        if (target != null) target.jailTicks = 0;
++    }
++
++    private void sizeFor(Entity e) {
++        int ts = gp.tileSize;
++        if (e instanceof SkeletonKing) { rx = 2.1 * ts; barH = 4.3 * ts; }
++        else if (e instanceof Golem || e instanceof Golemite) { rx = 1.55 * ts; barH = 3.3 * ts; }
++        else { rx = 0.95 * ts; barH = 2.0 * ts; }
++        ry = rx * 0.48;
++    }
++
++    private void trackTarget() {
++        cx = target.x + target.solidArea.x + target.solidArea.width / 2.0;
++        cy = target.y + target.solidArea.y + target.solidArea.height;
++        baseSortY = target.y + gp.tileSize;
++    }
++
++    // ───────────────────────── Update ─────────────────────────
++
++    public void update() {
++        if (phase == IDLE) return;
++        t++;
++        spin += 0.035 + 0.07 * glow();
++        updateParticles();
++        switch (phase) {
++            case P_TRAVEL: updateTravel(); break;
++            case P_RISE:
++                if (!follow()) break;
++                if (t == 1) gp.playSEAt((int) cx, (int) cy, "FireWhoosh.wav", 0.6f);
++                if (t >= RISE) go(P_HOLD);
++                break;
++            case P_HOLD:
++                if (!follow()) break;
++                holdSparks();
++                if (t >= HOLD) startBurst();
++                break;
++            case P_BURST: updateBurst(); break;
++            default: if (t >= SCORCH && parts.isEmpty()) phase = IDLE; break;
++        }
++    }
++
++    private void go(int p) { phase = p; t = 0; }
++
++    /** Ikuti musuh yang dipenjara dan tahan di tempat. false = musuh sudah mati, sangkar langsung meledak. */
++    private boolean follow() {
++        if (!Hellflame.isLiveEnemy(target)) { startBurst(); return false; }
++        trackTarget();
++        target.jailTicks = 3;
++        return true;
++    }
++
++    private void updateTravel() {
++        if (!Hellflame.isLiveEnemy(target)) { cancel(); return; }   // musuh keburu mati: bola padam
++        trackTarget();
++        double p = Math.min(1, t / (double) TRAVEL);
++        double e = Math.pow(p, 1.5);
++        double z1 = Math.min(barH * 0.45, 44);
++        ox = sx0 + (cx - sx0) * e;
++        oy = sy0 + (cy - sy0) * e;
++        oz = sz0 + (z1 - sz0) * e + Math.sin(Math.PI * p) * gp.tileSize * 0.45;
++        addPart(ox + rnd.nextGaussian() * 3, oy, oz + rnd.nextGaussian() * 3, rnd.nextGaussian() * .3, rnd.nextGaussian() * .15, .2, 10, 1, K_TRAIL);
++        if (t >= TRAVEL) {
++            for (int i = 0; i < 14; i++) {
++                double a = rnd.nextDouble() * Math.PI * 2, sp = 1 + rnd.nextDouble() * 2.5;
++                addPart(cx, cy, z1, Math.cos(a) * sp, Math.sin(a) * sp * .6, 1 + rnd.nextDouble() * 2.5, 14 + rnd.nextInt(10), 1, K_EMBER);
++            }
++            gp.playSEAt((int) cx, (int) cy, "FireExplosion.wav", 0.4f);
++            target.jailTicks = 3;
++            go(P_RISE);
++        }
++    }
++
++    /** Percikan api + abu yang naik di dalam sangkar selama tiang membara. */
++    private void holdSparks() {
++        double g = glow();
++        if (rnd.nextDouble() < 0.35 + 0.6 * g) {
++            double a = rnd.nextDouble() * Math.PI * 2, r = rx * (0.25 + rnd.nextDouble() * 0.65);
++            addPart(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .48, 0, 0, 0, .7 + rnd.nextDouble() * 1.1, 26 + rnd.nextInt(14), 1, K_EMBER);
++        }
++        if (rnd.nextDouble() < 0.25) {
++            double a = rnd.nextDouble() * Math.PI * 2, r = rx * rnd.nextDouble();
++            addPart(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .48, 4, rnd.nextGaussian() * .15, 0, .35 + rnd.nextDouble() * .4, 40 + rnd.nextInt(20), 1, K_ASH);
++        }
++    }
++
++    private void startBurst() {
++        release();
++        blastR = Math.max(BLAST_RADIUS_TILES * gp.tileSize, rx * 1.9);
++        go(P_BURST);
++    }
++
++    private void updateBurst() {
++        if (t == 1) {
++            blast();
++            gp.playSEAt((int) cx, (int) cy, "FireExplosion.wav");
++            for (int i = 0; i < 38; i++) {
++                double a = rnd.nextDouble() * Math.PI * 2, sp = 1.2 + rnd.nextDouble() * 3.4;
++                addPart(cx, cy, rnd.nextDouble() * 24, Math.cos(a) * sp, Math.sin(a) * sp * .6, 2 + rnd.nextDouble() * 4.5,
++                        26 + rnd.nextInt(20), rnd.nextInt(10) < 3 ? 2 : 1, K_EMBER);
++            }
++            for (int i = 0; i < BARS; i++) {                       // tiang pecah jadi serpihan arang
++                double a = i * Math.PI * 2 / BARS;
++                for (int k = 0; k < 3; k++) {
++                    double sp = .8 + rnd.nextDouble() * 2.2;
++                    addPart(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, rnd.nextDouble() * barH,
++                            Math.cos(a) * sp, Math.sin(a) * sp * .6, 1 + rnd.nextDouble() * 3.5, 50 + rnd.nextInt(20),
++                            rnd.nextInt(3) == 0 ? 2 : 1, K_SHARD);
++                }
++            }
++        }
++        if (t >= 5 && t <= 19 && t % 3 == 0) {                     // asap ledakan naik
++            double a = rnd.nextDouble() * Math.PI * 2, r = blastR * .45 * rnd.nextDouble();
++            addPart(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .5, gp.tileSize * .6, rnd.nextGaussian() * .2, 0,
++                    .5 + rnd.nextDouble() * .6, 40 + rnd.nextInt(24), 1, K_SMOKE);
++        }
++        if (t >= BURST) go(P_SCORCH);
++    }
++
++    /** Ledakan: semua musuh hidup yang kotak badannya kena lingkaran ledakan dapat BLAST_DAMAGE. */
++    private void blast() {
++        for (Entity m : gp.outsideMonsters()) {
++            if (!Hellflame.isLiveEnemy(m)) continue;
++            double bx = m.x + m.solidArea.x, by = m.y + m.solidArea.y;
++            double mx = Math.max(Math.max(bx - cx, 0), cx - (bx + m.solidArea.width));
++            double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
++            if (Math.hypot(mx, my) > blastR) continue;
++            if (m.life <= BLAST_DAMAGE) m.noRewardKill = true;
++            m.takeDamageFromGuardian(BLAST_DAMAGE, null);
++            if (m.life > 0 && !m.isDead) m.noRewardKill = false;
++        }
++    }
++
++    private void addPart(double x, double y, double z, double vx, double vy, double vz, int life, int size, int kind) {
++        parts.add(new double[]{x, y, z, vx, vy, vz, 0, life, size, kind});
++    }
++
++    private void updateParticles() {
++        for (Iterator<double[]> it = parts.iterator(); it.hasNext(); ) {
++            double[] p = it.next();
++            if (++p[6] >= p[7]) { it.remove(); continue; }
++            p[0] += p[3];
++            p[1] += p[4];
++            p[2] += p[5];
++            int kind = (int) p[9];
++            if (kind == K_EMBER) p[5] -= 0.2;
++            else if (kind == K_SHARD) {
++                p[5] -= 0.4;
++                if (p[2] < 0) {                                       // jatuh ke tanah: mantul sekali, lalu diam
++                    p[2] = 0;
++                    p[5] = -p[5] * 0.35;
++                    p[3] *= 0.5;
++                    p[4] *= 0.5;
++                    if (Math.abs(p[5]) < 0.7) { p[5] = 0; p[3] = 0; p[4] = 0; }
++                }
++            }
++        }
++    }
++
++    /** Seberapa membara tiang saat ini (0..1). */
++    private double glow() {
++        switch (phase) {
++            case P_RISE: return 0.22 + 0.22 * t / (double) RISE;
++            case P_HOLD: { double p = t / (double) HOLD; return Math.min(1, 0.38 + 0.6 * p * p + 0.05 * Math.sin(t * 0.8)); }
++            case P_BURST: return 1;
++            default: return 0.3;
++        }
++    }
++
++    // ───────────────────────── Posisi gambar (TileM) ─────────────────────────
++
++    public boolean isVisible() {
++        if (phase == IDLE || gp.player == null) return false;
++        int m = gp.tileSize * 6;
++        return onScreen(cx, cy, m) || (phase == P_TRAVEL && onScreen(ox, oy, m));
++    }
++
++    private boolean onScreen(double wx, double wy, int m) {
++        int sx = (int) wx - gp.player.x + gp.player.screenX, sy = (int) wy - gp.player.y + gp.player.screenY;
++        return sx > -m && sx < gp.screenWidth + m && sy > -m && sy < gp.screenHeight + m;
++    }
++
++    /** Lapis belakang: tepat di belakang musuh. */
++    public int sortBack() { return baseSortY - 2; }
++
++    /** Lapis depan: tepat di depan musuh; ledakan menutupi semua yang berdiri dekat di depannya. */
++    public int sortFront() {
++        if (phase == P_TRAVEL) return (int) oy + gp.tileSize + 2;
++        return phase == P_BURST ? baseSortY + gp.tileSize * 3 : baseSortY + 2;
++    }
++
++    // ───────────────────────── Gambar ─────────────────────────
++
++    private void begin() {
++        offX = gp.player.x - gp.player.screenX;
++        offY = gp.player.y - gp.player.screenY;
++        gcx = Math.round(cx / PX) * (double) PX;
++        gcy = Math.round(cy / PX) * (double) PX;
++    }
++
++    private static final Map<Integer, Color> COLORS = new HashMap<>();
++
++    private static Color color(int rgb, int alpha) {
++        alpha = Math.max(0, Math.min(255, alpha)) & 0xF8;
++        int key = (alpha << 24) | (rgb & 0xFFFFFF);
++        Color c = COLORS.get(key);
++        if (c == null) { c = new Color(rgb & 0xFFFFFF | (alpha << 24), true); COLORS.put(key, c); }
++        return c;
++    }
++
++    /** Persegi w x h sel di titik dunia (wx, wy), nempel ke grid dunia. */
++    private void cell(Graphics2D g, double wx, double wy, int w, int h) {
++        int gx = Math.floorDiv((int) Math.floor(wx), PX) * PX - offX;
++        int gy = Math.floorDiv((int) Math.floor(wy), PX) * PX - offY;
++        g.fillRect(gx, gy, w * PX, h * PX);
++    }
++
++    private void dot(Graphics2D g, double wx, double wy, int rgb, int alpha) {
++        g.setColor(color(rgb, alpha));
++        cell(g, wx, wy, 1, 1);
++    }
++
++    private static int ember(double g) {
++        return g < .25 ? 0x8a1f0c : g < .5 ? 0xd8381a : g < .78 ? 0xff7a1c : g < .94 ? 0xffc83c : 0xfff2b0;
++    }
++
++    private static double ease(double p) { return 1 - (1 - p) * (1 - p); }
++
++    private static double hf(int a, int b, int c) {
++        int h = a * 374761393 + b * 668265263 + c * 1274126177;
++        h = (h ^ (h >>> 13)) * 1274126177;
++        h ^= h >>> 16;
++        return (h & 0xFFFF) / 65536.0;
++    }
++
++    /** Elips terisi dari blok blk x blk sel (blok kasar = kelihatan lebih "piksel"). */
++    private void fillEllipse(Graphics2D g, double ex, double ey, double r1, double r2, int rgb, int alpha, int blk) {
++        if (r1 < PX || r2 < PX) return;
++        int b = PX * blk;
++        double ax = Math.round(ex / b) * (double) b, ay = Math.round(ey / b) * (double) b;
++        int nx = (int) (r1 / b) + 1, ny = (int) (r2 / b) + 1;
++        g.setColor(color(rgb, alpha));
++        for (int j = -ny; j <= ny; j++) {
++            for (int i = -nx; i <= nx; i++) {
++                double dx = i * b / r1, dy = j * b / r2;
++                if (dx * dx + dy * dy > 1) continue;
++                cell(g, ax + i * b, ay + j * b, blk, blk);
++            }
++        }
++    }
++
++    /** Lingkaran kecil dari blok (bola api, asap). rBlocks dalam satuan blok. */
++    private void disc(Graphics2D g, double wx, double wy, double rBlocks, int blk, int rgb, int alpha) {
++        if (rBlocks < 0.5) return;
++        int b = PX * blk;
++        double ax = Math.round(wx / b) * (double) b, ay = Math.round(wy / b) * (double) b;
++        int n = (int) Math.ceil(rBlocks);
++        g.setColor(color(rgb, alpha));
++        for (int j = -n; j <= n; j++) {
++            for (int i = -n; i <= n; i++) {
++                if (i * i + j * j > rBlocks * rBlocks + 0.4) continue;
++                cell(g, ax + i * b, ay + j * b, blk, blk);
++            }
++        }
++    }
++
++    /** Bola api (dipakai waktu terbang dan waktu Hellflame ngumpulin tenaga). */
++    private void drawOrb(Graphics2D g, double wx, double wy, double wz, double scale) {
++        double pulse = 1 + 0.12 * Math.sin(System.nanoTime() / 60_000_000.0);
++        double s = scale * pulse;
++        double y = wy - wz;
++        disc(g, wx, y, 5.5 * s, 1, 0xd8381a, 110);
++        disc(g, wx, y, 4.2 * s, 1, 0xff7a1c, 200);
++        disc(g, wx, y, 3.0 * s, 1, 0xffc83c, 255);
++        disc(g, wx, y, 1.6 * s, 1, 0xfff2b0, 255);
++    }
++
++    /** Bola kecil yang membesar di tangan Hellflame selama dia merapal. charge 0..1. */
++    public void drawCastSpark(Graphics2D g, double wx, double wy, double wz, double charge) {
++        if (gp.player == null) return;
++        begin();
++        drawOrb(g, wx, wy, wz, 0.3 + 0.7 * Math.min(1, charge));
++    }
++
++    public void drawBack(Graphics2D g) {
++        if (phase == IDLE || phase == P_TRAVEL) return;
++        begin();
++        switch (phase) {
++            case P_RISE:
++            case P_HOLD: {
++                double grow = phase == P_HOLD ? 1 : ease(Math.min(1, t / (RISE * 0.55)));
++                drawHalo(g, grow);
++                drawSigil(g, grow, 255, false);
++                drawBars(g, false);
++                drawRing(g, false);
++                break;
++            }
++            case P_BURST:
++                if (t < 10) drawSigil(g, 1 + t * 0.03, (int) (255 * (1 - t / 10.0)), true);
++                drawScorch(g, Math.min(1, t / 8.0));
++                drawShock(g);
++                break;
++            default:
++                drawScorch(g, 1 - t / (double) SCORCH);
++                break;
++        }
++    }
++
++    public void drawFront(Graphics2D g) {
++        if (phase == IDLE) return;
++        begin();
++        switch (phase) {
++            case P_TRAVEL: drawOrb(g, ox, oy, oz, 1); break;
++            case P_RISE:
++            case P_HOLD:
++                drawBars(g, true);
++                drawRing(g, true);
++                break;
++            case P_BURST: drawBlast(g); break;
++            default: break;
++        }
++        drawParticles(g);
++    }
++
++    /** Cahaya oranye di tanah sekitar sangkar (3 lapis elips bertingkat). */
++    private void drawHalo(Graphics2D g, double grow) {
++        double fl = (0.55 + 0.45 * glow()) * (0.85 + 0.15 * Math.sin(t * 0.5));
++        for (int k = 3; k >= 1; k--) {
++            double s = 1.0 + k * 0.28;
++            fillEllipse(g, gcx, gcy, rx * 1.22 * s * grow, ry * 1.22 * s * grow, 0xff6a1a, (int) (14 * fl * (4 - k) + 4), 2);
++        }
++    }
++
++    /** Segel di tanah: cincin putus-putus yang berputar + bintang segi enam + cincin dalam. */
++    private void drawSigil(Graphics2D g, double scale, int alpha, boolean flare) {
++        double r1 = rx * 1.22 * scale, r2 = ry * 1.22 * scale;
++        if (r1 < PX * 2) return;
++        double glow = flare ? 1 : glow();
++        int hot = ember(glow);
++        int nx = (int) (r1 / PX) + 1, ny = (int) (r2 / PX) + 1;
++        for (int j = -ny; j <= ny; j++) {
++            for (int i = -nx; i <= nx; i++) {
++                double dx = i * PX / r1, dy = j * PX / r2, d = Math.hypot(dx, dy);
++                if (d > 1) continue;
++                if (d >= 0.86) {
++                    double ang = Math.atan2(dy, dx) + spin;
++                    int dash = (int) Math.floor(ang * 14 / (Math.PI * 2)) & 1;
++                    dot(g, gcx + i * PX, gcy + j * PX, dash == 0 ? hot : CHAR1, alpha * 9 / 10);
++                } else if (d >= 0.78) {
++                    dot(g, gcx + i * PX, gcy + j * PX, CHAR0, alpha * 8 / 10);
++                } else if (d >= 0.34 && d < 0.40) {
++                    dot(g, gcx + i * PX, gcy + j * PX, hot, alpha * 8 / 10);
++                } else {
++                    dot(g, gcx + i * PX, gcy + j * PX, CHAR0, alpha * 3 / 10);
++                }
++            }
++        }
++        // bintang segi enam (dua segitiga) yang berputar berlawanan arah
++        double a0 = -spin * 1.3;
++        for (int tri = 0; tri < 2; tri++) {
++            for (int k = 0; k < 3; k++) {
++                double aa = a0 + (tri * 60 + k * 120) * Math.PI / 180, bb = a0 + (tri * 60 + (k + 1) * 120) * Math.PI / 180;
++                double x1 = Math.cos(aa) * 0.76 * r1, y1 = Math.sin(aa) * 0.76 * r2;
++                double x2 = Math.cos(bb) * 0.76 * r1, y2 = Math.sin(bb) * 0.76 * r2;
++                int steps = (int) (Math.hypot(x2 - x1, y2 - y1) / PX) + 1;
++                g.setColor(color(hot, alpha * 9 / 10));
++                for (int s = 0; s <= steps; s++) {
++                    double f = s / (double) steps;
++                    cell(g, gcx + x1 + (x2 - x1) * f, gcy + y1 + (y2 - y1) * f, 1, 1);
++                }
++            }
++        }
++    }
++
++    /** Tiang arang. front=true: tiang di sisi depan musuh; false: di sisi belakang. */
++    private void drawBars(Graphics2D g, boolean front) {
++        double glow = glow();
++        int crack = ember(glow), crackDim = ember(glow * 0.75);
++        boolean shudder = phase == P_HOLD && t > HOLD - 16;
++        boolean white = phase == P_HOLD && t > HOLD - 8 && (t & 1) == 0;
++        for (int i = 0; i < BARS; i++) {
++            double a = i * Math.PI * 2 / BARS, s = Math.sin(a);
++            if ((s > 0.01) != front) continue;
++            double h;
++            if (phase == P_RISE) {
++                double delay = ((i * 7) % BARS) * RISE * 0.5 / BARS;
++                h = barH * ease(Math.max(0, Math.min(1, (t - delay) / (RISE * 0.5))));
++            } else h = barH;
++            int rows = (int) (h / PX);
++            if (rows < 2) continue;
++            double by = gcy + s * ry;
++            double bx = gcx + Math.cos(a) * rx - PX * 1.5;
++            if (shudder && ((t + i) / 2) % 2 == 1) bx += (i % 2 == 0 ? PX : -PX);
++            double top = by - rows * PX;
++            g.setColor(color(CHAR3, 255)); cell(g, bx, top + PX, 1, rows - 1);
++            g.setColor(color(CHAR2, 255)); cell(g, bx + PX, top, 1, rows);
++            g.setColor(color(CHAR1, 255)); cell(g, bx + 2 * PX, top + PX, 1, rows - 1);
++            int tip = white ? 0xfff2b0 : crack;
++            dot(g, bx + PX, top, tip, 255);
++            dot(g, bx + PX, by - PX, tip, 255);                       // dasar membara
++            dot(g, bx, by - PX, crackDim, 220);
++            dot(g, bx + 2 * PX, by - PX, crackDim, 220);
++            for (int r = 1; r < rows - 1; r++) {
++                int fromBottom = rows - 1 - r;
++                if ((fromBottom + i * 3) % 5 == 0) dot(g, bx + PX, by - (fromBottom + 1) * PX, white ? 0xfff2b0 : crack, 255);
++                else if ((fromBottom + i * 2) % 9 == 0) dot(g, bx, by - (fromBottom + 1) * PX, crackDim, 230);
++                else if ((fromBottom + i) % 11 == 0) dot(g, bx + 2 * PX, by - (fromBottom + 1) * PX, crackDim, 200);
++            }
++        }
++    }
++
++    /** Cincin penghubung di ujung atas tiang (bikin kelihatan seperti sangkar). */
++    private void drawRing(Graphics2D g, boolean front) {
++        double alpha;
++        if (phase == P_HOLD) alpha = 1;
++        else if (phase == P_RISE && t > RISE * 0.7) alpha = (t - RISE * 0.7) / (RISE * 0.3);
++        else return;
++        double glow = glow();
++        int hot = ember(glow);
++        int n = (int) (Math.PI * 2 * rx / PX);
++        for (int k = 0; k < n; k++) {
++            double ang = k * Math.PI * 2 / n, s = Math.sin(ang);
++            if ((s > 0.01) != front) continue;
++            boolean lit = ((k + t / 3) / 3) % 2 == 0;
++            dot(g, gcx + Math.cos(ang) * rx, gcy + s * ry - barH, lit ? hot : CHAR1, (int) (230 * alpha));
++        }
++    }
++
++    /** Ledakan: kilatan, bola api bertingkat warna yang membesar lalu mendingin dan menyusut. */
++    private void drawBlast(Graphics2D g) {
++        double vis = blastR * 0.85;
++        double zc = gp.tileSize * 0.75 + t * 0.5;
++        double fx = cx, fy = cy - zc;
++        if (t <= 4) fillEllipse(g, cx, cy - gp.tileSize * 0.3, vis * 0.8, vis * 0.6, 0xfff2c0, (int) (120 * (1 - t / 4.0)), 2);
++        double r = vis * ease(Math.min(1, t / 11.0));
++        double fade = Math.max(0, (t - 14) / (BURST - 14.0));
++        if (r < PX * 2) return;
++        int b = PX * 2;
++        double ax = Math.round(fx / b) * (double) b, ay = Math.round(fy / b) * (double) b;
++        int n = (int) (r / b) + 2;
++        int tq = t >> 1;
++        for (int j = -n; j <= n; j++) {
++            for (int i = -n; i <= n; i++) {
++                double dx = i * b, dy = j * b / 0.9;
++                double dist = Math.hypot(dx, dy);
++                double ang = Math.atan2(dy, dx);
++                double re = r * (1 + 0.12 * Math.sin(ang * 5 + t * 0.3) + 0.08 * Math.sin(ang * 3 - t * 0.2));
++                double d = dist / re;
++                if (d > 1.05) continue;
++                double v = d * 0.9 + (hf(i, j, tq + seed) - 0.5) * 0.34 * d + fade * 0.85;
++                if (v >= 1) continue;
++                int rgb = v < .22 ? 0xfff6c8 : v < .42 ? 0xffd84a : v < .62 ? 0xff9a22 : v < .80 ? 0xe5461c : v < .92 ? 0x9c2410 : 0x3a1812;
++                g.setColor(color(rgb, v > .92 ? 200 : 255));
++                cell(g, ax + i * b, ay + j * b, 2, 2);
++            }
++        }
++    }
++
++    /** Gelombang kejut yang melebar di tanah. */
++    private void drawShock(Graphics2D g) {
++        for (int w = 0; w < 2; w++) {
++            int tt = t - w * 4;
++            if (tt <= 0) continue;
++            double rr = blastR * ease(Math.min(1, tt / 14.0));
++            if (rr < PX * 2) continue;
++            double fade = Math.max(0, 1 - tt / (double) BURST * 1.1);
++            if (fade <= 0) continue;
++            int n = (int) (Math.PI * 2 * rr / PX * 1.3) + 8;
++            int col = ember(Math.max(0, fade * (w == 0 ? 1.0 : 0.8)));
++            g.setColor(color(col, (int) (240 * fade)));
++            for (int k = 0; k < n; k++) {
++                double ang = k * Math.PI * 2 / n;
++                cell(g, gcx + Math.cos(ang) * rr, gcy + Math.sin(ang) * rr * 0.5, 1, 1);
++                cell(g, gcx + Math.cos(ang) * (rr - PX), gcy + Math.sin(ang) * (rr - PX) * 0.5, 1, 1);
++            }
++        }
++    }
++
++    /** Bekas gosong di tanah: bercak gelap bertepi kasar + retakan membara yang meredup. a = 0..1. */
++    private void drawScorch(Graphics2D g, double a) {
++        if (a <= 0) return;
++        double r1 = blastR * 0.8, r2 = r1 * 0.5;
++        double heat = phase == P_BURST ? 1 : Math.max(0, 1 - t / (SCORCH * 0.8));
++        int nx = (int) (r1 / PX) + 1, ny = (int) (r2 / PX) + 1;
++        for (int j = -ny; j <= ny; j++) {
++            for (int i = -nx; i <= nx; i++) {
++                double dx = i * PX / r1, dy = j * PX / r2, d = Math.hypot(dx, dy);
++                double noise = hf(i, j, seed);
++                double edge = d + (noise - 0.5) * 0.35;
++                if (edge > 1) continue;
++                double ang = Math.atan2(dy, dx);
++                boolean crack = d > 0.15 && d < 0.92 && noise > 0.3 && Math.abs(Math.sin(ang * 4.5 + seed)) < 0.07;
++                if (crack && heat > 0.05) dot(g, gcx + i * PX, gcy + j * PX, ember(heat * (0.9 - d * 0.5)), (int) (255 * a));
++                else dot(g, gcx + i * PX, gcy + j * PX, CHAR0, (int) ((edge < 0.55 ? 170 : 105) * a));
++            }
++        }
++    }
++
++    private void drawParticles(Graphics2D g) {
++        for (double[] p : parts) {
++            double f = p[6] / p[7];
++            int size = (int) p[8], kind = (int) p[9];
++            double wx = p[0], wy = p[1] - p[2];
++            switch (kind) {
++                case K_EMBER:
++                case K_TRAIL: {
++                    int rgb = f < .3 ? 0xffe27a : f < .6 ? 0xff8a22 : f < .85 ? 0xd8381a : 0x7a1c0c;
++                    g.setColor(color(rgb, f > .8 ? 170 : 255));
++                    cell(g, wx, wy, size, size);
++                    break;
++                }
++                case K_SHARD: {
++                    int a = f > .75 ? (int) (255 * (1 - (f - .75) / .25)) : 255;
++                    g.setColor(color(size > 1 ? CHAR2 : CHAR1, a));
++                    cell(g, wx, wy, size, size);
++                    if (p[6] < 9) dot(g, wx, wy, 0xff8a22, a);
++                    break;
++                }
++                case K_SMOKE:
++                    disc(g, wx, wy, 1.5 + f * 2.5, 2, f < .35 ? 0x3a2a26 : 0x645a56, (int) (150 * (1 - f)));
++                    break;
++                default:
++                    dot(g, wx, wy, 0x9a8f88, (int) (190 * (1 - f)));
++                    break;
++            }
++        }
++    }
++}
+diff --git a/2DGame/src/Entitas/Entity.java b/2DGame/src/Entitas/Entity.java
+index b252ead..1657113 100644
+--- a/2DGame/src/Entitas/Entity.java
++++ b/2DGame/src/Entitas/Entity.java
+@@ -24,6 +24,7 @@ public class Entity {
+ 	public int getExpValue = 0;
+ 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
+ 	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan
++	public int jailTicks = 0;                  // > 0 = lagi dijepit Ashen Prison (Hellflame): update() dilewati, turun 1 per frame
+ 	public boolean noRewardKill = false;       // pukulan mematikan dari Royal Wizard: kill ini nggak ngasih koin / bounty ke player
+ 	public boolean guardianKillWasHired = false; // status sewa saat pukulan terakhir masuk
+ 
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index 7a890c5..959073d 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -46,6 +46,11 @@ public class Hellflame extends Entity {
+     private static final int BREATH_TOTAL = BREATH_PRE + BREATH_GROW + BREATH_HOLD + BREATH_FADE;   // 81 tick, sekitar 2 detik
+     private static final int BREATH_RANGE_TILES = 5;
+ 
++    // Ashen Prison (skill): bola api -> sangkar arang menjepit satu musuh -> meledak (Entitas/AshenPrison.java)
++    private static final int PRISON_RANGE_TILES = 6;     // musuh sedekat ini = dia merapal
++    private static final int PRISON_COOLDOWN = 600;      // 15 detik antar rapalan (dihitung dari mulai merapal)
++    private static final int CAST_TOTAL = 30, CAST_LAUNCH = 16;   // rapal: pose state 1 player, bola dilepas di tick 16
++
+     private static HellflameLook look;
+ 
+     private final GamePanel gp;
+@@ -65,10 +70,15 @@ public class Hellflame extends Entity {
+     private boolean firstBreathPending = false;
+     private boolean breathHitDone = false;
+     private boolean attackHitDone = false;
++    private final AshenPrison prison;
++    private int prisonCooldown = 0;
++    private int castTick = 0;
++    private Entity castTarget;
+ 
+     private Hellflame(GamePanel gp) {
+         super(gp);
+         this.gp = gp;
++        prison = new AshenPrison(gp);
+         name = "Hellflame";
+         maxLife = MAX_LIFE;
+         life = MAX_LIFE;
+@@ -111,7 +121,10 @@ public class Hellflame extends Entity {
+         return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
+     }
+ 
++    public AshenPrison prison() { return prison; }
++
+     public void update() {
++        prison.update();                               // sangkar jalan terus walau Hellflame lagi di jauh / lagi apa pun
+         if (isDead) {
+             moving = false;
+             if (++respawnTimer >= RESPAWN_TICKS) respawn();
+@@ -121,6 +134,7 @@ public class Hellflame extends Entity {
+         if (Math.hypot(gp.player.x - x, gp.player.y - y) > ACTIVE_TILES * ts) { moving = false; return; }
+         animTick++;
+         if (attackGap > 0) attackGap--;
++        if (prisonCooldown > 0) prisonCooldown--;
+         if (breathTick > 0) {                          // napas api: diam di tempat sampai selesai
+             moving = false;
+             if (!breathHitDone && breathTick >= BREATH_PRE + BREATH_GROW + 1) {
+@@ -135,6 +149,18 @@ public class Hellflame extends Entity {
+             }
+             return;
+         }
++        if (castTick > 0) {                            // merapal Ashen Prison: diam, bola api membesar di tangan
++            moving = false;
++            if (isLiveEnemy(castTarget)) faceToward(castTarget);
++            if (castTick == CAST_LAUNCH) launchPrison();
++            if (++castTick > CAST_TOTAL) {
++                castTick = 0;
++                castTarget = null;
++                attackGap = 12;
++                rest();
++            }
++            return;
++        }
+         if (attackTick > 0) {
+             moving = false;
+             if (!attackHitDone && attackTick == FRAME_TICKS * 2 + 1) {
+@@ -157,6 +183,10 @@ public class Hellflame extends Entity {
+             combatTarget = foe;
+             faceToward(foe);
+             double distance = distanceTo(foe);
++            if (prisonCooldown == 0 && !prison.isBusy() && distance <= gp.tileSize * PRISON_RANGE_TILES) {
++                castPrison(foe);
++                return;
++            }
+             boolean canBreathe = distance <= gp.tileSize * BREATH_RANGE_TILES && isInBreathLine(foe);
+             if (attackGap == 0 && canBreathe && (firstBreathPending || distance > gp.tileSize * 1.2)) {
+                 firstBreathPending = false;
+@@ -281,6 +311,34 @@ public class Hellflame extends Entity {
+ 
+     public boolean isBreathing() { return breathTick > 0; }
+ 
++    /** Mulai merapal Ashen Prison ke musuh foe. */
++    private void castPrison(Entity foe) {
++        castTarget = foe;
++        castTick = 1;
++        prisonCooldown = PRISON_COOLDOWN;
++        moving = false;
++        faceToward(foe);
++    }
++
++    public boolean isCasting() { return castTick > 0; }
++
++    /** Titik tangan di dunia: x, y tanah, z tinggi (px). Tergantung arah hadap. */
++    private double[] handPoint() {
++        double bx = x + solidArea.x + solidArea.width / 2.0, by = y + solidArea.y + solidArea.height;
++        switch (facing) {
++            case 1: return new double[]{bx + 10, by - 6, 30};
++            case 2: return new double[]{bx - 22, by + 2, 28};
++            case 3: return new double[]{bx + 22, by + 2, 28};
++            default: return new double[]{bx - 10, by + 8, 26};
++        }
++    }
++
++    private void launchPrison() {
++        if (!isLiveEnemy(castTarget)) return;
++        double[] h = handPoint();
++        prison.start(castTarget, h[0], h[1], h[2]);
++    }
++
+     /** Tahap panjang api (0..BREATH_PHASES-1) di tick ini, atau -1 kalau belum / sudah nggak ada api. */
+     private int breathPhase() {
+         int t = breathTick;
+@@ -351,7 +409,7 @@ public class Hellflame extends Entity {
+     }
+ 
+     /** Sama kayak GolemMinion.isTargetableEnemy: tiap monster punya cara sendiri nandain dirinya mati / belum muncul. */
+-    private static boolean isLiveEnemy(Entity e) {
++    static boolean isLiveEnemy(Entity e) {
+         if (e == null || e.solidArea == null || e.isDead || e.life <= 0) return false;
+         if (e instanceof Skeleton) return ((Skeleton) e).alive;
+         if (e instanceof SkeletonKing) return ((SkeletonKing) e).alive;
+@@ -429,6 +487,9 @@ public class Hellflame extends Entity {
+         attackHitDone = false;
+         breathTick = 0;
+         breathHitDone = false;
++        castTick = 0;
++        castTarget = null;
++        prison.cancel();                                // Hellflame gugur: sangkar hilang, musuh dilepas
+         combatTarget = null;
+         firstBreathPending = false;
+         moving = false;
+@@ -449,6 +510,10 @@ public class Hellflame extends Entity {
+         attackHitDone = false;
+         breathTick = 0;
+         breathHitDone = false;
++        castTick = 0;
++        castTarget = null;
++        prisonCooldown = 0;
++        prison.cancel();
+         combatTarget = null;
+         firstBreathPending = false;
+         moving = false;
+@@ -485,6 +550,10 @@ public class Hellflame extends Entity {
+             body = look.attack1[facing][breathFr];
+             fire = look.attack1Fire[facing][breathFr][flame];
+             breathPh = breathPhase();
++        } else if (castTick > 0) {                    // merapal: pose state 1 player (angkat tangan)
++            int fr = Math.min(3, (castTick - 1) / FRAME_TICKS);
++            body = look.attack1[facing][fr];
++            fire = look.attack1Fire[facing][fr][flame];
+         } else if (attackTick > 0) {
+             boolean second = attackTick > STATE_TICKS;
+             int fr = Math.min(3, ((attackTick - 1) % STATE_TICKS) / FRAME_TICKS);
+@@ -501,10 +570,18 @@ public class Hellflame extends Entity {
+             fire = look.fire[facing][fr][flame];
+         }
+         // napas api: dari belakang kepala kalau menghadap atas (api menjauhi kamera), selain itu di depan badan
++        boolean spark = castTick > 0 && castTick <= CAST_LAUNCH;
++        if (spark && facing == 1) drawCastSpark(g2);
+         if (breathPh >= 0 && facing == 1) look.drawBreath(g2, facing, breathFr, breathPh, flame, drawX, drawY, size);
+         Gfx.Fx.sprite(g2, body, drawX, drawY, size, size);
+         if (breathPh >= 0 && facing != 1) look.drawBreath(g2, facing, breathFr, breathPh, flame, drawX, drawY, size);
+         if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
+         Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size);
++        if (spark && facing != 1) drawCastSpark(g2);
++    }
++
++    private void drawCastSpark(Graphics2D g2) {
++        double[] h = handPoint();
++        prison.drawCastSpark(g2, h[0], h[1], h[2], castTick / (double) CAST_LAUNCH);
+     }
+ }
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 757e942..0b315f0 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1535,6 +1535,10 @@ public class GamePanel extends JPanel implements Runnable{
+ 		if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
+ 		    if (castleNightRaid != null) castleNightRaid.update();
+ 		    for (int i = 0; i < monsters.length; i++) {
++		    	if (monsters[i] != null && monsters[i].jailTicks > 0 && monsters[i].life > 0) {
++		    	    monsters[i].jailTicks--;   // dijepit Ashen Prison: diam di tempat
++		    	    continue;
++		    	}
+ 		    	if (monsters[i] != null) {
+ 		    	    if (!monsters[i].isDead
+ 		    	            || monsters[i] instanceof Entitas.Golem
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index b3da894..43c17d9 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1133,6 +1133,10 @@ public TileM(GamePanel gp) {
+ 			if (gp.hellflame != null && gp.hellflame.isOnScreen()) {
+ 			    drawList.add(new int[]{gp.hellflame.getSortY(), 17, 0});
+ 			}
++			if (gp.hellflame != null && gp.hellflame.prison().isVisible()) {   // Ashen Prison: lapis belakang & depan musuh yang dijepit
++			    drawList.add(new int[]{gp.hellflame.prison().sortBack(), 18, 0});
++			    drawList.add(new int[]{gp.hellflame.prison().sortFront(), 19, 0});
++			}
+ 
+ 			// Royal Wizard (penyihir baik patroli istana)
+ 			if (gp.royalWizard != null && gp.royalWizard.isOnScreen()) {
+@@ -1256,6 +1260,14 @@ public TileM(GamePanel gp) {
+ 			    gp.hellflame.draw(g2);
+ 			    break;
+ 			}
++			case 18: { // Ashen Prison, lapis belakang
++			    gp.hellflame.prison().drawBack(g2);
++			    break;
++			}
++			case 19: { // Ashen Prison, lapis depan
++			    gp.hellflame.prison().drawFront(g2);
++			    break;
++			}
+ 			case 11: { // Royal Wizard
+ 			    gp.royalWizard.draw(g2);
+ 			    break;

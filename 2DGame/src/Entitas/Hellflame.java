@@ -39,12 +39,10 @@ public class Hellflame extends Entity {
     private static final int DETECT_TILES = 7;       // musuh sedekat ini = dia nyerang (animasi doang)
     private static final int ATTACK_GAP = 20;        // jeda antar ayunan selama musuh masih dekat (0,5 detik)
 
-    /** true = Hellflame napas api sendiri tiap kali diam (cuma buat lihat animasinya selama belum ada pemicu skill). */
-    private static final boolean DEMO_BREATH = false;
-    // napas api (skill): badan state 1 player, api keluar dari mulut. Satu semburan = persiapan, api tumbuh, tahan, menyusut.
-    private static final int BREATH_PRE = 15, BREATH_GROW = 12, BREATH_HOLD = 40, BREATH_FADE = 14;
-    private static final int BREATH_TOTAL = BREATH_PRE + BREATH_GROW + BREATH_HOLD + BREATH_FADE;   // 81 tick, sekitar 2 detik
-    private static final int BREATH_RANGE_TILES = 5;
+    // Ashen Prison (skill): tiang arang jatuh satu per satu menancap ngelilingi satu musuh -> musuh dijepit -> meledak (Entitas/AshenPrison.java)
+    private static final int PRISON_RANGE_TILES = 6;     // musuh sedekat ini = dia merapal
+    private static final int PRISON_COOLDOWN = 600;      // 15 detik antar rapalan (dihitung dari mulai merapal)
+    private static final int CAST_TOTAL = 20, CAST_LAUNCH = 8;    // rapal: pose state 1 player, tiang mulai jatuh di tick 8
 
     private static HellflameLook look;
 
@@ -58,17 +56,19 @@ public class Hellflame extends Entity {
     private boolean moving = false;
     private int attackTick = 0;
     private int attackGap = 0;
-    private int breathTick = 0;
     private int respawnTimer = 0;
     private Entity attackTarget;
     private Entity combatTarget;
-    private boolean firstBreathPending = false;
-    private boolean breathHitDone = false;
     private boolean attackHitDone = false;
+    private final AshenPrison prison;
+    private int prisonCooldown = 0;
+    private int castTick = 0;
+    private Entity castTarget;
 
     private Hellflame(GamePanel gp) {
         super(gp);
         this.gp = gp;
+        prison = new AshenPrison(gp);
         name = "Hellflame";
         maxLife = MAX_LIFE;
         life = MAX_LIFE;
@@ -111,7 +111,10 @@ public class Hellflame extends Entity {
         return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
     }
 
+    public AshenPrison prison() { return prison; }
+
     public void update() {
+        prison.update();                               // sangkar jalan terus walau Hellflame lagi di jauh / lagi apa pun
         if (isDead) {
             moving = false;
             if (++respawnTimer >= RESPAWN_TICKS) respawn();
@@ -121,16 +124,15 @@ public class Hellflame extends Entity {
         if (Math.hypot(gp.player.x - x, gp.player.y - y) > ACTIVE_TILES * ts) { moving = false; return; }
         animTick++;
         if (attackGap > 0) attackGap--;
-        if (breathTick > 0) {                          // napas api: diam di tempat sampai selesai
+        if (prisonCooldown > 0) prisonCooldown--;
+        if (castTick > 0) {                            // merapal Ashen Prison: diam, angkat tangan
             moving = false;
-            if (!breathHitDone && breathTick >= BREATH_PRE + BREATH_GROW + 1) {
-                dealBreathDamage();
-                breathHitDone = true;
-            }
-            if (++breathTick > BREATH_TOTAL) {
-                breathTick = 0;
-                breathHitDone = false;
-                attackGap = ATTACK_GAP;
+            if (isLiveEnemy(castTarget)) faceToward(castTarget);
+            if (castTick == CAST_LAUNCH) launchPrison();
+            if (++castTick > CAST_TOTAL) {
+                castTick = 0;
+                castTarget = null;
+                attackGap = 12;
                 rest();
             }
             return;
@@ -153,15 +155,14 @@ public class Hellflame extends Entity {
 
         Entity foe = findNearbyEnemy();
         if (foe != null) {
-            if (foe != combatTarget) firstBreathPending = true;
             combatTarget = foe;
             faceToward(foe);
             double distance = distanceTo(foe);
-            boolean canBreathe = distance <= gp.tileSize * BREATH_RANGE_TILES && isInBreathLine(foe);
-            if (attackGap == 0 && canBreathe && (firstBreathPending || distance > gp.tileSize * 1.2)) {
-                firstBreathPending = false;
-                breatheFire(facing);
-            } else if (distance > gp.tileSize * 1.2) {
+            if (prisonCooldown == 0 && !prison.isBusy() && distance <= gp.tileSize * PRISON_RANGE_TILES) {
+                castPrison(foe);
+                return;
+            }
+            if (distance > gp.tileSize * 1.2) {
                 moveToward(foe);
             } else {
                 moving = false;
@@ -174,11 +175,9 @@ public class Hellflame extends Entity {
             return;
         }
         combatTarget = null;
-        firstBreathPending = false;
 
         if (waitTimer > 0) {
             moving = false;
-            if (DEMO_BREATH && waitTimer == 20) { breatheFire(facing); return; }
             if (DEMO_LOOP && waitTimer == 20) { attack(facing); return; }
             if (--waitTimer == 0) pickTarget();
             return;
@@ -204,7 +203,7 @@ public class Hellflame extends Entity {
 
     /** Mulai animasi serang menghadap dir (0 bawah, 1 atas, 2 kiri, 3 kanan): state 3 lalu state 4, tangan kosong. */
     public void attack(int dir) {
-        if (attackTick > 0 || breathTick > 0) return;
+        if (attackTick > 0) return;
         facing = Math.max(0, Math.min(3, dir));
         moving = false;
         attackTick = 1;
@@ -270,67 +269,20 @@ public class Hellflame extends Entity {
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }
 
-    /** Mulai napas api ke arah dir; damage area diberikan saat semburan mencapai panjang penuh. */
-    public void breatheFire(int dir) {
-        if (attackTick > 0 || breathTick > 0) return;
-        facing = Math.max(0, Math.min(3, dir));
+    /** Mulai merapal Ashen Prison ke musuh foe. */
+    private void castPrison(Entity foe) {
+        castTarget = foe;
+        castTick = 1;
+        prisonCooldown = PRISON_COOLDOWN;
         moving = false;
-        breathHitDone = false;
-        breathTick = 1;
+        faceToward(foe);
     }
 
-    public boolean isBreathing() { return breathTick > 0; }
+    public boolean isCasting() { return castTick > 0; }
 
-    /** Tahap panjang api (0..BREATH_PHASES-1) di tick ini, atau -1 kalau belum / sudah nggak ada api. */
-    private int breathPhase() {
-        int t = breathTick;
-        double frac;
-        if (t < BREATH_PRE) return -1;
-        if (t < BREATH_PRE + BREATH_GROW) {
-            double p = (t - BREATH_PRE) / (double) BREATH_GROW;
-            frac = 1 - (1 - p) * (1 - p);                          // tumbuh cepat di awal
-        } else if (t < BREATH_PRE + BREATH_GROW + BREATH_HOLD) {
-            frac = 1;
-        } else {
-            double p = (t - BREATH_PRE - BREATH_GROW - BREATH_HOLD) / (double) BREATH_FADE;
-            frac = 1 - p * p;                                      // menyusut
-        }
-        int ph = (int) Math.ceil(frac * HellflameLook.BREATH_PHASES) - 1;
-        return ph < 0 ? -1 : Math.min(HellflameLook.BREATH_PHASES - 1, ph);
-    }
-
-    /** Area semburan mengikuti arah visual napas api: panjang 5 tile dan lebar sekitar 2,75 tile. */
-    private Rectangle breathBox() {
-        Rectangle body = getBodyBox();
-        int cx = (int) body.getCenterX(), cy = (int) body.getCenterY();
-        int half = Math.max(1, (int) Math.round(gp.tileSize * 1.375));
-        int range = gp.tileSize * BREATH_RANGE_TILES;
-        switch (facing) {
-            case 1: return new Rectangle(cx - half, body.y - range, half * 2, range);
-            case 2: return new Rectangle(body.x - range, cy - half, range, half * 2);
-            case 3: return new Rectangle(body.x + body.width, cy - half, range, half * 2);
-            default: return new Rectangle(cx - half, body.y + body.height, half * 2, range);
-        }
-    }
-
-    private boolean isInBreathLine(Entity target) {
-        Rectangle targetBox = new Rectangle(target.x + target.solidArea.x,
-                target.y + target.solidArea.y, target.solidArea.width, target.solidArea.height);
-        return breathBox().intersects(targetBox);
-    }
-
-    /** Satu semburan melukai setiap musuh hidup yang berada di jalur api, masing-masing satu kali. */
-    private void dealBreathDamage() {
-        Rectangle area = breathBox();
-        for (Entity target : gp.outsideMonsters()) {
-            if (!isLiveEnemy(target)) continue;
-            Rectangle targetBox = new Rectangle(target.x + target.solidArea.x,
-                    target.y + target.solidArea.y, target.solidArea.width, target.solidArea.height);
-            if (!area.intersects(targetBox)) continue;
-            if (target.life <= HIT_DAMAGE) target.noRewardKill = true;
-            target.takeDamageFromGuardian(HIT_DAMAGE, null);
-            if (target.life > 0 && !target.isDead) target.noRewardKill = false;
-        }
+    private void launchPrison() {
+        if (!isLiveEnemy(castTarget)) return;
+        prison.start(castTarget);
     }
 
     // ───────────────────────── Deteksi musuh ─────────────────────────
@@ -351,7 +303,7 @@ public class Hellflame extends Entity {
     }
 
     /** Sama kayak GolemMinion.isTargetableEnemy: tiap monster punya cara sendiri nandain dirinya mati / belum muncul. */
-    private static boolean isLiveEnemy(Entity e) {
+    static boolean isLiveEnemy(Entity e) {
         if (e == null || e.solidArea == null || e.isDead || e.life <= 0) return false;
         if (e instanceof Skeleton) return ((Skeleton) e).alive;
         if (e instanceof SkeletonKing) return ((SkeletonKing) e).alive;
@@ -427,10 +379,10 @@ public class Hellflame extends Entity {
         attackTarget = null;
         attackTick = 0;
         attackHitDone = false;
-        breathTick = 0;
-        breathHitDone = false;
+        castTick = 0;
+        castTarget = null;
+        prison.cancel();                                // Hellflame gugur: sangkar hilang, musuh dilepas
         combatTarget = null;
-        firstBreathPending = false;
         moving = false;
     }
 
@@ -447,10 +399,11 @@ public class Hellflame extends Entity {
         attackTick = 0;
         attackGap = 0;
         attackHitDone = false;
-        breathTick = 0;
-        breathHitDone = false;
+        castTick = 0;
+        castTarget = null;
+        prisonCooldown = 0;
+        prison.cancel();
         combatTarget = null;
-        firstBreathPending = false;
         moving = false;
         rest();
     }
@@ -461,7 +414,7 @@ public class Hellflame extends Entity {
         if (!isAlive()) return false;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
-        int m = (breathTick > 0 ? 9 : 3) * ts;   // api napas menjulur jauh, tetap digambar walau badannya sudah di pinggir layar
+        int m = 3 * ts;
         return sx > -m && sx < gp.screenWidth + m && sy > -m && sy < gp.screenHeight + m;
     }
 
@@ -479,12 +432,10 @@ public class Hellflame extends Entity {
         long now = System.nanoTime();
         int flame = (int) ((now / 90_000_000L) % HellflameLook.FIRE_FRAMES);
         BufferedImage body, fire, trail = null;
-        int breathFr = 0, breathPh = -1;
-        if (breathTick > 0) {
-            breathFr = Math.min(3, (breathTick - 1) / FRAME_TICKS);       // state 1 player: 4 frame, frame terakhir ditahan
-            body = look.attack1[facing][breathFr];
-            fire = look.attack1Fire[facing][breathFr][flame];
-            breathPh = breathPhase();
+        if (castTick > 0) {                    // merapal: pose state 1 player (angkat tangan)
+            int fr = Math.min(3, (castTick - 1) / FRAME_TICKS);
+            body = look.attack1[facing][fr];
+            fire = look.attack1Fire[facing][fr][flame];
         } else if (attackTick > 0) {
             boolean second = attackTick > STATE_TICKS;
             int fr = Math.min(3, ((attackTick - 1) % STATE_TICKS) / FRAME_TICKS);
@@ -500,10 +451,7 @@ public class Hellflame extends Entity {
             body = look.idle[facing][fr];
             fire = look.fire[facing][fr][flame];
         }
-        // napas api: dari belakang kepala kalau menghadap atas (api menjauhi kamera), selain itu di depan badan
-        if (breathPh >= 0 && facing == 1) look.drawBreath(g2, facing, breathFr, breathPh, flame, drawX, drawY, size);
         Gfx.Fx.sprite(g2, body, drawX, drawY, size, size);
-        if (breathPh >= 0 && facing != 1) look.drawBreath(g2, facing, breathFr, breathPh, flame, drawX, drawY, size);
         if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
         Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size);
     }

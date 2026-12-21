@@ -24,6 +24,7 @@ public class Entity {
 	public int getExpValue = 0;
 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
 	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan
+	public int jailTicks = 0;                  // > 0 = lagi dijepit Ashen Prison (Hellflame): update() dilewati, turun 1 per frame
 	public boolean noRewardKill = false;       // pukulan mematikan dari Royal Wizard: kill ini nggak ngasih koin / bounty ke player
 	public boolean guardianKillWasHired = false; // status sewa saat pukulan terakhir masuk
 

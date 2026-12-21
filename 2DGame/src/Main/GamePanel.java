@@ -1535,6 +1535,10 @@ public class GamePanel extends JPanel implements Runnable{
 		if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
 		    if (castleNightRaid != null) castleNightRaid.update();
 		    for (int i = 0; i < monsters.length; i++) {
+		    	if (monsters[i] != null && monsters[i].jailTicks > 0 && monsters[i].life > 0) {
+		    	    monsters[i].jailTicks--;   // dijepit Ashen Prison: diam di tempat
+		    	    continue;
+		    	}
 		    	if (monsters[i] != null) {
 		    	    if (!monsters[i].isDead
 		    	            || monsters[i] instanceof Entitas.Golem
