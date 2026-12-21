@@ -73,12 +73,14 @@ public class Hellflame extends Entity {
     private static final double CMD_PICK_TILES = 2.5;          // maksimal sejauh ini dari titik bidik
     private static final double CMD_PRISON_RANGE_TILES = 9;    // jangkauan bidik Ashen Prison
     private static final double CMD_HAND_RANGE_TILES = 7;      // jangkauan bidik Tangan Api
+    private static final int CMD_PRISON_COOLDOWN = 320;        // cooldown skill manual: terpisah dari cooldown AI, jadi cast otomatis nggak ngabisin jatah
+    private static final int CMD_HAND_COOLDOWN = 160;
+    private static final int CMD_TORNADO_COOLDOWN = 480;
 
     private static HellflameLook look;
 
     private final GamePanel gp;
     private final Random random = new Random();
-    public int x, y;
     private double fx, fy;                           // posisi halus (x, y dibulatkan dari sini)
     private int homeX, homeY, targetX, targetY;
     private int waitTimer, walkTicks, stuckTicks, animTick;
@@ -96,6 +98,7 @@ public class Hellflame extends Entity {
     private Entity castTarget;
     private int handTick = 0, pullCooldown = 0;
     private int tornadoTick = 0, tornadoCooldown = 0;
+    private int cmdPrisonCd = 0, cmdHandCd = 0, cmdTornadoCd = 0;
     private final Map<Entity, double[]> caught = new IdentityHashMap<>();   // musuh tertangkap -> {sudut, radius}
     private Entity handTarget;
     private double handHX, handHY;                   // pusat tangan api (dunia)
@@ -163,6 +166,9 @@ public class Hellflame extends Entity {
         if (prisonCooldown > 0) prisonCooldown--;
         if (pullCooldown > 0) pullCooldown--;
         if (tornadoCooldown > 0) tornadoCooldown--;
+        if (cmdPrisonCd > 0) cmdPrisonCd--;
+        if (cmdHandCd > 0) cmdHandCd--;
+        if (cmdTornadoCd > 0) cmdTornadoCd--;
         if (tornadoTick > 0) {                         // tornado: diam di tempat, menyedot musuh
             updateTornado();
             return;
@@ -318,8 +324,16 @@ public class Hellflame extends Entity {
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }
 
+    /** Putus ayunan biasa yang lagi jalan (skill manual boleh menyela). */
+    private void endAttack() {
+        attackTick = 0;
+        attackTarget = null;
+        attackHitDone = false;
+    }
+
     /** Mulai merapal Ashen Prison ke musuh foe. */
     private void castPrison(Entity foe) {
+        endAttack();
         castTarget = foe;
         castTick = 1;
         prisonCooldown = PRISON_COOLDOWN;
@@ -329,11 +343,17 @@ public class Hellflame extends Entity {
 
     public boolean isCasting() { return castTick > 0; }
 
-    // ───────────────────────── Tangan api ─────────────────────────
+    // ───────────────────────── Tali api ─────────────────────────
 
     /** Mulai skill tangan api ke musuh: false kalau lagi sibuk atau targetnya bukan musuh hidup. */
     public boolean castFireHand(Entity target) {
         if (handTick > 0 || tornadoTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive() || !isLiveEnemy(target)) return false;
+        return startFireHand(target);
+    }
+
+    private boolean startFireHand(Entity target) {
+        if (!isLiveEnemy(target)) return false;
+        endAttack();
         handTarget = target;
         handTick = 1;
         moving = false;
@@ -348,6 +368,11 @@ public class Hellflame extends Entity {
     /** Berubah jadi tornado api. false kalau lagi sibuk. */
     public boolean castFireTornado() {
         if (tornadoTick > 0 || handTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive()) return false;
+        return startFireTornado();
+    }
+
+    private boolean startFireTornado() {
+        endAttack();
         tornadoTick = 1;
         moving = false;
         caught.clear();
@@ -514,7 +539,7 @@ public class Hellflame extends Entity {
 
     public boolean isHandVisible() { return handTick > 0 && isOnScreen(); }
 
-    /** Tangan digambar di atas Hellflame DAN musuh yang digenggam, makanya urutannya sendiri di drawList. */
+    /** Tali digambar di atas Hellflame DAN musuh yang diikat, makanya urutannya sendiri di drawList. */
     public int getHandSortY() {
         int ty = handTarget != null ? handTarget.y : y;
         return Math.max(y, ty) + gp.tileSize + 1;
@@ -522,31 +547,56 @@ public class Hellflame extends Entity {
 
     public void drawHand(Graphics2D g2) {
         if (handTick <= 0 || !isAlive()) return;
-        int ts = gp.tileSize, p = Math.max(2, ts / 16);       // 1 piksel seni tangan = 3 piksel layar (ts 48)
+        int ts = gp.tileSize, p = Math.max(2, ts / 16);       // 1 piksel seni tali = 3 piksel layar (ts 48)
         int offX = gp.player.screenX - gp.player.x, offY = gp.player.screenY - gp.player.y;
-        int ox = (int) Math.round(x + ts / 2.0 + offX), oy = (int) Math.round(y + ts / 6.0 + offY);   // pangkal api di atas kepala
-        int hx = (int) Math.round(handHX + offX), hy = (int) Math.round(handHY + offY);
+        double ox = x + ts / 2.0 + offX, oy = y + ts / 6.0 + offY;   // pangkal tali di atas kepala
+        double cx = handHX + offX, cy = handHY + offY;
+        boolean bind = handTarget != null && !(handTarget instanceof CastMarker);   // titik kosong: tali jatuh tanpa melilit apa-apa
+        double rw = handTarget != null && handTarget.solidArea != null ? Math.max(12, handTarget.solidArea.width * 0.55) : 14;
+        double rh = handTarget != null && handTarget.solidArea != null ? Math.max(24, handTarget.solidArea.height) : 32;
         int t = handTick;
-        double open, scale = 1;
+        double loopR, span = 0, turns = 1, grow = 1, slack, q;
+        boolean full = true;
         float alpha = 1f;
-        boolean arm = true;
-        if (t <= HAND_END_FORM) {                       // tumbuh dari api kepala
-            scale = 0.15 + 0.85 * t / HAND_FORM;
-            open = 1;
-            arm = false;
-        } else if (t <= HAND_END_REACH) {
-            open = 1;
-        } else if (t <= HAND_END_GRAB) {                // mengepal di musuh
-            open = 1 - (t - HAND_END_REACH) / (double) HAND_GRAB;
-        } else if (t <= HAND_END_PULL) {
-            open = 0;
+        if (t <= HAND_END_FORM) {                       // api kepala memanjang jadi tali, ujungnya melingkar
+            q = t / (double) HAND_FORM;
+            grow = q;
+            loopR = 9 * q;
+            slack = 0.6;
+        } else if (t <= HAND_END_REACH) {               // lasso melayang ke musuh
+            q = (t - HAND_END_FORM) / (double) HAND_REACH;
+            loopR = 9 + (rw * 1.35 - 9) * q;
+            slack = 0.55 - 0.4 * q;
+        } else if (t <= HAND_END_GRAB) {                // lasso mengetat, tali mulai melilit badan
+            q = (t - HAND_END_REACH) / (double) HAND_GRAB;
+            loopR = rw * (1.35 - 0.3 * q);
+            span = rh * 0.95 * q;
+            turns = 1 + 1.2 * q;
+            full = q < 0.15;
+            slack = 0.15 * (1 - q);
+        } else if (t <= HAND_END_PULL) {                // musuh terikat, ditarik: tali tegang
+            q = (t - HAND_END_GRAB) / (double) HAND_PULL;
+            loopR = rw * (1.05 - 0.04 * Math.sin(q * Math.PI * 4));
+            span = rh * 0.95;
+            turns = 2.2;
+            full = false;
+            slack = 0.02;
         } else {                                        // melonggar dan lenyap jadi api
-            double q = (t - HAND_END_PULL) / (double) HAND_FADE;
-            open = 0.5 * q;
-            scale = 1 - 0.3 * q;
+            q = (t - HAND_END_PULL) / (double) HAND_FADE;
+            loopR = rw * (1.05 + 0.6 * q);
+            span = rh * 0.95 * (1 + 0.2 * q);
+            turns = 2.2;
+            full = false;
+            slack = 0.2 + 0.7 * q;
             alpha = (float) (1 - q);
         }
-        HellflameHand.draw(g2, ox, oy, hx, hy, open, scale, alpha, p, animTick, arm);
+        if (!bind && t > HAND_END_REACH) {              // nggak ada yang dililit: lasso menciut lalu hilang
+            span = 0;
+            turns = 1;
+            full = true;
+            loopR = t <= HAND_END_GRAB ? loopR * (1 - (t - HAND_END_REACH) / (double) HAND_GRAB) : 0;
+        }
+        HellflameRope.draw(g2, ox, oy, cx, cy, loopR, span, turns, full, grow, slack, alpha, p, animTick);
     }
 
     /** Api kepala yang ikut mengecil / hilang selama skill tangan api. Pangkalnya tetap di atas kepala. */
@@ -694,6 +744,7 @@ public class Hellflame extends Entity {
         pullCooldown = 0;
         tornadoTick = 0;
         tornadoCooldown = 0;
+        cmdPrisonCd = cmdHandCd = cmdTornadoCd = 0;
         caught.clear();
         prison.cancel();
         combatTarget = null;
@@ -770,12 +821,12 @@ public class Hellflame extends Entity {
         return out;
     }
 
-    /** Tiga skill Hellflame yang bisa diarahkan manual: Ashen Prison, Tangan Api, Tornado Api. */
+    /** Tiga skill Hellflame yang bisa diarahkan manual: Ashen Prison, Tali Api, Tornado Api. */
     public int commandSkillCount() { return 3; }
 
     public String commandSkillName(int index) {
         if (index == 0) return "Ashen Prison";
-        if (index == 1) return "Tangan Api";
+        if (index == 1) return "Tali Api";
         if (index == 2) return "Tornado Api";
         return "Skill";
     }
@@ -787,27 +838,35 @@ public class Hellflame extends Entity {
         return 0.0;
     }
 
+    /** Bebas dipakai kapan saja: cuma ketahan kalau skillnya sendiri masih jalan atau cooldown manualnya belum habis. Ayunan biasa dan sangkar yang lagi jalan nggak menghalangi. */
     public boolean canCommandSkill(int index) {
-        if (!isAlive() || !gp.inOutsideWorld()) return false;
-        if (tornadoTick > 0 || handTick > 0 || castTick > 0 || attackTick > 0 || prison.isBusy()) return false;
-        if (index == 0) return prisonCooldown <= 0;
-        if (index == 1) return pullCooldown <= 0;
-        if (index == 2) return tornadoCooldown <= 0;
+        if (!isAlive()) return false;
+        if (tornadoTick > 0 || handTick > 0 || castTick > 0) return false;
+        if (index == 0) return cmdPrisonCd <= 0 && !prison.isBusy();
+        if (index == 1) return cmdHandCd <= 0;
+        if (index == 2) return cmdTornadoCd <= 0;
         return false;
     }
 
     /** Skill 1 dan 2 menyasar musuh terdekat dari titik bidik, atau titik kosongnya kalau nggak ada musuh; skill 3 (tornado) jalan di tempat dia berdiri. */
     public boolean castCommandSkill(int index, int worldX, int worldY) {
         if (!canCommandSkill(index)) return false;
-        if (index == 2) return castFireTornado();
+        if (index == 2) {
+            if (!startFireTornado()) return false;
+            cmdTornadoCd = CMD_TORNADO_COOLDOWN;
+            return true;
+        }
         double range = (index == 0 ? CMD_PRISON_RANGE_TILES : CMD_HAND_RANGE_TILES) * gp.tileSize;
         Entity foe = enemyNear(worldX, worldY, CMD_PICK_TILES * gp.tileSize, range);
         if (foe == null) foe = new CastMarker(gp, worldX, worldY);   // tempat kosong / acak: skill tetap jalan ke titik itu
         if (index == 0) {
             castPrison(foe);
+            cmdPrisonCd = CMD_PRISON_COOLDOWN;
             return true;
         }
-        return castFireHand(foe);
+        if (!startFireHand(foe)) return false;
+        cmdHandCd = CMD_HAND_COOLDOWN;
+        return true;
     }
 
     /** Musuh hidup (monster atau tentara merah) paling dekat ke titik (wx, wy), maksimal pickPx dari titik itu dan rangePx dari Hellflame. */

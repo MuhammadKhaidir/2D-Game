@@ -1,0 +1,12 @@
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index 7f35ce9..7553d05 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -78,7 +78,6 @@ public class Hellflame extends Entity {
+ 
+     private final GamePanel gp;
+     private final Random random = new Random();
+-    public int x, y;
+     private double fx, fy;                           // posisi halus (x, y dibulatkan dari sini)
+     private int homeX, homeY, targetX, targetY;
+     private int waitTimer, walkTicks, stuckTicks, animTick;
