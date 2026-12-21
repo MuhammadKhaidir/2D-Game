@@ -1888,7 +1888,6 @@ public class GamePanel extends JPanel implements Runnable{
 	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
 	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
-	        if (KeyH.juggernautCallPressed && canZoom()) heroSummonUI.open();
 	        if (!holdWarHeroes) heroSparring.update();
 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
 	        if (nyx != null && !holdWarHeroes) nyx.update();

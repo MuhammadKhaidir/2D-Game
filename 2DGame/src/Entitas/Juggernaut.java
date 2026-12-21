@@ -231,19 +231,23 @@ public class Juggernaut extends Entity {
         return j;
     }
 
-    /** Tombol J: panggil dia, atau suruh pulang kalau lagi ikut. */
+    /** Panggil dia, atau suruh pulang kalau lagi ikut. Maksimal dua hero mengikuti player. */
     public void toggleCall() {
         if (!gp.inOutsideWorld()) return;
+        if (state != State.FOLLOW && gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) {
+            say("Maksimal 2 pahlawan bisa mengikuti.");
+            return;
+        }
         bestDist = Double.MAX_VALUE;
         stuckTicks = 0;
         walkTicks = 0;
         if (state == State.FOLLOW) {
             state = State.RETURN;
-            say(sparPartner != null ? "Juggernaut lanjut latihan.  [J] panggil lagi" : "Juggernaut kembali ke pos.  [J] panggil lagi");
+            say(sparPartner != null ? "Juggernaut lanjut latihan." : "Juggernaut kembali ke pos.");
         } else {
             state = State.FOLLOW;
             if (distToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
-            say("Juggernaut datang!  [J] suruh pulang");
+            say("Juggernaut datang!");
         }
     }
 

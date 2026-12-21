@@ -1,0 +1,154 @@
+diff --git a/2DGame/src/UI/BackpackUI.java b/2DGame/src/UI/BackpackUI.java
+--- a/2DGame/src/UI/BackpackUI.java
++++ b/2DGame/src/UI/BackpackUI.java
+@@ -696,8 +696,9 @@
+             if (sy + slotSize < gridBox.y || sy > gridBox.y + gridBox.height) continue;
+ 
+             if (heroPage) {
+-                drawPixelSlot(g2, sx, sy, false);
+-                if (i < heroes.size()) drawHeroIcon(g2, heroes.get(i), sx, sy);
++                HeroRoster.Hero hero = i < heroes.size() ? heroes.get(i) : null;
++                drawPixelSlot(g2, sx, sy, hero != null && gp.heroRoster.isCalled(hero));
++                if (hero != null) drawHeroIcon(g2, hero, sx, sy);
+                 continue;
+             }
+ 
+@@ -1129,6 +1130,28 @@
+             return;
+         }
+ 
++        // Double-click slot hero untuk panggil / pulangkan. Klik tunggal tidak melakukan aksi.
++        if (heroPage) {
++            Rectangle gridBox = getGridBoxRect(panelX, panelY);
++            if (e.getButton() == MouseEvent.BUTTON1 && gridBox.contains(mx, my)) {
++                List<HeroRoster.Hero> heroes = new ArrayList<>();
++                for (HeroRoster.Hero hero : HeroRoster.Hero.values()) {
++                    if (gp.heroRoster.has(hero)) heroes.add(hero);
++                }
++                int gridStartX = gridBox.x + 12;
++                int gridStartY = gridBox.y + 12 - scrollY;
++                for (int i = 0; i < heroes.size(); i++) {
++                    int sx = gridStartX + (i % cols) * (slotSize + slotPadding);
++                    int sy = gridStartY + (i / cols) * (slotSize + slotPadding);
++                    if (mx >= sx && mx <= sx + slotSize && my >= sy && my <= sy + slotSize) {
++                        if (e.getClickCount() >= 2) gp.heroRoster.toggleCall(heroes.get(i));
++                        return;
++                    }
++                }
++            }
++            return;
++        }
++
+         if (menuBox.contains(mx, my)) {
+             if (selectedItem != null) {
+                 // mode DETAIL ITEM
+diff --git a/2DGame/src/Main/HeroRoster.java b/2DGame/src/Main/HeroRoster.java
+--- a/2DGame/src/Main/HeroRoster.java
++++ b/2DGame/src/Main/HeroRoster.java
+@@ -18,5 +18,5 @@
+     public enum Hero {
+-        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "[J] pilih untuk memanggil"),
+-        NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "20% dodge / [J] panggil"),
++        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "Double-click di backpack"),
++        NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "Double-click di backpack"),
+         ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang"),
+         HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Patroli istana / skill manual");
+@@ -44,8 +44,41 @@
+ 
+     public HeroRoster(GamePanel gp) { this.gp = gp; }
+ 
++    public static final int MAX_CALLED_HEROES = 2;
++
+    public boolean has(Hero h) { return owned.contains(h); }
+     public boolean allOwned() { return owned.size() == Hero.values().length; }
++
++    /** Jumlah pahlawan yang sedang mengikuti player. */
++    public int calledCount() {
++        int count = 0;
++        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) count++;
++        if (gp.nyx != null && gp.nyx.isFollowing()) count++;
++        return count;
++    }
++
++    public boolean isCalled(Hero hero) {
++        if (hero == Hero.JUGGERNAUT) return gp.juggernaut != null && gp.juggernaut.isFollowing();
++        if (hero == Hero.NYX) return gp.nyx != null && gp.nyx.isFollowing();
++        return false;
++    }
++
++    /** Toggle panggil/pulang dari double-click slot backpack. */
++    public boolean toggleCall(Hero hero) {
++        if (hero == null || !has(hero) || !gp.inOutsideWorld()) return false;
++        if (hero == Hero.JUGGERNAUT && gp.juggernaut != null && gp.juggernaut.isAlive()) {
++            if (!gp.juggernaut.isFollowing() && calledCount() >= MAX_CALLED_HEROES) return false;
++            gp.juggernaut.toggleCall();
++            return true;
++        }
++        if (hero == Hero.NYX && gp.nyx != null && gp.nyx.isAlive()) {
++            if (!gp.nyx.isFollowing() && calledCount() >= MAX_CALLED_HEROES) return false;
++            gp.nyx.toggleCall();
++            return true;
++        }
++        // Eldrin dan Hellflame tetap menjalankan tugas patroli/penjagaan otomatis.
++        return false;
++    }
+    public int pullsUntilGuaranteed() { return PITY - misses; }
+     public int getMisses() { return misses; }
+ 
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -231,9 +231,13 @@
+         return j;
+     }
+ 
+-    /** Tombol J: panggil dia, atau suruh pulang kalau lagi ikut. */
++    /** Panggil dia, atau suruh pulang kalau lagi ikut. Maksimal dua hero mengikuti player. */
+     public void toggleCall() {
+         if (!gp.inOutsideWorld()) return;
++        if (state != State.FOLLOW && gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) {
++            say("Maksimal 2 pahlawan bisa mengikuti.");
++            return;
++        }
+         bestDist = Double.MAX_VALUE;
+         stuckTicks = 0;
+         walkTicks = 0;
+@@ -240,8 +244,8 @@
+         if (state == State.FOLLOW) {
+             state = State.RETURN;
+-            say(sparPartner != null ? "Juggernaut lanjut latihan.  [J] panggil lagi" : "Juggernaut kembali ke pos.  [J] panggil lagi");
++            say(sparPartner != null ? "Juggernaut lanjut latihan." : "Juggernaut kembali ke pos.");
+         } else {
+             state = State.FOLLOW;
+             if (distToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
+-            say("Juggernaut datang!  [J] suruh pulang");
++            say("Juggernaut datang!");
+         }
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -187,9 +187,10 @@
+                 && sy > -3 * ts && sy < gp.screenHeight + 3 * ts;
+     }
+ 
+-    /** Tombol J membuka pilihan hero; pilihan Nyx memanggil atau menyuruhnya pulang. */
++    /** Panggil Nyx atau suruh pulang. Maksimal dua hero mengikuti player. */
+     public void toggleCall() {
+         if (!gp.inOutsideWorld() || isDead) return;
++        if (state != State.FOLLOW && gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) return;
+         if (state == State.FOLLOW) {
+             state = State.RETURN;
+             enemy = null;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1888,9 +1888,8 @@
+ 	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
+ 	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
+ 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
+-	        if (KeyH.juggernautCallPressed && canZoom()) heroSummonUI.open();
+ 	        if (!holdWarHeroes) heroSparring.update();
+ 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
+ 	        if (nyx != null && !holdWarHeroes) nyx.update();
+          if (hellflame != null) hellflame.update();
+ 	    }

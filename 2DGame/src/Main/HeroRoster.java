@@ -16,8 +16,8 @@ import Item.PotionType;
 public class HeroRoster {
 
     public enum Hero {
-        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "[J] pilih untuk memanggil"),
-        NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "20% dodge / [J] panggil"),
+        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "Double-click di backpack"),
+        NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "Double-click di backpack"),
         ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang"),
         HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Patroli istana / skill manual");
 
@@ -44,8 +44,41 @@ public class HeroRoster {
 
     public HeroRoster(GamePanel gp) { this.gp = gp; }
 
+    public static final int MAX_CALLED_HEROES = 2;
+
     public boolean has(Hero h) { return owned.contains(h); }
     public boolean allOwned() { return owned.size() == Hero.values().length; }
+
+    /** Jumlah pahlawan yang sedang mengikuti player. */
+    public int calledCount() {
+        int count = 0;
+        if (gp.juggernaut != null && gp.juggernaut.isFollowing()) count++;
+        if (gp.nyx != null && gp.nyx.isFollowing()) count++;
+        return count;
+    }
+
+    public boolean isCalled(Hero hero) {
+        if (hero == Hero.JUGGERNAUT) return gp.juggernaut != null && gp.juggernaut.isFollowing();
+        if (hero == Hero.NYX) return gp.nyx != null && gp.nyx.isFollowing();
+        return false;
+    }
+
+    /** Toggle panggil/pulang dari double-click slot backpack. */
+    public boolean toggleCall(Hero hero) {
+        if (hero == null || !has(hero) || !gp.inOutsideWorld()) return false;
+        if (hero == Hero.JUGGERNAUT && gp.juggernaut != null && gp.juggernaut.isAlive()) {
+            if (!gp.juggernaut.isFollowing() && calledCount() >= MAX_CALLED_HEROES) return false;
+            gp.juggernaut.toggleCall();
+            return true;
+        }
+        if (hero == Hero.NYX && gp.nyx != null && gp.nyx.isAlive()) {
+            if (!gp.nyx.isFollowing() && calledCount() >= MAX_CALLED_HEROES) return false;
+            gp.nyx.toggleCall();
+            return true;
+        }
+        // Eldrin dan Hellflame tetap menjalankan tugas patroli/penjagaan otomatis.
+        return false;
+    }
     public int pullsUntilGuaranteed() { return PITY - misses; }
     public int getMisses() { return misses; }
 

@@ -696,8 +696,9 @@ public class BackpackUI implements MouseWheelListener {
             if (sy + slotSize < gridBox.y || sy > gridBox.y + gridBox.height) continue;
 
             if (heroPage) {
-                drawPixelSlot(g2, sx, sy, false);
-                if (i < heroes.size()) drawHeroIcon(g2, heroes.get(i), sx, sy);
+                HeroRoster.Hero hero = i < heroes.size() ? heroes.get(i) : null;
+                drawPixelSlot(g2, sx, sy, hero != null && gp.heroRoster.isCalled(hero));
+                if (hero != null) drawHeroIcon(g2, hero, sx, sy);
                 continue;
             }
 
@@ -1126,6 +1127,28 @@ public class BackpackUI implements MouseWheelListener {
             showDeleteConfirm = false;
             deleteAmount = 1;
             scrollY = 0;
+            return;
+        }
+
+        // Double-click slot hero untuk panggil / pulangkan. Klik tunggal tidak melakukan aksi.
+        if (heroPage) {
+            Rectangle gridBox = getGridBoxRect(panelX, panelY);
+            if (e.getButton() == MouseEvent.BUTTON1 && gridBox.contains(mx, my)) {
+                List<HeroRoster.Hero> heroes = new ArrayList<>();
+                for (HeroRoster.Hero hero : HeroRoster.Hero.values()) {
+                    if (gp.heroRoster.has(hero)) heroes.add(hero);
+                }
+                int gridStartX = gridBox.x + 12;
+                int gridStartY = gridBox.y + 12 - scrollY;
+                for (int i = 0; i < heroes.size(); i++) {
+                    int sx = gridStartX + (i % cols) * (slotSize + slotPadding);
+                    int sy = gridStartY + (i / cols) * (slotSize + slotPadding);
+                    if (mx >= sx && mx <= sx + slotSize && my >= sy && my <= sy + slotSize) {
+                        if (e.getClickCount() >= 2) gp.heroRoster.toggleCall(heroes.get(i));
+                        return;
+                    }
+                }
+            }
             return;
         }
 

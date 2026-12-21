@@ -187,9 +187,10 @@ public class Nyx extends Entity {
                 && sy > -3 * ts && sy < gp.screenHeight + 3 * ts;
     }
 
-    /** Tombol J membuka pilihan hero; pilihan Nyx memanggil atau menyuruhnya pulang. */
+    /** Panggil Nyx atau suruh pulang. Maksimal dua hero mengikuti player. */
     public void toggleCall() {
         if (!gp.inOutsideWorld() || isDead) return;
+        if (state != State.FOLLOW && gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) return;
         if (state == State.FOLLOW) {
             state = State.RETURN;
             enemy = null;
