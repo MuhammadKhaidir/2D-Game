@@ -1,0 +1,653 @@
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index fd48211..b09f893 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -1,9 +1,14 @@
+ package Entitas;
+ 
++import java.awt.AlphaComposite;
+ import java.awt.Color;
++import java.awt.Composite;
+ import java.awt.Graphics2D;
+ import java.awt.Rectangle;
++import java.awt.geom.AffineTransform;
+ import java.awt.image.BufferedImage;
++import java.util.IdentityHashMap;
++import java.util.Map;
+ import java.util.Random;
+ 
+ import Main.GamePanel;
+@@ -44,6 +49,26 @@ public class Hellflame extends Entity {
+     private static final int PRISON_COOLDOWN = 600;      // 15 detik antar rapalan (dihitung dari mulai merapal)
+     private static final int CAST_TOTAL = 20, CAST_LAUNCH = 8;    // rapal: pose state 1 player, tiang mulai jatuh di tick 8
+ 
++    // tangan api (skill): api kepala berubah jadi tangan, meraih musuh, menariknya ke depan Hellflame, lalu tangan menghilang.
++    private static final int HAND_FORM = 12, HAND_REACH = 14, HAND_GRAB = 6, HAND_PULL = 18, HAND_FADE = 12;
++    private static final int HAND_END_FORM = HAND_FORM, HAND_END_REACH = HAND_END_FORM + HAND_REACH,
++            HAND_END_GRAB = HAND_END_REACH + HAND_GRAB, HAND_END_PULL = HAND_END_GRAB + HAND_PULL,
++            HAND_TOTAL = HAND_END_PULL + HAND_FADE;      // 62 tick, sekitar 1,5 detik
++    private static final int HAND_COOLDOWN = 320;        // 8 detik
++    private static final double HAND_MIN_TILES = 2.2, HAND_RANGE_TILES = 6;
++
++    // tornado api (skill): Hellflame berubah jadi tornado api (dia sendiri nggak kelihatan), menyedot musuh di sekitarnya, lalu kembali.
++    private static final int TORNADO_FORM = 16, TORNADO_ACTIVE = 150, TORNADO_FADE = 18;
++    private static final int TORNADO_END_FORM = TORNADO_FORM, TORNADO_END_ACTIVE = TORNADO_FORM + TORNADO_ACTIVE,
++            TORNADO_TOTAL = TORNADO_END_ACTIVE + TORNADO_FADE;   // 184 tick, sekitar 4,6 detik
++    private static final int TORNADO_COOLDOWN = 800;             // 20 detik
++    private static final double TORNADO_TRIGGER_TILES = 5;       // ada musuh sedekat ini = berubah jadi tornado
++    private static final double TORNADO_PULL_TILES = 6.5;        // jangkauan sedot
++    private static final double TORNADO_PULL_SPEED = 2.6;        // piksel per tick
++    private static final double TORNADO_ORBIT_TILES = 0.55;      // musuh yang tertangkap berputar di radius segini
++    private static final double TORNADO_SPIN = 0.22;             // radian per tick
++    private static final int TORNADO_BURN_DAMAGE = 0;            // damage per 10 tick ke musuh yang tertangkap (0 = cuma menyedot)
++
+     private static HellflameLook look;
+ 
+     private final GamePanel gp;
+@@ -64,6 +89,12 @@ public class Hellflame extends Entity {
+     private int prisonCooldown = 0;
+     private int castTick = 0;
+     private Entity castTarget;
++    private int handTick = 0, pullCooldown = 0;
++    private int tornadoTick = 0, tornadoCooldown = 0;
++    private final Map<Entity, double[]> caught = new IdentityHashMap<>();   // musuh tertangkap -> {sudut, radius}
++    private Entity handTarget;
++    private double handHX, handHY;                   // pusat tangan api (dunia)
++    private double pullStartX, pullStartY, landX, landY;   // titik tarik: tengah musuh waktu digenggam -> tempat mendarat
+ 
+     private Hellflame(GamePanel gp) {
+         super(gp);
+@@ -125,6 +156,16 @@ public class Hellflame extends Entity {
+         animTick++;
+         if (attackGap > 0) attackGap--;
+         if (prisonCooldown > 0) prisonCooldown--;
++        if (pullCooldown > 0) pullCooldown--;
++        if (tornadoCooldown > 0) tornadoCooldown--;
++        if (tornadoTick > 0) {                         // tornado: diam di tempat, menyedot musuh
++            updateTornado();
++            return;
++        }
++        if (handTick > 0) {                            // tangan api: diam di tempat sampai selesai
++            updateHand();
++            return;
++        }
+         if (castTick > 0) {                            // merapal Ashen Prison: diam, angkat tangan
+             moving = false;
+             if (isLiveEnemy(castTarget)) faceToward(castTarget);
+@@ -158,6 +199,9 @@ public class Hellflame extends Entity {
+             combatTarget = foe;
+             faceToward(foe);
+             double distance = distanceTo(foe);
++            if (tornadoCooldown == 0 && distance <= gp.tileSize * TORNADO_TRIGGER_TILES && castFireTornado()) return;
++            if (pullCooldown == 0 && distance >= gp.tileSize * HAND_MIN_TILES && distance <= gp.tileSize * HAND_RANGE_TILES
++                    && castFireHand(foe)) return;
+             if (prisonCooldown == 0 && !prison.isBusy() && distance <= gp.tileSize * PRISON_RANGE_TILES) {
+                 castPrison(foe);
+                 return;
+@@ -203,7 +247,7 @@ public class Hellflame extends Entity {
+ 
+     /** Mulai animasi serang menghadap dir (0 bawah, 1 atas, 2 kiri, 3 kanan): state 3 lalu state 4, tangan kosong. */
+     public void attack(int dir) {
+-        if (attackTick > 0) return;
++        if (attackTick > 0 || handTick > 0 || tornadoTick > 0) return;
+         facing = Math.max(0, Math.min(3, dir));
+         moving = false;
+         attackTick = 1;
+@@ -280,6 +324,240 @@ public class Hellflame extends Entity {
+ 
+     public boolean isCasting() { return castTick > 0; }
+ 
++    // ───────────────────────── Tangan api ─────────────────────────
++
++    /** Mulai skill tangan api ke musuh: false kalau lagi sibuk atau targetnya bukan musuh hidup. */
++    public boolean castFireHand(Entity target) {
++        if (handTick > 0 || tornadoTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive() || !isLiveEnemy(target)) return false;
++        handTarget = target;
++        handTick = 1;
++        moving = false;
++        faceToward(target);
++        return true;
++    }
++
++    public boolean isCastingFireHand() { return handTick > 0; }
++
++    // ───────────────────────── Tornado api ─────────────────────────
++
++    /** Berubah jadi tornado api. false kalau lagi sibuk. */
++    public boolean castFireTornado() {
++        if (tornadoTick > 0 || handTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive()) return false;
++        tornadoTick = 1;
++        moving = false;
++        caught.clear();
++        return true;
++    }
++
++    public boolean isTornado() { return tornadoTick > 0; }
++
++    private void updateTornado() {
++        moving = false;
++        if (tornadoTick > TORNADO_END_FORM && tornadoTick <= TORNADO_END_ACTIVE) suckEnemies();
++        else if (!caught.isEmpty()) caught.clear();    // fase kembali: musuh dilepas
++        if (++tornadoTick > TORNADO_TOTAL) {
++            tornadoTick = 0;
++            caught.clear();
++            tornadoCooldown = TORNADO_COOLDOWN;
++            attackGap = 10;                            // musuh dilepas di dekatnya: langsung ayun
++            rest();
++        }
++    }
++
++    /** Sedot semua musuh dalam jangkauan ke tengah tornado, lalu putar mereka di dalamnya. */
++    private void suckEnemies() {
++        int ts = gp.tileSize;
++        double cx = centerX(), cy = centerY();
++        for (Entity m : gp.outsideMonsters()) {
++            if (m == null) continue;
++            if (!isLiveEnemy(m)) { caught.remove(m); continue; }
++            double dx = cx - centerX(m), dy = cy - centerY(m), d = Math.hypot(dx, dy);
++            double[] st = caught.get(m);
++            if (st == null) {
++                if (d > ts * TORNADO_PULL_TILES) continue;
++                if (d <= ts * 1.0) { caught.put(m, new double[] { Math.atan2(-dy, -dx), d }); continue; }   // sampai: tertangkap
++                double step = Math.min(TORNADO_PULL_SPEED, d);
++                moveEntityBy(m, dx / d * step, dy / d * step);
++            } else {                                   // tertangkap: berputar mengelilingi pusat, makin mendekat
++                st[0] += TORNADO_SPIN;
++                st[1] = Math.max(ts * TORNADO_ORBIT_TILES, st[1] - 1.2);
++                double wx = cx + Math.cos(st[0]) * st[1], wy = cy + Math.sin(st[0]) * st[1] * 0.8;
++                double mx = wx - centerX(m), my = wy - centerY(m);
++                moveEntityBy(m, Math.max(-6, Math.min(6, mx)), Math.max(-6, Math.min(6, my)));
++                if (TORNADO_BURN_DAMAGE > 0 && tornadoTick % 10 == 0) {
++                    if (m.life <= TORNADO_BURN_DAMAGE) m.noRewardKill = true;
++                    m.takeDamageFromGuardian(TORNADO_BURN_DAMAGE, null);
++                    if (m.life > 0 && !m.isDead) m.noRewardKill = false;
++                }
++            }
++        }
++    }
++
++    /** Geser musuh per sumbu, tiap sumbu dicek tembok sendiri-sendiri. */
++    private void moveEntityBy(Entity e, double dx, double dy) {
++        int rx = (int) Math.round(dx), ry = (int) Math.round(dy);
++        if (rx != 0 && !gp.colision.isBlockedByWorld(e, e.x + rx, e.y)) e.x += rx;
++        if (ry != 0 && !gp.colision.isBlockedByWorld(e, e.x, e.y + ry)) e.y += ry;
++    }
++
++    /** Seberapa kelihatan badan Hellflame: memudar waktu berubah jadi tornado, hilang total selama tornado, muncul lagi di akhir. */
++    private double bodyVisibility() {
++        if (tornadoTick <= 0) return 1;
++        if (tornadoTick <= TORNADO_END_FORM) return 1 - tornadoTick / (double) TORNADO_FORM;
++        if (tornadoTick <= TORNADO_END_ACTIVE) return 0;
++        return Math.min(1, (tornadoTick - TORNADO_END_ACTIVE) / (double) TORNADO_FADE);
++    }
++
++    public boolean isTornadoVisible() { return tornadoTick > 0 && isOnScreen(); }
++
++    /** Tornado digambar di atas Hellflame DAN musuh yang tertangkap, makanya urutannya sendiri di drawList. */
++    public int getTornadoSortY() {
++        int maxY = y;
++        for (Entity m : caught.keySet()) maxY = Math.max(maxY, m.y);
++        return maxY + gp.tileSize + 1;
++    }
++
++    public void drawTornado(Graphics2D g2) {
++        if (tornadoTick <= 0 || !isAlive()) return;
++        int ts = gp.tileSize, p = Math.max(2, ts / 12);
++        int bx = (int) Math.round(x + ts / 2.0 + gp.player.screenX - gp.player.x);
++        int by = (int) Math.round(y + ts - 2 + gp.player.screenY - gp.player.y);
++        int t = tornadoTick;
++        double grow = 1;
++        float alpha = 1f;
++        if (t <= TORNADO_END_FORM) {
++            double q = t / (double) TORNADO_FORM;
++            grow = 0.1 + 0.9 * q * q * (3 - 2 * q);
++        } else if (t > TORNADO_END_ACTIVE) {
++            double q = (t - TORNADO_END_ACTIVE) / (double) TORNADO_FADE;
++            grow = 1 - 0.5 * q;
++            alpha = (float) (1 - q);
++        }
++        HellflameTornado.draw(g2, bx, by, grow, alpha, p, animTick);
++    }
++
++    private double centerX() { return x + solidArea.x + solidArea.width / 2.0; }
++    private double centerY() { return y + solidArea.y + solidArea.height / 2.0; }
++    private static double centerX(Entity e) { return e.x + e.solidArea.x + e.solidArea.width / 2.0; }
++    private static double centerY(Entity e) { return e.y + e.solidArea.y + e.solidArea.height / 2.0; }
++
++    private void updateHand() {
++        moving = false;
++        int ts = gp.tileSize;
++        int t = handTick;
++        boolean live = isLiveEnemy(handTarget);
++        if (!live && t <= HAND_END_PULL) {             // musuh keburu mati / hilang: tangan langsung menghilang
++            t = handTick = HAND_END_PULL + 1;
++        }
++        if (live && t <= HAND_END_PULL) faceToward(handTarget);
++
++        double hoverX = x + ts / 2.0, hoverY = y + ts / 6.0 - ts * 0.62;   // di atas kepala, tempat api kepala tadi
++        if (t <= HAND_END_FORM) {
++            handHX = hoverX;
++            handHY = hoverY;
++        } else if (t <= HAND_END_REACH) {
++            double p = (t - HAND_END_FORM) / (double) HAND_REACH;
++            p = p * p * (3 - 2 * p);
++            handHX = hoverX + (centerX(handTarget) - hoverX) * p;
++            handHY = hoverY + (centerY(handTarget) - hoverY) * p;
++            if (t == HAND_END_REACH) {                  // kena: hitung tempat musuh mendarat di depan Hellflame
++                pullStartX = centerX(handTarget);
++                pullStartY = centerY(handTarget);
++                double dx = pullStartX - centerX(), dy = pullStartY - centerY(), len = Math.max(1, Math.hypot(dx, dy));
++                double ux = dx / len, uy = dy / len;
++                double gap = Math.abs(ux) * (solidArea.width + handTarget.solidArea.width) / 2.0
++                           + Math.abs(uy) * (solidArea.height + handTarget.solidArea.height) / 2.0 + 4;
++                landX = centerX() + ux * gap;
++                landY = centerY() + uy * gap;
++            }
++        } else if (t <= HAND_END_GRAB) {                // tangan menggenggam musuh
++            handHX = centerX(handTarget);
++            handHY = centerY(handTarget);
++        } else if (t <= HAND_END_PULL) {                // tarik musuh ke depan Hellflame
++            double p = (t - HAND_END_GRAB) / (double) HAND_PULL;
++            p = p * p * (3 - 2 * p);
++            moveEntityCenterTo(handTarget, pullStartX + (landX - pullStartX) * p, pullStartY + (landY - pullStartY) * p);
++            handHX = centerX(handTarget);
++            handHY = centerY(handTarget);
++        }                                               // fase hilang: tangan diam di tempat terakhir
++
++        if (++handTick > HAND_TOTAL) {
++            handTick = 0;
++            handTarget = null;
++            pullCooldown = HAND_COOLDOWN;
++            attackGap = 6;                              // musuh sudah di depan: langsung ayun
++            rest();
++        }
++    }
++
++    /** Geser musuh supaya pusatnya di (cx, cy), tapi nggak menembus tembok. */
++    private void moveEntityCenterTo(Entity e, double cx, double cy) {
++        int nx = (int) Math.round(cx - e.solidArea.x - e.solidArea.width / 2.0);
++        int ny = (int) Math.round(cy - e.solidArea.y - e.solidArea.height / 2.0);
++        if (gp.colision.isBlockedByWorld(e, nx, ny)) return;
++        e.x = nx;
++        e.y = ny;
++    }
++
++    /** Skala api kepala: mengecil waktu berubah jadi tangan, hilang selama tangan ada, tumbuh lagi waktu tangan menghilang. */
++    private double fireScale() {
++        if (handTick <= 0) return 1;
++        if (handTick <= HAND_END_FORM) return 1 - handTick / (double) HAND_FORM;
++        if (handTick <= HAND_END_PULL) return 0;
++        return Math.min(1, (handTick - HAND_END_PULL) / (double) HAND_FADE);
++    }
++
++    public boolean isHandVisible() { return handTick > 0 && isOnScreen(); }
++
++    /** Tangan digambar di atas Hellflame DAN musuh yang digenggam, makanya urutannya sendiri di drawList. */
++    public int getHandSortY() {
++        int ty = handTarget != null ? handTarget.y : y;
++        return Math.max(y, ty) + gp.tileSize + 1;
++    }
++
++    public void drawHand(Graphics2D g2) {
++        if (handTick <= 0 || !isAlive()) return;
++        int ts = gp.tileSize, p = Math.max(2, ts / 12);
++        int offX = gp.player.screenX - gp.player.x, offY = gp.player.screenY - gp.player.y;
++        int ox = (int) Math.round(x + ts / 2.0 + offX), oy = (int) Math.round(y + ts / 6.0 + offY);   // pangkal api di atas kepala
++        int hx = (int) Math.round(handHX + offX), hy = (int) Math.round(handHY + offY);
++        int t = handTick;
++        double open, scale = 1;
++        float alpha = 1f;
++        boolean arm = true;
++        if (t <= HAND_END_FORM) {                       // tumbuh dari api kepala
++            scale = 0.15 + 0.85 * t / HAND_FORM;
++            open = 1;
++            arm = false;
++        } else if (t <= HAND_END_REACH) {
++            open = 1;
++        } else if (t <= HAND_END_GRAB) {                // mengepal di musuh
++            open = 1 - (t - HAND_END_REACH) / (double) HAND_GRAB;
++        } else if (t <= HAND_END_PULL) {
++            open = 0;
++        } else {                                        // melonggar dan lenyap jadi api
++            double q = (t - HAND_END_PULL) / (double) HAND_FADE;
++            open = 0.5 * q;
++            scale = 1 - 0.3 * q;
++            alpha = (float) (1 - q);
++        }
++        HellflameHand.draw(g2, ox, oy, hx, hy, open, scale, alpha, p, animTick, arm);
++    }
++
++    /** Api kepala yang ikut mengecil / hilang selama skill tangan api. Pangkalnya tetap di atas kepala. */
++    private void drawHeadFire(Graphics2D g2, BufferedImage fire, int drawX, int drawY, int size) {
++        double s = fireScale();
++        if (s >= 0.999) { Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size); return; }
++        if (s <= 0.02) return;
++        AffineTransform old = g2.getTransform();
++        double ax = drawX + size / 2.0, ay = drawY + size * 0.27;
++        g2.translate(ax, ay);
++        g2.scale(0.5 + 0.5 * s, s);
++        g2.translate(-ax, -ay);
++        Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size);
++        g2.setTransform(old);
++    }
++
+     private void launchPrison() {
+         if (!isLiveEnemy(castTarget)) return;
+         prison.start(castTarget);
+@@ -381,6 +659,10 @@ public class Hellflame extends Entity {
+         attackHitDone = false;
+         castTick = 0;
+         castTarget = null;
++        handTick = 0;
++        handTarget = null;
++        tornadoTick = 0;
++        caught.clear();
+         prison.cancel();                                // Hellflame gugur: sangkar hilang, musuh dilepas
+         combatTarget = null;
+         moving = false;
+@@ -402,6 +684,12 @@ public class Hellflame extends Entity {
+         castTick = 0;
+         castTarget = null;
+         prisonCooldown = 0;
++        handTick = 0;
++        handTarget = null;
++        pullCooldown = 0;
++        tornadoTick = 0;
++        tornadoCooldown = 0;
++        caught.clear();
+         prison.cancel();
+         combatTarget = null;
+         moving = false;
+@@ -414,7 +702,7 @@ public class Hellflame extends Entity {
+         if (!isAlive()) return false;
+         int ts = gp.tileSize;
+         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+-        int m = 3 * ts;
++        int m = (handTick > 0 ? 9 : tornadoTick > 0 ? 5 : 3) * ts;   // tangan api menjulur jauh, tetap digambar walau badannya sudah di pinggir layar
+         return sx > -m && sx < gp.screenWidth + m && sy > -m && sy < gp.screenHeight + m;
+     }
+ 
+@@ -425,9 +713,15 @@ public class Hellflame extends Entity {
+         int size = ts * 2, drawX = sx - ts / 2, drawY = sy - ts / 3;   // sama kayak player.draw()
+ 
+         int shadowW = ts - 20, shadowH = ts / 4;
++        if (tornadoTick > 0) { shadowW = (int) (ts * 1.3 * (1 - 0.5 * bodyVisibility())); shadowH = ts / 3; }   // bayangan tornado lebih lebar
+         g2.setColor(new Color(0, 0, 0, 100));
+         Gfx.Fx.oval(g2, drawX + (size - shadowW) / 2, sy + ts - shadowH / 2, shadowW, shadowH);
+ 
++        double vis = bodyVisibility();                 // 0 = jadi tornado (badan nggak kelihatan)
++        if (vis <= 0.02) return;
++        Composite oldComposite = g2.getComposite();
++        if (vis < 0.999) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) vis));
++
+         // api di kepala berkobar tiap 0,09 detik. Diam: napas idle tiap 0,25 detik. Jalan: 6 frame, ganti tiap 7 tick (sama kayak Nyx).
+         long now = System.nanoTime();
+         int flame = (int) ((now / 90_000_000L) % HellflameLook.FIRE_FRAMES);
+@@ -453,6 +747,7 @@ public class Hellflame extends Entity {
+         }
+         Gfx.Fx.sprite(g2, body, drawX, drawY, size, size);
+         if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
+-        Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size);
++        drawHeadFire(g2, fire, drawX, drawY, size);
++        g2.setComposite(oldComposite);
+     }
+ }
+diff --git a/2DGame/src/Entitas/HellflameHand.java b/2DGame/src/Entitas/HellflameHand.java
+new file mode 100644
+index 0000000..9427260
+--- /dev/null
++++ b/2DGame/src/Entitas/HellflameHand.java
+@@ -0,0 +1,125 @@
++package Entitas;
++
++import java.awt.AlphaComposite;
++import java.awt.Color;
++import java.awt.Composite;
++import java.awt.Graphics2D;
++
++/**
++ * Tangan api + lengan api buat skill Hellflame (api kepala berubah jadi tangan, narik musuh). Digambar per blok piksel lewat
++ * kode: nggak ada gambar baru. Tangan = telapak 11x7 + 4 jari + jempol, bisa membuka sampai mengepal (open 1..0),
++ * diputar menghadap arah lengan, tepinya berkedip kayak api.
++ */
++final class HellflameHand {
++
++    private static final int CORE = 0xFFF0A0, YELLOW = 0xFFC23C, ORANGE = 0xFF7A1A, RED = 0xD2300F;
++    private static final double[] FINGER_BASE = { 5, 6, 5, 4 };   // panjang jari (piksel seni) saat terbuka penuh
++
++    private HellflameHand() { }
++
++    /** Apakah piksel seni (u kanan, v atas, titik nol = tengah telapak) bagian dari tangan. */
++    private static boolean inMask(int u, int v, double open) {
++        if (u >= -7 && u <= 6 && v >= -4 && v <= 2) return !((u <= -7 || u >= 6) && v == -4);   // telapak 14x7, sudut bawah membulat
++        for (int i = 0; i < 4; i++) {                                                            // jari: lebar 2, celah 2
++            int su = -7 + 4 * i;
++            if (u == su || u == su + 1) {
++                int len = (int) Math.round(2 + (FINGER_BASE[i] - 2) * open);
++                if (v >= 3 && v < 3 + len) return true;
++            }
++        }
++        if (open < 0.5 && v >= 3 && v <= 4 && u >= -7 && u <= 6) return true;                   // kepalan: buku jari rapat
++        if (open > 0.4) {                                                                        // jempol menjulur ke kiri-atas
++            int len = (int) Math.round(2 + 3 * open);
++            for (int k = 0; k <= len; k++) {
++                int tu = -8 - (int) Math.round(k * 0.8), tv = -2 + k;
++                if ((u == tu || u == tu + 1) && v == tv) return true;
++            }
++        }
++        return false;
++    }
++
++    /** Jarak (piksel) ke tepi tangan, maksimal 4: dipakai buat warna (tepi merah-oranye, tengah kuning-putih). */
++    private static int depth(int u, int v, double open) {
++        for (int r = 1; r <= 3; r++)
++            if (!inMask(u + r, v, open) || !inMask(u - r, v, open) || !inMask(u, v + r, open) || !inMask(u, v - r, open)) return r;
++        return 4;
++    }
++
++    private static double noise(int a, int b, int c) {
++        int h = a * 374761393 + b * 668265263 + c * 1274126177;
++        h = (h ^ (h >>> 13)) * 1274126177;
++        h ^= h >>> 16;
++        return (h & 0xFFFF) / 65535.0;
++    }
++
++    private static int color(int u, int v, double open, int tick) {
++        double heat = 1.0 - depth(u, v, open) / 4.0 + (v >= 3 ? 0.12 : 0);                   // tengah panas, tepi dingin, ujung jari paling dingin
++        heat += (noise(u, v, tick >> 1) - 0.5) * 0.30;
++        return heat < 0.22 ? CORE : heat < 0.45 ? YELLOW : heat < 0.80 ? ORANGE : RED;
++    }
++
++    private static void block(Graphics2D g2, int rgb, int x, int y, int w, int h) {
++        g2.setColor(new Color(rgb));
++        g2.fillRect(x, y, w, h);
++    }
++
++    /**
++     * @param ox,oy  pangkal lengan di layar (atas kepala)
++     * @param hx,hy  pusat tangan di layar
++     * @param open   1 = terbuka, 0 = mengepal
++     * @param scale  ukuran tangan (0..1)
++     * @param alpha  transparansi (buat menghilang)
++     * @param p      piksel layar per piksel seni
++     * @param arm    gambar lengan api dari pangkal ke tangan?
++     */
++    static void draw(Graphics2D g2, int ox, int oy, int hx, int hy, double open, double scale, float alpha, int p, int tick, boolean arm) {
++        if (alpha <= 0.01f || scale <= 0.01) return;
++        Composite old = g2.getComposite();
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1f, alpha)));
++        if (arm) drawArm(g2, ox, oy, hx, hy, p, tick);
++
++        double theta = Math.atan2(hy - oy, hx - ox);
++        double phi = theta + Math.PI / 2;               // "atas" tangan menjauhi kepala
++        double cos = Math.cos(phi), sin = Math.sin(phi);
++        int R = (int) Math.ceil(11 * scale) + 1;
++        for (int j = -R; j <= R; j++) {
++            for (int i = -R; i <= R; i++) {
++                double sx = i / scale, sy = j / scale;
++                double rx = sx * cos + sy * sin, ry = -sx * sin + sy * cos;   // putar balik ke ruang tangan
++                int u = (int) Math.round(rx), v = (int) Math.round(-ry);
++                if (!inMask(u, v, open)) continue;
++                boolean tip = !inMask(u, v + 1, open) && v >= 3;                 // ujung jari berkedip; sisi jari dibiarkan biar celahnya tetap kelihatan
++                if (tip && noise(u, v, (tick >> 1) + 7) < 0.30) continue;
++                block(g2, color(u, v, open, tick), hx + i * p - p / 2, hy + j * p - p / 2, p, p);
++            }
++        }
++        // percikan naik dari tangan
++        for (int k = 0; k < 5; k++) {
++            int s = (tick + k * 5) % 12;
++            double a = noise(k, 3, (tick + k * 5) / 12) * Math.PI * 2;
++            int ex = hx + (int) (Math.cos(a) * p * 6) , ey = hy + (int) (Math.sin(a) * p * 5) - s * p / 2;
++            block(g2, s < 6 ? YELLOW : ORANGE, ex, ey, Math.max(1, p / 2 + 1), Math.max(1, p / 2 + 1));
++        }
++        g2.setComposite(old);
++    }
++
++    /** Lengan api: rangkaian gumpalan berlapis (merah, oranye, kuning) yang menggeliat dari kepala ke tangan. */
++    private static void drawArm(Graphics2D g2, int ox, int oy, int hx, int hy, int p, int tick) {
++        double dx = hx - ox, dy = hy - oy, len = Math.hypot(dx, dy);
++        if (len < p * 3) return;
++        double nx = -dy / len, ny = dx / len;
++        int n = Math.max(3, (int) (len / (p * 1.5)));
++        for (int i = 0; i <= n; i++) {
++            double t = i / (double) n;
++            double wob = Math.sin(t * 9 - tick * 0.55) * p * 0.9 + Math.sin(t * 17 + tick * 0.8) * p * 0.4;
++            double cx = ox + dx * t + nx * wob, cy = oy + dy * t + ny * wob;
++            double th = p * (2.5 - 0.9 * t);
++            int outer = Math.max(p, (int) Math.round(th * 2 / p) * p);
++            int mid = Math.max(p, (int) Math.round(th * 1.4 / p) * p);
++            int inner = Math.max(p, (int) Math.round(th * 0.8 / p) * p);
++            if (noise(i, tick >> 1, 11) >= 0.2) block(g2, t > 0.6 ? ORANGE : RED, (int) cx - outer / 2, (int) cy - outer / 2, outer, outer);
++            block(g2, ORANGE, (int) cx - mid / 2, (int) cy - mid / 2, mid, mid);
++            block(g2, YELLOW, (int) cx - inner / 2, (int) cy - inner / 2, inner, inner);
++        }
++    }
++}
+diff --git a/2DGame/src/Entitas/HellflameTornado.java b/2DGame/src/Entitas/HellflameTornado.java
+new file mode 100644
+index 0000000..4f7355c
+--- /dev/null
++++ b/2DGame/src/Entitas/HellflameTornado.java
+@@ -0,0 +1,90 @@
++package Entitas;
++
++import java.awt.AlphaComposite;
++import java.awt.Color;
++import java.awt.Composite;
++import java.awt.Graphics2D;
++
++/**
++ * Tornado api buat skill Hellflame. Digambar per blok piksel lewat kode (nggak ada gambar baru): corong api yang
++ * menyempit di bawah dan melebar di atas, meliuk, dengan pilinan garis api berputar, percikan yang naik melingkar,
++ * dan cincin api di tanah.
++ */
++final class HellflameTornado {
++
++    private static final int CORE = 0xFFF0A0, YELLOW = 0xFFC23C, ORANGE = 0xFF7A1A, RED = 0xD2300F;
++    static final int ROWS = 34;   // tinggi tornado penuh (piksel seni)
++
++    private HellflameTornado() { }
++
++    private static double noise(int a, int b, int c) {
++        int h = a * 374761393 + b * 668265263 + c * 1274126177;
++        h = (h ^ (h >>> 13)) * 1274126177;
++        h ^= h >>> 16;
++        return (h & 0xFFFF) / 65535.0;
++    }
++
++    private static void block(Graphics2D g2, int rgb, int x, int y, int w, int h) {
++        g2.setColor(new Color(rgb));
++        g2.fillRect(x, y, w, h);
++    }
++
++    private static double sway(int r, double tt, double grow, int tick) {
++        return Math.sin(r * 0.30 - tick * 0.22) * (1.0 + 3.5 * tt) * grow;
++    }
++
++    private static double half(double tt, double grow) {
++        return (2.6 + 9.0 * Math.pow(tt, 0.85)) * (0.6 + 0.4 * grow);
++    }
++
++    /**
++     * @param bx,by  titik tengah dasar tornado di layar (kaki Hellflame)
++     * @param grow   0..1, seberapa tinggi tornado tumbuh
++     * @param alpha  transparansi (buat menghilang)
++     * @param p      piksel layar per piksel seni
++     */
++    static void draw(Graphics2D g2, int bx, int by, double grow, float alpha, int p, int tick) {
++        int H = (int) Math.round(ROWS * grow);
++        if (H < 2 || alpha <= 0.01f) return;
++        Composite old = g2.getComposite();
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.min(1f, alpha * 0.85f)));
++
++        // cincin api di tanah
++        for (int k = 0; k < 18; k++) {
++            if (noise(k, tick >> 1, 5) < 0.35) continue;
++            double a = k * Math.PI * 2 / 18 + tick * 0.12;
++            double rad = (4.5 + 2.5 * noise(k, 9, tick >> 2)) * grow;
++            int x = bx + (int) Math.round(Math.cos(a) * rad * p), y = by + (int) Math.round(Math.sin(a) * rad * p * 0.4);
++            block(g2, k % 3 == 0 ? YELLOW : ORANGE, x - p / 2, y - p / 2, p, p);
++        }
++
++        // corong
++        for (int r = 0; r < H; r++) {
++            double tt = r / (double) H;
++            double sw = sway(r, tt, grow, tick), hf = half(tt, grow);
++            int x0 = (int) Math.round(sw - hf), x1 = (int) Math.round(sw + hf);
++            int y = by - (r + 1) * p;
++            for (int u = x0; u <= x1; u++) {
++                int edge = Math.min(u - x0, x1 - u);                          // 0 di tepi
++                if (edge < 1 && noise(u, r, tick >> 1) < 0.45) continue;       // tepi compang-camping
++                double band = Math.sin(u * 0.55 + r * 0.42 - tick * 0.45);     // pilinan api yang berputar naik
++                double heat = tt * 0.55 + (edge < 2 ? 0.28 : 0.0) + 0.22 * band + (noise(u, r, tick >> 1) - 0.5) * 0.2;
++                int col = heat < 0.22 ? CORE : heat < 0.45 ? YELLOW : heat < 0.75 ? ORANGE : RED;
++                block(g2, col, bx + u * p - p / 2, y, p, p);
++            }
++        }
++
++        // percikan yang naik melingkari corong
++        for (int k = 0; k < 16; k++) {
++            double h = ((tick * 0.9 + k * 7) % 40) / 40.0;                   // 0..1 tinggi
++            double ang = tick * 0.35 + k * 1.9;
++            double tt = h;
++            int row = (int) Math.round(h * H);
++            double rad = half(tt, grow) + 1.5;
++            int sx = bx + (int) Math.round((sway(row, tt, grow, tick) + Math.cos(ang) * rad) * p);
++            int sy = by - (row + 1) * p;
++            block(g2, k % 2 == 0 ? YELLOW : ORANGE, sx, sy, Math.max(2, p - 1), Math.max(2, p - 1));
++        }
++        g2.setComposite(old);
++    }
++}
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 43c17d9..6d3aa15 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1137,6 +1137,12 @@ public TileM(GamePanel gp) {
+ 			    drawList.add(new int[]{gp.hellflame.prison().sortBack(), 18, 0});
+ 			    drawList.add(new int[]{gp.hellflame.prison().sortFront(), 19, 0});
+ 			}
++			if (gp.hellflame != null && gp.hellflame.isHandVisible()) {   // tangan api skill Hellflame, di atas musuh yang digenggam
++			    drawList.add(new int[]{gp.hellflame.getHandSortY(), 20, 0});
++			}
++			if (gp.hellflame != null && gp.hellflame.isTornadoVisible()) {   // tornado api Hellflame, di atas musuh yang tersedot
++			    drawList.add(new int[]{gp.hellflame.getTornadoSortY(), 21, 0});
++			}
+ 
+ 			// Royal Wizard (penyihir baik patroli istana)
+ 			if (gp.royalWizard != null && gp.royalWizard.isOnScreen()) {
+@@ -1268,6 +1274,14 @@ public TileM(GamePanel gp) {
+ 			    gp.hellflame.prison().drawFront(g2);
+ 			    break;
+ 			}
++			case 20: { // tangan api Hellflame
++			    gp.hellflame.drawHand(g2);
++			    break;
++			}
++			case 21: { // tornado api Hellflame
++			    gp.hellflame.drawTornado(g2);
++			    break;
++			}
+ 			case 11: { // Royal Wizard
+ 			    gp.royalWizard.draw(g2);
+ 			    break;

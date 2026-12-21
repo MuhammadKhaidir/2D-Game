@@ -1137,6 +1137,12 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.hellflame.prison().sortBack(), 18, 0});
 			    drawList.add(new int[]{gp.hellflame.prison().sortFront(), 19, 0});
 			}
+			if (gp.hellflame != null && gp.hellflame.isHandVisible()) {   // tangan api skill Hellflame, di atas musuh yang digenggam
+			    drawList.add(new int[]{gp.hellflame.getHandSortY(), 20, 0});
+			}
+			if (gp.hellflame != null && gp.hellflame.isTornadoVisible()) {   // tornado api Hellflame, di atas musuh yang tersedot
+			    drawList.add(new int[]{gp.hellflame.getTornadoSortY(), 21, 0});
+			}
 
 			// Royal Wizard (penyihir baik patroli istana)
 			if (gp.royalWizard != null && gp.royalWizard.isOnScreen()) {
@@ -1266,6 +1272,14 @@ public TileM(GamePanel gp) {
 			}
 			case 19: { // Ashen Prison, lapis depan
 			    gp.hellflame.prison().drawFront(g2);
+			    break;
+			}
+			case 20: { // tangan api Hellflame
+			    gp.hellflame.drawHand(g2);
+			    break;
+			}
+			case 21: { // tornado api Hellflame
+			    gp.hellflame.drawTornado(g2);
 			    break;
 			}
 			case 11: { // Royal Wizard
