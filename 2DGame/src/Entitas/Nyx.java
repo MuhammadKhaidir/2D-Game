@@ -322,11 +322,16 @@ public class Nyx extends Entity {
         return false;
     }
 
-    /** Klik titik dekat musuh untuk memilih target skill Nyx. */
+    /** Klik titik dekat musuh = skill ke musuh itu. Klik tempat kosong / acak = skill tetap jalan ke titik itu. */
     public boolean castCommandSkill(int index, int worldX, int worldY) {
         if (!canCommandSkill(index)) return false;
         Entity target = commandTargetAt(worldX, worldY);
-        if (target == null) return false;
+        if (target == null) {
+            CastMarker marker = new CastMarker(gp, worldX, worldY);   // sasaran siluman, nggak kena damage
+            if (index == 0) return startSkill(marker);
+            if (index == 1) return startFrenzy(marker);
+            return false;
+        }
         enemy = target;
         if (index == 0) return startSkill(target);
         if (index == 1) return startFrenzy(target);
@@ -510,7 +515,7 @@ public class Nyx extends Entity {
     }
 
     private boolean startFrenzy(Entity firstTarget) {
-        if (!validEnemy(firstTarget) || !canSee(firstTarget)) return false;
+        if (!validEnemy(firstTarget) || !(firstTarget instanceof CastMarker || canSee(firstTarget))) return false;
         attack.cancel();
         frenzyCooldown = FRENZY_COOLDOWN;
         frenzyFirstTarget = firstTarget;

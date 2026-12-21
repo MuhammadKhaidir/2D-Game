@@ -796,13 +796,13 @@ public class Hellflame extends Entity {
         return false;
     }
 
-    /** Skill 1 dan 2 menyasar musuh yang paling dekat dengan titik bidik; skill 3 (tornado) jalan di tempat dia berdiri. */
+    /** Skill 1 dan 2 menyasar musuh terdekat dari titik bidik, atau titik kosongnya kalau nggak ada musuh; skill 3 (tornado) jalan di tempat dia berdiri. */
     public boolean castCommandSkill(int index, int worldX, int worldY) {
         if (!canCommandSkill(index)) return false;
         if (index == 2) return castFireTornado();
         double range = (index == 0 ? CMD_PRISON_RANGE_TILES : CMD_HAND_RANGE_TILES) * gp.tileSize;
         Entity foe = enemyNear(worldX, worldY, CMD_PICK_TILES * gp.tileSize, range);
-        if (foe == null) return false;
+        if (foe == null) foe = new CastMarker(gp, worldX, worldY);   // tempat kosong / acak: skill tetap jalan ke titik itu
         if (index == 0) {
             castPrison(foe);
             return true;
