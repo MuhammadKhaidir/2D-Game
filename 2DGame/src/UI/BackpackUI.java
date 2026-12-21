@@ -9,6 +9,10 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.awt.image.BufferedImage;
+import Entitas.HeroGachaKeeper;
+import Main.HeroRoster;
 import Item.ItemStack;
 import Item.ItemManager;
 import Item.PotionType;
@@ -25,6 +29,10 @@ public class BackpackUI implements MouseWheelListener {
     private int slotPadding = 8; 
     private int scrollY = 0;
     public List<ItemStack> items; 
+
+    // Halaman backpack: false = item, true = pahlawan
+    private boolean heroPage = false;
+    private final Map<HeroRoster.Hero, BufferedImage> heroIcons = new EnumMap<>(HeroRoster.Hero.class);
 
     // CHANGED: item yang lagi di-KLIK (bukan hover lagi). Detailnya tampil di panel kanan.
     private ItemStack selectedItem = null;
@@ -89,6 +97,34 @@ public class BackpackUI implements MouseWheelListener {
         int contentY = panelY + 75;
         int contentH = panelH - 100;
         return new Rectangle(contentX, contentY, gridBoxW, contentH);
+    }
+
+    /** Tombol ganti halaman (ITEM / PAHLAWAN) di atas grid. */
+    private Rectangle getTabRect(int panelX, int panelY, boolean hero) {
+        return new Rectangle(panelX + 230 + (hero ? 106 : 0), panelY + 52, 100, 19);
+    }
+
+    private void drawHeroIcon(Graphics2D g2, HeroRoster.Hero hero, int x, int y) {
+        BufferedImage img = heroIcons.computeIfAbsent(hero, h -> trim(HeroGachaKeeper.portrait(h)));
+        double scale = (slotSize - 8.0) / Math.max(img.getWidth(), img.getHeight());
+        int w = (int) (img.getWidth() * scale);
+        int h = (int) (img.getHeight() * scale);
+        g2.drawImage(img, x + (slotSize - w) / 2, y + (slotSize - h) / 2, w, h, null);
+    }
+
+    /** Buang pinggiran transparan biar badan hero pas di kotak. */
+    private static BufferedImage trim(BufferedImage img) {
+        int minX = img.getWidth(), minY = img.getHeight(), maxX = -1, maxY = -1;
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                if ((img.getRGB(x, y) >>> 24) < 20) continue;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+        }
+        return maxX < 0 ? img : img.getSubimage(minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
     /**
@@ -644,6 +680,12 @@ public class BackpackUI implements MouseWheelListener {
         int gridStartY = gridBox.y + 12 - scrollY;
         int totalSlots = cols * gridRows;
 
+        // cuma pahlawan yang udah didapat
+        List<HeroRoster.Hero> heroes = new ArrayList<>();
+        for (HeroRoster.Hero h : HeroRoster.Hero.values()) {
+            if (gp.heroRoster.has(h)) heroes.add(h);
+        }
+
         for (int i = 0; i < totalSlots; i++) {
             int col = i % cols;
             int row = i / cols;
@@ -652,6 +694,12 @@ public class BackpackUI implements MouseWheelListener {
             int sy = gridStartY + row * (slotSize + slotPadding);
 
             if (sy + slotSize < gridBox.y || sy > gridBox.y + gridBox.height) continue;
+
+            if (heroPage) {
+                drawPixelSlot(g2, sx, sy, false);
+                if (i < heroes.size()) drawHeroIcon(g2, heroes.get(i), sx, sy);
+                continue;
+            }
 
             boolean isEquipped = false;
             if (i < items.size() && items.get(i) != null) {
@@ -682,13 +730,17 @@ public class BackpackUI implements MouseWheelListener {
         }
         g2.setClip(oldClip);
 
-        drawScrollbar(g2, gridBox.x, gridBox.y, gridBox.width, gridBox.height);
+        if (!heroPage) drawScrollbar(g2, gridBox.x, gridBox.y, gridBox.width, gridBox.height);
 
         // Panel kanan = detail item (kalau ada yang diklik) / menu Settings (default)
         drawMenuPanel(g2, menuBox.x, menuBox.y, menuBox.width, menuBox.height);
 
         // Tombol silang buat nutup backpack
         CloseButton.draw(g2, CloseButton.rect(panelX, panelY, panelW));
+
+        Color tabActive = new Color(150, 105, 20);
+        drawButton(g2, getTabRect(panelX, panelY, false), "ITEM", heroPage ? colorSlot : tabActive);
+        drawButton(g2, getTabRect(panelX, panelY, true), "PAHLAWAN", heroPage ? tabActive : colorSlot);
     }
 
     private int getIconDrawSize(Item.Item item, int baseSize) {
@@ -1066,6 +1118,17 @@ public class BackpackUI implements MouseWheelListener {
             return;
         }
 
+        // ── Tab halaman ITEM / PAHLAWAN ──
+        boolean itemTab = getTabRect(panelX, panelY, false).contains(mx, my);
+        if (itemTab || getTabRect(panelX, panelY, true).contains(mx, my)) {
+            heroPage = !itemTab;
+            selectedItem = null;
+            showDeleteConfirm = false;
+            deleteAmount = 1;
+            scrollY = 0;
+            return;
+        }
+
         if (menuBox.contains(mx, my)) {
             if (selectedItem != null) {
                 // mode DETAIL ITEM
@@ -1167,7 +1230,7 @@ public class BackpackUI implements MouseWheelListener {
         int gridStartX = gridBox.x + 12;
         int gridStartY = gridBox.y + 12 - scrollY;
 
-        if (gridBox.contains(mx, my)) {
+        if (!heroPage && gridBox.contains(mx, my)) {
             int totalSlots = cols * gridRows;
 
             for (int i = 0; i < totalSlots; i++) {
@@ -1268,6 +1331,8 @@ public class BackpackUI implements MouseWheelListener {
             deleteAmount = Math.max(1, Math.min(selectedItem.amount, deleteAmount));
             return;
         }
+
+        if (heroPage) return;
 
         int contentH = panelH - 100;
         int totalContentH = gridRows * (slotSize + slotPadding) + 16;
