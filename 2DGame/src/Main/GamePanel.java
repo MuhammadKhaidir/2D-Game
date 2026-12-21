@@ -594,8 +594,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
 	    horse = new World.Horse(this); // diletakkan di samping player pada update pertama di dunia luar
-	    heroRoster.reset();   // Juggernaut, Nyx & Eldrin baru muncul setelah didapat dari gacha Seraphine
-	    hellflame = Entitas.Hellflame.spawn(this);   // Hellflame belum masuk gacha: langsung ada di istana
+	    heroRoster.reset();   // semua hero, termasuk Hellflame, muncul setelah didapat dari gacha Seraphine
 	    castleNightRaid = new World.CastleNightRaid(this);
 
 	    setupDialogs();

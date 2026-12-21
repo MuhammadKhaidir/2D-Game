@@ -22,7 +22,7 @@ public class HeroGachaUI {
     public boolean visible = false;
 
     private static final int PANEL_W = 720, PANEL_H = 420;
-    private static final int CARD_W = 215, CARD_H = 210;
+    private static final int CARD_W = 160, CARD_H = 210; // empat kartu muat satu baris
     private static final int ROLL_FRAMES = 70;           // lama animasi pemanggilan
 
     private static final Font TITLE = new Font("Monospaced", Font.BOLD, 18);
@@ -136,9 +136,9 @@ public class HeroGachaUI {
             g2.drawImage(face, cx + CARD_W / 2 - 64, cy + 10, 128, 128, null);
             if (hint != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
 
-            text(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 148);
-            text(g2, h.desc, SMALL, DIM, cx + CARD_W / 2, cy + 166);
-            text(g2, h.hint, SMALL, DIM, cx + CARD_W / 2, cy + 181);
+            fitText(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 148, CARD_W - 8);
+            fitText(g2, h.desc, SMALL, DIM, cx + CARD_W / 2, cy + 166, CARD_W - 8);
+            fitText(g2, h.hint, SMALL, DIM, cx + CARD_W / 2, cy + 181, CARD_W - 8);
             text(g2, has ? "DIMILIKI" : "Belum didapat", BOLD, has ? GOOD : DIM, cx + CARD_W / 2, cy + 200);
         }
 
@@ -186,6 +186,17 @@ public class HeroGachaUI {
             shadows[i] = out;
         }
         return shadows[i];
+    }
+
+    /** Teks di tengah centerX; font dikecilkan (maksimal sampai 8pt) kalau lebih lebar dari maxW, biar nggak meluber ke kartu sebelah. */
+    private void fitText(Graphics2D g2, String s, Font f, Color c, int centerX, int y, int maxW) {
+        Font use = f;
+        g2.setFont(use);
+        while (g2.getFontMetrics().stringWidth(s) > maxW && use.getSize() > 8) {
+            use = use.deriveFont((float) (use.getSize() - 1));
+            g2.setFont(use);
+        }
+        text(g2, s, use, c, centerX, y);
     }
 
     private void text(Graphics2D g2, String s, Font f, Color c, int centerX, int y) {

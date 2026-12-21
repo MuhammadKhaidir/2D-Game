@@ -18,7 +18,8 @@ public class HeroRoster {
     public enum Hero {
         JUGGERNAUT("Juggernaut", "Berserker raksasa.", "[J] pilih untuk memanggil"),
         NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "20% dodge / [J] panggil"),
-        ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang");
+        ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang"),
+        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Patroli istana / skill manual");
 
         public final String title, desc, hint;
         Hero(String title, String desc, String hint) { this.title = title; this.desc = desc; this.hint = hint; }
@@ -55,6 +56,7 @@ public class HeroRoster {
         gp.juggernaut = null;
         gp.nyx = null;
         gp.royalWizard = null;
+        gp.hellflame = null;
     }
 
     /** null = nggak jadi (Coin kurang atau semua pahlawan sudah didapat); Coin nggak kepotong. */
@@ -88,6 +90,7 @@ public class HeroRoster {
             case JUGGERNAUT: gp.juggernaut = Entitas.Juggernaut.spawn(gp); break;
             case NYX:        gp.nyx = Entitas.Nyx.spawn(gp); break;
             case ELDRIN:     gp.royalWizard = Entitas.RoyalWizard.spawn(gp); break;
+            case HELLFLAME:  gp.hellflame = Entitas.Hellflame.spawn(gp); break;
         }
     }
 

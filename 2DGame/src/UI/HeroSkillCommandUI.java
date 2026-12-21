@@ -11,7 +11,9 @@ import java.awt.Stroke;
 import java.awt.event.MouseEvent;
 
 import Entitas.Entity;
+import Entitas.Hellflame;
 import Entitas.Juggernaut;
+import Entitas.Nyx;
 import Entitas.RoyalWizard;
 import Main.GamePanel;
 
@@ -39,6 +41,8 @@ public final class HeroSkillCommandUI {
     private final GamePanel gp;
     private Juggernaut selectedJuggernaut;
     private RoyalWizard selectedWizard;
+    private Nyx selectedNyx;
+    private Hellflame selectedHellflame;
     private int selectedSkill = -1;
     private boolean aiming;
     private String notice = "";
@@ -88,9 +92,11 @@ public final class HeroSkillCommandUI {
                 return true;
             }
             double[] target = clampedTarget(e.getX(), e.getY());
-            boolean cast = selectedJuggernaut != null
-                    ? selectedJuggernaut.castCommandSkill(selectedSkill, (int) Math.round(target[0]), (int) Math.round(target[1]))
-                    : selectedWizard.castCommandSkill(selectedSkill, (int) Math.round(target[0]), (int) Math.round(target[1]));
+            int tx = (int) Math.round(target[0]), ty = (int) Math.round(target[1]);
+            boolean cast = selectedJuggernaut != null ? selectedJuggernaut.castCommandSkill(selectedSkill, tx, ty)
+                    : selectedWizard != null ? selectedWizard.castCommandSkill(selectedSkill, tx, ty)
+                    : selectedNyx != null ? selectedNyx.castCommandSkill(selectedSkill, tx, ty)
+                    : selectedHellflame != null && selectedHellflame.castCommandSkill(selectedSkill, tx, ty);
             if (cast) {
                 String name = skillName(selectedSkill);
                 aiming = false;
@@ -150,12 +156,17 @@ public final class HeroSkillCommandUI {
     }
 
     private Entity selectedHero() {
-        return selectedJuggernaut != null ? selectedJuggernaut : selectedWizard;
+        if (selectedJuggernaut != null) return selectedJuggernaut;
+        if (selectedWizard != null) return selectedWizard;
+        if (selectedNyx != null) return selectedNyx;
+        return selectedHellflame;
     }
 
     private boolean selectedHeroAlive() {
         if (selectedJuggernaut != null && !selectedJuggernaut.isAlive()) return false;
         if (selectedWizard != null && !selectedWizard.isAlive()) return false;
+        if (selectedNyx != null && !selectedNyx.isAlive()) return false;
+        if (selectedHellflame != null && !selectedHellflame.isAlive()) return false;
         return true;
     }
 
@@ -166,6 +177,8 @@ public final class HeroSkillCommandUI {
     private void selectHero(Entity e) {
         selectedJuggernaut = e instanceof Juggernaut ? (Juggernaut) e : null;
         selectedWizard = e instanceof RoyalWizard ? (RoyalWizard) e : null;
+        selectedNyx = e instanceof Nyx ? (Nyx) e : null;
+        selectedHellflame = e instanceof Hellflame ? (Hellflame) e : null;
         selectedSkill = -1;
         aiming = false;
         notice = "";
@@ -175,6 +188,8 @@ public final class HeroSkillCommandUI {
     private void clearSelection() {
         selectedJuggernaut = null;
         selectedWizard = null;
+        selectedNyx = null;
+        selectedHellflame = null;
         selectedSkill = -1;
         aiming = false;
     }
@@ -184,6 +199,16 @@ public final class HeroSkillCommandUI {
             Rectangle b = bodyBox(gp.juggernaut);
             b.grow(gp.tileSize / 3, gp.tileSize / 3);
             if (b.contains(wx, wy)) return gp.juggernaut;
+        }
+        if (gp.nyx != null && gp.nyx.isAlive()) {
+            Rectangle b = bodyBox(gp.nyx);
+            b.grow(gp.tileSize / 3, gp.tileSize / 3);
+            if (b.contains(wx, wy)) return gp.nyx;
+        }
+        if (gp.hellflame != null && gp.hellflame.isAlive()) {
+            Rectangle b = bodyBox(gp.hellflame);
+            b.grow(gp.tileSize / 3, gp.tileSize / 3);
+            if (b.contains(wx, wy)) return gp.hellflame;
         }
         if (gp.royalWizard != null && gp.royalWizard.isAlive()) {
             Rectangle b = bodyBox(gp.royalWizard);
@@ -201,24 +226,32 @@ public final class HeroSkillCommandUI {
     private int skillCount() {
         if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillCount();
         if (selectedWizard != null) return selectedWizard.commandSkillCount();
+        if (selectedNyx != null) return selectedNyx.commandSkillCount();
+        if (selectedHellflame != null) return selectedHellflame.commandSkillCount();
         return 0;
     }
 
     private String skillName(int index) {
         if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillName(index);
         if (selectedWizard != null) return selectedWizard.commandSkillName(index);
+        if (selectedNyx != null) return selectedNyx.commandSkillName(index);
+        if (selectedHellflame != null) return selectedHellflame.commandSkillName(index);
         return "Skill";
     }
 
     private double skillRangeTiles(int index) {
         if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillRangeTiles(index);
         if (selectedWizard != null) return selectedWizard.commandSkillRangeTiles(index);
+        if (selectedNyx != null) return selectedNyx.commandSkillRangeTiles(index);
+        if (selectedHellflame != null) return selectedHellflame.commandSkillRangeTiles(index);
         return 0;
     }
 
     private boolean canCast(int index) {
         if (selectedJuggernaut != null) return selectedJuggernaut.canCommandSkill(index);
         if (selectedWizard != null) return selectedWizard.canCommandSkill(index);
+        if (selectedNyx != null) return selectedNyx.canCommandSkill(index);
+        if (selectedHellflame != null) return selectedHellflame.canCommandSkill(index);
         return false;
     }
 
@@ -249,7 +282,7 @@ public final class HeroSkillCommandUI {
         if (hero == null || !selectedHeroAlive()) return;
 
         int cx = centerX() - gp.player.x + gp.player.screenX;
-        // Foot anchor Juggernaut dan Eldrin berbeda karena ukuran sprite mereka berbeda.
+        // Juggernaut memakai anchor kaki khusus; hero lain memakai anchor standar.
         int footOffset = selectedJuggernaut != null ? 3 : -6;
         int cy = hero.getSortY() + footOffset - gp.player.y + gp.player.screenY;
         int w = gp.tileSize * 5 / 6;

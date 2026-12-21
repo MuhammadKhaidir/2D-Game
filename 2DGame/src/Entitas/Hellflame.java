@@ -69,6 +69,11 @@ public class Hellflame extends Entity {
     private static final double TORNADO_SPIN = 0.22;             // radian per tick
     private static final int TORNADO_BURN_DAMAGE = 0;            // damage per 10 tick ke musuh yang tertangkap (0 = cuma menyedot)
 
+    // skill manual (menu perintah pahlawan, lihat UI/HeroSkillCommandUI): musuh yang dipilih = yang paling dekat ke titik bidik
+    private static final double CMD_PICK_TILES = 2.5;          // maksimal sejauh ini dari titik bidik
+    private static final double CMD_PRISON_RANGE_TILES = 9;    // jangkauan bidik Ashen Prison
+    private static final double CMD_HAND_RANGE_TILES = 7;      // jangkauan bidik Tangan Api
+
     private static HellflameLook look;
 
     private final GamePanel gp;
@@ -749,5 +754,78 @@ public class Hellflame extends Entity {
         if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
         drawHeadFire(g2, fire, drawX, drawY, size);
         g2.setComposite(oldComposite);
+    }
+
+    // ───────────────────────── Skill manual (menu pahlawan) ─────────────────────────
+
+    /** Potret buat layar gacha: badan menghadap depan + api kepala. */
+    public static BufferedImage portrait() {
+        if (look == null) look = HellflameLook.get();
+        BufferedImage body = look.idle[0][0], fire = look.fire[0][0][0];
+        BufferedImage out = new BufferedImage(body.getWidth(), body.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.drawImage(body, 0, 0, null);
+        g.drawImage(fire, 0, 0, null);
+        g.dispose();
+        return out;
+    }
+
+    /** Tiga skill Hellflame yang bisa diarahkan manual: Ashen Prison, Tangan Api, Tornado Api. */
+    public int commandSkillCount() { return 3; }
+
+    public String commandSkillName(int index) {
+        if (index == 0) return "Ashen Prison";
+        if (index == 1) return "Tangan Api";
+        if (index == 2) return "Tornado Api";
+        return "Skill";
+    }
+
+    public double commandSkillRangeTiles(int index) {
+        if (index == 0) return CMD_PRISON_RANGE_TILES;
+        if (index == 1) return CMD_HAND_RANGE_TILES;
+        if (index == 2) return TORNADO_PULL_TILES;       // tornado muncul di tempat Hellflame berdiri: lingkarannya = jangkauan sedotnya
+        return 0.0;
+    }
+
+    public boolean canCommandSkill(int index) {
+        if (!isAlive() || !gp.inOutsideWorld()) return false;
+        if (tornadoTick > 0 || handTick > 0 || castTick > 0 || attackTick > 0 || prison.isBusy()) return false;
+        if (index == 0) return prisonCooldown <= 0;
+        if (index == 1) return pullCooldown <= 0;
+        if (index == 2) return tornadoCooldown <= 0;
+        return false;
+    }
+
+    /** Skill 1 dan 2 menyasar musuh yang paling dekat dengan titik bidik; skill 3 (tornado) jalan di tempat dia berdiri. */
+    public boolean castCommandSkill(int index, int worldX, int worldY) {
+        if (!canCommandSkill(index)) return false;
+        if (index == 2) return castFireTornado();
+        double range = (index == 0 ? CMD_PRISON_RANGE_TILES : CMD_HAND_RANGE_TILES) * gp.tileSize;
+        Entity foe = enemyNear(worldX, worldY, CMD_PICK_TILES * gp.tileSize, range);
+        if (foe == null) return false;
+        if (index == 0) {
+            castPrison(foe);
+            return true;
+        }
+        return castFireHand(foe);
+    }
+
+    /** Musuh hidup (monster atau tentara merah) paling dekat ke titik (wx, wy), maksimal pickPx dari titik itu dan rangePx dari Hellflame. */
+    private Entity enemyNear(int wx, int wy, double pickPx, double rangePx) {
+        Entity best = null;
+        double bestD = pickPx;
+        for (Entity m : gp.outsideMonsters()) {
+            if (!isLiveEnemy(m)) continue;
+            double d = Math.hypot(centerX(m) - wx, centerY(m) - wy);
+            if (d < bestD && distanceTo(m) <= rangePx) { bestD = d; best = m; }
+        }
+        if (gp.inOutsideWorld() && gp.guardians != null) {
+            for (Guardian g : gp.guardians) {
+                if (g == null || !g.isHostile() || !isLiveEnemy(g)) continue;
+                double d = Math.hypot(centerX(g) - wx, centerY(g) - wy);
+                if (d < bestD && distanceTo(g) <= rangePx) { bestD = d; best = g; }
+            }
+        }
+        return best;
     }
 }

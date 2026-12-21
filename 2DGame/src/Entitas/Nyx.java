@@ -104,6 +104,7 @@ public class Nyx extends Entity {
     private int dashFromX, dashFromY, dashToX, dashToY;
     private final List<Shuriken> shurikens = new ArrayList<>();
     private int frenzyCooldown = 0, frenzyCount = 0, frenzyTick = 0;
+    private Entity frenzyFirstTarget;
     private Juggernaut sparPartner;                         // != null = lagi latihan tanding lawan Juggernaut
     private double sparCol, sparRow;                        // tempat berdiri di ring (tile)
     private int sparX, sparY, sparWalkTicks;                // tempat berdiri di ring (piksel), lama jalan ke ring
@@ -301,7 +302,71 @@ public class Nyx extends Entity {
 
     private void setSkill(Skill s) { skill = s; skillTick = 0; }
 
-    private void cancelSkill() { skill = Skill.NONE; skillTarget = null; skillFollowUp = false; }
+    /** Dua skill Nyx: Shadow Strike dan Frenzy bisa dipilih manual dari menu pahlawan. */
+    public int commandSkillCount() { return 2; }
+
+    public String commandSkillName(int index) {
+        if (index == 0) return "Shadow Strike";
+        if (index == 1) return "Frenzy";
+        return "Skill";
+    }
+
+    public double commandSkillRangeTiles(int index) {
+        return index == 0 || index == 1 ? SIGHT_TILES : 0.0;
+    }
+
+    public boolean canCommandSkill(int index) {
+        if (!isAlive() || sparPartner != null || skill != Skill.NONE || attack.active()) return false;
+        if (index == 0) return skillCooldown <= 0;
+        if (index == 1) return frenzyCooldown <= 0;
+        return false;
+    }
+
+    /** Klik titik dekat musuh untuk memilih target skill Nyx. */
+    public boolean castCommandSkill(int index, int worldX, int worldY) {
+        if (!canCommandSkill(index)) return false;
+        Entity target = commandTargetAt(worldX, worldY);
+        if (target == null) return false;
+        enemy = target;
+        if (index == 0) return startSkill(target);
+        if (index == 1) return startFrenzy(target);
+        return false;
+    }
+
+    private Entity commandTargetAt(int worldX, int worldY) {
+        List<Entity> candidates = new ArrayList<>();
+        if (gp.inOutsideWorld()) {
+            if (gp.monsters != null) {
+                for (Entity e : gp.monsters) if (e != null) candidates.add(e);
+            }
+            if (gp.guardians != null) {
+                for (Guardian g : gp.guardians) if (g != null && g.isHostile()) candidates.add(g);
+            }
+        } else {
+            candidates.addAll(gp.heroEscort.domainEnemies());
+        }
+
+        Entity best = null;
+        double bestAimDistance = Double.POSITIVE_INFINITY;
+        for (Entity candidate : candidates) {
+            if (!canSee(candidate)) continue;
+            double aimDistance = Math.hypot(centerX(candidate) - worldX, centerY(candidate) - worldY);
+            double tolerance = Math.max(gp.tileSize * 1.25,
+                    Math.max(candidate.solidArea.width, candidate.solidArea.height) * 0.75);
+            if (aimDistance <= tolerance && aimDistance < bestAimDistance) {
+                best = candidate;
+                bestAimDistance = aimDistance;
+            }
+        }
+        return best;
+    }
+
+    private void cancelSkill() {
+        skill = Skill.NONE;
+        skillTarget = null;
+        skillFollowUp = false;
+        frenzyFirstTarget = null;
+    }
 
     /** Jarak pusat Nyx ke pusat musuh pas berdiri nempel di sisinya. */
     private double standoff(Entity e) {
@@ -403,9 +468,13 @@ public class Nyx extends Entity {
             }
             break;
         case FRENZY:
-            if (frenzyTick == 0) {   // mulai tebasan baru: pilih target acak, teleport ke sisi seberangnya
-                Entity t = pickFrenzyTarget();
-                if (t == null || !findBehind(t)) { skillTarget = null; setSkill(Skill.LEAVE); break; }
+            if (frenzyTick == 0) {   // tebasan pertama memakai target bidikan; berikutnya memilih musuh yang terlihat
+                Entity t = frenzyFirstTarget;
+                frenzyFirstTarget = null;
+                if (t == null || !validEnemy(t) || !findBehind(t)) {
+                    t = pickFrenzyTarget();
+                    if (t == null || !findBehind(t)) { skillTarget = null; setSkill(Skill.LEAVE); break; }
+                }
                 skillTarget = t;
                 x = behindX;
                 y = behindY;
@@ -435,11 +504,16 @@ public class Nyx extends Entity {
         }
     }
 
-    /** Mulai Frenzy kalau ada musuh yang kelihatan. */
+    /** Mulai Frenzy; AI memilih sendiri, sedangkan cast manual memakai target bidikan. */
     private boolean startFrenzy() {
-        if (pickFrenzyTarget() == null) return false;
+        return startFrenzy(pickFrenzyTarget());
+    }
+
+    private boolean startFrenzy(Entity firstTarget) {
+        if (!validEnemy(firstTarget) || !canSee(firstTarget)) return false;
         attack.cancel();
         frenzyCooldown = FRENZY_COOLDOWN;
+        frenzyFirstTarget = firstTarget;
         frenzyCount = 0;
         frenzyTick = 0;
         setSkill(Skill.FRENZY);

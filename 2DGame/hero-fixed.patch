@@ -1,0 +1,449 @@
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index 871a5b3..d0c9eba 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -69,6 +69,11 @@ public class Hellflame extends Entity {
+     private static final double TORNADO_SPIN = 0.22;             // radian per tick
+     private static final int TORNADO_BURN_DAMAGE = 0;            // damage per 10 tick ke musuh yang tertangkap (0 = cuma menyedot)
+ 
++    // skill manual (menu perintah pahlawan, lihat UI/HeroSkillCommandUI): musuh yang dipilih = yang paling dekat ke titik bidik
++    private static final double CMD_PICK_TILES = 2.5;          // maksimal sejauh ini dari titik bidik
++    private static final double CMD_PRISON_RANGE_TILES = 9;    // jangkauan bidik Ashen Prison
++    private static final double CMD_HAND_RANGE_TILES = 7;      // jangkauan bidik Tangan Api
++
+     private static HellflameLook look;
+ 
+     private final GamePanel gp;
+@@ -750,4 +755,77 @@ public class Hellflame extends Entity {
+         drawHeadFire(g2, fire, drawX, drawY, size);
+         g2.setComposite(oldComposite);
+     }
++
++    // ───────────────────────── Skill manual (menu pahlawan) ─────────────────────────
++
++    /** Potret buat layar gacha: badan menghadap depan + api kepala. */
++    public static BufferedImage portrait() {
++        if (look == null) look = HellflameLook.get();
++        BufferedImage body = look.idle[0][0], fire = look.fire[0][0][0];
++        BufferedImage out = new BufferedImage(body.getWidth(), body.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        Graphics2D g = out.createGraphics();
++        g.drawImage(body, 0, 0, null);
++        g.drawImage(fire, 0, 0, null);
++        g.dispose();
++        return out;
++    }
++
++    /** Tiga skill Hellflame yang bisa diarahkan manual: Ashen Prison, Tangan Api, Tornado Api. */
++    public int commandSkillCount() { return 3; }
++
++    public String commandSkillName(int index) {
++        if (index == 0) return "Ashen Prison";
++        if (index == 1) return "Tangan Api";
++        if (index == 2) return "Tornado Api";
++        return "Skill";
++    }
++
++    public double commandSkillRangeTiles(int index) {
++        if (index == 0) return CMD_PRISON_RANGE_TILES;
++        if (index == 1) return CMD_HAND_RANGE_TILES;
++        if (index == 2) return TORNADO_PULL_TILES;       // tornado muncul di tempat Hellflame berdiri: lingkarannya = jangkauan sedotnya
++        return 0.0;
++    }
++
++    public boolean canCommandSkill(int index) {
++        if (!isAlive() || !gp.inOutsideWorld()) return false;
++        if (tornadoTick > 0 || handTick > 0 || castTick > 0 || attackTick > 0 || prison.isBusy()) return false;
++        if (index == 0) return prisonCooldown <= 0;
++        if (index == 1) return pullCooldown <= 0;
++        if (index == 2) return tornadoCooldown <= 0;
++        return false;
++    }
++
++    /** Skill 1 dan 2 menyasar musuh yang paling dekat dengan titik bidik; skill 3 (tornado) jalan di tempat dia berdiri. */
++    public boolean castCommandSkill(int index, int worldX, int worldY) {
++        if (!canCommandSkill(index)) return false;
++        if (index == 2) return castFireTornado();
++        double range = (index == 0 ? CMD_PRISON_RANGE_TILES : CMD_HAND_RANGE_TILES) * gp.tileSize;
++        Entity foe = enemyNear(worldX, worldY, CMD_PICK_TILES * gp.tileSize, range);
++        if (foe == null) return false;
++        if (index == 0) {
++            castPrison(foe);
++            return true;
++        }
++        return castFireHand(foe);
++    }
++
++    /** Musuh hidup (monster atau tentara merah) paling dekat ke titik (wx, wy), maksimal pickPx dari titik itu dan rangePx dari Hellflame. */
++    private Entity enemyNear(int wx, int wy, double pickPx, double rangePx) {
++        Entity best = null;
++        double bestD = pickPx;
++        for (Entity m : gp.outsideMonsters()) {
++            if (!isLiveEnemy(m)) continue;
++            double d = Math.hypot(centerX(m) - wx, centerY(m) - wy);
++            if (d < bestD && distanceTo(m) <= rangePx) { bestD = d; best = m; }
++        }
++        if (gp.inOutsideWorld() && gp.guardians != null) {
++            for (Guardian g : gp.guardians) {
++                if (g == null || !g.isHostile() || !isLiveEnemy(g)) continue;
++                double d = Math.hypot(centerX(g) - wx, centerY(g) - wy);
++                if (d < bestD && distanceTo(g) <= rangePx) { bestD = d; best = g; }
++            }
++        }
++        return best;
++    }
+ }
+diff --git a/2DGame/src/Entitas/HeroGachaKeeper.java b/2DGame/src/Entitas/HeroGachaKeeper.java
+index 6f9b606..614f5cc 100644
+--- a/2DGame/src/Entitas/HeroGachaKeeper.java
++++ b/2DGame/src/Entitas/HeroGachaKeeper.java
+@@ -83,6 +83,7 @@ public class HeroGachaKeeper extends Entity {
+         if (h == Main.HeroRoster.Hero.JUGGERNAUT)
+             return JuggernautLook.get().idle[0].getSubimage(JuggernautLook.FOOT_X - 64, JuggernautLook.FOOT_Y - 103, 128, 128);
+         if (h == Main.HeroRoster.Hero.NYX) return Nyx.portrait();
++        if (h == Main.HeroRoster.Hero.HELLFLAME) return Hellflame.portrait();
+         return RoyalWizardLook.get().idle[0].getSubimage(12, 8, 40, 40);
+     }
+ 
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 8441125..f5d4feb 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -104,6 +104,7 @@ public class Nyx extends Entity {
+     private int dashFromX, dashFromY, dashToX, dashToY;
+     private final List<Shuriken> shurikens = new ArrayList<>();
+     private int frenzyCooldown = 0, frenzyCount = 0, frenzyTick = 0;
++    private Entity frenzyFirstTarget;
+     private Juggernaut sparPartner;                         // != null = lagi latihan tanding lawan Juggernaut
+     private double sparCol, sparRow;                        // tempat berdiri di ring (tile)
+     private int sparX, sparY, sparWalkTicks;                // tempat berdiri di ring (piksel), lama jalan ke ring
+@@ -301,7 +302,71 @@ public class Nyx extends Entity {
+ 
+     private void setSkill(Skill s) { skill = s; skillTick = 0; }
+ 
+-    private void cancelSkill() { skill = Skill.NONE; skillTarget = null; skillFollowUp = false; }
++    /** Dua skill Nyx: Shadow Strike dan Frenzy bisa dipilih manual dari menu pahlawan. */
++    public int commandSkillCount() { return 2; }
++
++    public String commandSkillName(int index) {
++        if (index == 0) return "Shadow Strike";
++        if (index == 1) return "Frenzy";
++        return "Skill";
++    }
++
++    public double commandSkillRangeTiles(int index) {
++        return index == 0 || index == 1 ? SIGHT_TILES : 0.0;
++    }
++
++    public boolean canCommandSkill(int index) {
++        if (!isAlive() || sparPartner != null || skill != Skill.NONE || attack.active()) return false;
++        if (index == 0) return skillCooldown <= 0;
++        if (index == 1) return frenzyCooldown <= 0;
++        return false;
++    }
++
++    /** Klik titik dekat musuh untuk memilih target skill Nyx. */
++    public boolean castCommandSkill(int index, int worldX, int worldY) {
++        if (!canCommandSkill(index)) return false;
++        Entity target = commandTargetAt(worldX, worldY);
++        if (target == null) return false;
++        enemy = target;
++        if (index == 0) return startSkill(target);
++        if (index == 1) return startFrenzy(target);
++        return false;
++    }
++
++    private Entity commandTargetAt(int worldX, int worldY) {
++        List<Entity> candidates = new ArrayList<>();
++        if (gp.inOutsideWorld()) {
++            if (gp.monsters != null) {
++                for (Entity e : gp.monsters) if (e != null) candidates.add(e);
++            }
++            if (gp.guardians != null) {
++                for (Guardian g : gp.guardians) if (g != null && g.isHostile()) candidates.add(g);
++            }
++        } else {
++            candidates.addAll(gp.heroEscort.domainEnemies());
++        }
++
++        Entity best = null;
++        double bestAimDistance = Double.POSITIVE_INFINITY;
++        for (Entity candidate : candidates) {
++            if (!canSee(candidate)) continue;
++            double aimDistance = Math.hypot(centerX(candidate) - worldX, centerY(candidate) - worldY);
++            double tolerance = Math.max(gp.tileSize * 1.25,
++                    Math.max(candidate.solidArea.width, candidate.solidArea.height) * 0.75);
++            if (aimDistance <= tolerance && aimDistance < bestAimDistance) {
++                best = candidate;
++                bestAimDistance = aimDistance;
++            }
++        }
++        return best;
++    }
++
++    private void cancelSkill() {
++        skill = Skill.NONE;
++        skillTarget = null;
++        skillFollowUp = false;
++        frenzyFirstTarget = null;
++    }
+ 
+     /** Jarak pusat Nyx ke pusat musuh pas berdiri nempel di sisinya. */
+     private double standoff(Entity e) {
+@@ -403,9 +468,13 @@ public class Nyx extends Entity {
+             }
+             break;
+         case FRENZY:
+-            if (frenzyTick == 0) {   // mulai tebasan baru: pilih target acak, teleport ke sisi seberangnya
+-                Entity t = pickFrenzyTarget();
+-                if (t == null || !findBehind(t)) { skillTarget = null; setSkill(Skill.LEAVE); break; }
++            if (frenzyTick == 0) {   // tebasan pertama memakai target bidikan; berikutnya memilih musuh yang terlihat
++                Entity t = frenzyFirstTarget;
++                frenzyFirstTarget = null;
++                if (t == null || !validEnemy(t) || !findBehind(t)) {
++                    t = pickFrenzyTarget();
++                    if (t == null || !findBehind(t)) { skillTarget = null; setSkill(Skill.LEAVE); break; }
++                }
+                 skillTarget = t;
+                 x = behindX;
+                 y = behindY;
+@@ -435,11 +504,16 @@ public class Nyx extends Entity {
+         }
+     }
+ 
+-    /** Mulai Frenzy kalau ada musuh yang kelihatan. */
++    /** Mulai Frenzy; AI memilih sendiri, sedangkan cast manual memakai target bidikan. */
+     private boolean startFrenzy() {
+-        if (pickFrenzyTarget() == null) return false;
++        return startFrenzy(pickFrenzyTarget());
++    }
++
++    private boolean startFrenzy(Entity firstTarget) {
++        if (!validEnemy(firstTarget) || !canSee(firstTarget)) return false;
+         attack.cancel();
+         frenzyCooldown = FRENZY_COOLDOWN;
++        frenzyFirstTarget = firstTarget;
+         frenzyCount = 0;
+         frenzyTick = 0;
+         setSkill(Skill.FRENZY);
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 0b315f0..bf2bf37 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -594,8 +594,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
+ 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
+ 	    horse = new World.Horse(this); // diletakkan di samping player pada update pertama di dunia luar
+-	    heroRoster.reset();   // Juggernaut, Nyx & Eldrin baru muncul setelah didapat dari gacha Seraphine
+-	    hellflame = Entitas.Hellflame.spawn(this);   // Hellflame belum masuk gacha: langsung ada di istana
++	    heroRoster.reset();   // semua hero, termasuk Hellflame, muncul setelah didapat dari gacha Seraphine
+ 	    castleNightRaid = new World.CastleNightRaid(this);
+ 
+ 	    setupDialogs();
+diff --git a/2DGame/src/Main/HeroRoster.java b/2DGame/src/Main/HeroRoster.java
+index e1cc2b7..d73c3a0 100644
+--- a/2DGame/src/Main/HeroRoster.java
++++ b/2DGame/src/Main/HeroRoster.java
+@@ -18,7 +18,8 @@ public class HeroRoster {
+     public enum Hero {
+         JUGGERNAUT("Juggernaut", "Berserker raksasa.", "[J] pilih untuk memanggil"),
+         NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "20% dodge / [J] panggil"),
+-        ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang");
++        ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang"),
++        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Patroli istana / skill manual");
+ 
+         public final String title, desc, hint;
+         Hero(String title, String desc, String hint) { this.title = title; this.desc = desc; this.hint = hint; }
+@@ -55,6 +56,7 @@ public class HeroRoster {
+         gp.juggernaut = null;
+         gp.nyx = null;
+         gp.royalWizard = null;
++        gp.hellflame = null;
+     }
+ 
+     /** null = nggak jadi (Coin kurang atau semua pahlawan sudah didapat); Coin nggak kepotong. */
+@@ -88,6 +90,7 @@ public class HeroRoster {
+             case JUGGERNAUT: gp.juggernaut = Entitas.Juggernaut.spawn(gp); break;
+             case NYX:        gp.nyx = Entitas.Nyx.spawn(gp); break;
+             case ELDRIN:     gp.royalWizard = Entitas.RoyalWizard.spawn(gp); break;
++            case HELLFLAME:  gp.hellflame = Entitas.Hellflame.spawn(gp); break;
+         }
+     }
+ 
+diff --git a/2DGame/src/UI/HeroGachaUI.java b/2DGame/src/UI/HeroGachaUI.java
+index e29e4e0..7541eac 100644
+--- a/2DGame/src/UI/HeroGachaUI.java
++++ b/2DGame/src/UI/HeroGachaUI.java
+@@ -22,7 +22,7 @@ public class HeroGachaUI {
+     public boolean visible = false;
+ 
+     private static final int PANEL_W = 720, PANEL_H = 420;
+-    private static final int CARD_W = 215, CARD_H = 210;
++    private static final int CARD_W = 160, CARD_H = 210; // empat kartu muat satu baris
+     private static final int ROLL_FRAMES = 70;           // lama animasi pemanggilan
+ 
+     private static final Font TITLE = new Font("Monospaced", Font.BOLD, 18);
+@@ -136,9 +136,9 @@ public class HeroGachaUI {
+             g2.drawImage(face, cx + CARD_W / 2 - 64, cy + 10, 128, 128, null);
+             if (hint != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
+ 
+-            text(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 148);
+-            text(g2, h.desc, SMALL, DIM, cx + CARD_W / 2, cy + 166);
+-            text(g2, h.hint, SMALL, DIM, cx + CARD_W / 2, cy + 181);
++            fitText(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 148, CARD_W - 8);
++            fitText(g2, h.desc, SMALL, DIM, cx + CARD_W / 2, cy + 166, CARD_W - 8);
++            fitText(g2, h.hint, SMALL, DIM, cx + CARD_W / 2, cy + 181, CARD_W - 8);
+             text(g2, has ? "DIMILIKI" : "Belum didapat", BOLD, has ? GOOD : DIM, cx + CARD_W / 2, cy + 200);
+         }
+ 
+@@ -188,6 +188,17 @@ public class HeroGachaUI {
+         return shadows[i];
+     }
+ 
++    /** Teks di tengah centerX; font dikecilkan (maksimal sampai 8pt) kalau lebih lebar dari maxW, biar nggak meluber ke kartu sebelah. */
++    private void fitText(Graphics2D g2, String s, Font f, Color c, int centerX, int y, int maxW) {
++        Font use = f;
++        g2.setFont(use);
++        while (g2.getFontMetrics().stringWidth(s) > maxW && use.getSize() > 8) {
++            use = use.deriveFont((float) (use.getSize() - 1));
++            g2.setFont(use);
++        }
++        text(g2, s, use, c, centerX, y);
++    }
++
+     private void text(Graphics2D g2, String s, Font f, Color c, int centerX, int y) {
+         g2.setFont(f);
+         g2.setColor(c);
+diff --git a/2DGame/src/UI/HeroSkillCommandUI.java b/2DGame/src/UI/HeroSkillCommandUI.java
+index 3c6fe0a..6c584a2 100644
+--- a/2DGame/src/UI/HeroSkillCommandUI.java
++++ b/2DGame/src/UI/HeroSkillCommandUI.java
+@@ -11,7 +11,9 @@ import java.awt.Stroke;
+ import java.awt.event.MouseEvent;
+ 
+ import Entitas.Entity;
++import Entitas.Hellflame;
+ import Entitas.Juggernaut;
++import Entitas.Nyx;
+ import Entitas.RoyalWizard;
+ import Main.GamePanel;
+ 
+@@ -39,6 +41,8 @@ public final class HeroSkillCommandUI {
+     private final GamePanel gp;
+     private Juggernaut selectedJuggernaut;
+     private RoyalWizard selectedWizard;
++    private Nyx selectedNyx;
++    private Hellflame selectedHellflame;
+     private int selectedSkill = -1;
+     private boolean aiming;
+     private String notice = "";
+@@ -88,9 +92,11 @@ public final class HeroSkillCommandUI {
+                 return true;
+             }
+             double[] target = clampedTarget(e.getX(), e.getY());
+-            boolean cast = selectedJuggernaut != null
+-                    ? selectedJuggernaut.castCommandSkill(selectedSkill, (int) Math.round(target[0]), (int) Math.round(target[1]))
+-                    : selectedWizard.castCommandSkill(selectedSkill, (int) Math.round(target[0]), (int) Math.round(target[1]));
++            int tx = (int) Math.round(target[0]), ty = (int) Math.round(target[1]);
++            boolean cast = selectedJuggernaut != null ? selectedJuggernaut.castCommandSkill(selectedSkill, tx, ty)
++                    : selectedWizard != null ? selectedWizard.castCommandSkill(selectedSkill, tx, ty)
++                    : selectedNyx != null ? selectedNyx.castCommandSkill(selectedSkill, tx, ty)
++                    : selectedHellflame != null && selectedHellflame.castCommandSkill(selectedSkill, tx, ty);
+             if (cast) {
+                 String name = skillName(selectedSkill);
+                 aiming = false;
+@@ -150,12 +156,17 @@ public final class HeroSkillCommandUI {
+     }
+ 
+     private Entity selectedHero() {
+-        return selectedJuggernaut != null ? selectedJuggernaut : selectedWizard;
++        if (selectedJuggernaut != null) return selectedJuggernaut;
++        if (selectedWizard != null) return selectedWizard;
++        if (selectedNyx != null) return selectedNyx;
++        return selectedHellflame;
+     }
+ 
+     private boolean selectedHeroAlive() {
+         if (selectedJuggernaut != null && !selectedJuggernaut.isAlive()) return false;
+         if (selectedWizard != null && !selectedWizard.isAlive()) return false;
++        if (selectedNyx != null && !selectedNyx.isAlive()) return false;
++        if (selectedHellflame != null && !selectedHellflame.isAlive()) return false;
+         return true;
+     }
+ 
+@@ -166,6 +177,8 @@ public final class HeroSkillCommandUI {
+     private void selectHero(Entity e) {
+         selectedJuggernaut = e instanceof Juggernaut ? (Juggernaut) e : null;
+         selectedWizard = e instanceof RoyalWizard ? (RoyalWizard) e : null;
++        selectedNyx = e instanceof Nyx ? (Nyx) e : null;
++        selectedHellflame = e instanceof Hellflame ? (Hellflame) e : null;
+         selectedSkill = -1;
+         aiming = false;
+         notice = "";
+@@ -175,6 +188,8 @@ public final class HeroSkillCommandUI {
+     private void clearSelection() {
+         selectedJuggernaut = null;
+         selectedWizard = null;
++        selectedNyx = null;
++        selectedHellflame = null;
+         selectedSkill = -1;
+         aiming = false;
+     }
+@@ -185,6 +200,16 @@ public final class HeroSkillCommandUI {
+             b.grow(gp.tileSize / 3, gp.tileSize / 3);
+             if (b.contains(wx, wy)) return gp.juggernaut;
+         }
++        if (gp.nyx != null && gp.nyx.isAlive()) {
++            Rectangle b = bodyBox(gp.nyx);
++            b.grow(gp.tileSize / 3, gp.tileSize / 3);
++            if (b.contains(wx, wy)) return gp.nyx;
++        }
++        if (gp.hellflame != null && gp.hellflame.isAlive()) {
++            Rectangle b = bodyBox(gp.hellflame);
++            b.grow(gp.tileSize / 3, gp.tileSize / 3);
++            if (b.contains(wx, wy)) return gp.hellflame;
++        }
+         if (gp.royalWizard != null && gp.royalWizard.isAlive()) {
+             Rectangle b = bodyBox(gp.royalWizard);
+             b.grow(gp.tileSize / 3, gp.tileSize / 3);
+@@ -201,24 +226,32 @@ public final class HeroSkillCommandUI {
+     private int skillCount() {
+         if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillCount();
+         if (selectedWizard != null) return selectedWizard.commandSkillCount();
++        if (selectedNyx != null) return selectedNyx.commandSkillCount();
++        if (selectedHellflame != null) return selectedHellflame.commandSkillCount();
+         return 0;
+     }
+ 
+     private String skillName(int index) {
+         if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillName(index);
+         if (selectedWizard != null) return selectedWizard.commandSkillName(index);
++        if (selectedNyx != null) return selectedNyx.commandSkillName(index);
++        if (selectedHellflame != null) return selectedHellflame.commandSkillName(index);
+         return "Skill";
+     }
+ 
+     private double skillRangeTiles(int index) {
+         if (selectedJuggernaut != null) return selectedJuggernaut.commandSkillRangeTiles(index);
+         if (selectedWizard != null) return selectedWizard.commandSkillRangeTiles(index);
++        if (selectedNyx != null) return selectedNyx.commandSkillRangeTiles(index);
++        if (selectedHellflame != null) return selectedHellflame.commandSkillRangeTiles(index);
+         return 0;
+     }
+ 
+     private boolean canCast(int index) {
+         if (selectedJuggernaut != null) return selectedJuggernaut.canCommandSkill(index);
+         if (selectedWizard != null) return selectedWizard.canCommandSkill(index);
++        if (selectedNyx != null) return selectedNyx.canCommandSkill(index);
++        if (selectedHellflame != null) return selectedHellflame.canCommandSkill(index);
+         return false;
+     }
+ 
+@@ -249,7 +282,7 @@ public final class HeroSkillCommandUI {
+         if (hero == null || !selectedHeroAlive()) return;
+ 
+         int cx = centerX() - gp.player.x + gp.player.screenX;
+-        // Foot anchor Juggernaut dan Eldrin berbeda karena ukuran sprite mereka berbeda.
++        // Juggernaut memakai anchor kaki khusus; hero lain memakai anchor standar.
+         int footOffset = selectedJuggernaut != null ? 3 : -6;
+         int cy = hero.getSortY() + footOffset - gp.player.y + gp.player.screenY;
+         int w = gp.tileSize * 5 / 6;
