@@ -424,7 +424,7 @@ public class Hellflame extends Entity {
 
     public void drawTornado(Graphics2D g2) {
         if (tornadoTick <= 0 || !isAlive()) return;
-        int ts = gp.tileSize, p = Math.max(2, ts / 12);
+        int ts = gp.tileSize, p = Math.max(2, ts / 16);       // 1 piksel seni whirlwind = 3 piksel layar (ts 48)
         int bx = (int) Math.round(x + ts / 2.0 + gp.player.screenX - gp.player.x);
         int by = (int) Math.round(y + ts - 2 + gp.player.screenY - gp.player.y);
         int t = tornadoTick;
@@ -438,7 +438,7 @@ public class Hellflame extends Entity {
             grow = 1 - 0.5 * q;
             alpha = (float) (1 - q);
         }
-        HellflameTornado.draw(g2, bx, by, grow, alpha, p, animTick);
+        HellflameTornado.draw(g2, bx, by, grow, alpha, p, ts, animTick);
     }
 
     private double centerX() { return x + solidArea.x + solidArea.width / 2.0; }
