@@ -205,16 +205,21 @@ public class AshenPrison {
 
     /** Ledakan: semua musuh hidup yang kotak badannya kena lingkaran ledakan dapat BLAST_DAMAGE. */
     private void blast() {
-        for (Entity m : gp.outsideMonsters()) {
-            if (!Hellflame.isLiveEnemy(m)) continue;
-            double bx = m.x + m.solidArea.x, by = m.y + m.solidArea.y;
-            double mx = Math.max(Math.max(bx - cx, 0), cx - (bx + m.solidArea.width));
-            double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
-            if (Math.hypot(mx, my) > blastR) continue;
-            if (m.life <= BLAST_DAMAGE) m.noRewardKill = true;
-            m.takeDamageFromGuardian(BLAST_DAMAGE, null);
-            if (m.life > 0 && !m.isDead) m.noRewardKill = false;
+        for (Entity m : gp.outsideMonsters()) blastHit(m);
+        if (gp.guardians != null && gp.inOutsideWorld()) {          // tentara merah (kerajaan musuh) juga kena
+            for (Guardian g : gp.guardians) if (g != null && g.isHostile()) blastHit(g);
         }
+    }
+
+    private void blastHit(Entity m) {
+        if (!Hellflame.isLiveEnemy(m)) return;
+        double bx = m.x + m.solidArea.x, by = m.y + m.solidArea.y;
+        double mx = Math.max(Math.max(bx - cx, 0), cx - (bx + m.solidArea.width));
+        double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
+        if (Math.hypot(mx, my) > blastR) return;
+        if (m.life <= BLAST_DAMAGE) m.noRewardKill = true;
+        m.takeDamageFromGuardian(BLAST_DAMAGE, null);
+        if (m.life > 0 && !m.isDead) m.noRewardKill = false;
     }
 
     private void addPart(double x, double y, double z, double vx, double vy, double vz, int life, int size, int kind) {

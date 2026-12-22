@@ -292,11 +292,14 @@ public class Juggernaut extends Entity {
 
     private double distToPlayer() { return Math.hypot(gp.player.x - x, gp.player.y - y); }
 
+    private final HeroRegen regen = new HeroRegen();
+
     public void update() {
         if (isDead) {
             if (++respawnTimer >= RESPAWN_TIME) respawn();
             return;
         }
+        regen.update(this);                            // HP pulih pelan kalau lagi tenang
         int ts = gp.tileSize;
         if (messageTimer > 0) messageTimer--;
         if (puffTimer > 0) puffTimer--;

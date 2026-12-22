@@ -203,6 +203,8 @@ public class Nyx extends Entity {
         }
     }
 
+    private final HeroRegen regen = new HeroRegen();
+
     public void update() {
         updateShurikens();
         if (isDead) {
@@ -211,6 +213,7 @@ public class Nyx extends Entity {
         }
 
         animTick++;
+        regen.update(this);                       // HP pulih pelan kalau lagi tenang
         if (dodgeTimer > 0) dodgeTimer--;
         if (attackCooldown > 0) attackCooldown--;
         if (skillCooldown > 0) skillCooldown--;

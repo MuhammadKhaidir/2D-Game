@@ -20,7 +20,7 @@ import Main.GamePanel;
  */
 public final class GiantSlash {
 
-    public static final int DAMAGE = 500;        // damage ke player (sebelum DEF / armor) dan ke Juggernaut / Nyx
+    public static final int DAMAGE = 500;        // damage ke player (sebelum DEF / armor) dan ke Juggernaut / Nyx / Hellflame
     static final int SPEED = 10;                 // piksel per tick (40 tick = 1 detik)
     static final int RANGE_TILES = 9;            // jarak tempuh
     private static final int GROW_TICKS = 6;     // membesar waktu baru keluar
@@ -36,7 +36,7 @@ public final class GiantSlash {
     private final int travelTicks;
     private double px, py;                       // titik tengah di dunia
     private int age = 0;
-    private boolean hitPlayer, hitJuggernaut, hitNyx;
+    private boolean hitPlayer, hitJuggernaut, hitNyx, hitHellflame;
     private final Set<Guardian> hitGuardians = new HashSet<>();
 
     private GiantSlash(GamePanel gp, Guardian owner, int dir, double px, double py) {
@@ -117,6 +117,11 @@ public final class GiantSlash {
         if (!hitNyx && n != null && n.isAlive() && n.solidArea != null && hb.intersects(box(n))) {
             hitNyx = true;
             owner.hurt(n, DAMAGE);
+        }
+        Hellflame hf = gp.hellflame;
+        if (!hitHellflame && hf != null && hf.isAlive() && hf.solidArea != null && hb.intersects(box(hf))) {
+            hitHellflame = true;
+            owner.hurt(hf, DAMAGE);
         }
         // Panglima juga harus bisa membelah barisan Guardian biru saat perang; di luar perang perilaku lama tetap sama.
         if (gp.kingdomWar != null && gp.kingdomWar.isBattleActive() && gp.guardians != null) {

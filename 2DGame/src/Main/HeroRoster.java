@@ -19,7 +19,7 @@ public class HeroRoster {
         JUGGERNAUT("Juggernaut", "Berserker raksasa.", "Double-click di backpack"),
         NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "Double-click di backpack"),
         ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang"),
-        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Patroli istana / skill manual");
+        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Double-click di backpack");
 
         public final String title, desc, hint;
         Hero(String title, String desc, String hint) { this.title = title; this.desc = desc; this.hint = hint; }
@@ -54,12 +54,14 @@ public class HeroRoster {
         int count = 0;
         if (gp.juggernaut != null && gp.juggernaut.isFollowing()) count++;
         if (gp.nyx != null && gp.nyx.isFollowing()) count++;
+        if (gp.hellflame != null && gp.hellflame.isFollowing()) count++;
         return count;
     }
 
     public boolean isCalled(Hero hero) {
         if (hero == Hero.JUGGERNAUT) return gp.juggernaut != null && gp.juggernaut.isFollowing();
         if (hero == Hero.NYX) return gp.nyx != null && gp.nyx.isFollowing();
+        if (hero == Hero.HELLFLAME) return gp.hellflame != null && gp.hellflame.isFollowing();
         return false;
     }
 
@@ -76,7 +78,12 @@ public class HeroRoster {
             gp.nyx.toggleCall();
             return true;
         }
-        // Eldrin dan Hellflame tetap menjalankan tugas patroli/penjagaan otomatis.
+        if (hero == Hero.HELLFLAME && gp.hellflame != null && gp.hellflame.isAlive()) {
+            if (!gp.hellflame.isFollowing() && calledCount() >= MAX_CALLED_HEROES) return false;
+            gp.hellflame.toggleCall();
+            return true;
+        }
+        // Eldrin tetap menjalankan tugas patroli/penjagaan otomatis.
         return false;
     }
     public int pullsUntilGuaranteed() { return PITY - misses; }

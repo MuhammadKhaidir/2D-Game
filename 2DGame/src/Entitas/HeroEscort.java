@@ -25,7 +25,7 @@ public final class HeroEscort {
     private final GamePanel gp;
     private String lastPlace = "out";
     /** Pahlawan ini lagi ikut player di dunia dalam (termasuk yang gugur di dalam dan belum bangkit). */
-    private boolean jugIn, nyxIn;
+    private boolean jugIn, nyxIn, hfIn;
 
     public HeroEscort(GamePanel gp) {
         this.gp = gp;
@@ -50,9 +50,11 @@ public final class HeroEscort {
         if (gp.inOutsideWorld()) return;    // di luar: GamePanel yang menggerakkan mereka
         jugIn = stays(jugIn, gp.juggernaut != null && gp.juggernaut.isFollowing(), gp.juggernaut != null && gp.juggernaut.isAlive());
         nyxIn = stays(nyxIn, gp.nyx != null && gp.nyx.isFollowing(), gp.nyx != null && gp.nyx.isAlive());
+        hfIn = stays(hfIn, gp.hellflame != null && gp.hellflame.isFollowing(), gp.hellflame != null && gp.hellflame.isAlive());
         if (gp.isWorldFrozen()) return;
         if (jugIn) gp.juggernaut.update();    // yang gugur juga di-update: timer bangkit & animasi roboh tetap jalan
         if (nyxIn) gp.nyx.update();
+        if (hfIn) gp.hellflame.update();
     }
 
     /** Masih ikut kalau lagi ikut jalan; yang gugur di dalam tetap "di dalam" sampai bangkit (setelah bangkit dia di pos dunia luar). */
@@ -65,15 +67,17 @@ public final class HeroEscort {
         if (hero == null || gp.inOutsideWorld()) return false;
         if (hero == gp.juggernaut) return jugIn;
         if (hero == gp.nyx) return nyxIn;
+        if (hero == gp.hellflame) return hfIn;
         return false;
     }
 
     /** Pahlawan yang ikut dan ikut digambar di dunia dalam (rumah / domain), termasuk yang baru gugur. */
     public List<Entity> followers() {
-        List<Entity> out = new ArrayList<>(2);
+        List<Entity> out = new ArrayList<>(3);
         if (gp.inOutsideWorld()) return out;
         if (jugIn && gp.juggernaut != null) out.add(gp.juggernaut);
         if (nyxIn && gp.nyx != null) out.add(gp.nyx);
+        if (hfIn && gp.hellflame != null) out.add(gp.hellflame);
         return out;
     }
 
@@ -114,10 +118,13 @@ public final class HeroEscort {
         // Yang gugur di tempat lama nggak ikut pindah: badannya dikirim pulang ke pos (jangan nongol di koordinat tempat lama).
         boolean jugFallen = jugIn && gp.juggernaut != null && !gp.juggernaut.isAlive();
         boolean nyxFallen = nyxIn && gp.nyx != null && !gp.nyx.isAlive();
+        boolean hfFallen = hfIn && gp.hellflame != null && !gp.hellflame.isAlive();
         jugIn = gp.juggernaut != null && gp.juggernaut.isFollowing();
         nyxIn = gp.nyx != null && gp.nyx.isFollowing();
+        hfIn = gp.hellflame != null && gp.hellflame.isFollowing();
         if (jugFallen) gp.juggernaut.escortLeaveDead();
         if (nyxFallen) gp.nyx.escortLeaveDead();
+        if (hfFallen) gp.hellflame.escortLeaveDead();
         if (jugIn) {
             int[] s = spot(gp.juggernaut.solidArea, taken);
             gp.juggernaut.escortArrive(s[0], s[1]);
@@ -126,6 +133,11 @@ public final class HeroEscort {
         if (nyxIn) {
             int[] s = spot(gp.nyx.solidArea, taken);
             gp.nyx.escortArrive(s[0], s[1]);
+            taken.add(s);
+        }
+        if (hfIn) {
+            int[] s = spot(gp.hellflame.solidArea, taken);
+            gp.hellflame.escortArrive(s[0], s[1]);
             taken.add(s);
         }
     }

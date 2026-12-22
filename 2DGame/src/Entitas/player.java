@@ -870,6 +870,7 @@ public class player extends Entity {
 
     public void drawHPBar(Graphics2D g2) {
         if (scripted && scriptSink > 0) return; // lagi tenggelam di air portal: HP bar ikut hilang
+        if (life >= maxLife) return;            // HP penuh: bar hilang
         int barWidth = 40;
         int barHeight = 5;
         int x = screenX;

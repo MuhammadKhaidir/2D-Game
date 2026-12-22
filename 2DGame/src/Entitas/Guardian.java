@@ -953,7 +953,7 @@ public class Guardian extends Entity {
                 }
             }
             if (hostile) {
-                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard };
+                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame };
                 for (Entity candidate : heroes) {
                     if (candidate == null || candidate == ignoreTarget || candidate.isDead
                             || candidate.life <= 0 || candidate.solidArea == null) continue;
@@ -984,7 +984,12 @@ public class Guardian extends Entity {
             if (juggernaut != null && juggernaut.isAlive() && juggernaut != ignoreTarget
                     && juggernaut.solidArea != null) {
                 double d = distanceToMonster(juggernaut);
-                if (d < best) nearest = juggernaut;
+                if (d < best) { best = d; nearest = juggernaut; }
+            }
+            Hellflame hellflame = gp.hellflame;
+            if (hellflame != null && hellflame.isAlive() && hellflame != ignoreTarget && hellflame.solidArea != null) {
+                double d = distanceToMonster(hellflame);
+                if (d < best) nearest = hellflame;
             }
             return nearest;
         }
@@ -1133,7 +1138,7 @@ public class Guardian extends Entity {
                 Guardian other = (Guardian) t;
                 return other.kingdomWar && other.hostile != hostile && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
             }
-            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard)
+            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame)
                     && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
         }
         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
@@ -1233,7 +1238,7 @@ public class Guardian extends Entity {
         return released < 0 ? 0 : Math.min(3, 1 + released / 5);
     }
 
-    /** Lukai player / pahlawan (Juggernaut, Nyx) oleh serangan Guardian ini. */
+    /** Lukai player / pahlawan (Juggernaut, Nyx, Hellflame) oleh serangan Guardian ini. */
     void hurt(Entity target, int damage) {
         if (target instanceof player) ((player) target).takeDamageFrom(damage, this);   // kena DEF / armor / dodge player
         else target.takeDamageFromGuardian(damage, this);

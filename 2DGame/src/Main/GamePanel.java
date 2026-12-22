@@ -1884,14 +1884,17 @@ public class GamePanel extends JPanel implements Runnable{
 	        dreadGuardian.update();
 	    }
 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
-	        for (Entitas.Guardian g : guardians) g.update();
+	        for (Entitas.Guardian g : guardians) {
+	            if (g.jailTicks > 0 && g.life > 0) { g.jailTicks--; continue; }   // dijepit Ashen Prison: diam di tempat
+	            g.update();
+	        }
 	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
 	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
 	        if (!holdWarHeroes) heroSparring.update();
 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
 	        if (nyx != null && !holdWarHeroes) nyx.update();
-	        if (hellflame != null) hellflame.update();
+	        if (hellflame != null && !holdWarHeroes) hellflame.update();
 	    }
 	    KeyH.juggernautCallPressed = false;   // ditekan di menu / dalam rumah = diabaikan
 	    if (armorEffects != null && !isWorldFrozen()) {

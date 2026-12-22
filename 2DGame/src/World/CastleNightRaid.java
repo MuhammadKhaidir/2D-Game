@@ -66,6 +66,7 @@ public final class CastleNightRaid {
     private boolean hasLivingCastleGuard() {
         if (gp.juggernaut != null && gp.juggernaut.isAlive()) return true;
         if (gp.nyx != null && gp.nyx.isAlive()) return true;
+        if (gp.hellflame != null && gp.hellflame.isAlive()) return true;
         if (gp.guardians == null) return false;
         for (Guardian g : gp.guardians) {
             if (g != null && g.isStationed() && !g.isHostile() && !g.isDead && g.life > 0) return true;

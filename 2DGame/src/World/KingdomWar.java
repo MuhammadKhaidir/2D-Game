@@ -26,12 +26,13 @@ public final class KingdomWar {
     private String resultText = "";
     private int oldPlayerX, oldPlayerY;
     private String oldPlayerDirection;
-    private int oldJugX, oldJugY, oldNyxX, oldNyxY, oldWizardX, oldWizardY;
-    private boolean temporaryJug, temporaryNyx, temporaryWizard;
+    private int oldJugX, oldJugY, oldNyxX, oldNyxY, oldWizardX, oldWizardY, oldHfX, oldHfY;
+    private boolean temporaryJug, temporaryNyx, temporaryWizard, temporaryHf;
     private Entitas.Juggernaut replacedJuggernaut;
     private Entitas.Nyx replacedNyx;
     private Entitas.RoyalWizard replacedWizard;
-    private boolean jugWasFollowing, nyxWasFollowing;
+    private Entitas.Hellflame replacedHellflame;
+    private boolean jugWasFollowing, nyxWasFollowing, hfWasFollowing;
 
     private static final Color PANEL = new Color(24, 27, 30, 245);
     private static final Color BORDER = new Color(190, 160, 105);
@@ -167,6 +168,7 @@ public final class KingdomWar {
         temporaryJug = gp.juggernaut == null || !gp.juggernaut.isAlive();
         temporaryNyx = gp.nyx == null || !gp.nyx.isAlive();
         temporaryWizard = gp.royalWizard == null || !gp.royalWizard.isAlive();
+        temporaryHf = gp.hellflame == null || !gp.hellflame.isAlive();
         if (temporaryJug) {
             replacedJuggernaut = gp.juggernaut;
             gp.juggernaut = Entitas.Juggernaut.spawn(gp);
@@ -179,14 +181,21 @@ public final class KingdomWar {
             replacedWizard = gp.royalWizard;
             gp.royalWizard = Entitas.RoyalWizard.spawn(gp);
         }
+        if (temporaryHf) {
+            replacedHellflame = gp.hellflame;
+            gp.hellflame = Entitas.Hellflame.spawn(gp);
+        }
 
         oldJugX = gp.juggernaut.x; oldJugY = gp.juggernaut.y;
         oldNyxX = gp.nyx.x; oldNyxY = gp.nyx.y;
         oldWizardX = gp.royalWizard.x; oldWizardY = gp.royalWizard.y;
+        oldHfX = gp.hellflame.x; oldHfY = gp.hellflame.y;
         jugWasFollowing = gp.juggernaut.isFollowing();
         nyxWasFollowing = gp.nyx.isFollowing();
         if (!jugWasFollowing) gp.juggernaut.toggleCall();
         if (!nyxWasFollowing) gp.nyx.toggleCall();
+        hfWasFollowing = gp.hellflame.isFollowing();
+        if (!hfWasFollowing) gp.hellflame.callForWar();
         gp.royalWizard.setKingdomWarEscort(true);
     }
 
@@ -198,6 +207,7 @@ public final class KingdomWar {
         gp.nyx.y = y - ts / 2;
         gp.royalWizard.x = centerX + ts;
         gp.royalWizard.y = y - ts / 2;
+        gp.hellflame.setPosition(centerX - 2 * ts, y - ts / 2);
     }
 
     private void placeTeam(List<Guardian> units, int centerX, int frontY, int direction,
@@ -253,6 +263,7 @@ public final class KingdomWar {
             if (gp.juggernaut != null && gp.juggernaut.isAlive()) count++;
             if (gp.nyx != null && gp.nyx.isAlive()) count++;
             if (gp.royalWizard != null && gp.royalWizard.isAlive()) count++;
+            if (gp.hellflame != null && gp.hellflame.isAlive()) count++;
         }
         return count;
     }
@@ -280,6 +291,11 @@ public final class KingdomWar {
             if (!nyxWasFollowing && gp.nyx.isFollowing()) gp.nyx.toggleCall();
             gp.nyx.x = oldNyxX; gp.nyx.y = oldNyxY;
         }
+        if (temporaryHf) gp.hellflame = replacedHellflame;
+        else if (gp.hellflame != null) {
+            if (!hfWasFollowing && gp.hellflame.isFollowing()) gp.hellflame.toggleCall();
+            gp.hellflame.setPosition(oldHfX, oldHfY);
+        }
         if (gp.royalWizard != null) gp.royalWizard.setKingdomWarEscort(false);
         if (temporaryWizard) gp.royalWizard = replacedWizard;
         else if (gp.royalWizard != null) {
@@ -288,7 +304,8 @@ public final class KingdomWar {
         replacedJuggernaut = null;
         replacedNyx = null;
         replacedWizard = null;
-        temporaryJug = temporaryNyx = temporaryWizard = false;
+        replacedHellflame = null;
+        temporaryJug = temporaryNyx = temporaryWizard = temporaryHf = false;
     }
 
     private void clearInput() {

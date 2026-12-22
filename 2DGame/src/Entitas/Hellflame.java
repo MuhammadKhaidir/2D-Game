@@ -7,7 +7,9 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
@@ -35,6 +37,11 @@ public class Hellflame extends Entity {
     private static final double COMBAT_SPEED = 1.8;
     private static final int ATTACK_REACH = 64, ATTACK_SPREAD = 30;
     private static final int MAX_WALK_TICKS = 400;
+
+    // dipanggil player (double-click slot di backpack): ikut jalan di belakang player, pulang ke pos kalau dipulangkan
+    private static final int POST = 0, FOLLOW = 1, RETURN = 2;
+    private static final double FOLLOW_SPEED = 2.2;       // sama kayak Nyx
+    private static final int STOP_TILES = 2, FAR_TILES = 16;   // dekat player = berhenti, lebih jauh dari FAR = langsung muncul di dekat player
 
     /** true = Hellflame nyerang sendiri tiap kali diam (cuma buat lihat animasinya selama belum ada pemicu). */
     private static final boolean DEMO_LOOP = false;
@@ -93,6 +100,8 @@ public class Hellflame extends Entity {
     private Entity combatTarget;
     private boolean attackHitDone = false;
     private final AshenPrison prison;
+    private final RaiderPathing path;
+    private int mode = POST;
     private int prisonCooldown = 0;
     private int castTick = 0;
     private Entity castTarget;
@@ -108,6 +117,7 @@ public class Hellflame extends Entity {
         super(gp);
         this.gp = gp;
         prison = new AshenPrison(gp);
+        path = new RaiderPathing(gp, this);
         name = "Hellflame";
         maxLife = MAX_LIFE;
         life = MAX_LIFE;
@@ -152,6 +162,8 @@ public class Hellflame extends Entity {
 
     public AshenPrison prison() { return prison; }
 
+    private final HeroRegen regen = new HeroRegen();
+
     public void update() {
         prison.update();                               // sangkar jalan terus walau Hellflame lagi di jauh / lagi apa pun
         if (isDead) {
@@ -159,8 +171,9 @@ public class Hellflame extends Entity {
             if (++respawnTimer >= RESPAWN_TICKS) respawn();
             return;
         }
+        regen.update(this);                            // HP pulih pelan kalau lagi tenang
         int ts = gp.tileSize;
-        if (Math.hypot(gp.player.x - x, gp.player.y - y) > ACTIVE_TILES * ts) { moving = false; return; }
+        if (mode == POST && Math.hypot(gp.player.x - x, gp.player.y - y) > ACTIVE_TILES * ts) { moving = false; return; }
         animTick++;
         if (attackGap > 0) attackGap--;
         if (prisonCooldown > 0) prisonCooldown--;
@@ -205,20 +218,24 @@ public class Hellflame extends Entity {
             return;
         }
 
+        if (mode == FOLLOW && distanceToPlayer() > FAR_TILES * ts) { warpNearPlayer(); return; }   // ketinggalan jauh: langsung nyusul
+
         Entity foe = findNearbyEnemy();
         if (foe != null) {
             combatTarget = foe;
             faceToward(foe);
             double distance = distanceTo(foe);
-            if (tornadoCooldown == 0 && distance <= gp.tileSize * TORNADO_TRIGGER_TILES && castFireTornado()) return;
-            if (pullCooldown == 0 && distance >= gp.tileSize * HAND_MIN_TILES && distance <= gp.tileSize * HAND_RANGE_TILES
+            boolean skills = gp.inOutsideWorld();          // gambar skill cuma ada di dunia luar: di rumah / domain dia cuma memukul
+            if (skills && tornadoCooldown == 0 && distance <= gp.tileSize * TORNADO_TRIGGER_TILES && castFireTornado()) return;
+            if (skills && pullCooldown == 0 && distance >= gp.tileSize * HAND_MIN_TILES && distance <= gp.tileSize * HAND_RANGE_TILES
                     && castFireHand(foe)) return;
-            if (prisonCooldown == 0 && !prison.isBusy() && distance <= gp.tileSize * PRISON_RANGE_TILES) {
+            if (skills && prisonCooldown == 0 && !prison.isBusy() && distance <= gp.tileSize * PRISON_RANGE_TILES) {
                 castPrison(foe);
                 return;
             }
             if (distance > gp.tileSize * 1.2) {
-                moveToward(foe);
+                if (mode == POST) moveToward(foe);
+                else stepPath(foe.x - x, foe.y - y, COMBAT_SPEED);
             } else {
                 moving = false;
                 if (attackGap == 0) {
@@ -230,6 +247,10 @@ public class Hellflame extends Entity {
             return;
         }
         combatTarget = null;
+
+        if (mode == FOLLOW && gp.player.isDead) mode = RETURN;
+        if (mode == FOLLOW) { updateFollow(); return; }
+        if (mode == RETURN) { updateReturn(); return; }
 
         if (waitTimer > 0) {
             moving = false;
@@ -265,6 +286,133 @@ public class Hellflame extends Entity {
     }
 
     public boolean isAttacking() { return attackTick > 0; }
+
+    // ───────────────────────── Dipanggil player ─────────────────────────
+
+    public boolean isFollowing() { return isAlive() && mode == FOLLOW; }
+
+    /** Panggil Hellflame atau suruh pulang ke pos. Maksimal dua hero mengikuti player. */
+    public void toggleCall() {
+        if (!gp.inOutsideWorld() || isDead) return;
+        if (mode != FOLLOW && gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) return;
+        if (mode == FOLLOW) {
+            mode = RETURN;
+            combatTarget = null;
+            stuckTicks = 0;
+        } else {
+            mode = FOLLOW;
+            waitTimer = 0;
+            if (distanceToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
+        }
+    }
+
+    /** Perang kerajaan (KingdomWar): ikut pasukan tanpa kena batas dua hero, dan dipindah / dikembalikan langsung. */
+    public void callForWar() {
+        if (isDead) return;
+        mode = FOLLOW;
+        waitTimer = 0;
+        combatTarget = null;
+    }
+
+    public void setPosition(int nx, int ny) {
+        x = nx;
+        y = ny;
+        fx = x;
+        fy = y;
+        moving = false;
+    }
+
+    private double distanceToPlayer() { return Math.hypot(gp.player.x - x, gp.player.y - y); }
+
+    /** Satu langkah ke arah vektor (dx, dy) lewat pathing penyerbu (muter halangan), lalu samakan posisi halusnya. */
+    private void stepPath(int dx, int dy, double speed) {
+        int ox = x, oy = y;
+        path.step(dx, dy, speed);
+        fx = x;
+        fy = y;
+        moving = x != ox || y != oy;
+        if (moving) {
+            stuckTicks = 0;
+            facing = Math.abs(path.faceDY) > Math.abs(path.faceDX) ? (path.faceDY > 0 ? 0 : 1) : (path.faceDX < 0 ? 2 : 3);
+        } else {
+            stuckTicks++;
+        }
+    }
+
+    private void updateFollow() {
+        double dx = centerX(gp.player) - centerX(), dy = centerY(gp.player) - centerY();
+        if (Math.hypot(dx, dy) <= STOP_TILES * gp.tileSize) {
+            moving = false;
+            facing = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 0 : 1) : (dx < 0 ? 2 : 3);
+            return;
+        }
+        stepPath((int) dx, (int) dy, FOLLOW_SPEED);
+    }
+
+    private void updateReturn() {
+        int dx = homeX - x, dy = homeY - y;
+        if (Math.hypot(dx, dy) <= gp.tileSize / 2.0 || stuckTicks > 120) {   // sampai (atau mentok lama): berdiri di pos lagi
+            x = homeX;
+            y = homeY;
+            fx = x;
+            fy = y;
+            mode = POST;
+            rest();
+            return;
+        }
+        stepPath(dx, dy, FOLLOW_SPEED);
+    }
+
+    private void warpNearPlayer() {
+        int ts = gp.tileSize;
+        int[] rings = { 4, 3, 2 };
+        for (int ring : rings) {
+            for (int k = 0; k < 16; k++) {
+                double a = k * Math.PI / 8;
+                int nx = gp.player.x + (int) (Math.cos(a) * ring * ts);
+                int ny = gp.player.y + (int) (Math.sin(a) * ring * ts);
+                if (!gp.colision.isBlockedByWorld(solidArea, nx, ny)) {
+                    x = nx;
+                    y = ny;
+                    fx = x;
+                    fy = y;
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Player pindah ke rumah / domain / balik ke luar (HeroEscort): kalau lagi ikut, Hellflame langsung muncul di (nx, ny)
+     * dekat player. Skill yang lagi jalan dibatalkan.
+     */
+    public void escortArrive(int nx, int ny) {
+        x = nx;
+        y = ny;
+        fx = x;
+        fy = y;
+        attackTarget = null;
+        attackTick = 0;
+        attackHitDone = false;
+        combatTarget = null;
+        castTick = 0;
+        castTarget = null;
+        handTick = 0;
+        handTarget = null;
+        tornadoTick = 0;
+        caught.clear();
+        prison.cancel();
+        moving = false;
+        stuckTicks = 0;
+    }
+
+    /** Gugur waktu ikut player di dunia dalam lalu player pindah tempat (HeroEscort): dikirim pulang ke pos dunia luar, bangkit di sana. */
+    public void escortLeaveDead() {
+        x = homeX;
+        y = homeY;
+        fx = x;
+        fy = y;
+    }
 
     private void moveToward(Entity target) {
         double dx = target.x + target.solidArea.x + target.solidArea.width / 2.0
@@ -398,7 +546,7 @@ public class Hellflame extends Entity {
     private void suckEnemies() {
         int ts = gp.tileSize;
         double cx = centerX(), cy = centerY();
-        for (Entity m : gp.outsideMonsters()) {
+        for (Entity m : enemies()) {
             if (m == null) continue;
             if (!isLiveEnemy(m)) { caught.remove(m); continue; }
             double dx = cx - centerX(m), dy = cy - centerY(m), d = Math.hypot(dx, dy);
@@ -626,13 +774,22 @@ public class Hellflame extends Entity {
         double best = DETECT_TILES * ts;
         int myX = x + PLACE_BOX.x + PLACE_BOX.width / 2, myY = y + PLACE_BOX.y + PLACE_BOX.height / 2;
         Entity found = null;
-        for (Entity m : gp.outsideMonsters()) {
+        for (Entity m : enemies()) {
             if (!isLiveEnemy(m)) continue;
             double d = Math.hypot(m.x + m.solidArea.x + m.solidArea.width / 2 - myX,
                                   m.y + m.solidArea.y + m.solidArea.height / 2 - myY);
             if (d <= best) { best = d; found = m; }
         }
         return found;
+    }
+
+    /** Semua yang boleh diserang sekarang: monster + tentara merah (kerajaan musuh) di dunia luar, monster agresif domain di dalam. */
+    private List<Entity> enemies() {
+        if (!gp.inOutsideWorld()) return gp.heroEscort.domainEnemies();
+        List<Entity> out = new ArrayList<>();
+        for (Entity m : gp.outsideMonsters()) if (m != null) out.add(m);
+        if (gp.guardians != null) for (Guardian g : gp.guardians) if (g != null && g.isHostile()) out.add(g);
+        return out;
     }
 
     /** Sama kayak GolemMinion.isTargetableEnemy: tiap monster punya cara sendiri nandain dirinya mati / belum muncul. */
@@ -731,6 +888,7 @@ public class Hellflame extends Entity {
         fx = x;
         fy = y;
         respawnTimer = 0;
+        mode = POST;
         collisionOn = false;
         attackTarget = null;
         attackTick = 0;
@@ -805,6 +963,16 @@ public class Hellflame extends Entity {
         if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
         drawHeadFire(g2, fire, drawX, drawY, size);
         g2.setComposite(oldComposite);
+
+        if (life < maxLife) {                          // HP bar cuma kalau lagi luka (sama kayak Nyx / Juggernaut)
+            int bw = 54, bh = 5, bx = drawX + (size - bw) / 2, by = drawY - 4;
+            g2.setColor(new Color(20, 20, 24, 210));
+            g2.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+            g2.setColor(new Color(150, 42, 42));
+            g2.fillRect(bx, by, bw, bh);
+            g2.setColor(new Color(70, 190, 95));
+            g2.fillRect(bx, by, Math.max(0, Math.min(bw, (int) (bw * life / (double) maxLife))), bh);
+        }
     }
 
     // ───────────────────────── Skill manual (menu pahlawan) ─────────────────────────

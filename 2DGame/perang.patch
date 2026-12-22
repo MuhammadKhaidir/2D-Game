@@ -1,0 +1,312 @@
+diff --git a/2DGame/src/Entitas/AshenPrison.java b/2DGame/src/Entitas/AshenPrison.java
+index 789a3f6..2d87d92 100644
+--- a/2DGame/src/Entitas/AshenPrison.java
++++ b/2DGame/src/Entitas/AshenPrison.java
+@@ -205,18 +205,23 @@ public class AshenPrison {
+ 
+     /** Ledakan: semua musuh hidup yang kotak badannya kena lingkaran ledakan dapat BLAST_DAMAGE. */
+     private void blast() {
+-        for (Entity m : gp.outsideMonsters()) {
+-            if (!Hellflame.isLiveEnemy(m)) continue;
+-            double bx = m.x + m.solidArea.x, by = m.y + m.solidArea.y;
+-            double mx = Math.max(Math.max(bx - cx, 0), cx - (bx + m.solidArea.width));
+-            double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
+-            if (Math.hypot(mx, my) > blastR) continue;
+-            if (m.life <= BLAST_DAMAGE) m.noRewardKill = true;
+-            m.takeDamageFromGuardian(BLAST_DAMAGE, null);
+-            if (m.life > 0 && !m.isDead) m.noRewardKill = false;
++        for (Entity m : gp.outsideMonsters()) blastHit(m);
++        if (gp.guardians != null && gp.inOutsideWorld()) {          // tentara merah (kerajaan musuh) juga kena
++            for (Guardian g : gp.guardians) if (g != null && g.isHostile()) blastHit(g);
+         }
+     }
+ 
++    private void blastHit(Entity m) {
++        if (!Hellflame.isLiveEnemy(m)) return;
++        double bx = m.x + m.solidArea.x, by = m.y + m.solidArea.y;
++        double mx = Math.max(Math.max(bx - cx, 0), cx - (bx + m.solidArea.width));
++        double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
++        if (Math.hypot(mx, my) > blastR) return;
++        if (m.life <= BLAST_DAMAGE) m.noRewardKill = true;
++        m.takeDamageFromGuardian(BLAST_DAMAGE, null);
++        if (m.life > 0 && !m.isDead) m.noRewardKill = false;
++    }
++
+     private void addPart(double x, double y, double z, double vx, double vy, double vz, int life, int size, int kind) {
+         parts.add(new double[]{x, y, z, vx, vy, vz, 0, life, size, kind});
+     }
+diff --git a/2DGame/src/Entitas/GiantSlash.java b/2DGame/src/Entitas/GiantSlash.java
+index 42c57ab..53d1950 100644
+--- a/2DGame/src/Entitas/GiantSlash.java
++++ b/2DGame/src/Entitas/GiantSlash.java
+@@ -20,7 +20,7 @@ import Main.GamePanel;
+  */
+ public final class GiantSlash {
+ 
+-    public static final int DAMAGE = 500;        // damage ke player (sebelum DEF / armor) dan ke Juggernaut / Nyx
++    public static final int DAMAGE = 500;        // damage ke player (sebelum DEF / armor) dan ke Juggernaut / Nyx / Hellflame
+     static final int SPEED = 10;                 // piksel per tick (40 tick = 1 detik)
+     static final int RANGE_TILES = 9;            // jarak tempuh
+     private static final int GROW_TICKS = 6;     // membesar waktu baru keluar
+@@ -36,7 +36,7 @@ public final class GiantSlash {
+     private final int travelTicks;
+     private double px, py;                       // titik tengah di dunia
+     private int age = 0;
+-    private boolean hitPlayer, hitJuggernaut, hitNyx;
++    private boolean hitPlayer, hitJuggernaut, hitNyx, hitHellflame;
+     private final Set<Guardian> hitGuardians = new HashSet<>();
+ 
+     private GiantSlash(GamePanel gp, Guardian owner, int dir, double px, double py) {
+@@ -118,6 +118,11 @@ public final class GiantSlash {
+             hitNyx = true;
+             owner.hurt(n, DAMAGE);
+         }
++        Hellflame hf = gp.hellflame;
++        if (!hitHellflame && hf != null && hf.isAlive() && hf.solidArea != null && hb.intersects(box(hf))) {
++            hitHellflame = true;
++            owner.hurt(hf, DAMAGE);
++        }
+         // Panglima juga harus bisa membelah barisan Guardian biru saat perang; di luar perang perilaku lama tetap sama.
+         if (gp.kingdomWar != null && gp.kingdomWar.isBattleActive() && gp.guardians != null) {
+             for (Guardian g : gp.guardians) {
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index 587f7de..a8a3009 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -953,7 +953,7 @@ public class Guardian extends Entity {
+                 }
+             }
+             if (hostile) {
+-                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard };
++                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame };
+                 for (Entity candidate : heroes) {
+                     if (candidate == null || candidate == ignoreTarget || candidate.isDead
+                             || candidate.life <= 0 || candidate.solidArea == null) continue;
+@@ -984,7 +984,12 @@ public class Guardian extends Entity {
+             if (juggernaut != null && juggernaut.isAlive() && juggernaut != ignoreTarget
+                     && juggernaut.solidArea != null) {
+                 double d = distanceToMonster(juggernaut);
+-                if (d < best) nearest = juggernaut;
++                if (d < best) { best = d; nearest = juggernaut; }
++            }
++            Hellflame hellflame = gp.hellflame;
++            if (hellflame != null && hellflame.isAlive() && hellflame != ignoreTarget && hellflame.solidArea != null) {
++                double d = distanceToMonster(hellflame);
++                if (d < best) nearest = hellflame;
+             }
+             return nearest;
+         }
+@@ -1133,7 +1138,7 @@ public class Guardian extends Entity {
+                 Guardian other = (Guardian) t;
+                 return other.kingdomWar && other.hostile != hostile && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+             }
+-            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard)
++            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame)
+                     && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+         }
+         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
+@@ -1233,7 +1238,7 @@ public class Guardian extends Entity {
+         return released < 0 ? 0 : Math.min(3, 1 + released / 5);
+     }
+ 
+-    /** Lukai player / pahlawan (Juggernaut, Nyx) oleh serangan Guardian ini. */
++    /** Lukai player / pahlawan (Juggernaut, Nyx, Hellflame) oleh serangan Guardian ini. */
+     void hurt(Entity target, int damage) {
+         if (target instanceof player) ((player) target).takeDamageFrom(damage, this);   // kena DEF / armor / dodge player
+         else target.takeDamageFromGuardian(damage, this);
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index 253107d..ef5f7c6 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -7,7 +7,7 @@ import java.awt.Graphics2D;
+ import java.awt.Rectangle;
+ import java.awt.geom.AffineTransform;
+ import java.awt.image.BufferedImage;
+-import java.util.Arrays;
++import java.util.ArrayList;
+ import java.util.IdentityHashMap;
+ import java.util.List;
+ import java.util.Map;
+@@ -303,6 +303,22 @@ public class Hellflame extends Entity {
+         }
+     }
+ 
++    /** Perang kerajaan (KingdomWar): ikut pasukan tanpa kena batas dua hero, dan dipindah / dikembalikan langsung. */
++    public void callForWar() {
++        if (isDead) return;
++        mode = FOLLOW;
++        waitTimer = 0;
++        combatTarget = null;
++    }
++
++    public void setPosition(int nx, int ny) {
++        x = nx;
++        y = ny;
++        fx = x;
++        fy = y;
++        moving = false;
++    }
++
+     private double distanceToPlayer() { return Math.hypot(gp.player.x - x, gp.player.y - y); }
+ 
+     /** Satu langkah ke arah vektor (dx, dy) lewat pathing penyerbu (muter halangan), lalu samakan posisi halusnya. */
+@@ -527,7 +543,7 @@ public class Hellflame extends Entity {
+     private void suckEnemies() {
+         int ts = gp.tileSize;
+         double cx = centerX(), cy = centerY();
+-        for (Entity m : gp.outsideMonsters()) {
++        for (Entity m : enemies()) {
+             if (m == null) continue;
+             if (!isLiveEnemy(m)) { caught.remove(m); continue; }
+             double dx = cx - centerX(m), dy = cy - centerY(m), d = Math.hypot(dx, dy);
+@@ -755,8 +771,7 @@ public class Hellflame extends Entity {
+         double best = DETECT_TILES * ts;
+         int myX = x + PLACE_BOX.x + PLACE_BOX.width / 2, myY = y + PLACE_BOX.y + PLACE_BOX.height / 2;
+         Entity found = null;
+-        List<Entity> pool = gp.inOutsideWorld() ? Arrays.asList(gp.outsideMonsters()) : gp.heroEscort.domainEnemies();   // di domain: monster agresif domain
+-        for (Entity m : pool) {
++        for (Entity m : enemies()) {
+             if (!isLiveEnemy(m)) continue;
+             double d = Math.hypot(m.x + m.solidArea.x + m.solidArea.width / 2 - myX,
+                                   m.y + m.solidArea.y + m.solidArea.height / 2 - myY);
+@@ -765,6 +780,15 @@ public class Hellflame extends Entity {
+         return found;
+     }
+ 
++    /** Semua yang boleh diserang sekarang: monster + tentara merah (kerajaan musuh) di dunia luar, monster agresif domain di dalam. */
++    private List<Entity> enemies() {
++        if (!gp.inOutsideWorld()) return gp.heroEscort.domainEnemies();
++        List<Entity> out = new ArrayList<>();
++        for (Entity m : gp.outsideMonsters()) if (m != null) out.add(m);
++        if (gp.guardians != null) for (Guardian g : gp.guardians) if (g != null && g.isHostile()) out.add(g);
++        return out;
++    }
++
+     /** Sama kayak GolemMinion.isTargetableEnemy: tiap monster punya cara sendiri nandain dirinya mati / belum muncul. */
+     static boolean isLiveEnemy(Entity e) {
+         if (e == null || e.solidArea == null || e.isDead || e.life <= 0) return false;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 7b72a3c..467e7fe 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1884,14 +1884,17 @@ public class GamePanel extends JPanel implements Runnable{
+ 	        dreadGuardian.update();
+ 	    }
+ 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) {
+-	        for (Entitas.Guardian g : guardians) g.update();
++	        for (Entitas.Guardian g : guardians) {
++	            if (g.jailTicks > 0 && g.life > 0) { g.jailTicks--; continue; }   // dijepit Ashen Prison: diam di tempat
++	            g.update();
++	        }
+ 	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
+ 	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
+ 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
+ 	        if (!holdWarHeroes) heroSparring.update();
+ 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
+ 	        if (nyx != null && !holdWarHeroes) nyx.update();
+-	        if (hellflame != null) hellflame.update();
++	        if (hellflame != null && !holdWarHeroes) hellflame.update();
+ 	    }
+ 	    KeyH.juggernautCallPressed = false;   // ditekan di menu / dalam rumah = diabaikan
+ 	    if (armorEffects != null && !isWorldFrozen()) {
+diff --git a/2DGame/src/World/CastleNightRaid.java b/2DGame/src/World/CastleNightRaid.java
+index 7b264d0..07dc138 100644
+--- a/2DGame/src/World/CastleNightRaid.java
++++ b/2DGame/src/World/CastleNightRaid.java
+@@ -66,6 +66,7 @@ public final class CastleNightRaid {
+     private boolean hasLivingCastleGuard() {
+         if (gp.juggernaut != null && gp.juggernaut.isAlive()) return true;
+         if (gp.nyx != null && gp.nyx.isAlive()) return true;
++        if (gp.hellflame != null && gp.hellflame.isAlive()) return true;
+         if (gp.guardians == null) return false;
+         for (Guardian g : gp.guardians) {
+             if (g != null && g.isStationed() && !g.isHostile() && !g.isDead && g.life > 0) return true;
+diff --git a/2DGame/src/World/KingdomWar.java b/2DGame/src/World/KingdomWar.java
+index c6d86d8..6a9863a 100644
+--- a/2DGame/src/World/KingdomWar.java
++++ b/2DGame/src/World/KingdomWar.java
+@@ -26,12 +26,13 @@ public final class KingdomWar {
+     private String resultText = "";
+     private int oldPlayerX, oldPlayerY;
+     private String oldPlayerDirection;
+-    private int oldJugX, oldJugY, oldNyxX, oldNyxY, oldWizardX, oldWizardY;
+-    private boolean temporaryJug, temporaryNyx, temporaryWizard;
++    private int oldJugX, oldJugY, oldNyxX, oldNyxY, oldWizardX, oldWizardY, oldHfX, oldHfY;
++    private boolean temporaryJug, temporaryNyx, temporaryWizard, temporaryHf;
+     private Entitas.Juggernaut replacedJuggernaut;
+     private Entitas.Nyx replacedNyx;
+     private Entitas.RoyalWizard replacedWizard;
+-    private boolean jugWasFollowing, nyxWasFollowing;
++    private Entitas.Hellflame replacedHellflame;
++    private boolean jugWasFollowing, nyxWasFollowing, hfWasFollowing;
+ 
+     private static final Color PANEL = new Color(24, 27, 30, 245);
+     private static final Color BORDER = new Color(190, 160, 105);
+@@ -167,6 +168,7 @@ public final class KingdomWar {
+         temporaryJug = gp.juggernaut == null || !gp.juggernaut.isAlive();
+         temporaryNyx = gp.nyx == null || !gp.nyx.isAlive();
+         temporaryWizard = gp.royalWizard == null || !gp.royalWizard.isAlive();
++        temporaryHf = gp.hellflame == null || !gp.hellflame.isAlive();
+         if (temporaryJug) {
+             replacedJuggernaut = gp.juggernaut;
+             gp.juggernaut = Entitas.Juggernaut.spawn(gp);
+@@ -179,14 +181,21 @@ public final class KingdomWar {
+             replacedWizard = gp.royalWizard;
+             gp.royalWizard = Entitas.RoyalWizard.spawn(gp);
+         }
++        if (temporaryHf) {
++            replacedHellflame = gp.hellflame;
++            gp.hellflame = Entitas.Hellflame.spawn(gp);
++        }
+ 
+         oldJugX = gp.juggernaut.x; oldJugY = gp.juggernaut.y;
+         oldNyxX = gp.nyx.x; oldNyxY = gp.nyx.y;
+         oldWizardX = gp.royalWizard.x; oldWizardY = gp.royalWizard.y;
++        oldHfX = gp.hellflame.x; oldHfY = gp.hellflame.y;
+         jugWasFollowing = gp.juggernaut.isFollowing();
+         nyxWasFollowing = gp.nyx.isFollowing();
+         if (!jugWasFollowing) gp.juggernaut.toggleCall();
+         if (!nyxWasFollowing) gp.nyx.toggleCall();
++        hfWasFollowing = gp.hellflame.isFollowing();
++        if (!hfWasFollowing) gp.hellflame.callForWar();
+         gp.royalWizard.setKingdomWarEscort(true);
+     }
+ 
+@@ -198,6 +207,7 @@ public final class KingdomWar {
+         gp.nyx.y = y - ts / 2;
+         gp.royalWizard.x = centerX + ts;
+         gp.royalWizard.y = y - ts / 2;
++        gp.hellflame.setPosition(centerX - 2 * ts, y - ts / 2);
+     }
+ 
+     private void placeTeam(List<Guardian> units, int centerX, int frontY, int direction,
+@@ -253,6 +263,7 @@ public final class KingdomWar {
+             if (gp.juggernaut != null && gp.juggernaut.isAlive()) count++;
+             if (gp.nyx != null && gp.nyx.isAlive()) count++;
+             if (gp.royalWizard != null && gp.royalWizard.isAlive()) count++;
++            if (gp.hellflame != null && gp.hellflame.isAlive()) count++;
+         }
+         return count;
+     }
+@@ -280,6 +291,11 @@ public final class KingdomWar {
+             if (!nyxWasFollowing && gp.nyx.isFollowing()) gp.nyx.toggleCall();
+             gp.nyx.x = oldNyxX; gp.nyx.y = oldNyxY;
+         }
++        if (temporaryHf) gp.hellflame = replacedHellflame;
++        else if (gp.hellflame != null) {
++            if (!hfWasFollowing && gp.hellflame.isFollowing()) gp.hellflame.toggleCall();
++            gp.hellflame.setPosition(oldHfX, oldHfY);
++        }
+         if (gp.royalWizard != null) gp.royalWizard.setKingdomWarEscort(false);
+         if (temporaryWizard) gp.royalWizard = replacedWizard;
+         else if (gp.royalWizard != null) {
+@@ -288,7 +304,8 @@ public final class KingdomWar {
+         replacedJuggernaut = null;
+         replacedNyx = null;
+         replacedWizard = null;
+-        temporaryJug = temporaryNyx = temporaryWizard = false;
++        replacedHellflame = null;
++        temporaryJug = temporaryNyx = temporaryWizard = temporaryHf = false;
+     }
+ 
+     private void clearInput() {
