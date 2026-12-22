@@ -18,12 +18,15 @@ public final class WorldGen {
 
     // ------------------------------------------------------------------ ukuran dunia (tile)
     /**
-     * Ukuran dunia setelah diperluas lagi: 980 x 1180 tile (sekitar 2,1x luas versi 640 x 860 sebelumnya, tambahan
-     * lahan di timur & selatan; biome gurun ada di sana). Peta lama (243 x 321) tetap ada di pojok kiri-atas.
-     * Pita biome terkutuk + jurang selalu mengikuti tepi dunia, jadi ikut bergeser ke tepi yang baru.
+     * Ukuran dunia: 2400 x 2800 tile (sekitar 5,8x luas versi 980 x 1180). Tambahan lahan ada di timur & selatan,
+     * pojok kiri-atas tetap, jadi semua koordinat lama (bangunan, save) masih pas. Pita biome terkutuk + jurang
+     * selalu mengikuti tepi dunia, jadi ikut bergeser ke tepi yang baru.
      */
-    public static final int WORLD_COLS = 980;
-    public static final int WORLD_ROWS = 1180;
+    public static final int WORLD_COLS = 2400;
+    public static final int WORLD_ROWS = 2800;
+    /** Ukuran dunia sebelum diperluas. Dipakai supaya bentuk area lama (sungai, peta intro) tidak ikut berubah. */
+    public static final int OLD_COLS = 980;
+    public static final int OLD_ROWS = 1180;
     /** Mulai baris ini, pantai selatan peta lama dibentuk ulang menjadi teluk dan pulau. */
     private static final int COAST_RESHAPE_START = 164;
     /** Awal sungai berkelok dari teluk tengah menuju sisi timur dunia. */
@@ -229,7 +232,7 @@ public final class WorldGen {
      * Bentuk biome mengikuti pulau, bukan dua kotak besar yang saling menempel.
      */
     public float ice(float tx, float ty) {
-        return smooth((FADE - snowIslandDistance(tx, ty)) / FADE);
+        return smooth((FADE - Math.min(snowIslandDistance(tx, ty), blobDistance(tx, ty, TUNDRAS))) / FADE);
     }
 
     /** Jarak bertanda ke pantai pulau salju; negatif = daratan, positif = laut. */
@@ -267,6 +270,30 @@ public final class WorldGen {
         return depth(tx, ty, ice(tx, ty));
     }
 
+    // ================================================================== wilayah baru (salju & gurun tambahan)
+
+    /** {cx, cy, rx, ry, seed}: padang salju tambahan di wilayah baru. Tambah baris kalau mau lebih banyak. */
+    private static final float[][] TUNDRAS = {
+        {1700f,  700f, 300f, 240f, 161f},
+        { 500f, 2100f, 280f, 250f, 162f},
+        {1900f, 2380f, 260f, 220f, 163f},
+    };
+    /** {cx, cy, rx, ry, seed}: gurun tambahan di wilayah baru. */
+    private static final float[][] NEW_DESERTS = {
+        {1500f, 1850f, 340f, 290f, 165f},
+        {1950f, 1300f, 240f, 210f, 166f},
+    };
+
+    /** Jarak bertanda ke blob terdekat; 1000 kalau jauh dari semuanya (hemat noise). */
+    private float blobDistance(float x, float y, float[][] blobs) {
+        float best = 1000f;
+        for (float[] b : blobs) {
+            if (Math.abs(x - b[0]) > b[2] * 1.3f + 60f || Math.abs(y - b[1]) > b[3] * 1.3f + 60f) continue;
+            best = Math.min(best, organicEllipseDistance(x, y, b[0], b[1], b[2], b[3], S + (int) b[4], 30f));
+        }
+        return best;
+    }
+
     // ================================================================== biome gurun
 
     /**
@@ -274,8 +301,11 @@ public final class WorldGen {
      * tepinya memudar halus. Murni fungsi koordinat, tidak tergantung daratan/laut.
      */
     public float desert(float tx, float ty) {
-        if (tx < 500f || tx > 960f || ty < 560f || ty > 1050f) return 0f;     // jauh dari gurun: hemat noise
-        float d = organicEllipseDistance(tx, ty, DESERT_CX, DESERT_CY, DESERT_RX, DESERT_RY, S + 151, 14f);
+        float d = blobDistance(tx, ty, NEW_DESERTS);
+        if (tx >= 500f && tx <= 960f && ty >= 560f && ty <= 1050f) {          // gurun pertama
+            d = Math.min(d, organicEllipseDistance(tx, ty, DESERT_CX, DESERT_CY, DESERT_RX, DESERT_RY, S + 151, 14f));
+        }
+        if (d >= DESERT_FADE) return 0f;
         return smooth((DESERT_FADE - d) / DESERT_FADE);
     }
 
@@ -350,7 +380,7 @@ public final class WorldGen {
      * Gelombang kecil ikut mengecil di dekat mulut supaya tepi sungai nyambung halus dengan pantai teluk.
      */
     private float centralRiverHalfWidth(float x) {
-        float t = clamp01((x - CENTRAL_RIVER_MOUTH_X) / (WORLD_COLS - CENTRAL_RIVER_MOUTH_X));
+        float t = clamp01((x - CENTRAL_RIVER_MOUTH_X) / (OLD_COLS - CENTRAL_RIVER_MOUTH_X));
         float k = smooth(t);
         float half = CENTRAL_RIVER_MOUTH_HALF + (CENTRAL_RIVER_END_HALF - CENTRAL_RIVER_MOUTH_HALF) * k;
         float wobble = 3.5f * (float) Math.sin(x * 0.026f + 0.7f) + 1.5f * (float) Math.sin(x * 0.061f + 1.9f);
@@ -482,7 +512,23 @@ public final class WorldGen {
             if (Math.abs(x - l[0]) > l[2] * 1.5f + 10f || Math.abs(y - l[1]) > l[3] * 1.5f + 10f) continue;
             if (organicEllipseDistance(x, y, l[0], l[1], l[2], l[3], S + (int) l[5], l[4]) < 0f) return true;
         }
-        return false;
+        return inNewLake(x, y);
+    }
+
+    private static final int LAKE_CELL = 150;
+
+    /** Danau acak (tapi tetap, dari SEED) di wilayah baru: paling banyak satu per kotak LAKE_CELL tile. */
+    private boolean inNewLake(float x, float y) {
+        int gx = (int) x / LAKE_CELL, gy = (int) y / LAKE_CELL;
+        if (gx * LAKE_CELL < OLD_COLS && gy * LAKE_CELL < OLD_ROWS) return false;   // area lama tidak disentuh
+        if (rnd(gx, gy, S + 181) > 0.65f) return false;
+        float size = rnd(gx, gy, S + 184);
+        float rx = 8f + size * size * 28f, ry = rx * (0.55f + rnd(gx, gy, S + 185) * 0.5f);
+        float m = rx * 1.5f + 8f;                                                    // supaya tidak terpotong batas kotak
+        float cx = gx * LAKE_CELL + m + rnd(gx, gy, S + 182) * (LAKE_CELL - 2f * m);
+        float cy = gy * LAKE_CELL + m + rnd(gx, gy, S + 183) * (LAKE_CELL - 2f * m);
+        if (Math.abs(x - cx) > rx * 1.5f + 8f || Math.abs(y - cy) > ry * 1.5f + 8f) return false;
+        return organicEllipseDistance(x, y, cx, cy, rx, ry, S + 186 + gx * 31 + gy, 4f) < 0f;
     }
 
     // ================================================================== biome terkutuk

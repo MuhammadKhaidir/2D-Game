@@ -189,9 +189,9 @@ public class GamePanel extends JPanel implements Runnable{
 	public final int screenWidth = tileSize * maxScreenColumn;
 	public final int screenHeight = tileSize * maxScreenRow;
 	// interior
-	// Kapasitas array dunia (>= bahan.WorldGen.WORLD_COLS x WORLD_ROWS = 980 x 1180). Ukuran dunia yang sebenarnya ada di WorldGen.
-	public final int maxWorldCol = 1000;
-	public final int maxWorldRow = 1200;
+	// Kapasitas array dunia. Ukuran dunia yang sebenarnya ada di bahan.WorldGen, ini cuma ikut + cadangan.
+	public final int maxWorldCol = bahan.WorldGen.WORLD_COLS + 20;
+	public final int maxWorldRow = bahan.WorldGen.WORLD_ROWS + 20;
 	public final int worldWidth = tileSize * maxWorldCol;
 	public final int worldHeight = tileSize * maxWorldRow;
 

@@ -267,7 +267,7 @@ public class IntroCinematic {
     // ---------------------------------------------------- SCENE 2 (5-11): peta dunia asli (langsung ditampilkan)
     private void ensureMap() {
         if (mapImg != null) return;
-        final int S = 4, w = WorldGen.WORLD_COLS / S, h = WorldGen.WORLD_ROWS / S;
+        final int S = 4, w = WorldGen.OLD_COLS / S, h = WorldGen.OLD_ROWS / S;
         WorldGen gen = gp.tileM.gen;
         int[][] m = gp.tileM.mapTileNum;
         boolean[][] land = new boolean[w][h];

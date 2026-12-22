@@ -21,21 +21,24 @@ import bahan.WorldGen;
 /**
  * Minimap di pojok kanan atas (cuma tampil di dunia luar).
  *
- * - Menampilkan SELURUH peta (area yang benar-benar terisi di map01.txt), diperkecil.
+ * - Peta kecil bekerja seperti kamera: cuma menampilkan area di sekitar player, ikut bergeser saat player jalan,
+ *   dan berhenti di tepi dunia. Peta besar (klik / tombol M) tetap menampilkan seluruh dunia.
  * - Isinya: tanah/air/jalan/salju, objek (pohon, batu, jembatan, semak, reruntuhan),
  *   bangunan, peti, dan posisi player. MONSTER SENGAJA TIDAK DIGAMBAR.
  * - PENJELAJAHAN: objek (rumah, pohon, jembatan, reruntuhan, peti, titik pohon/batu) cuma muncul di area yang
  *   sudah dihampiri player (radius REVEAL_RADIUS_TILES dari posisinya). Sisanya cuma tanah yang digelapkan.
  *   Area yang sudah dijelajahi ikut tersimpan di save (lihat exportExplored / importExplored).
  * - Lapisan statis (tanah + objek dunia) digambar SEKALI, lalu gambar cache cuma di-update di piksel yang baru
- *   terbuka, jadi per frame ongkosnya kecil: tinggal drawImage + titik pohon/batu + marker player.
+ *   terbuka, jadi per frame ongkosnya kecil: salin jendela kecil di sekitar player + titik pohon/batu + marker player.
  * - Posisi player dipetakan dengan skala yang sama persis dengan peta, jadi akurat.
  */
 public class MiniMap {
 
     // ===== UKURAN & POSISI (ubah di sini kalau mau) =====
-    /** Sisi terpanjang area peta di layar (px). Sisi satunya mengikuti rasio peta asli. */
-    private static final int MAP_LONG_SIDE = 150;
+    /** Sisi peta kecil di layar (px). */
+    private static final int PREVIEW_SIZE = 150;
+    /** Berapa tile yang kelihatan di peta kecil (lebar = tinggi). Kecilkan = lebih zoom-in. */
+    private static final int VIEW_TILES = 100;
     /** Jarak panel dari tepi kanan & atas layar (px). */
     private static final int MARGIN = 10;
     /** Tebal bingkai (px). */
@@ -74,11 +77,11 @@ public class MiniMap {
     private byte[] pendingExplored;      // hasil load save yang datang sebelum peta sempat di-bake
     private int lastRevealX = Integer.MIN_VALUE, lastRevealY = Integer.MIN_VALUE;
     private int mapW, mapH;              // ukuran cache dalam tile/pixel
-    private int previewW, previewH;      // ukuran minimap kecil di layar
-    private BufferedImage preview, previewOf;   // base yang sudah diperkecil ke ukuran tampil
-    private boolean previewDirty = true;
+    private BufferedImage window;        // potongan base yang lagi dilihat kamera peta kecil
+    private int[] windowPx;
+    private int windowX = -1, windowY = -1;
+    private volatile boolean windowDirty = true;
     private double baseScaleX, baseScaleY;
-    private double previewScaleX, previewScaleY;
 
     // Tampilan peta besar.
     private boolean expanded;
@@ -103,12 +106,13 @@ public class MiniMap {
     private Rectangle iconMusicBounds, iconSfxBounds, iconIndexBounds, iconSettingsBounds;
 
     private static final double EXPANDED_ZOOM_MIN = 1.0;
-    private static final double EXPANDED_ZOOM_MAX = 12.0;       // dunia sudah sangat luas: boleh dizoom lebih dalam
+    private static final double EXPANDED_ZOOM_MAX = 30.0;       // dunia sudah sangat luas: boleh dizoom lebih dalam
     /** Peta besar dibuka dengan zoom ini, di tengah-tengah player; tombol RESET menampilkan seluruh dunia. */
-    private static final double EXPANDED_OPEN_ZOOM = 2.5;
+    private static final double EXPANDED_OPEN_ZOOM = 6.0;
     /** Kecepatan geser peta pakai tombol panah (piksel layar per frame). */
     private static final double KEY_PAN_SPEED = 14.0;
-    private static final double EXPANDED_ZOOM_STEP = 0.25;
+    /** Satu klik +/- atau satu gerigi scroll mengalikan / membagi zoom dengan angka ini. */
+    private static final double EXPANDED_ZOOM_FACTOR = 1.25;
 
     public MiniMap(GamePanel gp) {
         this.gp = gp;
@@ -136,20 +140,30 @@ public class MiniMap {
         }
     }
 
-    /** Peta kecil: diperkecil ulang hanya kalau isinya berubah atau ukuran jendela berubah. */
-    private void drawPreview(Graphics2D g2, int mx, int my) {
-        int w = Math.max(1, (int) Math.round(previewW * g2.getTransform().getScaleX()));
-        int h = Math.max(1, (int) Math.round(previewH * g2.getTransform().getScaleY()));
-        BufferedImage source = base;
-        if (preview == null || previewDirty || previewOf != source || preview.getWidth() != w || preview.getHeight() != h) {
-            previewDirty = false;
-            previewOf = source;
-            preview = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = preview.createGraphics();
-            g.drawImage(source, 0, 0, w, h, null);
-            g.dispose();
+    /**
+     * Gambar tanah peta kecil. originX/Y = posisi layar untuk tile (0, 0); camX/Y = tile di pojok kiri-atas jendela.
+     * Cuma potongan yang kelihatan yang disalin dari base, jadi ongkosnya sama walau dunianya sebesar apa pun.
+     */
+    private void drawTerrain(Graphics2D g2, int originX, int originY, double camX, double camY, double ppt) {
+        int size = VIEW_TILES + 2;                       // +2: tile yang cuma kelihatan sebagian di tepi
+        int w = Math.min(size, mapW), h = Math.min(size, mapH);
+        int x0 = Math.max(0, Math.min((int) camX, mapW - w));
+        int y0 = Math.max(0, Math.min((int) camY, mapH - h));
+        if (window == null || window.getWidth() != w || window.getHeight() != h) {
+            window = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            windowPx = new int[w * h];
+            windowDirty = true;
         }
-        g2.drawImage(preview, mx, my, previewW, previewH, null);
+        if (windowDirty || x0 != windowX || y0 != windowY) {
+            windowDirty = false;
+            windowX = x0;
+            windowY = y0;
+            base.getRGB(x0, y0, w, h, windowPx, 0, w);
+            window.setRGB(0, 0, w, h, windowPx, 0, w);
+        }
+        java.awt.geom.AffineTransform at = java.awt.geom.AffineTransform.getTranslateInstance(originX + x0 * ppt, originY + y0 * ppt);
+        at.scale(ppt, ppt);
+        g2.drawImage(window, at, null);
     }
 
     /** Tandai lingkaran di sekitar (cx, cy) sebagai sudah dijelajahi dan terangkan piksel yang baru terbuka. */
@@ -167,7 +181,7 @@ public class MiniMap {
                 if (explored[i]) continue;
                 explored[i] = true;
                 base.setRGB(x, y, pixelAt(i));
-                previewDirty = true;
+                windowDirty = true;
             }
         }
     }
@@ -248,6 +262,7 @@ public class MiniMap {
         int[] px = new int[mapW * mapH];
         for (int i = 0; i < px.length; i++) px[i] = pixelAt(i);
         target.setRGB(0, 0, mapW, mapH, px, 0, mapW);
+        windowDirty = true;
     }
 
     private static int dim(int rgb) {
@@ -274,8 +289,8 @@ public class MiniMap {
             return;
         }
 
-        int panelW = previewW + BORDER * 2;
-        int panelH = previewH + BORDER * 2;
+        int panelW = PREVIEW_SIZE + BORDER * 2;
+        int panelH = PREVIEW_SIZE + BORDER * 2;
         int px = gp.screenWidth - panelW - MARGIN;
         int py = MARGIN;
         int mx = px + BORDER;
@@ -296,24 +311,40 @@ public class MiniMap {
         g2.fillRoundRect(px, py, panelW, panelH, 8, 8);
 
         // isi peta (dipotong sesuai sudut bingkai)
-        g2.setClip(new RoundRectangle2D.Float(mx, my, previewW, previewH, 4, 4));
+        g2.setClip(new RoundRectangle2D.Float(mx, my, PREVIEW_SIZE, PREVIEW_SIZE, 4, 4));
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        drawPreview(g2, mx, my);
 
-        drawBreakables(g2, mx, my, previewScaleX, previewScaleY);
-        drawChest(g2, mx, my, previewScaleX, previewScaleY);
+        // kamera peta kecil: player di tengah, berhenti di tepi dunia
+        double ppt = PREVIEW_SIZE / (double) VIEW_TILES;       // piksel layar per tile
+        double camX = cameraTile(gp.player.x, mapW);
+        double camY = cameraTile(gp.player.y, mapH);
+        int originX = mx - (int) Math.round(camX * ppt);
+        int originY = my - (int) Math.round(camY * ppt);
+        double scale = ppt / gp.tileSize;                      // piksel layar per piksel dunia
+        drawTerrain(g2, originX, originY, camX, camY, ppt);
+
+        drawBreakables(g2, originX, originY, scale, scale);
+        drawChest(g2, originX, originY, scale, scale);
+        drawTemple(g2, originX, originY, scale, scale);
+        drawCastle(g2, originX, originY, scale, scale);
 
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        drawPlayer(g2, mx, my, previewScaleX, previewScaleY, previewW, previewH);
+        drawPlayer(g2, originX, originY, scale, scale, (int) (mapW * ppt), (int) (mapH * ppt));
 
         // garis tipis di tepi dalam supaya peta "tenggelam" rapi di bingkai
         g2.setClip(oldClip);
         g2.setColor(new Color(0, 0, 0, 120));
-        g2.drawRoundRect(mx, my, previewW - 1, previewH - 1, 4, 4);
+        g2.drawRoundRect(mx, my, PREVIEW_SIZE - 1, PREVIEW_SIZE - 1, 4, 4);
 
         g2.setComposite(oldComposite);
         if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
         drawQuickMenu(g2, px, py + panelH + ICON_TOP_GAP, panelW);
+    }
+
+    /** Tile paling kiri / atas yang kelihatan di peta kecil, untuk satu sumbu. */
+    private double cameraTile(int playerPos, int mapSize) {
+        double center = (playerPos + gp.tileSize / 2.0) / gp.tileSize;
+        return Math.max(0, Math.min(center - VIEW_TILES / 2.0, mapSize - VIEW_TILES));
     }
 
     /** Pohon & batu yang bisa ditebang/dihancurkan: yang sedang hancur tidak ditampilkan. */
@@ -484,12 +515,12 @@ public class MiniMap {
         }
         if (zoomInButton != null && zoomInButton.contains(x, y)) {
             zoomAt(expandedViewport.x + expandedViewport.width / 2,
-                    expandedViewport.y + expandedViewport.height / 2, EXPANDED_ZOOM_STEP);
+                    expandedViewport.y + expandedViewport.height / 2, 1);
             return true;
         }
         if (zoomOutButton != null && zoomOutButton.contains(x, y)) {
             zoomAt(expandedViewport.x + expandedViewport.width / 2,
-                    expandedViewport.y + expandedViewport.height / 2, -EXPANDED_ZOOM_STEP);
+                    expandedViewport.y + expandedViewport.height / 2, -1);
             return true;
         }
         if (resetButton != null && resetButton.contains(x, y)) {
@@ -542,18 +573,18 @@ public class MiniMap {
     public boolean handleMouseWheel(MouseWheelEvent e) {
         if (!expanded) return false;
         if (expandedViewport != null && expandedViewport.contains(e.getX(), e.getY())) {
-            zoomAt(e.getX(), e.getY(), -e.getWheelRotation() * EXPANDED_ZOOM_STEP);
+            zoomAt(e.getX(), e.getY(), -e.getWheelRotation());
         }
         return true;
     }
 
-    private void zoomAt(double mouseX, double mouseY, double amount) {
+    private void zoomAt(double mouseX, double mouseY, int steps) {
         if (expandedViewport == null || mapW <= 0 || mapH <= 0) return;
         double oldScale = fitScale() * expandedZoom;
         double mapPointX = (mouseX - mapOriginX(oldScale)) / oldScale;
         double mapPointY = (mouseY - mapOriginY(oldScale)) / oldScale;
         double nextZoom = Math.max(EXPANDED_ZOOM_MIN,
-                Math.min(EXPANDED_ZOOM_MAX, expandedZoom + amount));
+                Math.min(EXPANDED_ZOOM_MAX, expandedZoom * Math.pow(EXPANDED_ZOOM_FACTOR, steps)));
         if (nextZoom == expandedZoom) return;
 
         expandedZoom = nextZoom;
@@ -623,11 +654,8 @@ public class MiniMap {
      * di dalam rumah atau dungeon. Posisi dipertahankan di bawah area minimap.
      */
     public void drawUtilityIcons(Graphics2D g2) {
-        int longestSide = Math.max(gp.maxWorldCol, gp.maxWorldRow);
-        int fallbackW = Math.max(1, Math.round(MAP_LONG_SIDE * (float) gp.maxWorldCol / longestSide));
-        int fallbackH = Math.max(1, Math.round(MAP_LONG_SIDE * (float) gp.maxWorldRow / longestSide));
-        int panelW = (previewW > 0 ? previewW : fallbackW) + BORDER * 2;
-        int panelH = (previewH > 0 ? previewH : fallbackH) + BORDER * 2;
+        int panelW = PREVIEW_SIZE + BORDER * 2;
+        int panelH = PREVIEW_SIZE + BORDER * 2;
 
         int x = gp.screenWidth - panelW - MARGIN;
         int y = MARGIN + panelH + ICON_TOP_GAP;
@@ -856,46 +884,20 @@ public class MiniMap {
         // Cache satu pixel per tile supaya peta besar tetap tajam saat diperbesar.
         mapW = cols;
         mapH = rows;
-        if (cols >= rows) {
-            previewW = MAP_LONG_SIDE;
-            previewH = Math.max(1, Math.round(MAP_LONG_SIDE * (float) rows / cols));
-        } else {
-            previewH = MAP_LONG_SIDE;
-            previewW = Math.max(1, Math.round(MAP_LONG_SIDE * (float) cols / rows));
-        }
         baseScaleX = (double) mapW / (cols * gp.tileSize);
         baseScaleY = (double) mapH / (rows * gp.tileSize);
-        previewScaleX = (double) previewW / (cols * gp.tileSize);
-        previewScaleY = (double) previewH / (rows * gp.tileSize);
 
-        // 1) tanah: tiap pixel minimap = rata-rata warna tile yang jatuh di pixel itu
+        // 1) tanah: warna rata-rata tile. Dihitung paralel per baris (tiap baris menulis bagiannya sendiri).
         int[] tileColor = averageTileColors(tm);
-        long[] sr = new long[mapW * mapH];
-        long[] sg = new long[mapW * mapH];
-        long[] sb = new long[mapW * mapH];
-        int[] cnt = new int[mapW * mapH];
-
-        for (int col = 0; col < cols; col++) {
-            int tx = Math.min(mapW - 1, col * mapW / cols);
-            for (int row = 0; row < rows; row++) {
+        terrainPx = new int[mapW * mapH];
+        java.util.stream.IntStream.range(0, rows).parallel().forEach(row -> {
+            for (int col = 0; col < cols; col++) {
                 int t = tm.minimapTile(col, row); // salju / es dihitung dari generator, tidak tergantung chunk yang termuat
                 if (t == 55 || t == 40 || t == 41) t = 0; // sama kayak TileM.draw: objek breakable di atas rumput
                 if (t < 0 || t >= tileColor.length) t = 0;
-                int ty = Math.min(mapH - 1, row * mapH / rows);
-                int rgb = tileColor[t];
-                int i = ty * mapW + tx;
-                sr[i] += (rgb >> 16) & 0xFF;
-                sg[i] += (rgb >> 8) & 0xFF;
-                sb[i] += rgb & 0xFF;
-                cnt[i]++;
+                terrainPx[row * cols + col] = tileColor[t];
             }
-        }
-
-        terrainPx = new int[mapW * mapH];
-        for (int i = 0; i < terrainPx.length; i++) {
-            int c = Math.max(1, cnt[i]);
-            terrainPx[i] = (int) (sr[i] / c) << 16 | (int) (sg[i] / c) << 8 | (int) (sb[i] / c);
-        }
+        });
 
         // 2) objek dunia: yang kecil dulu, bangunan paling atas. Digambar ke lapisan sendiri (transparan di tempat
         //    kosong) supaya bisa disembunyikan di area yang belum dijelajahi.
