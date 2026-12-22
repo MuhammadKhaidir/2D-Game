@@ -114,11 +114,20 @@ public class Zombie extends Entity {
         // regen kayak Skeleton: 10 detik gak kena pukul, +1 HP tiap 5 tick
         if (life < maxLife && ++noDamageTimer >= REGEN_AFTER && noDamageTimer % 5 == 0) life++;
 
+        // sasaran: siapa aja yang baik dan paling dekat (player, pahlawan, Guardian, Royal Wizard, minion golem)
+        Entity target = Tamed.MinionTargeting.findNearestTarget(gp, this);
+        if (target != null) {
+            dx = Tamed.MinionTargeting.centerX(target) - Tamed.MinionTargeting.centerX(this);
+            dy = Tamed.MinionTargeting.centerY(target) - Tamed.MinionTargeting.centerY(this);
+            dist = Math.hypot(dx, dy);
+        }
+
         if (state == State.ATTACK) {
             if (++tick >= ATTACK_TICKS) {
                 tick = 0;
                 frame++;
-                if (frame == HIT_FRAME && dist <= REACH + 8) gp.player.takeDamageFrom(attackDamage, this);
+                if (frame == HIT_FRAME && target != null && dist <= REACH + 8)
+                    Tamed.MinionTargeting.applyDamage(gp, target, attackDamage, this);
                 if (frame >= 4) {
                     frame = 0;
                     if (variant == ATK3) variant = ATK4;          // tebasan kedua
@@ -128,7 +137,7 @@ public class Zombie extends Entity {
             return;
         }
 
-        boolean chasing = !gp.player.isDead && dist < CHASE_RADIUS;
+        boolean chasing = target != null && dist < CHASE_RADIUS;
         if (chasing && dist <= REACH) {
             face(dx, dy);
             frame = 0;

@@ -120,6 +120,14 @@ public class SkeletonHand extends Entity {
             gp.player.takeDamageFrom(damage, this);
         }
 
+        // Kena pahlawan yang ikut ke sini
+        for (Entity hero : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame }) {
+            if (!Tamed.MinionTargeting.heroTargetable(gp, hero)) continue;
+            if (atk.intersects(new Rectangle(hero.x + hero.solidArea.x, hero.y + hero.solidArea.y,
+                    hero.solidArea.width, hero.solidArea.height)))
+                Tamed.MinionTargeting.applyDamage(gp, hero, damage, this);
+        }
+
         // Kena GolemMinion yang kebetulan lagi di titik itu juga
         if (gp.deathTotemManager != null && gp.deathTotemManager.getMinions() != null) {
             for (Entity e : gp.deathTotemManager.getMinions()) {

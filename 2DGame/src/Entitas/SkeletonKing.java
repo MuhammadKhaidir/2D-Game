@@ -189,6 +189,8 @@ public class SkeletonKing extends Entity {
     public boolean isCastleRaidAnimationDone() { return castleRaider && deathAnimDone; }
 
     private Entity findNearestCastleGuard() {
+        // penyerbu juga nyerang player & semua yang baik, bukan cuma penjaga pos
+        if (gp.inOutsideWorld()) return Tamed.MinionTargeting.findNearestTarget(gp, this);
         Entity nearest = null;
         double best = Double.MAX_VALUE;
         if (gp.guardians != null) {
@@ -637,6 +639,8 @@ public class SkeletonKing extends Entity {
                 ((player) currentTarget).takeDamageFrom(attackDamage, this);
             } else if (currentTarget instanceof GolemMinion) {
                 ((GolemMinion) currentTarget).takeDamage(attackDamage);
+            } else if (currentTarget instanceof RoyalWizard) {
+                ((RoyalWizard) currentTarget).takeDamageFromMonster(attackDamage, this);
             } else if (currentTarget instanceof Guardian) {
                 ((Guardian) currentTarget).takeDamageFromMonster(attackDamage, this);
             } else if (currentTarget instanceof Juggernaut) {

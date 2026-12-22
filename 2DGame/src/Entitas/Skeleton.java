@@ -193,6 +193,8 @@ public class Skeleton extends Entity {
     }
 
     private Entity findNearestCastleGuard() {
+        // penyerbu juga nyerang player & semua yang baik, bukan cuma penjaga pos
+        if (gp.inOutsideWorld()) return Tamed.MinionTargeting.findNearestTarget(gp, this);
         Entity nearest = null;
         double best = Double.MAX_VALUE;
         if (gp.guardians != null) {
@@ -597,6 +599,8 @@ public class Skeleton extends Entity {
                 ((Nyx) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Hellflame)
                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
+            else if (target instanceof Guardian || target instanceof RoyalWizard)
+                Tamed.MinionTargeting.applyDamage(gp, target, this.attackDamage, this);
             else target.takeDamage(this.attackDamage);
         }
     }

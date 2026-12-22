@@ -115,12 +115,20 @@ public class ZombieJuggernaut extends Entity {
         int dx = gp.player.x - x, dy = gp.player.y - y;
         double dist = Math.hypot(dx, dy);
 
+        // sasaran: siapa aja yang baik dan paling dekat (player, pahlawan, Guardian, Royal Wizard, minion golem)
+        Entity target = Tamed.MinionTargeting.findNearestTarget(gp, this);
+        if (target != null) {
+            dx = Tamed.MinionTargeting.centerX(target) - Tamed.MinionTargeting.centerX(this);
+            dy = Tamed.MinionTargeting.centerY(target) - Tamed.MinionTargeting.centerY(this);
+            dist = Math.hypot(dx, dy);
+        }
+
         if (state == State.ATTACK) {
-            updateAttack(dist);
+            updateAttack(target, dist);
             return;
         }
 
-        boolean chasing = !gp.player.isDead && dist < CHASE_RADIUS;
+        boolean chasing = target != null && dist < CHASE_RADIUS;
         if (chasing && dist <= reach()) {
             face(dx, dy);
             if (pause == 0) {
@@ -154,11 +162,11 @@ public class ZombieJuggernaut extends Entity {
 
     private int reach() { return gp.tileSize + gp.tileSize / 4; }
 
-    private void updateAttack(double dist) {
+    private void updateAttack(Entity target, double dist) {
         if (++tick < ATTACK_FRAME_TICKS) return;
         tick = 0;
         frame++;
-        if (frame == HIT_FRAME_A || frame == HIT_FRAME_B) swing(dist);
+        if (frame == HIT_FRAME_A || frame == HIT_FRAME_B) swing(target, dist);
         if (frame >= ATTACK_FRAMES) {
             state = State.WALK;
             frame = 0;
@@ -167,11 +175,11 @@ public class ZombieJuggernaut extends Entity {
     }
 
     /** Kapak kena: player dapat damage, Zombie Juggernaut sembuh. Kalau player menghindar / kebal, gak sembuh. */
-    private void swing(double dist) {
-        if (gp.player.isDead || dist > reach() + 10) return;
+    private void swing(Entity target, double dist) {
+        if (target == null || dist > reach() + 10) return;
         int before = gp.player.life;
-        gp.player.takeDamageFrom(DAMAGE, this);
-        if (gp.player.life < before || gp.player.isDead) heal(HEAL_PER_HIT);
+        Tamed.MinionTargeting.applyDamage(gp, target, DAMAGE, this);
+        if (target == gp.player && (gp.player.life < before || gp.player.isDead)) heal(HEAL_PER_HIT);
         gp.playSEAt(this, "AxeSlash.wav");
     }
 
