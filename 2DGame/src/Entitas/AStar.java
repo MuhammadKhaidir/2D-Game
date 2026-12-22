@@ -137,7 +137,7 @@ public class AStar {
         }
 
         // 2. Cek object collision (worldObjects / gp.objCol)
-        for (Rectangle r : gp.objCol.objects) {
+        for (Rectangle r : gp.objCol.objects.near(nodeRect)) {
             if (r.intersects(nodeRect)) return true;
         }
 

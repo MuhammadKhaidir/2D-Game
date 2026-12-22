@@ -254,7 +254,7 @@ public class WaterPortal {
     private double[] safeLanding(double fx, double fy) {
         Rectangle box = new Rectangle((int) Math.round(fx) - FOOT_X + 8, (int) Math.round(fy) - FOOT_Y + 16, 32, 32);
         boolean blocked = false;
-        for (Rectangle r : gp.objCol.objects) if (box.intersects(r)) { blocked = true; break; }
+        for (Rectangle r : gp.objCol.objects.near(box)) if (box.intersects(r)) { blocked = true; break; }
         if (!blocked) return new double[] {fx, fy};
         return new double[] {OUT_X, OUT_Y + 150};   // depan kolam (selatan), pasti kosong
     }

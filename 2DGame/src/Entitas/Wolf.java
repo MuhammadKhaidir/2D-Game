@@ -383,7 +383,7 @@ public class Wolf extends Entity {
     private boolean blockedAt(int nx, int ny, int hbX, int hbY, int pad) {
         Rectangle box = new Rectangle(nx + hbX - pad, ny + hbY - pad, solidArea.width + pad * 2, solidArea.height + pad * 2);
 
-        for (Rectangle r : gp.objCol.objects) {
+        for (Rectangle r : gp.objCol.objects.near(box)) {
             if (box.intersects(r)) return true;
         }
         if (pad == 0 && gp.colision.blockedByGuardian(this, nx, ny)) return true;   // Guardian solid, nggak bisa ditembus

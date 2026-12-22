@@ -321,7 +321,7 @@ public class Entity {
 	        // Cek objek collision
 	        Rectangle probe = new Rectangle(cx + solidArea.x, cy + solidArea.y,
 	                                        solidArea.width, solidArea.height);
-	        for (Rectangle r : gp.objCol.objects) {
+	        for (Rectangle r : gp.objCol.objects.near(probe)) {
 	            if (r.intersects(probe)) return false;
 	        }
 

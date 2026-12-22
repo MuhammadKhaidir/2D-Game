@@ -20,7 +20,6 @@ public final class Scaled {
 
     private static final int MAX_SIDE = 1024;                // batas sisi gambar cache; gambar besar tetap dicache dalam resolusi aman
     private static final long MAX_PIXELS = 24_000_000L;      // batas cache sekitar 96 MB
-    private static final int SCALE_BUCKETS = 20;             // cache berubah tiap 5% zoom, bukan setiap frame
 
     /** Cache LRU berbobot piksel: buang entri tertua satu per satu, jangan kosongkan seluruh cache sekaligus. */
     private static final ReferenceQueue<BufferedImage> COLLECTED = new ReferenceQueue<>();
@@ -64,28 +63,27 @@ public final class Scaled {
             return;
         }
 
-        // Zoom bergerak halus setiap tick. Kuantisasi 5% mencegah satu versi gambar baru dibuat tiap frame.
-        int dw = Math.max(1, (int) Math.round(w * bucketScale(sx)));
-        int dh = Math.max(1, (int) Math.round(h * bucketScale(sy)));
-
-        // Tetap gunakan cache saat zoom tinggi; kecilkan versi cache dengan rasio yang sama, bukan fallback
-        // ke scaling aset asli berukuran besar setiap frame.
-        double fit = Math.min(1.0, Math.min(MAX_SIDE / (double) dw, MAX_SIDE / (double) dh));
+        // Ukuran cache TIDAK mengikuti zoom: cuma 2 tingkat (1x, atau 2x saat zoom in). Jadi scroll zoom
+        // tidak membuat ulang semua gambar. Aset asli yang lebih kecil tidak perlu diperbesar di cache.
+        int level = Math.max(sx, sy) > 1.05 ? 2 : 1;
+        int dw = Math.max(1, Math.min(w * level, Math.max(w, img.getWidth())));
+        int dh = Math.max(1, Math.min(h * level, Math.max(h, img.getHeight())));
+        double fit = Math.min(1.0, MAX_SIDE / (double) Math.max(dw, dh));
         if (fit < 1.0) {
             dw = Math.max(1, (int) Math.round(dw * fit));
             dh = Math.max(1, (int) Math.round(dh * fit));
         }
-        g.drawImage(get(img, dw, dh, shaded), x, y, w, h, null);
+        g.drawImage(get(img, dw, dh, shaded, w), x, y, w, h, null);
     }
 
-    private static synchronized BufferedImage get(BufferedImage img, int w, int h, boolean shaded) {
+    private static synchronized BufferedImage get(BufferedImage img, int w, int h, boolean shaded, int drawWidth) {
         removeCollected();
         long key = ((long) w << 32) | ((long) h << 1) | (shaded ? 1 : 0);
         BufferedImage out = CACHE.get(new CacheKey(img, key, null));
         if (out != null) return out;
 
         out = resize(img, w, h, BufferedImage.TYPE_INT_ARGB);
-        if (shaded) out = SpriteCache.shade(out, w);
+        if (shaded) out = SpriteCache.shade(out, drawWidth);
         out = optimize(out);
 
         long added = (long) w * h;
@@ -101,10 +99,6 @@ public final class Scaled {
             pixels += added;
         }
         return out;
-    }
-
-    private static double bucketScale(double scale) {
-        return Math.max(0.05, Math.round(scale * SCALE_BUCKETS) / (double) SCALE_BUCKETS);
     }
 
     private static void removeCollected() {

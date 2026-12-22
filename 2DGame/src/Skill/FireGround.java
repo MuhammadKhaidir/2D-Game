@@ -127,8 +127,8 @@ public final class FireGround {
     private boolean overWater(float x, float y) {
         if (gp.gameState != GamePanel.GameState.OUTSIDE || gp.waterBoxes == null) return false;
         Rectangle probe = new Rectangle((int) x - 6, (int) y - 6, 12, 12);
-        for (Rectangle r : gp.waterBoxes) {
-            if (r.intersects(probe)) return true;
+        for (Rectangle r : gp.objCol.objects.near(probe)) {
+            if (r.intersects(probe) && gp.waterBoxes.contains(r)) return true;
         }
         return false;
     }

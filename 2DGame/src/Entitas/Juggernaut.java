@@ -780,7 +780,7 @@ public class Juggernaut extends Entity {
     /** Collision pohon tebang boleh ditembus khusus oleh titik pendaratan skill lompat. */
     private boolean isCommandJumpBlocked(Rectangle landingBox) {
         if (gp.objCol == null || gp.objCol.objects == null) return false;
-        for (Rectangle obstacle : gp.objCol.objects) {
+        for (Rectangle obstacle : gp.objCol.objects.near(landingBox)) {
             if (obstacle == null || !landingBox.intersects(obstacle)) continue;
             if (isBreakableTreeCollision(obstacle)) continue;
             return true;

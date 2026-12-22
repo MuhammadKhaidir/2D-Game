@@ -822,6 +822,18 @@ public class GamePanel extends JPanel implements Runnable{
 	    g2.drawString(txt, x, y);
 	}
 
+	private java.awt.image.BufferedImage skyGlowStrip, groundStrip;
+
+	/** Gradasi vertikal selebar 1 px, direntangkan waktu digambar. */
+	private static java.awt.image.BufferedImage gradientStrip(float y1, float y2, Color c1, Color c2, int height) {
+	    java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(1, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+	    Graphics2D g = img.createGraphics();
+	    g.setPaint(new GradientPaint(0, y1, c1, 0, y2, c2));
+	    g.fillRect(0, 0, 1, height);
+	    g.dispose();
+	    return img;
+	}
+
 	public void drawSunsetOverlay(Graphics2D g2) {
 	    if (!sunsetMode) return;
 	    // di biome es cahaya senja oranye diredam (suasananya biru-putih, bukan oranye)
@@ -835,21 +847,15 @@ public class GamePanel extends JPanel implements Runnable{
 
 	    // Top sky glow (lebih oranye di atas)
 	    g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, si * 0.6f));
-	    GradientPaint skyGlow = new GradientPaint(
-	        0, 0, new Color(210, 100, 20, 200),
-	        0, screenHeight / 2, new Color(160, 70, 0, 0)
-	    );
-	    g2.setPaint(skyGlow);
-	    g2.fillRect(0, 0, screenWidth, screenHeight / 2);
+	    if (skyGlowStrip == null) {
+	        skyGlowStrip = gradientStrip(0, screenHeight / 2, new Color(210, 100, 20, 200), new Color(160, 70, 0, 0), screenHeight / 2);
+	        groundStrip = gradientStrip(screenHeight * 0.6f, screenHeight, new Color(80, 30, 0, 0), new Color(60, 20, 0, 180), screenHeight);
+	    }
+	    g2.drawImage(skyGlowStrip, 0, 0, screenWidth, screenHeight / 2, null);
 
 	    // Bottom shadow (bawah lebih gelap coklat)
 	    g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, si * 0.4f));
-	    GradientPaint groundShadow = new GradientPaint(
-	        0, screenHeight * 0.6f, new Color(80, 30, 0, 0),
-	        0, screenHeight, new Color(60, 20, 0, 180)
-	    );
-	    g2.setPaint(groundShadow);
-	    g2.fillRect(0, 0, screenWidth, screenHeight);
+	    g2.drawImage(groundStrip, 0, 0, screenWidth, screenHeight, null);
 
 	    g2.setComposite(old);
 	}
@@ -902,7 +908,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	        boolean blocked = false;
 
-	        for (Rectangle r : objCol.objects) {
+	        for (Rectangle r : objCol.objects.near(box)) {
 	            if (box.intersects(r)) { blocked = true; break; }
 	        }
 
@@ -968,7 +974,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	        boolean blocked = false;
 
-	        for (Rectangle r : objCol.objects) {
+	        for (Rectangle r : objCol.objects.near(box)) {
 	            if (box.intersects(r)) { blocked = true; break; }
 	        }
 
@@ -2069,17 +2075,15 @@ public void paintComponent(Graphics g) {
     viewScale = Math.max(0.1, Math.min(w / (double) screenWidth, h / (double) screenHeight));
     viewX = (int) Math.round((w - screenWidth * viewScale) / 2.0);
     viewY = (int) Math.round((h - screenHeight * viewScale) / 2.0);
+    drawFrame();
     Graphics2D view = (Graphics2D) g.create();
     try {
         view.setColor(Color.BLACK);
         view.fillRect(0, 0, w, h);
-        view.translate(viewX, viewY);
-        view.scale(viewScale, viewScale);
-        // Pixel-art: nearest-neighbor mencegah tile saling mencampur pada zoom pecahan.
+        // Pixel-art: nearest-neighbor. Satu kali perbesaran untuk seluruh frame.
         view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        view.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
-        view.clipRect(0, 0, screenWidth, screenHeight);
-        renderGame(view);
+        view.drawImage(frameImage, viewX, viewY,
+                (int) Math.round(screenWidth * viewScale), (int) Math.round(screenHeight * viewScale), null);
     } finally {
         view.dispose();
     }
@@ -2092,6 +2096,32 @@ public void paintComponent(Graphics g) {
     bars.fillRect(0, 0, Math.max(0, viewX), h);
     bars.fillRect(viewX + dw, 0, Math.max(0, w - (viewX + dw)), h);
     bars.dispose();
+}
+
+/**
+ * Gambar satu frame di resolusi asli game (768x576). Tanpa ini setiap tile, sprite, dan efek diskalakan
+ * satu per satu ke ukuran window, jadi makin besar layar makin berat.
+ */
+private java.awt.image.VolatileImage frameImage;
+
+private void drawFrame() {
+    java.awt.GraphicsConfiguration gc = getGraphicsConfiguration();
+    int tries = 0;
+    do {
+        if (frameImage == null || frameImage.validate(gc) == java.awt.image.VolatileImage.IMAGE_INCOMPATIBLE)
+            frameImage = createVolatileImage(screenWidth, screenHeight);
+        Graphics2D f = frameImage.createGraphics();
+        try {
+            f.setColor(Color.BLACK);
+            f.fillRect(0, 0, screenWidth, screenHeight);
+            f.setFont(getFont());
+            f.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            f.clipRect(0, 0, screenWidth, screenHeight);
+            renderGame(f);
+        } finally {
+            f.dispose();
+        }
+    } while (frameImage.contentsLost() && ++tries < 3);
 }
 
 private java.awt.event.MouseEvent toLogical(java.awt.event.MouseEvent e) {
@@ -2124,7 +2154,6 @@ protected void processMouseWheelEvent(java.awt.event.MouseWheelEvent e) {
 }
 
 private void renderGame(Graphics g) {
-    super.paintComponent(g);
     Graphics2D g2 = (Graphics2D) g;
     if (mainMenu.active && !mainMenu.isFadingIn()) { mainMenu.draw(g2); settingsUI.draw(g2); g2.dispose(); return; }
     if (war != null && war.coversScreen()) { war.draw(g2); gfx.toast(g2); g2.dispose(); return; }   // perang: arena menutupi seluruh layar

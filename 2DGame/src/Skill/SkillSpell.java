@@ -225,7 +225,7 @@ public abstract class SkillSpell extends Skill {
             case INSIDE: return gp.houseManager != null && gp.houseManager.checkCollision(box);
             case DOMAIN: return gp.domainManager != null && gp.domainManager.checkCollision(box);
             default:
-                for (Rectangle obj : gp.objCol.objects) {
+                for (Rectangle obj : gp.objCol.objects.near(box)) {
                     if (box.intersects(obj) && !gp.waterBoxes.contains(obj)) return true;
                 }
                 return false;

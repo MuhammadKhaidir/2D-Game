@@ -208,8 +208,7 @@ public class ZombieJuggernaut extends Entity {
 
     private boolean blocked(int nx, int ny) {
         Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
-        for (Rectangle r : gp.objCol.objects) if (box.intersects(r)) return true;
-        if (gp.waterBoxes != null) for (Rectangle r : gp.waterBoxes) if (box.intersects(r)) return true;
+        for (Rectangle r : gp.objCol.objects.near(box)) if (box.intersects(r)) return true;
         if (box.intersects(new Rectangle(gp.player.x + gp.player.solidArea.x, gp.player.y + gp.player.solidArea.y,
                 gp.player.solidArea.width, gp.player.solidArea.height))) return true;
         for (Entity m : gp.monsters) {

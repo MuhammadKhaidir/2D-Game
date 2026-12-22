@@ -762,7 +762,7 @@ public class RoyalWizard extends Entity {
     /** True kalau titik dunia (wx, wy) nabrak collision dunia. Air nggak menghalangi sihir (sama kayak Wizard.fireBlockedAt). */
     private boolean fireBlockedAt(float wx, float wy) {
         Rectangle box = new Rectangle((int) wx - 5, (int) wy - 5, 10, 10);
-        for (Rectangle obj : gp.objCol.objects) {
+        for (Rectangle obj : gp.objCol.objects.near(box)) {
             if (box.intersects(obj) && !gp.waterBoxes.contains(obj)) return true;
         }
         return false;

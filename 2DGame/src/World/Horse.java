@@ -367,7 +367,7 @@ public class Horse {
     /** Tidak ada tembok, pohon, batu, atau air di bawah kakinya. */
     private boolean isGroundFree(int x, int y) {
         Rectangle area = new Rectangle(x - 36, y - 24, 72, 24);
-        for (Rectangle r : gp.objCol.objects) {
+        for (Rectangle r : gp.objCol.objects.near(area)) {
             if (r.intersects(area)) return false;
         }
         for (int col = area.x / gp.tileSize; col <= (area.x + area.width) / gp.tileSize; col++) {
