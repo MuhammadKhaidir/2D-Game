@@ -1,0 +1,152 @@
+diff --git a/2DGame/src/Entitas/Mummy.java b/2DGame/src/Entitas/Mummy.java
+index a223f9e..b6e5454 100644
+--- a/2DGame/src/Entitas/Mummy.java
++++ b/2DGame/src/Entitas/Mummy.java
+@@ -1,16 +1,46 @@
+ package Entitas;
+ 
++import java.util.Random;
++
+ import Main.GamePanel;
++import bahan.WorldGen;
+ 
+ /**
+- * Mummy: perilaku & animasi sama dengan Zombie (muncul malam, jalan, serang ke-3 / ke-4, mati).
+- * Lebih tipis dari Zombie tapi lebih sakit: HP 300, damage 18; sisanya sama. Sprite dari tools/generate_mummy.py.
++ * Mummy: animasi & serangan sama dengan Zombie, tapi cuma spawn di gurun pasir (siang maupun malam),
++ * di titik acak gurun mana aja (gak harus dekat player), dan diam di situ sampai didatangi.
++ * Lebih tipis dari Zombie tapi lebih sakit: HP 300, damage 18. Sprite dari tools/generate_mummy.py.
+  */
+ public class Mummy extends Zombie {
+ 
++    private static final int MIN_FROM_PLAYER = 700;   // biar gak nongol di depan muka
++    private final Random spot = new Random();
++
+     public Mummy(GamePanel gp) {
+         super(gp, "mummy", "/Aset/mummy_sheet.png", 2.0);
+         maxLife = life = 300;
+         attackDamage = 18;
+     }
++
++    @Override
++    protected boolean canAppear() { return true; }
++
++    @Override
++    protected boolean staysWhenFar() { return true; }
++
++    /** Satu titik acak di seluruh dunia per tick; ditolak kalau bukan pasir gurun, lalu coba lagi. */
++    @Override
++    protected void trySpawn() {
++        int c = spot.nextInt(WorldGen.WORLD_COLS);
++        int r = spot.nextInt(WorldGen.WORLD_ROWS);
++        if (gp.tileM.gen.desert(c + 0.5f, r + 0.5f) <= WorldGen.DESERT_OWN) return;
++        // cek daratan dari generator: tile yang jauh dari player belum dimuat di mapTileNum
++        for (int dc = -1; dc <= 1; dc++)
++            for (int dr = -1; dr <= 1; dr++)
++                if (!gp.tileM.gen.isLand(c + dc, r + dr)) return;
++
++        int nx = c * gp.tileSize + gp.tileSize / 2 - solidArea.x - solidArea.width / 2;
++        int ny = r * gp.tileSize + gp.tileSize / 2 - solidArea.y - solidArea.height / 2;
++        if (Math.hypot(gp.player.x - nx, gp.player.y - ny) < MIN_FROM_PLAYER || blocked(nx, ny)) return;
++        appearAt(nx, ny);
++    }
+ }
+diff --git a/2DGame/src/Entitas/Zombie.java b/2DGame/src/Entitas/Zombie.java
+index e699f7b..642d9d5 100644
+--- a/2DGame/src/Entitas/Zombie.java
++++ b/2DGame/src/Entitas/Zombie.java
+@@ -72,6 +72,12 @@ public class Zombie extends Entity {
+         });
+     }
+ 
++    /** Kapan boleh ada di dunia. Zombie: cuma malam. */
++    protected boolean canAppear() { return isNight(); }
++
++    /** true = kalau jauh dari player diam di tempat (gak hilang). */
++    protected boolean staysWhenFar() { return false; }
++
+     private boolean isNight() {
+         int h = gp.world.hour;
+         return h >= 18 || h < 6;
+@@ -85,19 +91,25 @@ public class Zombie extends Entity {
+         }
+         if (state == State.ABSENT) {
+             if (respawnWait > 0) { respawnWait--; return; }
+-            if (!isNight()) { spawnDelay = -1; return; }
++            if (!canAppear()) { spawnDelay = -1; return; }
+             if (spawnDelay < 0) spawnDelay = rand.nextInt(400);      // 0-10 detik, biar gak barengan
+             if (spawnDelay > 0) { spawnDelay--; return; }
+             trySpawn();
+             return;
+         }
+ 
+-        if (fade < FADE_TICKS && isNight()) fade++;
+-        if (!isNight() && --fade <= 0) { vanish(); return; }
+-
+         int dx = gp.player.x - x, dy = gp.player.y - y;
+         double dist = Math.hypot(dx, dy);
+-        if (dist > TOO_FAR) { vanish(); return; }
++        if (dist > TOO_FAR) {
++            if (!staysWhenFar()) vanish();
++            return;
++        }
++        // collision area jauh baru kemuat pas player dekat: kalau ternyata nyangkut, pindah tempat
++        if (staysWhenFar() && dist > 900 && blocked(x, y)) { vanish(); return; }
++
++        if (fade < FADE_TICKS && canAppear()) fade++;
++        if (!canAppear() && --fade <= 0) { vanish(); return; }
++
+         if (pause > 0) pause--;
+         // regen kayak Skeleton: 10 detik gak kena pukul, +1 HP tiap 5 tick
+         if (life < maxLife && ++noDamageTimer >= REGEN_AFTER && noDamageTimer % 5 == 0) life++;
+@@ -165,12 +177,16 @@ public class Zombie extends Entity {
+         else direction = dy > 0 ? "down" : "up";
+     }
+ 
+-    private void trySpawn() {
++    protected void trySpawn() {
+         double a = rand.nextDouble() * Math.PI * 2;
+         int d = SPAWN_MIN + rand.nextInt(SPAWN_MAX - SPAWN_MIN);
+         int nx = gp.player.x + (int) (Math.cos(a) * d);
+         int ny = gp.player.y + (int) (Math.sin(a) * d);
+         if (nx < 0 || ny < 0 || blocked(nx, ny)) return;      // coba lagi tick berikutnya
++        appearAt(nx, ny);
++    }
++
++    protected void appearAt(int nx, int ny) {
+         x = nx;
+         y = ny;
+         life = maxLife;
+@@ -181,7 +197,7 @@ public class Zombie extends Entity {
+         spawnDelay = -1;
+     }
+ 
+-    private boolean blocked(int nx, int ny) {
++    protected boolean blocked(int nx, int ny) {
+         Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+         for (Rectangle r : gp.objCol.objects) if (box.intersects(r)) return true;
+         if (gp.waterBoxes != null) for (Rectangle r : gp.waterBoxes) if (box.intersects(r)) return true;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index dfffce6..563774c 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -223,7 +223,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 
+ 	public Barang obj[]= new Barang[10];
+ 	public Entity npc [] = new Entity[10];
+-	public Entity monsters [] = new Entity[130];
++	public Entity monsters [] = new Entity[220];
+ 	
+ 	//UI Field Death totem aka sung jin woo
+ 	public UI.TotemUI totemUI;
+@@ -372,8 +372,8 @@ public class GamePanel extends JPanel implements Runnable{
+         // 10 zombie berotot (slot 110-119): tier atas, muncul malam juga. Lihat Entitas/ZombieBerotot.java.
+         for (int i = 110; i < 120; i++) monsters[i] = new Entitas.ZombieBerotot(this);
+ 
+-        // 10 mummy (slot 120-129): muncul malam juga. Lihat Entitas/Mummy.java.
+-        for (int i = 120; i < 130; i++) monsters[i] = new Entitas.Mummy(this);
++        // 100 mummy (slot 120-219): tersebar di gurun pasir, siang & malam. Lihat Entitas/Mummy.java.
++        for (int i = 120; i < 220; i++) monsters[i] = new Entitas.Mummy(this);
+ 
+         addMouseListener(new MouseAdapter() {
+             @Override

@@ -223,7 +223,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	public Barang obj[]= new Barang[10];
 	public Entity npc [] = new Entity[10];
-	public Entity monsters [] = new Entity[80];
+	public Entity monsters [] = new Entity[120];
 	
 	//UI Field Death totem aka sung jin woo
 	public UI.TotemUI totemUI;
@@ -365,6 +365,12 @@ public class GamePanel extends JPanel implements Runnable{
 
         // 4 goblin (slot 48-51) berkeliaran di dataran selatan, dekat Orc. Mirip player, nyerang pakai gerakan serangan ke-3. Lihat Entitas/Goblin.java.
         spawnGoblins(48, 4, 1500, 2400, 2500, 3300);
+
+        // 30 zombie (slot 80-109): cuma muncul pas malam. Lihat Entitas/Zombie.java.
+        for (int i = 80; i < 110; i++) monsters[i] = new Entitas.Zombie(this);
+
+        // 10 zombie berotot (slot 110-119): tier atas, muncul malam juga. Lihat Entitas/ZombieBerotot.java.
+        for (int i = 110; i < 120; i++) monsters[i] = new Entitas.ZombieBerotot(this);
 
         addMouseListener(new MouseAdapter() {
             @Override
@@ -1544,6 +1550,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    	            || monsters[i] instanceof Entitas.Golemite
 		    	            || monsters[i] instanceof Entitas.Wolf
 		    	            || monsters[i] instanceof Entitas.Werewolf
+		    	            || monsters[i] instanceof Entitas.Zombie
 		    	            || monsters[i] instanceof Entitas.Wizard
 		    	            || monsters[i] instanceof Entitas.Goblin
 		    	            || (monsters[i] instanceof Entitas.monster && ((Entitas.monster) monsters[i]).isDeathAnimPlaying())) {
