@@ -1072,7 +1072,8 @@ public TileM(GamePanel gp) {
 			for (int i = 0; i < monsters.length; i++) {
 			if (monsters[i] != null && (!monsters[i].isDead
 			        || (monsters[i] instanceof Entitas.monster && ((Entitas.monster) monsters[i]).isDeathAnimPlaying())
-			        || monsters[i] instanceof Entitas.Zombie)) {   // zombie gambar mayatnya sendiri
+			        || monsters[i] instanceof Entitas.Zombie
+			        || monsters[i] instanceof Entitas.ZombieJuggernaut)) {   // zombie gambar mayatnya sendiri
 			drawList.add(new int[]{monsters[i].y + gp.tileSize, 3, i});
 			}
 			}

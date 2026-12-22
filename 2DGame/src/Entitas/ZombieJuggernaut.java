@@ -1,0 +1,293 @@
+package Entitas;
+
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Composite;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Random;
+
+import javax.imageio.ImageIO;
+
+import Main.GamePanel;
+
+/**
+ * Zombie Juggernaut: Juggernaut yang bangkit lagi dari kubur. Muncul SEKALI tiap malam (18:00-05:59), nyari player,
+ * dan menyembuhkan dirinya tiap kapaknya kena player. Pagi tiba: dia hancur / hilang.
+ * Sprite: tools/generate_zombie_juggernaut.py (badan & kapak sama dengan Juggernaut, dibikin busuk) -> src/Aset/ZombieJuggernaut.
+ * Satu sheet = baris arah (depan, belakang, kiri, kanan) x kolom frame, 192x192, kaki di (96,156).
+ */
+public class ZombieJuggernaut extends Entity {
+
+    private enum State { ABSENT, WALK, ATTACK, DYING }
+
+    private static final int SIZE = 192, FOOT_X = 96, FOOT_Y = 156;
+    private static final int WALK_FRAMES = 6, ATTACK_FRAMES = 8, DEATH_FRAMES = 6;
+    private static final int WALK_TICKS = 9, ATTACK_FRAME_TICKS = 5, DEATH_TICKS = 9, ATTACK_PAUSE = 30;
+    private static final int LIE_TICKS = 120, FADE_TICKS = 60;
+    private static final int HIT_FRAME_A = 2, HIT_FRAME_B = 6;      // frame benturan kapak (sama dengan Juggernaut)
+
+    private static final int MAX_LIFE = 3000, DAMAGE = 40, HEAL_PER_HIT = 150, EXP = 400, COINS = 300;
+    private static final double SPEED = 1.6;
+    private static final int SPAWN_MIN = 500, SPAWN_MAX = 900, CHASE_RADIUS = 1400;
+    private static final int SPAWN_WAIT_MAX = 40 * 60;               // muncul acak 0-60 detik setelah malam mulai
+
+    /** Malam terakhir dia muncul (hari ke-n untuk malam yang mulai pukul 18:00 hari itu). Satu malam, satu kali. */
+    private static int lastNight = -1;
+
+    private final BufferedImage[][] walk = load("walk", WALK_FRAMES);
+    private final BufferedImage[][] attack = load("attack", ATTACK_FRAMES);
+    private final BufferedImage[][] death = load("death", DEATH_FRAMES);
+    private final Random rand = new Random();
+
+    private State state = State.ABSENT;
+    private int timer = 0, tick = 0, frame = 0, spawnWait = -1, fade = 0, pause = 0, bornNight = -1;
+    private double accX = 0, accY = 0;
+    private int healFxTimer = 0, healFxAmount = 0;
+    private boolean swingHit = false;
+
+    public ZombieJuggernaut(GamePanel gp) {
+        super(gp);
+        name = "zombie juggernaut";
+        showName = false;
+        maxLife = life = MAX_LIFE;
+        getExpValue = EXP;
+        coinDrop = COINS;
+        speed = SPEED;
+        direction = "down";
+        solidArea = new Rectangle(8, 16, 32, 32);
+        solidAreaDefaultX = solidArea.x;
+        solidAreaDefaultY = solidArea.y;
+        isDead = true;                               // belum muncul: gak bisa dipukul / ditarget
+    }
+
+    private static BufferedImage[][] load(String name, int frames) {
+        BufferedImage[][] out = new BufferedImage[4][frames];
+        String path = "/Aset/ZombieJuggernaut/" + name + ".png";
+        try (InputStream is = ZombieJuggernaut.class.getResourceAsStream(path)) {
+            if (is == null) throw new IOException("tidak ketemu");
+            BufferedImage sheet = ImageIO.read(is);
+            for (int d = 0; d < 4; d++)
+                for (int f = 0; f < frames; f++) out[d][f] = sheet.getSubimage(f * SIZE, d * SIZE, SIZE, SIZE);
+        } catch (Exception e) {
+            System.err.println("[ZombieJuggernaut] sprite gagal dimuat: " + path + " (" + e.getMessage() + ") - Refresh project di Eclipse");
+        }
+        return out;
+    }
+
+    private boolean isNight() {
+        int h = gp.world.hour;
+        return h >= 18 || h < 6;
+    }
+
+    /** Nomor malam sekarang: malam yang mulai jam 18 hari ke-N dipakai sampai subuh hari berikutnya. */
+    private int nightId() {
+        return gp.world.hour >= 18 ? gp.world.day : gp.world.day - 1;
+    }
+
+    @Override
+    public void update() {
+        if (state == State.DYING) {
+            if (++timer >= DEATH_FRAMES * DEATH_TICKS + LIE_TICKS + FADE_TICKS) vanish();
+            return;
+        }
+        if (healFxTimer > 0) healFxTimer--;
+        if (state == State.ABSENT) {
+            if (!isNight() || nightId() == lastNight) { spawnWait = -1; return; }
+            if (spawnWait < 0) spawnWait = rand.nextInt(SPAWN_WAIT_MAX);
+            if (spawnWait > 0) { spawnWait--; return; }
+            trySpawn();
+            return;
+        }
+
+        // pagi: hancur pelan-pelan, hilang
+        if (!isNight() || nightId() != bornNight) {
+            if (--fade <= 0) vanish();
+            return;
+        }
+        if (fade < FADE_TICKS) fade++;
+        if (pause > 0) pause--;
+
+        int dx = gp.player.x - x, dy = gp.player.y - y;
+        double dist = Math.hypot(dx, dy);
+
+        if (state == State.ATTACK) {
+            updateAttack(dist);
+            return;
+        }
+
+        boolean chasing = !gp.player.isDead && dist < CHASE_RADIUS;
+        if (chasing && dist <= reach()) {
+            face(dx, dy);
+            if (pause == 0) {
+                state = State.ATTACK;
+                tick = frame = 0;
+                swingHit = false;
+            }
+            return;
+        }
+        if (!chasing) { frame = 0; return; }              // player jauh / mati: diam menunggu
+
+        double mx = dx / dist * speed, my = dy / dist * speed;
+        accX += mx;
+        accY += my;
+        int stepX = (int) accX, stepY = (int) accY;
+        accX -= stepX;
+        accY -= stepY;
+        boolean moved = false;
+        if (stepX != 0 && !blocked(x + stepX, y)) { x += stepX; moved = true; }
+        if (stepY != 0 && !blocked(x, y + stepY)) { y += stepY; moved = true; }
+        if (!moved && (stepX != 0 || stepY != 0)) {       // kejepit tembok: coba geser diagonal
+            int sx = Integer.signum((int) Math.round(mx * 100)), sy = Integer.signum((int) Math.round(my * 100));
+            if (Math.abs(dx) >= Math.abs(dy) && !blocked(x, y + sy * 2)) { y += sy * 2; moved = true; }
+            else if (!blocked(x + sx * 2, y)) { x += sx * 2; moved = true; }
+        }
+        if (moved) {
+            face(mx, my);
+            if (++tick >= WALK_TICKS) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
+        }
+    }
+
+    private int reach() { return gp.tileSize + gp.tileSize / 4; }
+
+    private void updateAttack(double dist) {
+        if (++tick < ATTACK_FRAME_TICKS) return;
+        tick = 0;
+        frame++;
+        if (frame == HIT_FRAME_A || frame == HIT_FRAME_B) swing(dist);
+        if (frame >= ATTACK_FRAMES) {
+            state = State.WALK;
+            frame = 0;
+            pause = ATTACK_PAUSE;
+        }
+    }
+
+    /** Kapak kena: player dapat damage, Zombie Juggernaut sembuh. Kalau player menghindar / kebal, gak sembuh. */
+    private void swing(double dist) {
+        if (gp.player.isDead || dist > reach() + 10) return;
+        int before = gp.player.life;
+        gp.player.takeDamageFrom(DAMAGE, this);
+        if (gp.player.life < before || gp.player.isDead) heal(HEAL_PER_HIT);
+        gp.playSEAt(this, "AxeSlash.wav");
+    }
+
+    private void heal(int amount) {
+        int got = Math.min(amount, maxLife - life);
+        if (got <= 0) return;
+        life += got;
+        healFxAmount = got;
+        healFxTimer = 50;
+    }
+
+    private void face(double dx, double dy) {
+        if (Math.abs(dx) > Math.abs(dy)) direction = dx > 0 ? "right" : "left";
+        else direction = dy > 0 ? "down" : "up";
+    }
+
+    private void trySpawn() {
+        double a = rand.nextDouble() * Math.PI * 2;
+        int d = SPAWN_MIN + rand.nextInt(SPAWN_MAX - SPAWN_MIN);
+        int nx = gp.player.x + (int) (Math.cos(a) * d);
+        int ny = gp.player.y + (int) (Math.sin(a) * d);
+        if (nx < 0 || ny < 0 || blocked(nx, ny)) return;      // coba lagi tick berikutnya
+        x = nx;
+        y = ny;
+        life = maxLife;
+        isDead = false;
+        state = State.WALK;
+        fade = frame = tick = pause = 0;
+        accX = accY = 0;
+        bornNight = lastNight = nightId();                    // malam ini jatahnya habis
+        spawnWait = -1;
+        gp.playSEAt(this, "GolemSpawn.wav");
+    }
+
+    private boolean blocked(int nx, int ny) {
+        Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+        for (Rectangle r : gp.objCol.objects) if (box.intersects(r)) return true;
+        if (gp.waterBoxes != null) for (Rectangle r : gp.waterBoxes) if (box.intersects(r)) return true;
+        if (box.intersects(new Rectangle(gp.player.x + gp.player.solidArea.x, gp.player.y + gp.player.solidArea.y,
+                gp.player.solidArea.width, gp.player.solidArea.height))) return true;
+        for (Entity m : gp.monsters) {
+            if (m == null || m == this || m.isDead || m.solidArea == null) continue;
+            int pad = m instanceof Zombie ? 10 : 0;          // zombie biasa boleh agak numpuk
+            if (box.intersects(new Rectangle(m.x + m.solidArea.x + pad, m.y + m.solidArea.y + pad,
+                    m.solidArea.width - pad * 2, m.solidArea.height - pad * 2))) return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void takeDamage(int dmg, player attacker) {
+        if (isDead) return;
+        if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
+        life -= dmg;
+        if (life > 0) return;
+        life = 0;
+        isDead = true;
+        state = State.DYING;
+        timer = frame = 0;
+        gp.player.killMonster(this);                          // exp, koin, potion
+    }
+
+    private void vanish() {
+        state = State.ABSENT;
+        isDead = true;
+        spawnWait = -1;
+    }
+
+    @Override
+    public void draw(Graphics2D g2) {
+        if (state == State.ABSENT) return;
+        int ts = gp.tileSize;
+        int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+        int foot = sy - ts / 3 + 45 * (ts * 2) / 64;
+        int drawX = sx + ts / 2 - FOOT_X, drawY = foot - FOOT_Y;
+        if (drawX + SIZE < gp.viewMinX() - 50 || drawY + SIZE < gp.viewMinY() - 50
+                || drawX > gp.viewMaxX() + 50 || drawY > gp.viewMaxY() + 50) return;
+
+        int row = "up".equals(direction) ? 1 : "left".equals(direction) ? 2 : "right".equals(direction) ? 3 : 0;
+        BufferedImage img;
+        float alpha;
+        if (state == State.DYING) {
+            img = death[row][Math.min(DEATH_FRAMES - 1, timer / DEATH_TICKS)];
+            alpha = Math.min(1f, (DEATH_FRAMES * DEATH_TICKS + LIE_TICKS + FADE_TICKS - timer) / (float) FADE_TICKS);
+        } else {
+            img = state == State.ATTACK ? attack[row][Math.min(ATTACK_FRAMES - 1, frame)] : walk[row][frame % WALK_FRAMES];
+            alpha = fade / (float) FADE_TICKS;
+            g2.setColor(new Color(0, 0, 0, (int) (90 * alpha)));
+            Gfx.Fx.oval(g2, sx - 2, foot - ts / 5, ts + 4, ts * 2 / 5);
+        }
+        if (img == null) return;
+
+        Composite old = g2.getComposite();
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, alpha))));
+        Gfx.Fx.sprite(g2, img, drawX, drawY);
+        g2.setComposite(old);
+        if (state == State.DYING) return;
+
+        int top = foot - 78 - 10;                              // 78 = tinggi badan sprite
+        int bw = 70, bx = sx + ts / 2 - bw / 2;
+        g2.setColor(new Color(15, 20, 15, 220));
+        g2.fillRect(bx - 1, top - 1, bw + 2, 8);
+        g2.setColor(new Color(60, 10, 10));
+        g2.fillRect(bx, top, bw, 6);
+        g2.setColor(new Color(110, 190, 60));
+        g2.fillRect(bx, top, bw * life / maxLife, 6);
+
+        if (healFxTimer > 0) {                                 // "+150" hijau naik pelan waktu sembuh
+            g2.setFont(new Font("Monospaced", Font.BOLD, 14));
+            String s = "+" + healFxAmount;
+            int a = Math.min(255, healFxTimer * 8);
+            int tx = sx + ts / 2 - g2.getFontMetrics().stringWidth(s) / 2, ty = top - 4 - (50 - healFxTimer) / 3;
+            g2.setColor(new Color(0, 0, 0, a));
+            g2.drawString(s, tx + 1, ty + 1);
+            g2.setColor(new Color(130, 255, 90, a));
+            g2.drawString(s, tx, ty);
+        }
+    }
+}
