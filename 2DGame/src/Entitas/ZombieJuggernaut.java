@@ -266,10 +266,10 @@ public class ZombieJuggernaut extends Entity {
         } else {
             img = state == State.ATTACK ? attack[row][Math.min(ATTACK_FRAMES - 1, frame)] : walk[row][frame % WALK_FRAMES];
             alpha = fade / (float) FADE_TICKS;
-            g2.setColor(new Color(0, 0, 0, (int) (90 * alpha)));
-            Gfx.Fx.oval(g2, sx - 2, foot - ts / 5, ts + 4, ts * 2 / 5);
         }
         if (img == null) return;
+
+        Zombie.drawGroundShadow(g2, sx + ts / 2, foot, SIZE, alpha);
 
         Composite old = g2.getComposite();
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, alpha))));

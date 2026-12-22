@@ -1,6 +1,7 @@
 package Entitas;
 
 import java.awt.AlphaComposite;
+import java.awt.Color;
 import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -265,9 +266,12 @@ public class Zombie extends Entity {
         int row = "up".equals(direction) ? 1 : "left".equals(direction) ? 2 : "right".equals(direction) ? 3 : 0;
         if (frames[row][col] == null) return;
 
+        // Bayangan kontak tetap ada di LOW; Fx.sprite menambahkan siluet arah cahaya di MEDIUM/ULTRA.
+        drawGroundShadow(g2, sx + size / 2, footY, size, alpha);
+
         Composite old = g2.getComposite();
         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, alpha))));
-        g2.drawImage(frames[row][col], sx, sy, size, size, null);
+        Gfx.Fx.sprite(g2, frames[row][col], sx, sy, size, size);
         g2.setComposite(old);
 
         if (state != State.DYING && life < maxLife) {     // bar HP
@@ -277,5 +281,19 @@ public class Zombie extends Entity {
             g2.setColor(new java.awt.Color(200, 50, 50));
             g2.fillRect(bx, sy - 8, 40 * life / maxLife, 5);
         }
+    }
+
+    /** Oval bayangan dasar yang dipakai juga Zombie Juggernaut; ukurannya mengikuti sprite. */
+    static void drawGroundShadow(Graphics2D g2, int centerX, int footY, int spriteWidth, float alpha) {
+        float a = Math.max(0f, Math.min(1f, alpha));
+        if (a < 0.03f) return;
+
+        int shadowWidth = Math.max(18, Math.round(spriteWidth * 0.62f));
+        int shadowHeight = Math.max(6, Math.round(spriteWidth * 0.22f));
+        Color oldColor = g2.getColor();
+        g2.setColor(new Color(0, 0, 0, Math.round(90f * a)));
+        Gfx.Fx.oval(g2, centerX - shadowWidth / 2, footY - shadowHeight / 2 + 2,
+                shadowWidth, shadowHeight);
+        g2.setColor(oldColor);
     }
 }

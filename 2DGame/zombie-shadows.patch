@@ -1,0 +1,68 @@
+diff --git a/2DGame/src/Entitas/Zombie.java b/2DGame/src/Entitas/Zombie.java
+index 58c841e..0000000 100644
+--- a/2DGame/src/Entitas/Zombie.java
++++ b/2DGame/src/Entitas/Zombie.java
+@@ -1,9 +1,10 @@
+ package Entitas;
+ 
+ import java.awt.AlphaComposite;
++import java.awt.Color;
+ import java.awt.Composite;
+ import java.awt.Graphics2D;
+ import java.awt.Rectangle;
+ import java.awt.image.BufferedImage;
+ import java.util.Random;
+ import javax.imageio.ImageIO;
+@@ -265,7 +265,10 @@ public void draw(Graphics2D g2) {
+         int row = "up".equals(direction) ? 1 : "left".equals(direction) ? 2 : "right".equals(direction) ? 3 : 0;
+         if (frames[row][col] == null) return;
+ 
++        // Bayangan kontak tetap ada di LOW; Fx.sprite menambahkan siluet arah cahaya di MEDIUM/ULTRA.
++        drawGroundShadow(g2, sx + size / 2, footY, size, alpha);
++
+         Composite old = g2.getComposite();
+         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, alpha))));
+-        g2.drawImage(frames[row][col], sx, sy, size, size, null);
++        Gfx.Fx.sprite(g2, frames[row][col], sx, sy, size, size);
+         g2.setComposite(old);
+@@ -278,4 +278,18 @@ public void draw(Graphics2D g2) {
+             g2.fillRect(bx, sy - 8, 40 * life / maxLife, 5);
+         }
+     }
++
++    /** Oval bayangan dasar yang dipakai juga Zombie Juggernaut; ukurannya mengikuti sprite. */
++    static void drawGroundShadow(Graphics2D g2, int centerX, int footY, int spriteWidth, float alpha) {
++        float a = Math.max(0f, Math.min(1f, alpha));
++        if (a < 0.03f) return;
++
++        int shadowWidth = Math.max(18, Math.round(spriteWidth * 0.62f));
++        int shadowHeight = Math.max(6, Math.round(spriteWidth * 0.22f));
++        Color oldColor = g2.getColor();
++        g2.setColor(new Color(0, 0, 0, Math.round(90f * a)));
++        Gfx.Fx.oval(g2, centerX - shadowWidth / 2, footY - shadowHeight / 2 + 2,
++                shadowWidth, shadowHeight);
++        g2.setColor(oldColor);
++    }
+ }
+diff --git a/2DGame/src/Entitas/ZombieJuggernaut.java b/2DGame/src/Entitas/ZombieJuggernaut.java
+index 8481870..0000000 100644
+--- a/2DGame/src/Entitas/ZombieJuggernaut.java
++++ b/2DGame/src/Entitas/ZombieJuggernaut.java
+@@ -263,15 +263,15 @@ public void draw(Graphics2D g2) {
+         if (state == State.DYING) {
+             img = death[row][Math.min(DEATH_FRAMES - 1, timer / DEATH_TICKS)];
+             alpha = Math.min(1f, (DEATH_FRAMES * DEATH_TICKS + LIE_TICKS + FADE_TICKS - timer) / (float) FADE_TICKS);
+         } else {
+             img = state == State.ATTACK ? attack[row][Math.min(ATTACK_FRAMES - 1, frame)] : walk[row][frame % WALK_FRAMES];
+             alpha = fade / (float) FADE_TICKS;
+-            g2.setColor(new Color(0, 0, 0, (int) (90 * alpha)));
+-            Gfx.Fx.oval(g2, sx - 2, foot - ts / 5, ts + 4, ts * 2 / 5);
+         }
+         if (img == null) return;
+ 
++        Zombie.drawGroundShadow(g2, sx + ts / 2, foot, SIZE, alpha);
++
+         Composite old = g2.getComposite();
+         g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, alpha))));
+         Gfx.Fx.sprite(g2, img, drawX, drawY);
+         g2.setComposite(old);
