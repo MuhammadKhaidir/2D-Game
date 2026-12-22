@@ -26,8 +26,8 @@ public class ZombieJuggernaut extends Entity {
     private enum State { ABSENT, WALK, ATTACK, DYING }
 
     private static final int SIZE = 192, FOOT_X = 96, FOOT_Y = 156;
-    private static final int WALK_FRAMES = 6, ATTACK_FRAMES = 8, DEATH_FRAMES = 6;
-    private static final int WALK_TICKS = 9, ATTACK_FRAME_TICKS = 5, DEATH_TICKS = 9, ATTACK_PAUSE = 30;
+    private static final int WALK_FRAMES = 6, ATTACK_FRAMES = 8, DEATH_FRAMES = 10;
+    private static final int WALK_TICKS = 9, ATTACK_FRAME_TICKS = 5, DEATH_TICKS = 5, ATTACK_PAUSE = 30;
     private static final int LIE_TICKS = 120, FADE_TICKS = 60;
     private static final int HIT_FRAME_A = 2, HIT_FRAME_B = 6;      // frame benturan kapak (sama dengan Juggernaut)
 
