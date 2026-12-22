@@ -72,6 +72,12 @@ public class Zombie extends Entity {
         });
     }
 
+    /** Kapan boleh ada di dunia. Zombie: cuma malam. */
+    protected boolean canAppear() { return isNight(); }
+
+    /** true = kalau jauh dari player diam di tempat (gak hilang). */
+    protected boolean staysWhenFar() { return false; }
+
     private boolean isNight() {
         int h = gp.world.hour;
         return h >= 18 || h < 6;
@@ -85,19 +91,25 @@ public class Zombie extends Entity {
         }
         if (state == State.ABSENT) {
             if (respawnWait > 0) { respawnWait--; return; }
-            if (!isNight()) { spawnDelay = -1; return; }
+            if (!canAppear()) { spawnDelay = -1; return; }
             if (spawnDelay < 0) spawnDelay = rand.nextInt(400);      // 0-10 detik, biar gak barengan
             if (spawnDelay > 0) { spawnDelay--; return; }
             trySpawn();
             return;
         }
 
-        if (fade < FADE_TICKS && isNight()) fade++;
-        if (!isNight() && --fade <= 0) { vanish(); return; }
-
         int dx = gp.player.x - x, dy = gp.player.y - y;
         double dist = Math.hypot(dx, dy);
-        if (dist > TOO_FAR) { vanish(); return; }
+        if (dist > TOO_FAR) {
+            if (!staysWhenFar()) vanish();
+            return;
+        }
+        // collision area jauh baru kemuat pas player dekat: kalau ternyata nyangkut, pindah tempat
+        if (staysWhenFar() && dist > 900 && blocked(x, y)) { vanish(); return; }
+
+        if (fade < FADE_TICKS && canAppear()) fade++;
+        if (!canAppear() && --fade <= 0) { vanish(); return; }
+
         if (pause > 0) pause--;
         // regen kayak Skeleton: 10 detik gak kena pukul, +1 HP tiap 5 tick
         if (life < maxLife && ++noDamageTimer >= REGEN_AFTER && noDamageTimer % 5 == 0) life++;
@@ -165,12 +177,16 @@ public class Zombie extends Entity {
         else direction = dy > 0 ? "down" : "up";
     }
 
-    private void trySpawn() {
+    protected void trySpawn() {
         double a = rand.nextDouble() * Math.PI * 2;
         int d = SPAWN_MIN + rand.nextInt(SPAWN_MAX - SPAWN_MIN);
         int nx = gp.player.x + (int) (Math.cos(a) * d);
         int ny = gp.player.y + (int) (Math.sin(a) * d);
         if (nx < 0 || ny < 0 || blocked(nx, ny)) return;      // coba lagi tick berikutnya
+        appearAt(nx, ny);
+    }
+
+    protected void appearAt(int nx, int ny) {
         x = nx;
         y = ny;
         life = maxLife;
@@ -181,7 +197,7 @@ public class Zombie extends Entity {
         spawnDelay = -1;
     }
 
-    private boolean blocked(int nx, int ny) {
+    protected boolean blocked(int nx, int ny) {
         Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
         for (Rectangle r : gp.objCol.objects) if (box.intersects(r)) return true;
         if (gp.waterBoxes != null) for (Rectangle r : gp.waterBoxes) if (box.intersects(r)) return true;
