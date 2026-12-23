@@ -23,6 +23,15 @@ public class MummyJuggernaut extends ZombieJuggernaut {
     @Override
     protected void heal(int amount) { }
 
+    @Override
+    protected int deathTicks() { return 9; }            // lebih pelan biar rontoknya keliatan
+
+    @Override
+    protected int lieTicks() { return 0; }              // udah jadi pasir, gak ada mayat
+
+    @Override
+    protected int fadeOutTicks() { return 18; }         // bayangannya cepet ilang
+
     /** Cuma muncul di pasir gurun (di sekitar player yang lagi ada di gurun). */
     @Override
     protected boolean spawnAllowed(int nx, int ny) {

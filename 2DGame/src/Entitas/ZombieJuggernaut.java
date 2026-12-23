@@ -98,7 +98,7 @@ public class ZombieJuggernaut extends Entity {
     @Override
     public void update() {
         if (state == State.DYING) {
-            if (++timer >= DEATH_FRAMES * DEATH_TICKS + LIE_TICKS + FADE_TICKS) vanish();
+            if (++timer >= DEATH_FRAMES * deathTicks() + lieTicks() + fadeOutTicks()) vanish();
             return;
         }
         if (healFxTimer > 0) healFxTimer--;
@@ -251,6 +251,14 @@ public class ZombieJuggernaut extends Entity {
         gp.player.killMonster(this);                          // exp, koin, potion
     }
 
+    /** Lama tiap frame mati. */
+    protected int deathTicks() { return DEATH_TICKS; }
+
+    /** Lama mayat tergeletak, lalu lama memudarnya. */
+    protected int lieTicks() { return LIE_TICKS; }
+
+    protected int fadeOutTicks() { return FADE_TICKS; }
+
     private void vanish() {
         state = State.ABSENT;
         isDead = true;
@@ -271,8 +279,8 @@ public class ZombieJuggernaut extends Entity {
         BufferedImage img;
         float alpha;
         if (state == State.DYING) {
-            img = death[row][Math.min(DEATH_FRAMES - 1, timer / DEATH_TICKS)];
-            alpha = Math.min(1f, (DEATH_FRAMES * DEATH_TICKS + LIE_TICKS + FADE_TICKS - timer) / (float) FADE_TICKS);
+            img = death[row][Math.min(DEATH_FRAMES - 1, timer / deathTicks())];
+            alpha = Math.min(1f, (DEATH_FRAMES * deathTicks() + lieTicks() + fadeOutTicks() - timer) / (float) fadeOutTicks());
         } else {
             img = state == State.ATTACK ? attack[row][Math.min(ATTACK_FRAMES - 1, frame)] : walk[row][frame % WALK_FRAMES];
             alpha = fade / (float) FADE_TICKS;
