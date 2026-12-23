@@ -490,6 +490,26 @@ def gantung(side, ayun=0.0, panjang=LENGAN):
     return tuple(V3(24.5 * side, 76, -0.5) + d * panjang)
 
 
+# Jalan 6 frame, berat & reot: 0 kaki kanan menghantam (ditahan), 1 kaki kiri terangkat, 2 kaki kiri di puncak,
+# 3 kaki kiri menghantam (ditahan), 4-5 gantian kaki kanan. Lama tiap frame & jarak maju: SkullJuggernaut.java.
+TAPAK = ((14, 0), (6, 0), (-4, 0), (-14, 0), (-9, 11), (7, 13))   # kaki kanan: (z, angkat); kiri = geser 3 frame
+# Kalau z kaki tumpu (frame 0-3) diubah, WALK_STEP di SkullJuggernaut.java harus ikut (selisih z x SKALA).
+
+
+def langkah(i):
+    k, sisi = i % 3, 1 if i < 3 else -1            # sisi 1 = kaki kanan yang menumpu
+    (zr, yr), (zl, yl) = TAPAK[i], TAPAK[(i + 3) % 6]
+    hip = (pinggul(14) - 3.0, pinggul(6) - 1.0, pinggul(4) - 0.3)[k]     # ambruk saat mendarat, naik saat melangkah
+    r = tuple(V3(*G.REST_HAND) + V3(0, (-3.0, -0.8, 1.2)[k], -1.5 * sisi))
+    ayun = (0.22, 0.34, 0.08, -0.22, -0.34, -0.08)[i]                    # lengan bebas telat mengikuti kaki
+    l = gantung(1, ayun, LENGAN - (2.8, 0.8, 0.4)[k])
+    kw = dict(hip=hip, up=(-1.8, -0.4, 0.6)[k], lean=(0.14, 0.08, 0.04)[k],
+              twist=sisi * (0.08, 0.02, -0.05)[k], roll=sisi * (0.025, 0.085, 0.055)[k],
+              chin=(-0.17, -0.02, -0.07)[k],                             # kepala tersentak, memantul, lalu terkulai
+              foot_r=(-11, yr, zr), foot_l=(11, yl, zl), sway=(0, 0))
+    return r, l, kw
+
+
 def poses_tengkorak(asli):
     def diam_jalan(anim):
         if anim == "attack":                  # persis pose skill 3 Juggernaut (Hantaman Bumi), 8 frame
@@ -503,13 +523,7 @@ def poses_tengkorak(asli):
                 r, l = G.REST_HAND, gantung(1)                                     # tangan kapak: pegangan biasa
                 kw = dict(hip=pinggul(0), up=napas, lean=0.0, foot_l=(11, 0, 0), foot_r=(-11, 0, 0), sway=(0, 0))
             else:
-                th = (i + 0.5) / 6 * 2 * math.pi
-                s, c = math.sin(th), math.cos(th)
-                z = 10 * s
-                r = tuple(V3(*G.REST_HAND) + V3(0, abs(c) * 1.6 - 0.8, -s * 2))
-                l = gantung(1, -0.3 * s, LENGAN - 0.5)
-                kw = dict(hip=pinggul(z), lean=0.04, twist=0.05 * s, foot_r=(-11, max(0, c) * 3, z),
-                          foot_l=(11, max(0, -c) * 3, -z), sway=(1.5 * c, -1.5))
+                r, l, kw = langkah(i)
             out.append(G.pose(hand_r=r, hand_l=l, hand_r_empty=r, axe=G.carry(r, G.REST_U, G.REST_B), **kw))
         return out
 
@@ -528,6 +542,23 @@ def pasang(modul):
     G.arm, G.leg, G.skirt, G.torso, G.mantle, G.head = arm, leg, rok, torso, mantle, head
     G.FACE_PTS, G.render = MATA, render
     G.poses = poses_tengkorak(G.poses)
+    G.build = miring(G.build)
+
+
+def miring(build):
+    """Pose dengan "roll": badan atas (rusuk, bahu, kepala, lengan, kapak, mata) doyong ke samping; kaki tetap."""
+    def hasil(p, armed, d):
+        roll = p.get("roll", 0.0)
+        if not roll:
+            return build(p, armed, d)
+        rot = G.rot
+        G.rot = lambda axis, a: rot("z", roll) @ rot(axis, a) if axis == "y" else rot(axis, a)
+        try:
+            return build(p, armed, d)
+        finally:
+            G.rot = rot
+
+    return hasil
 
 
 if __name__ == "__main__":

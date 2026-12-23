@@ -35,6 +35,17 @@ public class SkullJuggernaut extends ZombieJuggernaut {
 
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
 
+    // Jalan berat: frame 0 & 3 = kaki menghantam (ditahan). Badan cuma maju pas frame ganti, sejauh geseran kaki tumpu
+    // di sprite (selisih z di TAPAK x SKALA 0.68), jadi kaki yang menapak gak meluncur. Total 38 px per 60 tick.
+    private static final int[] WALK_TICKS = { 14, 9, 7, 14, 9, 7 };
+    private static final double[] WALK_STEP = { 5.44, 6.8, 6.8, 5.44, 6.8, 6.8 };   // maju saat keluar dari frame ini
+
+    @Override
+    protected int walkFrameTicks(int f) { return WALK_TICKS[f]; }
+
+    @Override
+    protected double walkPace(int f, int tick) { return tick >= WALK_TICKS[f] - 1 ? WALK_STEP[f] : 0; }
+
     @Override
     protected int attackFrames() { return ATTACK_TICKS.length; }
 

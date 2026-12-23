@@ -154,7 +154,8 @@ public class ZombieJuggernaut extends Entity {
         }
         if (!chasing) { frame = 0; return; }              // player jauh / mati: diam menunggu
 
-        double mx = dx / dist * speed, my = dy / dist * speed;
+        double pace = walkPace(frame, tick);
+        double mx = dx / dist * pace, my = dy / dist * pace;
         accX += mx;
         accY += my;
         int stepX = (int) accX, stepY = (int) accY;
@@ -168,12 +169,19 @@ public class ZombieJuggernaut extends Entity {
             if (Math.abs(dx) >= Math.abs(dy) && !blocked(x, y + sy * 2)) { y += sy * 2; moved = true; }
             else if (!blocked(x + sx * 2, y)) { x += sx * 2; moved = true; }
         }
-        moving = moved || (wasMoving && stepX == 0 && stepY == 0);   // tick tanpa geser 1 px tetap dihitung jalan
-        if (moved) {
-            face(mx, my);
-            if (++tick >= WALK_TICKS) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
+        boolean still = stepX == 0 && stepY == 0;           // tick tanpa geser 1 px (termasuk jeda kaki) tetap dihitung jalan
+        moving = moved || still;
+        if (moved || still) {
+            if (moved) face(mx, my);
+            if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
         }
     }
+
+    /** Lama frame jalan ke-f. */
+    protected int walkFrameTicks(int f) { return WALK_TICKS; }
+
+    /** Jarak maju (px) pada tick ini. */
+    protected double walkPace(int f, int tick) { return speed; }
 
     private int reach() { return gp.tileSize + gp.tileSize / 4; }
 
