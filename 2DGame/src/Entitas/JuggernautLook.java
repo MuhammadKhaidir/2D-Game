@@ -28,6 +28,7 @@ final class JuggernautLook {
     static final int JUMP_FRAMES = 3;                   // jongkok, di udara, hantam tanah
     static final int PUNCH_FRAMES = 8;                  // tebasan atas (0-3) + sapuan samping (4-7); hantaman di frame 2 & 6
     static final int DEATH_FRAMES = 6;
+    static final int SMASH_FRAMES = 8;                  // Hantaman Bumi: angkat ke belakang (0-2), ayun (3-4), kena (5), tahan, bangkit
 
     private static JuggernautLook instance;
 
@@ -37,6 +38,7 @@ final class JuggernautLook {
     final BufferedImage[][] jump = load("jump", JUMP_FRAMES);
     final BufferedImage[][] punch = load("attack", PUNCH_FRAMES);
     final BufferedImage[][] death = load("death", DEATH_FRAMES);
+    final BufferedImage[][] smash = load("smash", SMASH_FRAMES);   // nggak ada versi "empty": cuma dipakai selagi kapak di tangan
     final BufferedImage[][] idleEmpty = load("idle_empty", IDLE_FRAMES);
     final BufferedImage[][] walkEmpty = load("walk_empty", WALK_FRAMES);
     final BufferedImage[][] runEmpty = load("run_empty", RUN_FRAMES);

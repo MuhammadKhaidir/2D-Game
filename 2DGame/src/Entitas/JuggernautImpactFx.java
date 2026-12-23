@@ -19,11 +19,15 @@ final class JuggernautImpactFx {
     private final double[][][] crack = new double[CRACKS][SEGMENTS + 1][2];   // satuan tile
     private final double[][] rock = new double[ROCKS][5];                     // sudut, laju, lompat, ukuran, -
     private int age = LIFE;
+    private double power = 1;                                                  // > 1 = hantaman lebih dahsyat
     int worldX, worldY;
 
     boolean active() { return age < LIFE; }
 
-    void start(int wx, int wy) {
+    void start(int wx, int wy) { start(wx, wy, 1.0); }
+
+    void start(int wx, int wy, double force) {
+        power = force;
         worldX = wx;
         worldY = wy;
         age = 0;
@@ -31,16 +35,16 @@ final class JuggernautImpactFx {
             double a = i * Math.PI * 2 / CRACKS + rnd.nextDouble() * 0.5, len = 0.4;
             for (int p = 0; p <= SEGMENTS; p++) {                            // zigzag pendek-pendek, mulai di luar badan
                 double side = (p % 2 == 0 ? 1 : -1) * (0.05 + rnd.nextDouble() * 0.09);
-                crack[i][p][0] = Math.cos(a) * len - Math.sin(a) * side;
-                crack[i][p][1] = (Math.sin(a) * len + Math.cos(a) * side) * 0.55;   // dipipihkan: kesan di tanah
+                crack[i][p][0] = (Math.cos(a) * len - Math.sin(a) * side) * power;
+                crack[i][p][1] = (Math.sin(a) * len + Math.cos(a) * side) * 0.55 * power;   // dipipihkan: kesan di tanah
                 len += 0.16 + rnd.nextDouble() * 0.14;
             }
         }
         for (double[] r : rock) {
             r[0] = rnd.nextDouble() * Math.PI * 2;
-            r[1] = 0.03 + rnd.nextDouble() * 0.07;                            // tile per tick
-            r[2] = 0.09 + rnd.nextDouble() * 0.11;                            // laju ke atas
-            r[3] = 3 + rnd.nextInt(5);
+            r[1] = (0.03 + rnd.nextDouble() * 0.07) * power;                  // tile per tick
+            r[2] = (0.09 + rnd.nextDouble() * 0.11) * power;                  // laju ke atas
+            r[3] = (int) Math.round((3 + rnd.nextInt(5)) * power);
         }
     }
 
@@ -105,9 +109,9 @@ final class JuggernautImpactFx {
             double p = 1 - Math.pow(1 - age / 32.0, 2);
             for (int i = 0; i < PUFFS; i++) {
                 double a = i * Math.PI * 2 / PUFFS;
-                int px = cx + (int) (Math.cos(a) * (0.5 + p * 1.8) * ts);
-                int py = cy + (int) (Math.sin(a) * (0.25 + p * 0.9) * ts) - age / 3;
-                int r = (int) (ts * (0.14 + p * 0.22));
+                int px = cx + (int) (Math.cos(a) * (0.5 + p * 1.8) * power * ts);
+                int py = cy + (int) (Math.sin(a) * (0.25 + p * 0.9) * power * ts) - age / 3;
+                int r = (int) (ts * (0.14 + p * 0.22) * power);
                 g2.setColor(new Color(176, 154, 122, 170 - age * 5));
                 g2.fillOval(px - r, py - r * 3 / 4, r * 2, r * 3 / 2);
             }

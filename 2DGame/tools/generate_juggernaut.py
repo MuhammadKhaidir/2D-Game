@@ -317,7 +317,7 @@ def leg(pts, side, hip, foot):
                tone=rng.rand() * 0.34 - 0.15, seed=25)
 
 
-def skirt(pts, swing_l, swing_r):
+def skirt(pts, swing_l, swing_r, lunge=0.0):
     rng = np.random.RandomState(7)
     for k in range(12):
         an = -math.pi + (k + 0.5) * math.pi / 6
@@ -326,6 +326,7 @@ def skirt(pts, swing_l, swing_r):
         push = (swing_l if sx > 0 else swing_r) * max(0, sz)
         top = v(sx * 15.6, 43, sz * 14)
         bot = v(sx * (19.5 + 0.0 * sw), 31 + (k % 2) * 2.5, sz * 17 + push * 0.8)
+        bot = bot + v(0, lunge * (0.6 + 0.3 * abs(sz)), lunge * sz * 0.15)   # kuda-kuda lebar: lidah rok tersingkap ikut paha
         side = nz(v(sz, 0, -sx))
         mat = "leather" if k % 2 else "strap"
         for j in np.linspace(-3.2, 3.2, 9):
@@ -565,6 +566,16 @@ def swoosh(spec, t_of):
     return pts
 
 
+def planted(tw, ln, hp, hand, u, free, blade=(0.75, 0.66, 0.0)):
+    """Pose satu tangan yang ditulis di koordinat dunia (tangan kapak, arah gagang, tangan bebas); putaran badan dibatalkan di sini."""
+    R = rot("y", tw) @ rot("x", ln)
+    pivot = v(0, 42, 0)
+    t = pivot - R @ pivot + v(0, hp, 0)
+    h = R.T @ (v(*hand) - t)
+    return dict(twist=tw, lean=ln, hip=hp, hand_r=tuple(h), hand_l=tuple(R.T @ (v(*free) - t)),
+                axe=carry(h, R.T @ nz(u), tuple(R.T @ nz(blade))))
+
+
 def poses(anim):
     out = []
     if anim == "idle":
@@ -622,6 +633,22 @@ def poses(anim):
                 trail = None if bend is None else (ks[0], ks[i], [v(x * side, y, z) for x, y, z in bend])
                 out.append(pose(twist=tw, lean=ln, hip=hp, sway=sw, roar=roar, trail=trail, **stance,
                                 **diagonal(tw, G, u, f, side)))
+    elif anim == "smash":
+        # Hantaman Bumi: kaki kiri maju, kapak diangkat ke belakang, diayun satu tangan ke depan sampai menancap di tanah.
+        # Kuda-kuda akhir: kaki kiri menekuk di depan, kaki kanan lurus ke belakang, badan membungkuk. Frame 5 = saat kena.
+        keys = [  # putar, condong, pinggul, tangan kapak, arah gagang, arah bilah, tangan bebas, kaki kiri (z), kaki kanan (z), rambut, teriak
+            (-0.10, 0.06, -3, (-31, 56, 6), (-0.34, 0.74, -0.58), (0.6, 0.6, 0.5), (32, 44, 12), 15, -11, (0, -1), False),    # melangkah
+            (-0.22, -0.06, -3, (-33, 84, -2), (-0.34, 0.68, -0.65), (0.6, 0.6, 0.5), (32, 56, 22), 19, -16, (0, 1), False),   # kapak diangkat
+            (-0.34, -0.18, -4, (-33, 94, -13), (-0.40, 0.22, -0.89), (0.5, 0.8, 0.0), (28, 66, 28), 21, -21, (0, 3), True),   # ancang-ancang penuh
+            (-0.12, 0.10, -4, (-31, 106, 8), (-0.24, 0.97, 0.05), (0.65, 0.0, 0.76), (36, 62, 14), 22, -25, (0, -4), True),   # di atas kepala
+            (0.10, 0.46, -9, (-28, 68, 46), (-0.40, 0.42, 0.82), (0.6, 0.8, 0.0), (40, 54, -2), 22, -30, (0, -9), True),      # turun
+            (0.14, 0.70, -16, (-28, 23, 42), (-0.58, -0.24, 0.78), (-0.7, 0.7, 0.0), (40, 52, -12), 22, -35, (0, -5), True),   # kena
+            (0.16, 0.76, -18, (-28, 21, 42), (-0.58, -0.22, 0.78), (-0.7, 0.7, 0.0), (39, 49, -10), 22, -36, (0, 3), True),    # tertahan
+            (0.04, 0.38, -7, (-31, 38, 30), (-0.48, -0.06, 0.87), (-0.7, 0.7, 0.0), (34, 43, 4), 19, -20, (0, 0), False),      # bangkit
+        ]
+        for i, (tw, ln, hp, hand, u, blade, free, zl, zr, sway, roar) in enumerate(keys):
+            out.append(pose(foot_l=(13, 0, zl), foot_r=(-13, 0, zr), sway=sway, roar=roar, buried=i >= 5, lunge=(0, 1, 2, 3, 8, 13, 13, 6)[i],
+                            skirt=(max(0, zl - 12) * 0.35, 0), **planted(tw, ln, hp, hand, u, free, blade)))
     elif anim == "death":
         out.append(pose(lean=-0.24, hip=-2, roar=True, hand_l=(40, 55, 8), hand_r=(-38, 58, 6), ground_axe=False,
                         axe=((-38, 58, 6), (-0.5, 0.8, -0.3), (0.7, 0.4, 0.5)), sway=(0, 5)))
@@ -640,7 +667,7 @@ def build(p, armed, d):
     for side, foot in ((1, p["foot_l"]), (-1, p["foot_r"])):
         leg(lower, side, hip - 1, foot)
     sk = Cloud()
-    skirt(sk, *p["skirt"])
+    skirt(sk, *p["skirt"], lunge=p.get("lunge", 0.0))
     lower.merge(sk, t=v(0, p["hip"], 0))
     torso(upper)
     mantle(upper)
@@ -653,12 +680,21 @@ def build(p, armed, d):
             back = (rot("y", p["twist"]) @ rot("x", p["lean"])).T      # batalkan putaran badan: kapaknya nggak ikut goyang
             u, b = back @ nz((0.0, 0.18, 1.0)), back @ v(0, 1, 0)
             G = v(*p["hand_r"]) + nz(u) * 13
-        axe(upper, G, u, b)
+        if p.get("buried") and d == 3:      # dari kanan: bilah menghadap kamera biar nggak tinggal garis tipis
+            b = (rot("y", p["twist"]) @ rot("x", p["lean"])).T @ v(0, 1, 0)
+        weapon = Cloud() if p.get("buried") else upper
+        axe(weapon, G, u, b)
     R = rot("y", p["twist"]) @ rot("x", p["lean"])
     pivot = v(0, 42, 0)
     t = pivot - R @ pivot + v(0, p["hip"] + p["up"], 0)
     scene.merge(lower)
     scene.merge(upper, R=R, t=t)
+    if armed and p["axe"] is not None and p.get("buried"):    # bilah yang masuk tanah nggak digambar (menancap)
+        sunk = Cloud()
+        sunk.merge(weapon, R=R, t=t)
+        for pp, nn, mm, tn in zip(sunk.P, sunk.N, sunk.Mt, sunk.T):
+            keep = pp[:, 1] > 0.0
+            scene.add(pp[keep], nn[keep], mm[keep], tn[keep])
     eyes = [(R @ (v(3.9 * s, 95.6, 11.2) + v(*HEAD_OFF)) + t) for s in (-1, 1)]
     if p["fall"] > 0:                               # rubuh: depan/belakang ke samping, kiri/kanan telungkup ke depan
         a = p["fall"] * math.radians(86)
@@ -788,7 +824,7 @@ def render(cloud, yaw, eyes, trail=None):
 
 
 YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, kanan
-ANIMS = ("idle", "walk", "run", "jump", "attack", "death")
+ANIMS = ("idle", "walk", "run", "jump", "attack", "smash", "death")
 
 
 def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):
@@ -816,7 +852,7 @@ if __name__ == "__main__":
     anims = sys.argv[1:] or ANIMS                                  # mis. "run" buat bikin ulang lari saja
     for anim in anims:
         sheet(anim, True).save(os.path.join(dest, anim + ".png"), optimize=True)
-        if anim != "death":
+        if anim not in ("death", "smash"):       # smash cuma dipakai selagi kapaknya di tangan
             sheet(anim, False).save(os.path.join(dest, anim + "_empty.png"), optimize=True)
         print(anim, "ok", flush=True)
     if not sys.argv[1:]:

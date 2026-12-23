@@ -53,6 +53,19 @@ public class Juggernaut extends Entity {
     private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
     private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
     private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
+
+    // ---- Hantaman Bumi (skill 3): kapak diayun satu tangan sampai menancap di tanah
+    private static final int SMASH_DAMAGE = 2000;            // semua musuh dalam radius
+    private static final double SMASH_TILES = 3.5;           // radius dari titik kapak menghantam (tile)
+    private static final int SMASH_COOLDOWN = 12 * 40;       // 12 detik
+    private static final double SMASH_AI_TILES = 1.8;        // dipakai sendiri kalau musuh sedekat ini (ke tepi badan)
+    private static final float SHAKE_SMASH = 22f;            // getaran layar (px)
+    private static final int SMASH_SHAKE_TICKS = 30;
+    private static final int[] SMASH_FRAME_TICKS = { 6, 6, 16, 4, 4, 8, 18, 10 };   // frame 2 = ancang-ancang ditahan
+    private static final int SMASH_HIT_TICK = 6 + 6 + 16 + 4 + 4 + 1;               // tick pertama frame 5 (kapak kena tanah)
+    private static final int SMASH_SWING_TICK = 6 + 6 + 16 + 1;                     // mulai mengayun
+    // posisi mata kapak di tanah relatif titik kaki, per arah (depan, belakang, kiri, kanan), dalam piksel sprite
+    private static final int[][] SMASH_POINT = { { -39, 14 }, { 39, -14 }, { -55, -10 }, { 55, 10 } };
     private static final Rectangle SIGHT_BOX = new Rectangle(-4, -4, 8, 8);
     private static final int DEATH_SHOW_TICKS = 4 * 40;      // lama badan yang roboh masih kelihatan
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
@@ -79,6 +92,9 @@ public class Juggernaut extends Entity {
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
     private int recoverTimer = 0;                            // > 0 = masih di pose mendarat
     private int commandSlamCooldown = 0;
+    private int smashTick = 0;                               // > 0 = lagi Hantaman Bumi
+    private int smashCooldown = 0;
+    private double impactRadius = SLAM_TILES;                // radius gelombang kejut efek terakhir
     private final JuggernautLook look = JuggernautLook.get();
     private final JuggernautAxe axe;
     private int axeCooldown = 0;                             // > 0 = belum boleh lempar lagi (jalan terus kalau kapak sudah di tangan)
@@ -172,6 +188,7 @@ public class Juggernaut extends Entity {
         provokedAttacker = null;
         moving = false;
         jumpTick = 0;
+        smashTick = 0;
         punchTick = 0;
         punchTarget = null;
         throwTick = 0;
@@ -197,6 +214,8 @@ public class Juggernaut extends Entity {
         throwTick = 0;
         axeCooldown = 0;
         commandSlamCooldown = 0;
+        smashTick = 0;
+        smashCooldown = 0;
         crowd = 0;
         axe.cancel();
         moving = false;
@@ -264,6 +283,7 @@ public class Juggernaut extends Entity {
         calmTicks = 0;
         jumpTick = 0;
         recoverTimer = 0;
+        smashTick = 0;
         punchTick = 0;
         punchTarget = null;
         throwTick = 0;
@@ -307,6 +327,7 @@ public class Juggernaut extends Entity {
         if (runHold > 0) { runHold--; runPhase += runRate; }
         if (punchCooldown > 0) punchCooldown--;
         if (commandSlamCooldown > 0) commandSlamCooldown--;
+        if (smashCooldown > 0) smashCooldown--;
         if (axeCooldown > 0 && !axe.isActive()) axeCooldown--;     // cooldown baru jalan setelah kapaknya balik
         if (axe.update(this)) axeCooldown = sparring() ? SPAR_AXE_COOLDOWN : AXE_COOLDOWN;          // true = kapak baru saja kembali ke tangan
         if (jumpTick > 0) {
@@ -318,6 +339,12 @@ public class Juggernaut extends Entity {
             recoverTimer--;
             animTick++;
             moving = false;
+            return;
+        }
+        if (smashTick > 0) {                     // Hantaman Bumi: diam di tempat sampai selesai
+            animTick++;
+            moving = false;
+            updateSmash();
             return;
         }
         // Begitu ayunan dimulai, selesaikan seluruh animasi dan hit ke target yang dikunci.
@@ -374,6 +401,11 @@ public class Juggernaut extends Entity {
                 punchTick = 0;
             } else {
                 boolean inReach = inPunchReach(enemy);
+                if (punchTick == 0 && smashCooldown == 0 && !axe.isActive()
+                        && edgeDistanceTo(enemy) <= SMASH_AI_TILES * ts) {
+                    startSmash(enemy.x - x, enemy.y - y);
+                    return;
+                }
                 if (punchTick == 0 && tryStartThrow(inReach)) return;   // musuh di luar jangkauan / lagi dikepung: lempar kapak
                 if (!inReach) {
                     // Jangan berhenti di radius pukul yang lama: dekati musuh dulu, baru ayunkan kapak.
@@ -425,6 +457,7 @@ public class Juggernaut extends Entity {
         sparSettled = false;
         sparBusy = false;
         sparJumpCooldown = 0;
+        smashTick = 0;
         alerted = false;
         calmTicks = 0;
         enemy = null;
@@ -609,7 +642,8 @@ public class Juggernaut extends Entity {
             jumpTick = 0;
             recoverTimer = RECOVER_TICKS;
             crushTreesAtLanding();
-            impact.start(x + gp.tileSize / 2, y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64);
+            impactRadius = SLAM_TILES;
+            impact.start(x + gp.tileSize / 2, footY());
             gp.playSEAt(this, "GolemSmash.wav");
             slam();
         }
@@ -629,12 +663,73 @@ public class Juggernaut extends Entity {
 
     /** Diukur ke tepi badan musuh (bukan titik tengahnya), jadi boss yang badannya besar tetap kena. */
     private boolean inSlam(Entity e) {
+        return inRadius(e, x + solidArea.x + solidArea.width / 2, y + solidArea.y + solidArea.height / 2, SLAM_TILES);
+    }
+
+    private boolean inRadius(Entity e, int cx, int cy, double tiles) {
         if (e == null || !RoyalWizard.isLive(e)) return false;
-        int cx = x + solidArea.x + solidArea.width / 2, cy = y + solidArea.y + solidArea.height / 2;
         int left = e.x + e.solidArea.x, top = e.y + e.solidArea.y;
         int nx = Math.max(left, Math.min(cx, left + e.solidArea.width));
         int ny = Math.max(top, Math.min(cy, top + e.solidArea.height));
-        return Math.hypot(nx - cx, ny - cy) <= SLAM_TILES * gp.tileSize;
+        return Math.hypot(nx - cx, ny - cy) <= tiles * gp.tileSize;
+    }
+
+    /** Garis kaki sprite di dunia (sama dengan yang dipakai draw). */
+    private int footY() { return y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64; }
+
+    // =====================================================================  Hantaman Bumi
+
+    /** Hadap ke arah sumbu yang paling dominan, lalu mulai ayunan. */
+    private void startSmash(int dx, int dy) {
+        if (Math.abs(dy) > Math.abs(dx)) facing = dy < 0 ? 1 : 0;
+        else facing = dx < 0 ? 2 : 3;
+        smashTick = 1;
+        smashCooldown = SMASH_COOLDOWN;
+        punchTick = 0;
+        punchTarget = null;
+        throwTick = 0;
+        runHold = 0;
+        moving = false;
+        bestDist = Double.MAX_VALUE;
+        stuckTicks = 0;
+    }
+
+    private void updateSmash() {
+        smashTick++;
+        if (smashTick == SMASH_SWING_TICK) gp.playSEAt(this, "AxeSlash.wav");
+        if (smashTick == SMASH_HIT_TICK) smashImpact();
+        int total = 0;
+        for (int t : SMASH_FRAME_TICKS) total += t;
+        if (smashTick > total) {
+            smashTick = 0;
+            punchCooldown = PUNCH_COOLDOWN;
+        }
+    }
+
+    /** Kapak menancap: retakan besar di ujung kapak, semua musuh dalam SMASH_TILES kena SMASH_DAMAGE. */
+    private void smashImpact() {
+        int cx = x + gp.tileSize / 2 + SMASH_POINT[facing][0], cy = footY() + SMASH_POINT[facing][1];
+        impactRadius = SMASH_TILES;
+        impact.start(cx, cy, 1.5);
+        gp.playSEAt(this, "GolemSmash.wav");
+        if (!gp.inOutsideWorld()) {
+            for (Entity m : gp.heroEscort.domainEnemies()) if (inRadius(m, cx, cy, SMASH_TILES)) hurt(m, SMASH_DAMAGE);
+            return;
+        }
+        if (gp.monsters != null)
+            for (Entity m : gp.monsters) if (inRadius(m, cx, cy, SMASH_TILES)) hurt(m, SMASH_DAMAGE);
+        if (gp.guardians != null)
+            for (Guardian g : gp.guardians)
+                if (g != null && g.isHostile() && inRadius(g, cx, cy, SMASH_TILES)) hurt(g, SMASH_DAMAGE);
+    }
+
+    private int smashFrame() {
+        int t = smashTick - 1;
+        for (int i = 0; i < SMASH_FRAME_TICKS.length; i++) {
+            if (t < SMASH_FRAME_TICKS[i]) return i;
+            t -= SMASH_FRAME_TICKS[i];
+        }
+        return SMASH_FRAME_TICKS.length - 1;
     }
 
     /** Kill dari Juggernaut tidak memberikan reward kepada player. */
@@ -693,24 +788,27 @@ public class Juggernaut extends Entity {
     int bodyCenterY() { return y + solidArea.y + solidArea.height / 2; }
 
     /** Dua skill yang bisa diarahkan manual dari menu perintah pahlawan. */
-    public int commandSkillCount() { return 2; }
+    public int commandSkillCount() { return 3; }
 
     public String commandSkillName(int index) {
         if (index == 0) return "Hantaman Tanah";
         if (index == 1) return "Kapak Berputar";
+        if (index == 2) return "Hantaman Bumi";
         return "Skill";
     }
 
     public double commandSkillRangeTiles(int index) {
         if (index == 0) return 8.0;
         if (index == 1) return AXE_MAX_TILES;
+        if (index == 2) return SMASH_TILES;              // cuma buat milih arah
         return 0.0;
     }
 
     public boolean canCommandSkill(int index) {
-        if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || axe.isActive() || punchTick > 0) return false;
+        if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || axe.isActive() || punchTick > 0 || smashTick > 0) return false;
         if (index == 0) return commandSlamCooldown <= 0;
         if (index == 1) return axeCooldown <= 0;
+        if (index == 2) return smashCooldown <= 0;
         return false;
     }
 
@@ -737,6 +835,10 @@ public class Juggernaut extends Entity {
             bestDist = Double.MAX_VALUE;
             stuckTicks = 0;
             faceThrow();
+            return true;
+        }
+        if (index == 2) {
+            startSmash(worldX - bodyCenterX(), worldY - bodyCenterY());
             return true;
         }
         return false;
@@ -957,6 +1059,11 @@ public class Juggernaut extends Entity {
             float left = 1 - (RECOVER_TICKS - recoverTimer) / (float) RECOVER_TICKS;
             amp = SHAKE_LAND * left * left;
         }
+        int sinceSmash = smashTick - SMASH_HIT_TICK;
+        if (smashTick > 0 && sinceSmash >= 0 && sinceSmash < SMASH_SHAKE_TICKS) {
+            float left = 1 - sinceSmash / (float) SMASH_SHAKE_TICKS;
+            amp = SHAKE_SMASH * left * left;
+        }
         double tiles = distToPlayer() / gp.tileSize;
         return amp * (float) Math.max(0, Math.min(1, (13 - tiles) / 8));
     }
@@ -968,7 +1075,7 @@ public class Juggernaut extends Entity {
     public void drawGroundFx(Graphics2D g2) {
         if (isDead) return;
         impact.drawGround(g2, impact.worldX - gp.player.x + gp.player.screenX,
-                impact.worldY - gp.player.y + gp.player.screenY, gp.tileSize, SLAM_TILES);
+                impact.worldY - gp.player.y + gp.player.screenY, gp.tileSize, impactRadius);
     }
 
     public boolean isAirborne() { return jumpTick > CROUCH_TICKS; }
@@ -1062,6 +1169,7 @@ public class Juggernaut extends Entity {
                 stuckTicks = 0;
                 puffTimer = 24;
                 jumpTick = 0;
+                smashTick = 0;
                 punchTick = 0;
                 throwTick = 0;
                 return;
@@ -1213,6 +1321,8 @@ public class Juggernaut extends Entity {
             drawY -= lift;
         } else if (recoverTimer > 0) {
             img = leap[2];                                   // kapak menghantam tanah
+        } else if (smashTick > 0) {
+            img = look.smash[facing][smashFrame()];
         } else if (throwTick > 0) {
             img = swing[Math.min(THROW_FRAMES - 1, (throwTick - 1) / THROW_FRAME_TICKS)];   // ayunan lempar
         } else if (punchTick > 0) {
