@@ -375,7 +375,7 @@ public class GamePanel extends JPanel implements Runnable{
         // 100 mummy (slot 120-219): tersebar di gurun pasir, siang & malam. Lihat Entitas/Mummy.java.
         for (int i = 120; i < 220; i++) monsters[i] = new Entitas.Mummy(this);
 
-        // 1 zombie juggernaut (slot 220): muncul sekali tiap malam, nyembuhin diri tiap kapaknya kena. Lihat Entitas/ZombieJuggernaut.java.
+        // 1 zombie juggernaut (slot 220): muncul berulang tiap malam (jeda 90-150 detik), nyembuhin diri tiap kapaknya kena. Lihat Entitas/ZombieJuggernaut.java.
         monsters[220] = new Entitas.ZombieJuggernaut(this);
 
         addMouseListener(new MouseAdapter() {

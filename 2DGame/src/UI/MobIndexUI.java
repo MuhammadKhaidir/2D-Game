@@ -108,6 +108,20 @@ public class MobIndexUI {
         mobList.add(new MobData("WEREWOLF", "EPIC", "A beast-man that guards the Ice Land and never leaves the snow. It hunts intruders with its tremendeous attack speed, leaps to close the gap, then rakes with its claws. Fiercer at night, and it enrages when badly wounded.", 4000, 80, 3.5, "Coin (100%)", squareIcon(Entitas.WerewolfSprite.get(gp.tileSize / 32.0).idle[Entitas.WerewolfSprite.ROW_RIGHT][0])));
         mobList.add(new MobData("WIZARD", "RARE", "A fire mage that haunts the Cursed Lands at the edge of the world. It keeps its distance, stands still to gather a fireball in its palm, then hurls it at you with a blast that hurts everything around the impact. Close the gap while it charges, or sidestep once the fireball is loose. Burns hotter when badly wounded.", 1800, 70, 1.8, "Coin (100%)", squareIcon(Entitas.Wizard.getIconFrame())));
         mobList.add(new MobData("STONE GOLEM", "LEGENDARY", "A massive, powerful construct carved from living solid stone. Awakens from deep underground to crush intruders, can be tamed.", 12000, 200, 1, "Coin (100%)", gp.setup("GolemFrontWalk (6)")));
+        mobList.add(new MobData("ZOMBIE", "COMMON", "A rotting corpse that rises in hordes after dusk (18:00 - 05:59). Slow but relentless, it claws with bare hands and slowly mends itself if left alone. Gone at dawn.", 400, 15, 1.5, "Coin (100%)", sheetIcon("/Aset/zombie_sheet.png", 64)));
+        mobList.add(new MobData("ZOMBIE BRUTE", "RARE", "A muscle-bound zombie that walks with the night horde. Shirtless, three times as tough and hits twice as hard as a common zombie.", 1200, 30, 1.5, "Coin (100%)", sheetIcon("/Aset/zombie_berotot_sheet.png", 64)));
+        mobList.add(new MobData("MUMMY", "COMMON", "A bandaged corpse scattered across the desert sands. Unlike other undead it roams both day and night.", 300, 18, 1.5, "Coin (100%)", sheetIcon("/Aset/mummy_sheet.png", 64)));
+        mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
+    }
+
+    // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.
+    private static Image sheetIcon(String path, int cell) {
+        try (java.io.InputStream in = MobIndexUI.class.getResourceAsStream(path)) {
+            return squareIcon(javax.imageio.ImageIO.read(in).getSubimage(0, 0, cell, cell));
+        } catch (Exception e) {
+            System.err.println("[MobIndex] Gagal load " + path + ": " + e);
+            return null;
+        }
     }
 
     // Grid & detail menggambar ikon ke kotak persegi. Sprite yang lebar (serigala 62x34) dipotong ke bagian

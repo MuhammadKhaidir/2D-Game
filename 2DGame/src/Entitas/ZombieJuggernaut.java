@@ -31,13 +31,12 @@ public class ZombieJuggernaut extends Entity {
     private static final int LIE_TICKS = 120, FADE_TICKS = 60;
     private static final int HIT_FRAME_A = 2, HIT_FRAME_B = 6;      // frame benturan kapak (sama dengan Juggernaut)
 
-    private static final int MAX_LIFE = 3000, DAMAGE = 40, HEAL_PER_HIT = 150, EXP = 400, COINS = 300;
+    private static final int MAX_LIFE = 5000, DAMAGE = 40, HEAL_PER_HIT = 150, EXP = 400, COINS = 300;
     private static final double SPEED = 1.6;
     private static final int SPAWN_MIN = 500, SPAWN_MAX = 900, CHASE_RADIUS = 1400;
     private static final int SPAWN_WAIT_MAX = 40 * 60;               // muncul acak 0-60 detik setelah malam mulai
-
-    /** Malam terakhir dia muncul (hari ke-n untuk malam yang mulai pukul 18:00 hari itu). Satu malam, satu kali. */
-    private static int lastNight = -1;
+    private static final int RESPAWN_MIN = 40 * 90, RESPAWN_VAR = 40 * 60;   // habis mati, muncul lagi 90-150 detik
+    private static final int TOO_FAR = 2500;                        // ketinggalan sejauh ini: hilang, muncul lagi nanti
 
     private final BufferedImage[][] walk = load("walk", WALK_FRAMES);
     private final BufferedImage[][] attack = load("attack", ATTACK_FRAMES);
@@ -97,7 +96,7 @@ public class ZombieJuggernaut extends Entity {
         }
         if (healFxTimer > 0) healFxTimer--;
         if (state == State.ABSENT) {
-            if (!isNight() || nightId() == lastNight) { spawnWait = -1; return; }
+            if (!isNight()) { spawnWait = -1; return; }
             if (spawnWait < 0) spawnWait = rand.nextInt(SPAWN_WAIT_MAX);
             if (spawnWait > 0) { spawnWait--; return; }
             trySpawn();
@@ -111,6 +110,7 @@ public class ZombieJuggernaut extends Entity {
         }
         if (fade < FADE_TICKS) fade++;
         if (pause > 0) pause--;
+        if (Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
 
         int dx = gp.player.x - x, dy = gp.player.y - y;
         double dist = Math.hypot(dx, dy);
@@ -174,12 +174,12 @@ public class ZombieJuggernaut extends Entity {
         }
     }
 
-    /** Kapak kena: player dapat damage, Zombie Juggernaut sembuh. Kalau player menghindar / kebal, gak sembuh. */
+    /** Kapak kena siapa aja (player, pahlawan, Guardian, Royal Wizard, minion): sasaran luka, dia sembuh. */
     private void swing(Entity target, double dist) {
         if (target == null || dist > reach() + 10) return;
-        int before = gp.player.life;
+        int before = target.life;
         Tamed.MinionTargeting.applyDamage(gp, target, DAMAGE, this);
-        if (target == gp.player && (gp.player.life < before || gp.player.isDead)) heal(HEAL_PER_HIT);
+        if (target.life < before || target.isDead) heal(HEAL_PER_HIT);   // meleset / kebal: gak sembuh
         gp.playSEAt(this, "AxeSlash.wav");
     }
 
@@ -209,7 +209,7 @@ public class ZombieJuggernaut extends Entity {
         state = State.WALK;
         fade = frame = tick = pause = 0;
         accX = accY = 0;
-        bornNight = lastNight = nightId();                    // malam ini jatahnya habis
+        bornNight = nightId();
         spawnWait = -1;
         gp.playSEAt(this, "GolemSpawn.wav");
     }
@@ -244,7 +244,7 @@ public class ZombieJuggernaut extends Entity {
     private void vanish() {
         state = State.ABSENT;
         isDead = true;
-        spawnWait = -1;
+        spawnWait = RESPAWN_MIN + rand.nextInt(RESPAWN_VAR);   // kalau sudah pagi, direset di update()
     }
 
     @Override

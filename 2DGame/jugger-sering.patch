@@ -1,0 +1,93 @@
+diff --git a/2DGame/src/Entitas/ZombieJuggernaut.java b/2DGame/src/Entitas/ZombieJuggernaut.java
+index bce8054..a748d4e 100644
+--- a/2DGame/src/Entitas/ZombieJuggernaut.java
++++ b/2DGame/src/Entitas/ZombieJuggernaut.java
+@@ -35,9 +35,8 @@ public class ZombieJuggernaut extends Entity {
+     private static final double SPEED = 1.6;
+     private static final int SPAWN_MIN = 500, SPAWN_MAX = 900, CHASE_RADIUS = 1400;
+     private static final int SPAWN_WAIT_MAX = 40 * 60;               // muncul acak 0-60 detik setelah malam mulai
+-
+-    /** Malam terakhir dia muncul (hari ke-n untuk malam yang mulai pukul 18:00 hari itu). Satu malam, satu kali. */
+-    private static int lastNight = -1;
++    private static final int RESPAWN_MIN = 40 * 90, RESPAWN_VAR = 40 * 60;   // habis mati, muncul lagi 90-150 detik
++    private static final int TOO_FAR = 2500;                        // ketinggalan sejauh ini: hilang, muncul lagi nanti
+ 
+     private final BufferedImage[][] walk = load("walk", WALK_FRAMES);
+     private final BufferedImage[][] attack = load("attack", ATTACK_FRAMES);
+@@ -97,7 +96,7 @@ public class ZombieJuggernaut extends Entity {
+         }
+         if (healFxTimer > 0) healFxTimer--;
+         if (state == State.ABSENT) {
+-            if (!isNight() || nightId() == lastNight) { spawnWait = -1; return; }
++            if (!isNight()) { spawnWait = -1; return; }
+             if (spawnWait < 0) spawnWait = rand.nextInt(SPAWN_WAIT_MAX);
+             if (spawnWait > 0) { spawnWait--; return; }
+             trySpawn();
+@@ -111,6 +110,7 @@ public class ZombieJuggernaut extends Entity {
+         }
+         if (fade < FADE_TICKS) fade++;
+         if (pause > 0) pause--;
++        if (Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
+ 
+         int dx = gp.player.x - x, dy = gp.player.y - y;
+         double dist = Math.hypot(dx, dy);
+@@ -174,12 +174,12 @@ public class ZombieJuggernaut extends Entity {
+         }
+     }
+ 
+-    /** Kapak kena: player dapat damage, Zombie Juggernaut sembuh. Kalau player menghindar / kebal, gak sembuh. */
++    /** Kapak kena siapa aja (player, pahlawan, Guardian, Royal Wizard, minion): sasaran luka, dia sembuh. */
+     private void swing(Entity target, double dist) {
+         if (target == null || dist > reach() + 10) return;
+-        int before = gp.player.life;
++        int before = target.life;
+         Tamed.MinionTargeting.applyDamage(gp, target, DAMAGE, this);
+-        if (target == gp.player && (gp.player.life < before || gp.player.isDead)) heal(HEAL_PER_HIT);
++        if (target.life < before || target.isDead) heal(HEAL_PER_HIT);   // meleset / kebal: gak sembuh
+         gp.playSEAt(this, "AxeSlash.wav");
+     }
+ 
+@@ -209,7 +209,7 @@ public class ZombieJuggernaut extends Entity {
+         state = State.WALK;
+         fade = frame = tick = pause = 0;
+         accX = accY = 0;
+-        bornNight = lastNight = nightId();                    // malam ini jatahnya habis
++        bornNight = nightId();
+         spawnWait = -1;
+         gp.playSEAt(this, "GolemSpawn.wav");
+     }
+@@ -244,7 +244,7 @@ public class ZombieJuggernaut extends Entity {
+     private void vanish() {
+         state = State.ABSENT;
+         isDead = true;
+-        spawnWait = -1;
++        spawnWait = RESPAWN_MIN + rand.nextInt(RESPAWN_VAR);   // kalau sudah pagi, direset di update()
+     }
+ 
+     @Override
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 5d35684..d7fcd2b 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -375,7 +375,7 @@ public class GamePanel extends JPanel implements Runnable{
+         // 100 mummy (slot 120-219): tersebar di gurun pasir, siang & malam. Lihat Entitas/Mummy.java.
+         for (int i = 120; i < 220; i++) monsters[i] = new Entitas.Mummy(this);
+ 
+-        // 1 zombie juggernaut (slot 220): muncul sekali tiap malam, nyembuhin diri tiap kapaknya kena. Lihat Entitas/ZombieJuggernaut.java.
++        // 1 zombie juggernaut (slot 220): muncul berulang tiap malam (jeda 90-150 detik), nyembuhin diri tiap kapaknya kena. Lihat Entitas/ZombieJuggernaut.java.
+         monsters[220] = new Entitas.ZombieJuggernaut(this);
+ 
+         addMouseListener(new MouseAdapter() {
+diff --git a/2DGame/src/UI/MobIndexUI.java b/2DGame/src/UI/MobIndexUI.java
+index 7bc0921..276ee68 100644
+--- a/2DGame/src/UI/MobIndexUI.java
++++ b/2DGame/src/UI/MobIndexUI.java
+@@ -111,7 +111,7 @@ public class MobIndexUI {
+         mobList.add(new MobData("ZOMBIE", "COMMON", "A rotting corpse that rises in hordes after dusk (18:00 - 05:59). Slow but relentless, it claws with bare hands and slowly mends itself if left alone. Gone at dawn.", 400, 15, 1.5, "Coin (100%)", sheetIcon("/Aset/zombie_sheet.png", 64)));
+         mobList.add(new MobData("ZOMBIE BRUTE", "RARE", "A muscle-bound zombie that walks with the night horde. Shirtless, three times as tough and hits twice as hard as a common zombie.", 1200, 30, 1.5, "Coin (100%)", sheetIcon("/Aset/zombie_berotot_sheet.png", 64)));
+         mobList.add(new MobData("MUMMY", "COMMON", "A bandaged corpse scattered across the desert sands. Unlike other undead it roams both day and night.", 300, 18, 1.5, "Coin (100%)", sheetIcon("/Aset/mummy_sheet.png", 64)));
+-        mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that appears only once each night. Every blow that lands on you restores 150 of its HP, so dodge the axe. Bursts apart when slain.", 3000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
++        mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 3000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
+     }
+ 
+     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.

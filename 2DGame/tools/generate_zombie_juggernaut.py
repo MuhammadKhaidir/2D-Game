@@ -9,7 +9,7 @@ mata hijau menyala, dan jalannya membungkuk. Sheet sama formatnya: baris = arah 
 """
 import os, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -126,6 +126,8 @@ def boom(i):
     ]
     eyes = []
     for n, (part, cut, to, arc, spin, axis) in enumerate(parts):
+        if i >= 2 and n < 2:                # dua bagian pertama = tangan: hancur bareng badan, nggak mental
+            continue
         if i >= 2:
             G.ellipsoid(G.v(*cut), (6, 5, 6), "war", part, seed=60 + n)      # bekas putus
         if i <= 1:
@@ -147,8 +149,123 @@ def boom(i):
             G.ellipsoid(pos, (r, r * (1 - 0.35 * u), r * 0.9), mat, scene, amp=0.3, scale=3.0, seed=70 + k)
             if k % 5 == 0:              # pecahan tulang
                 G.capsule(pos + (-4, 2, 0), pos + (5, 4, 2), 1.6, 1.2, "bone", scene, seed=100 + k)
-        G.ellipsoid(G.v(0, 0.6, 0), (16 + 34 * u, 0.8, 13 + 27 * u), "wound", scene, amp=0.2, scale=3.0, seed=55)
     return scene, eyes
+
+
+# ---------------- darah: stempel pixel art di kanvas 96x96 (diperbesar 2x, sama dengan sprite)
+INK = {"o": (52, 6, 12), "m": (122, 16, 24), "l": (172, 30, 32), "h": (226, 88, 70)}
+
+
+def _art(text):
+    rows = text.split()
+    img = Image.new("RGBA", (max(map(len, rows)), len(rows)))
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c in INK:
+                img.putpixel((x, y), (*INK[c], 255))
+    return img
+
+
+BURST = _art("""
+.........ooo.........
+..oo.....olo.....oo..
+..omo....omo....omo..
+...omo...omo...omo...
+....ommoomlmoommo....
+.....ommmlllmmmo.....
+oooooommllhllmmoooooo
+ommmmmmlhhhhhlmmmmmmo
+oooooommllhllmmoooooo
+.....ommmlllmmmo.....
+....ommooomooommo....
+...omo....o....omo...
+..oo.............oo..
+""")
+SPURT = _art("""
+.........ooo.
+.......oomhlo
+.....oommmllo
+....ommmmmmo.
+...ommoooo...
+..ommo.......
+.ommo........
+.omo.........
+omo..........
+oo...........
+""")
+CROWN = _art("""
+......o......
+.o...olo...o.
+olo..omo..olo
+.omo.omo.omo.
+..omoomoomo..
+.oommmlmmmoo.
+ommmmlllmmmmo
+.ooooooooooo.
+""")
+SPLAT_A = _art("""
+....oooo.......
+..oommllmoo..o.
+oommmlhlmmmoomo
+ommmmmmmmmmo.o.
+.oooommmmooo...
+.....oooo......
+""")
+SPLAT_B = _art("""
+..oooo....
+.omllmo...
+ommmmmmooo
+ommmmmmmmo
+.ooooooo..
+""")
+
+
+def _puddle(rx, ry):
+    """Genangan datar: gabungan beberapa oval, garis tepi 1 px, pinggir atas lebih terang."""
+    m = Image.new("L", (96, 96))
+    dr = ImageDraw.Draw(m)
+    for dx, dy, w, h in ((0, 0, 1.0, 1.0), (-0.7, 0.25, 0.5, 0.7), (0.75, -0.2, 0.45, 0.65), (0.25, 0.55, 0.4, 0.6)):
+        x, y = 48 + dx * rx, 78 + dy * ry
+        dr.ellipse((x - w * rx, y - h * ry, x + w * rx, y + h * ry), fill=255)
+    a = np.array(m) > 0
+    inner = a & np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1)
+    out = np.zeros((96, 96, 4), np.uint8)
+    out[a] = (*INK["o"], 255)
+    out[inner] = (*INK["m"], 255)
+    out[inner & ~np.roll(inner, 2, 0)] = (*INK["l"], 255)
+    return Image.fromarray(out)
+
+
+def blood(i, d):
+    """(tanah, belakang badan, depan badan) untuk frame ke-i."""
+    ground, back, front = (Image.new("RGBA", (96, 96)) for _ in range(3))
+
+    def put(layer, art, x, y, flip_x=False, flip_y=False):
+        if flip_x:
+            art = art.transpose(Image.FLIP_LEFT_RIGHT)
+        if flip_y:
+            art = art.transpose(Image.FLIP_TOP_BOTTOM)
+        layer.alpha_composite(art, (x - art.width // 2, y - art.height // 2))
+
+    spots = ((24, 68, SPLAT_A, False), (71, 66, SPLAT_A, True), (30, 91, SPLAT_B, True), (67, 91, SPLAT_B, False))
+    if i >= 4:
+        ground.alpha_composite(_puddle(*{4: (9, 4), 5: (15, 6)}.get(i, (22, 8))))
+    if i == 2:                                   # muncratan pertama
+        put(front, BURST, 48, 60)
+    elif i == 3:                                 # semburan naik
+        for x, y, flip in ((27, 46, True), (69, 46, False), (31, 62, True), (65, 62, False)):
+            put(front if y > 50 else back, SPURT, x, y, flip_x=flip)
+    elif i == 4:                                 # semburan jatuh
+        for x, y, flip in ((19, 60, True), (77, 60, False)):
+            put(front, SPURT, x, y, flip_x=flip, flip_y=True)
+    elif i == 5:                                 # nyiprat ke tanah
+        for x, y, _, _flip in spots:
+            put(front, CROWN, x, y - 3)
+    if i >= 6:
+        for x, y, art, flip in spots:
+            put(ground, art, x, y, flip_x=flip)
+
+    return tuple(x.resize((G.W, G.H), Image.NEAREST) for x in (ground, back, front))
 
 
 def boom_sheet():
@@ -156,7 +273,11 @@ def boom_sheet():
     for d in range(4):
         for i in range(BOOM_FRAMES):
             cloud, eyes = boom(i)
-            out.paste(G.render(cloud, G.YAWS[d], eyes), (i * G.W, d * G.H))
+            ground, back, front = blood(i, d)
+            frame = Image.new("RGBA", (G.W, G.H))
+            for layer in (ground, back, G.render(cloud, G.YAWS[d], eyes), front):
+                frame.alpha_composite(layer.convert("RGBA"))
+            out.paste(frame, (i * G.W, d * G.H))
     return out
 
 
