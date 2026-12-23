@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 G = None
-SKALA = 0.72         # ukuran badan (SkullJuggernaut.bodyHeight() harus ikut kalau ini diubah)
+SKALA = 0.68         # sama dengan SCALE di generate_juggernaut.py; ukuran badan (SkullJuggernaut.bodyHeight() harus ikut kalau ini diubah)
 SS = 4               # supersample per piksel sprite
 ALBEDO = {
     #            warna dasar        kilap
@@ -490,36 +490,10 @@ def gantung(side, ayun=0.0, panjang=LENGAN):
     return tuple(V3(24.5 * side, 76, -0.5) + d * panjang)
 
 
-def hantam():
-    """Hantaman kapak lurus ke depan: lengan lurus, ayunan cuma di bidang depan-belakang (nggak ke samping)."""
-    def arah(derajat):                        # 0 = ke bawah, 90 = ke depan, 180 = ke atas
-        a = math.radians(derajat)
-        return V3(0, -math.cos(a), math.sin(a))
-
-    keys = [  # condong, pinggul, sudut lengan, sudut gagang (keduanya terhadap tanah), sudut tangan bebas, teriak
-        (0.00, -3, 172, 184, 15, True),       # kapak di atas kepala
-        (0.34, -8, 108, 112, -5, True),       # turun
-        (0.64, -14, 42, 72, -35, True),       # kena
-        (0.70, -15, 40, 70, -38, True),       # tertahan
-        (0.30, -7, 36, 76, -15, False),       # bangkit
-    ]
-    out = []
-    for i, (condong, hip, lengan, gagang, bebas, roar) in enumerate(keys):
-        miring = math.degrees(condong)        # badan condong: sudut lokal = sudut dunia + condong
-        hand = V3(-24.5, 76, -0.5) + G.nz(V3(-0.14, 0, 0) + arah(lengan + miring)) * LENGAN
-        u = arah(gagang + miring)
-        b = G.nz(V3(0, u[2], -u[1])) + V3(-0.9, 0, 0)          # bilah miring 45 derajat biar kelihatan dari depan
-        free = V3(24.5, 76, -0.5) + G.nz(V3(0.16, 0, 0) + arah(bebas + miring)) * LENGAN
-        out.append(G.pose(lean=condong, hip=hip, roar=roar, buried=i >= 2, sway=(0, (0, -4, -6, 2, 0)[i]),
-                          foot_l=(12, 0, 16), foot_r=(-12, 0, -18), hand_r=tuple(hand), hand_r_empty=tuple(hand),
-                          hand_l=tuple(free), axe=(tuple(hand), tuple(u), tuple(b))))
-    return out
-
-
 def poses_tengkorak(asli):
     def diam_jalan(anim):
-        if anim == "attack":                  # hantaman ke tanah ala skill 3 Juggernaut, tanpa ancang-ancang
-            return hantam()
+        if anim == "attack":                  # persis pose skill 3 Juggernaut (Hantaman Bumi), 8 frame
+            return asli("smash")
         if anim not in ("idle", "walk"):
             return asli(anim)
         out = []

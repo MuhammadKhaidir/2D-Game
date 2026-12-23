@@ -181,6 +181,7 @@ public class ZombieJuggernaut extends Entity {
         if (++tick < attackFrameTicks(frame)) return;
         tick = 0;
         frame++;
+        attackFrameStarted(frame);
         if (isHitFrame(frame)) swing(target, dist);
         if (frame >= attackFrames()) {
             state = State.WALK;
@@ -195,7 +196,7 @@ public class ZombieJuggernaut extends Entity {
         int before = target.life;
         Tamed.MinionTargeting.applyDamage(gp, target, DAMAGE, this);
         if (target.life < before || target.isDead) heal(HEAL_PER_HIT);   // meleset / kebal: gak sembuh
-        gp.playSEAt(this, "AxeSlash.wav");
+        hitSound();
     }
 
     protected void heal(int amount) {
@@ -265,6 +266,12 @@ public class ZombieJuggernaut extends Entity {
     protected int attackFrameTicks(int f) { return ATTACK_FRAME_TICKS; }
 
     protected boolean isHitFrame(int f) { return f == HIT_FRAME_A || f == HIT_FRAME_B; }
+
+    /** Dipanggil tiap attack pindah ke frame f (buat suara / efek turunan). */
+    protected void attackFrameStarted(int f) { }
+
+    /** Suara waktu serangan benar-benar kena. */
+    protected void hitSound() { gp.playSEAt(this, "AxeSlash.wav"); }
 
     /** Jumlah frame di sheet idle (0 = diam pakai frame jalan). */
     protected int idleFrames() { return 0; }
