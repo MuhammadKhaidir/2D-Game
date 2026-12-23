@@ -9,15 +9,22 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import Entitas.HeroGachaKeeper;
+import Entitas.HeroSkillInfo;
+import Entitas.Hellflame;
+import Entitas.Juggernaut;
+import Entitas.Nyx;
+import Entitas.RoyalWizard;
 import Main.GamePanel;
 import Main.HeroRoster.Hero;
+import World.GifFrames;
 
 /**
- * Halaman PAHLAWAN di backpack (tab sebelah ITEM): daftar semua pahlawan di kiri, detail yang dipilih di kanan.
- * Cuma menampilkan; tidak ada item di sini. Digambar BackpackUI tiap frame, klik diteruskan lewat click().
+ * Halaman PAHLAWAN di backpack (tab sebelah ITEM): daftar semua pahlawan di kiri, detail yang dipilih di kanan:
+ * animasi skill (GIF looping), daftar skill yang bisa diklik, damage / area / cooldown / efek. Tidak ada item di sini. Digambar BackpackUI tiap frame, klik diteruskan lewat click().
  */
 final class BackpackHeroPage {
 
@@ -39,11 +46,29 @@ final class BackpackHeroPage {
     private final Map<Hero, BufferedImage> shadows = new EnumMap<>(Hero.class);
     private int selected = 0;
 
-    /** Klik baris = pilih pahlawan; double-click = panggil / pulangkan (Juggernaut, Nyx, Hellflame). */
+    // skill: animasi GIF + daftar tombol
+    private static final int PREVIEW_W = 264, PREVIEW_H = 198, MAX_SKILLS = 5, GIF_CACHE = 3;
+    private final Rectangle[] skillRects = new Rectangle[MAX_SKILLS];
+    private final Map<Hero, HeroSkillInfo[]> skills = new EnumMap<>(Hero.class);
+    /** GIF di-decode baru waktu dibuka; cuma beberapa yang terakhir disimpan biar hemat memori. */
+    private final Map<String, GifFrames> gifs = new LinkedHashMap<String, GifFrames>(8, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, GifFrames> e) { return size() > GIF_CACHE; }
+    };
+    private int selectedSkill = 0;
+    private long gifStart = System.currentTimeMillis();
+
+    /** Klik skill = putar animasinya. Klik baris = pilih pahlawan; double-click = panggil / pulangkan (Juggernaut, Nyx, Hellflame). */
     boolean click(int mx, int my, int clickCount, GamePanel gp) {
         Hero[] heroes = Hero.values();
+        for (int i = 0; i < skillRects.length; i++) {
+            if (skillRects[i] != null && skillRects[i].contains(mx, my)) {
+                selectSkill(i);
+                return true;
+            }
+        }
         for (int i = 0; i < rowRects.length; i++) {
             if (rowRects[i] != null && rowRects[i].contains(mx, my)) {
+                if (selected != i) selectSkill(0);
                 selected = i;
                 if (clickCount >= 2) gp.heroRoster.toggleCall(heroes[i]);
                 return true;
@@ -210,68 +235,144 @@ final class BackpackHeroPage {
         }
 
         // ── detail (kanan) ──
-        int dx = x + LIST_W + GAP, dw = w - LIST_W - GAP;
-        Hero hero = heroes[selected];
+        drawDetail(g2, heroes[selected], x + LIST_W + GAP, y, w - LIST_W - GAP, h, gp);
+    }
+
+    // ───────────────────────── detail + skill ─────────────────────────
+
+    private void selectSkill(int index) {
+        selectedSkill = index;
+        gifStart = System.currentTimeMillis();           // animasi mulai dari awal
+    }
+
+    private static HeroSkillInfo[] skillsOf(Hero h) {
+        switch (h) {
+            case JUGGERNAUT: return Juggernaut.skillInfos();
+            case NYX:        return Nyx.skillInfos();
+            case ELDRIN:     return RoyalWizard.skillInfos();
+            default:         return Hellflame.skillInfos();
+        }
+    }
+
+    private static String passiveOf(Hero h) {
+        switch (h) {
+            case JUGGERNAUT: return Juggernaut.passiveInfo();
+            case NYX:        return Nyx.passiveInfo();
+            case ELDRIN:     return RoyalWizard.passiveInfo();
+            default:         return Hellflame.passiveInfo();
+        }
+    }
+
+    private static int baseLife(Hero h) {
+        switch (h) {
+            case JUGGERNAUT: return Juggernaut.baseLife();
+            case NYX:        return Nyx.baseLife();
+            case ELDRIN:     return RoyalWizard.baseLife();
+            default:         return Hellflame.baseLife();
+        }
+    }
+
+    private void drawDetail(Graphics2D g2, Hero hero, int dx, int y, int dw, int h, GamePanel gp) {
         Info inf = info(hero, gp);
         g2.setColor(SUB);
         g2.fillRect(dx, y, dw, h);
         g2.setColor(OUTER);
         g2.drawRect(dx, y, dw, h);
 
-        int pad = 16, box = 150;
+        // kepala: potret, nama, HP, status, pasif
+        int pad = 10, box = 46;
         g2.setColor(DARK);
-        g2.fillRect(dx + pad, y + pad, box, box);
+        g2.fillRect(dx + pad, y + 8, box, box);
         g2.setColor(OUTER);
-        g2.drawRect(dx + pad, y + pad, box, box);
-        drawFace(g2, face(hero, inf.owned), dx + pad + 4, y + pad + 4, box - 8);
+        g2.drawRect(dx + pad, y + 8, box, box);
+        drawFace(g2, face(hero, inf.owned), dx + pad + 2, y + 10, box - 4);
 
-        int tx = dx + pad + box + pad, tw = dx + dw - pad - tx;
-        g2.setFont(new Font("Monospaced", Font.BOLD, 16));
+        int tx = dx + pad + box + 10, tw = dx + dw - pad - tx;
+        g2.setFont(new Font("Monospaced", Font.BOLD, 15));
         g2.setColor(inf.owned ? ACCENT : DIM);
-        int ty = y + pad + 16;
-        g2.drawString(fit(g2.getFontMetrics(), hero.title, tw), tx, ty);
+        g2.drawString(fit(g2.getFontMetrics(), hero.title, tw), tx, y + 21);
 
-        g2.setFont(new Font("Monospaced", Font.BOLD, 12));
-        g2.setColor(statusColor(inf));
-        ty += 24;
-        g2.drawString(statusText(inf), tx, ty);
-
-        if (inf.owned && inf.alive && inf.max > 0) {              // bar HP
-            ty += 14;
-            int bw = Math.min(tw, 200), bh = 12;
-            g2.setColor(DARK);
-            g2.fillRect(tx, ty, bw, bh);
-            g2.setColor(HP_FILL);
-            g2.fillRect(tx, ty, (int) (bw * Math.max(0, Math.min(1, inf.life / (double) inf.max))), bh);
-            g2.setColor(BORDER);
-            g2.drawRect(tx, ty, bw, bh);
-            g2.setFont(new Font("Monospaced", Font.BOLD, 11));
-            g2.setColor(Color.WHITE);
-            g2.drawString("HP " + Math.max(0, inf.life) + " / " + inf.max, tx, ty + bh + 15);
-            ty += bh + 15;
-        }
-
-        // keterangan
-        int infoY = y + pad + box + 22;
-        g2.setColor(OUTER);
-        g2.drawLine(dx + pad, infoY - 12, dx + dw - pad, infoY - 12);
-        g2.setFont(new Font("Monospaced", Font.BOLD, 12));
-        g2.setColor(ACCENT);
-        g2.drawString("INFO", dx + pad, infoY + 2);
-        g2.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        g2.setFont(new Font("Monospaced", Font.BOLD, 11));
+        boolean showLife = inf.owned && inf.alive && inf.max > 0;
+        String hp = showLife ? "HP " + Math.max(0, inf.life) + " / " + inf.max : "HP " + baseLife(hero);
         g2.setColor(Color.WHITE);
-        int ly = wrap(g2, hero.desc, dx + pad, infoY + 22, dw - pad * 2, 17);
+        g2.drawString(hp, tx, y + 37);
+        g2.setColor(statusColor(inf));
+        g2.drawString(statusText(inf), tx + g2.getFontMetrics().stringWidth(hp) + 14, y + 37);
+        g2.setFont(new Font("Monospaced", Font.PLAIN, 10));
         g2.setColor(new Color(200, 180, 150));
-        ly = wrap(g2, hero.hint, dx + pad, ly + 2, dw - pad * 2, 17);
+        g2.drawString(fit(g2.getFontMetrics(), "Pasif: " + passiveOf(hero), tw), tx, y + 52);
 
-        if (!inf.owned) {
-            g2.setColor(DIM);
-            wrap(g2, "Dapatkan lewat panggilan (gacha) di Seraphine.", dx + pad, ly + 10, dw - pad * 2, 17);
-        } else if (hero != Hero.ELDRIN) {                           // Eldrin patroli sendiri; sisanya bisa dipanggil
+        HeroSkillInfo[] list = skills.computeIfAbsent(hero, BackpackHeroPage::skillsOf);
+        if (selectedSkill >= list.length) selectedSkill = 0;
+        HeroSkillInfo skill = list[selectedSkill];
+
+        // animasi skill
+        int py = y + 62, px = dx + pad;
+        drawPreview(g2, skill, px, py, gp);
+
+        // tombol skill
+        int bx = px + PREVIEW_W + 8, bw = dx + dw - pad - bx, bh = 36, gap = (PREVIEW_H - bh * MAX_SKILLS) / (MAX_SKILLS - 1);
+        for (int i = 0; i < skillRects.length; i++) {
+            if (i >= list.length) { skillRects[i] = null; continue; }
+            int by = py + i * (bh + gap);
+            skillRects[i] = new Rectangle(bx, by, bw, bh);
+            boolean on = i == selectedSkill;
+            g2.setColor(on ? SLOT : DARK);
+            g2.fillRect(bx, by, bw, bh);
+            g2.setColor(on ? ACCENT : OUTER);
+            g2.drawRect(bx, by, bw, bh);
             g2.setFont(new Font("Monospaced", Font.BOLD, 11));
-            g2.setColor(ACCENT);
-            g2.drawString("Dipanggil: " + gp.heroRoster.calledCount() + " / " + Main.HeroRoster.MAX_CALLED_HEROES,
-                    dx + pad, y + h - 14);
+            g2.setColor(on ? Color.WHITE : BORDER);
+            int lines = g2.getFontMetrics().stringWidth(list[i].name) > bw - 12 ? 2 : 1;
+            wrap(g2, list[i].name, bx + 6, by + (lines == 1 ? 22 : 15), bw - 12, 13);
         }
+
+        // keterangan skill
+        int ly = py + PREVIEW_H + 16, lw = dw - pad * 2;
+        ly = field(g2, "Damage  ", skill.damage, px, ly, lw, GOOD);
+        ly = field(g2, "Area    ", skill.area, px, ly, lw, Color.WHITE);
+        ly = field(g2, "Cooldown", skill.cooldown, px, ly, lw, Color.WHITE);
+        field(g2, "Efek    ", skill.effect, px, ly, lw, Color.WHITE);
+
+        // baris bawah: cara memanggil
+        g2.setFont(new Font("Monospaced", Font.BOLD, 10));
+        String foot;
+        if (!inf.owned) foot = "Dapatkan lewat panggilan (gacha) di Seraphine.";
+        else if (hero == Hero.ELDRIN) foot = hero.hint;              // Eldrin patroli sendiri, nggak bisa dipanggil
+        else foot = "Double-click nama = panggil/pulang   Dipanggil " + gp.heroRoster.calledCount()
+                + "/" + Main.HeroRoster.MAX_CALLED_HEROES;
+        g2.setColor(inf.owned ? ACCENT : DIM);
+        g2.drawString(fit(g2.getFontMetrics(), foot, lw), px, y + h - 7);
+    }
+
+    /** "Label  nilai", nilainya turun baris kalau kepanjangan. */
+    private int field(Graphics2D g2, String label, String value, int x, int y, int w, Color color) {
+        g2.setFont(new Font("Monospaced", Font.BOLD, 11));
+        g2.setColor(ACCENT);
+        g2.drawString(label, x, y);
+        int off = g2.getFontMetrics().stringWidth(label) + 8;
+        g2.setFont(new Font("Monospaced", Font.PLAIN, 11));
+        g2.setColor(color);
+        return wrap(g2, value, x + off, y, w - off, 13) + 1;
+    }
+
+    private void drawPreview(Graphics2D g2, HeroSkillInfo skill, int x, int y, GamePanel gp) {
+        g2.setColor(DARK);
+        g2.fillRect(x, y, PREVIEW_W, PREVIEW_H);
+        GifFrames gif = gifs.computeIfAbsent(skill.gif,
+                n -> GifFrames.load(BackpackHeroPage.class, "/Aset/HeroPreview/" + n + ".gif", gp.FPS));
+        if (gif != null && gif.size() > 0) {
+            long tick = (System.currentTimeMillis() - gifStart) * gp.FPS / 1000 % Math.max(1, gif.totalTicks());
+            int f = 0;
+            while (f < gif.size() - 1 && tick >= gif.delayTicks[f]) tick -= gif.delayTicks[f++];
+            g2.drawImage(gif.frames[f], x, y, null);
+        } else {
+            g2.setFont(new Font("Monospaced", Font.PLAIN, 11));
+            g2.setColor(DIM);
+            g2.drawString("Animasi belum ada", x + 70, y + PREVIEW_H / 2);
+        }
+        g2.setColor(OUTER);
+        g2.drawRect(x, y, PREVIEW_W, PREVIEW_H);
     }
 }

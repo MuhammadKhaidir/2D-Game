@@ -51,6 +51,7 @@ public class Juggernaut extends Entity {
     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
     private static final int PUNCH_FRAME_TICKS = 4;          // ayunan kapak berat dan lambat (FPS 40)
     private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
+    private static final int COMMAND_SLAM_COOLDOWN = 8 * 40;    // skill manual Hantaman Tanah
     private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
     private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
 
@@ -147,6 +148,40 @@ public class Juggernaut extends Entity {
     private int runHold = 0;                                 // > 0 = pose lari; ditahan sebentar biar nggak kedip di batas jarak berhenti
     private double runPhase = 0, runRate = 0;                // posisi di siklus lari (frame) dan laju per tick
     private int animTick = 0;
+
+    // ---- keterangan buat halaman PAHLAWAN di backpack
+    public static int baseLife() { return MAX_LIFE; }
+
+    public static String passiveInfo() {
+        return "Damage masuk -" + pct(DAMAGE_TAKEN_MULTIPLIER) + " / -" + pct(DAMAGE_TAKEN_LOW_HP_MULTIPLIER)
+                + " (HP<50%) / -" + pct(DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER) + " (HP<20%)";
+    }
+
+    private static String pct(double multiplier) { return Math.round((1 - multiplier) * 100) + "%"; }
+
+    public static HeroSkillInfo[] skillInfos() {
+        return new HeroSkillInfo[] {
+            new HeroSkillInfo("jugg_pukulan", "Pukulan Kapak",
+                    PUNCH_DAMAGE + " x2 per combo", "1 musuh, jarak dekat",
+                    HeroSkillInfo.sec(PUNCH_COOLDOWN), "Serangan biasa, tanpa efek tambahan."),
+            new HeroSkillInfo("jugg_tanah", "Hantaman Tanah",
+                    HeroSkillInfo.num(JUMP_DAMAGE), "radius " + HeroSkillInfo.num(SLAM_TILES) + " tile",
+                    HeroSkillInfo.sec(COMMAND_SLAM_COOLDOWN),
+                    "Lompat lalu menghantam. Pohon yang tertimpa tumbang. Otomatis dipakai saat pertama lihat musuh."),
+            new HeroSkillInfo("jugg_kapak", "Kapak Berputar",
+                    JuggernautAxe.DAMAGE + " pergi + " + JuggernautAxe.DAMAGE + " pulang",
+                    "lintasan, maks " + HeroSkillInfo.num(AXE_MAX_TILES) + " tile",
+                    HeroSkillInfo.sec(AXE_COOLDOWN) + " (sejak balik)",
+                    "Musuh terpental (knockback), kecuali boss dan Golem."),
+            new HeroSkillInfo("jugg_bumi", "Hantaman Bumi",
+                    HeroSkillInfo.num(SMASH_DAMAGE), "radius " + HeroSkillInfo.num(SMASH_TILES) + " tile",
+                    HeroSkillInfo.sec(SMASH_COOLDOWN), "Kapak menancap di tanah, semua musuh di sekitarnya kena."),
+            new HeroSkillInfo("jugg_teriak", "Teriakan Tantangan",
+                    "tidak ada", "radius " + HeroSkillInfo.num(TAUNT_TILES) + " tile",
+                    HeroSkillInfo.sec(TAUNT_COOLDOWN),
+                    "Taunt: monster di sekitar dipaksa mengincar Juggernaut selama " + HeroSkillInfo.sec(TAUNT_HOLD) + ".")
+        };
+    }
 
     public Juggernaut(GamePanel gp) {
         super(gp);
@@ -753,7 +788,7 @@ public class Juggernaut extends Entity {
             for (Entity m : gp.monsters) if (m != null) near.add(m);
         for (Entity m : near)
             if (RoyalWizard.isLive(m) && inRadius(m, bodyCenterX(), bodyCenterY(), TAUNT_TILES)) taunted.add(m);
-        gp.playSEAt(this, "GolemSpawn.wav");
+        gp.playSEAt(this, "comehere.wav");
     }
 
     /** Monster ini lagi terpancing teriakan dan Juggernaut masih bisa diserang. */
@@ -888,7 +923,7 @@ public class Juggernaut extends Entity {
         if (!canCommandSkill(index)) return false;
         if (index == 0) {
             if (!startCommandJump(worldX, worldY)) return false;
-            commandSlamCooldown = 8 * 40;
+            commandSlamCooldown = COMMAND_SLAM_COOLDOWN;
             return true;
         }
         if (index == 1) {

@@ -112,6 +112,30 @@ public class Nyx extends Entity {
     private boolean sparBusy = false;                       // true = ada musuh asli: lawan dulu, latihan nunggu
     private boolean skillFollowUp = false;      // true = putaran kedua (habis shuriken): cuma teleport + tusuk
 
+    // ---- keterangan buat halaman PAHLAWAN di backpack
+    public static int baseLife() { return MAX_LIFE; }
+
+    public static String passiveInfo() { return DODGE_CHANCE_PERCENT + "% peluang menghindari serangan"; }
+
+    public static HeroSkillInfo[] skillInfos() {
+        return new HeroSkillInfo[] {
+            new HeroSkillInfo("nyx_tebas", "Tebasan Ganda",
+                    HIT_DAMAGE + " x2 per combo", "1 musuh, jarak dekat",
+                    HeroSkillInfo.sec(ATTACK_COOLDOWN), "Serangan biasa, tanpa efek tambahan."),
+            new HeroSkillInfo("nyx_shadow", "Shadow Strike",
+                    "3 x " + HIT_DAMAGE + " + " + SHURIKEN_COUNT + " shuriken x " + SHURIKEN_DAMAGE
+                            + " (maks " + HeroSkillInfo.num(3 * HIT_DAMAGE + SHURIKEN_COUNT * SHURIKEN_DAMAGE) + ")",
+                    "1 target, jarak " + SIGHT_TILES + " tile", HeroSkillInfo.sec(SKILL_COOLDOWN),
+                    "Menghilang ke belakang musuh, tusuk, dash tebas balik, lempar shuriken, lalu tusuk lagi."),
+            new HeroSkillInfo("nyx_frenzy", "Frenzy",
+                    HIT_DAMAGE + " x " + FRENZY_SLASHES + " tebasan (maks "
+                            + HeroSkillInfo.num(HIT_DAMAGE * FRENZY_SLASHES) + ")",
+                    "musuh acak yang terlihat", HeroSkillInfo.sec(FRENZY_COOLDOWN),
+                    "Teleport tebas beruntun " + HeroSkillInfo.sec(FRENZY_SLASHES * FRENZY_SLASH_TICKS)
+                            + ". Otomatis dipakai kalau HP di bawah 50%. (Preview cuma cuplikan.)")
+        };
+    }
+
     /** Pedang dasar player, dibuat sekali untuk semua frame Nyx. */
     static synchronized Weapon sword() {
         if (sword == null) sword = new Weapon("Basic Sword", "Sword");

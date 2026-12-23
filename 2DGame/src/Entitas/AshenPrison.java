@@ -24,7 +24,7 @@ import Main.GamePanel;
 public class AshenPrison {
 
     public static final int BLAST_DAMAGE = 700;
-    private static final double BLAST_RADIUS_TILES = 1.6;
+    static final double BLAST_RADIUS_TILES = 1.6;
 
     private static final int BARS = 10;    // jumlah tiang sangkar
 
@@ -32,6 +32,7 @@ public class AshenPrison {
     private static final int STAGGER = 4;  // jeda antar tiang mulai jatuh
     private static final int FALL = 10;    // lama satu tiang jatuh dari atas sampai nancep
     private static final int DROP = (BARS - 1) * STAGGER + FALL + 2, HOLD = 64, BURST = 42, SCORCH = 60;
+    static final int JAIL_TICKS = DROP + HOLD;   // lama target dijepit sebelum meledak
     private static final int IDLE = 0, P_DROP = 1, P_HOLD = 2, P_BURST = 3, P_SCORCH = 4;
 
     private static final int PX = 3;       // 1 sel piksel = 3x3 layar (petak 48 = 16 sel)

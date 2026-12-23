@@ -104,6 +104,31 @@ public class RoyalWizard extends Entity {
     private static final Color FIRE_R = new Color(190, 40, 10);
     private static final Color SMOKE = new Color(70, 60, 60);
 
+    // ---- keterangan buat halaman PAHLAWAN di backpack
+    public static int baseLife() { return MAX_LIFE; }
+
+    public static String passiveInfo() { return "Patroli sendiri, menembak monster yang mendekat"; }
+
+    public static HeroSkillInfo[] skillInfos() {
+        final int tile = 48;
+        int ball = Math.round(MIN_DAMAGE + (MAX_DAMAGE - MIN_DAMAGE) * POWER);
+        int burnHits = (MeteorFx.BURN_TICKS - 1) / MeteorFx.BURN_EVERY;
+        return new HeroSkillInfo[] {
+            new HeroSkillInfo("eldrin_api", "Bola Api",
+                    HeroSkillInfo.num(ball),
+                    "ledakan " + HeroSkillInfo.num(BLAST_RADIUS * (1 + BLAST_BOOST * POWER) / tile) + " tile",
+                    HeroSkillInfo.sec(CAST_COOLDOWN),
+                    "Meledak saat kena musuh atau tembok, jarak tembak " + HeroSkillInfo.num(RANGE_TILES) + " tile."),
+            new HeroSkillInfo("eldrin_meteor", "Meteor",
+                    METEOR_DAMAGE + " + " + burnHits + " x " + METEOR_BURN_DAMAGE + " (maks "
+                            + HeroSkillInfo.num(METEOR_DAMAGE + burnHits * METEOR_BURN_DAMAGE) + ")",
+                    "radius " + HeroSkillInfo.num(MeteorFx.RADIUS / (double) tile) + " tile",
+                    HeroSkillInfo.sec(METEOR_COOLDOWN),
+                    "Kawah terbakar " + HeroSkillInfo.sec(MeteorFx.BURN_TICKS) + ": musuh yang masih di dalamnya kena "
+                            + METEOR_BURN_DAMAGE + " tiap " + HeroSkillInfo.sec(MeteorFx.BURN_EVERY) + ".")
+        };
+    }
+
     private enum State { PAUSE, WALK, CAST, METEOR, DYING, ABSENT }
 
     private final Random rnd = new Random();

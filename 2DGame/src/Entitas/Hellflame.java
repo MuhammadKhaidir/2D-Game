@@ -113,6 +113,34 @@ public class Hellflame extends Entity {
     private double handHX, handHY;                   // pusat tangan api (dunia)
     private double pullStartX, pullStartY, landX, landY;   // titik tarik: tengah musuh waktu digenggam -> tempat mendarat
 
+    // ---- keterangan buat halaman PAHLAWAN di backpack
+    public static int baseLife() { return MAX_LIFE; }
+
+    public static String passiveInfo() { return "Skill cuma dipakai di dunia luar"; }
+
+    public static HeroSkillInfo[] skillInfos() {
+        String burn = TORNADO_BURN_DAMAGE > 0 ? TORNADO_BURN_DAMAGE + " tiap " + HeroSkillInfo.sec(10) : "tidak ada";
+        return new HeroSkillInfo[] {
+            new HeroSkillInfo("hell_pukul", "Ayunan Api",
+                    HIT_DAMAGE + " per serangan", "1 musuh, jarak dekat",
+                    HeroSkillInfo.sec(ATTACK_GAP), "Dua ayunan, satu kali damage. Tidak membakar."),
+            new HeroSkillInfo("hell_prison", "Ashen Prison",
+                    HeroSkillInfo.num(AshenPrison.BLAST_DAMAGE),
+                    "ledakan " + HeroSkillInfo.num(AshenPrison.BLAST_RADIUS_TILES) + "+ tile",
+                    HeroSkillInfo.sec(CMD_PRISON_COOLDOWN) + " (otomatis " + HeroSkillInfo.sec(PRISON_COOLDOWN) + ")",
+                    "Target dijepit (tak bisa gerak/serang) sampai sangkar meledak, "
+                            + HeroSkillInfo.sec(AshenPrison.JAIL_TICKS) + "."),
+            new HeroSkillInfo("hell_tali", "Tali Api",
+                    "tidak ada", "1 target, " + HeroSkillInfo.num(CMD_HAND_RANGE_TILES) + " tile",
+                    HeroSkillInfo.sec(CMD_HAND_COOLDOWN) + " (otomatis " + HeroSkillInfo.sec(HAND_COOLDOWN) + ")",
+                    "Mengikat musuh lalu menariknya ke depan Hellflame."),
+            new HeroSkillInfo("hell_tornado", "Tornado Api",
+                    burn, "sedot " + HeroSkillInfo.num(TORNADO_PULL_TILES) + " tile",
+                    HeroSkillInfo.sec(CMD_TORNADO_COOLDOWN) + " (otomatis " + HeroSkillInfo.sec(TORNADO_COOLDOWN) + ")",
+                    "Musuh disedot dan diputar selama " + HeroSkillInfo.sec(TORNADO_ACTIVE) + ".")
+        };
+    }
+
     private Hellflame(GamePanel gp) {
         super(gp);
         this.gp = gp;
