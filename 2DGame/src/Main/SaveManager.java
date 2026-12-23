@@ -39,6 +39,7 @@ public class SaveManager {
         data.dodge            = gp.player.dodge;
         data.playerMaxStamina = gp.player.maxStamina;
         data.playerRace = gp.player.getRace().name();
+        data.playerRole = gp.player.skillManager.role.name();
         data.ownedHeroes = gp.heroRoster.ownedNames();
         data.gachaMisses = gp.heroRoster.getMisses();
         data.werewolfTransformed = gp.player.isWerewolfTransformed();
@@ -174,6 +175,9 @@ public class SaveManager {
         gp.player.maxStamina    = data.playerMaxStamina;
         gp.player.loadRaceState(data.playerRace, data.werewolfTransformed,
                 data.skeletonSecondLifeUsed, data.golemsKilled, data.golemiteEvolved);
+        // save lama gak punya role: tetap Fighter
+        gp.player.skillManager.role = "MAGIC".equals(data.playerRole)
+                ? Skill.SkillManager.Role.MAGIC : Skill.SkillManager.Role.FIGHTER;
 
         if (gp.waterPortal != null) gp.waterPortal.reset(); // batalkan lompat portal yang lagi jalan (kalau ada)
         switch (data.gameState) {

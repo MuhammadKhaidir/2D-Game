@@ -22,6 +22,7 @@ public class SaveData implements Serializable {
     public int def;
     // Player race state; fields absent from older saves default safely to Human.
     public String playerRace;
+    public String playerRole;
     public boolean werewolfTransformed;
     public boolean skeletonSecondLifeUsed;
     public boolean golemiteEvolved;

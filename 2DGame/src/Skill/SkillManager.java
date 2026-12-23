@@ -11,6 +11,10 @@ public class SkillManager {
     private GamePanel gp;
     private player owner;
 
+    /** Role player (dipilih di backpack, halaman ROLE). Skill role lain gak bisa dipakai. */
+    public enum Role { FIGHTER, MAGIC }
+    public Role role = Role.FIGHTER;
+
     // ===== DAFTAR SKILL =====
     public List<Skill> skills = new ArrayList<>();
 
@@ -76,12 +80,12 @@ public class SkillManager {
     public void activateZ() { skillZ.activate(); }
     public void activateX() { skillX.activate(); }
     public void toggleC()   { skillC.toggle(); }
-    public void activateV() { skillV.activate(); }
+    public void activateV() { if (role == Role.FIGHTER) skillV.activate(); }
     public void activateMaw() { skillMaw.activate(); } // cuma jalan kalau Leviathan Fang dipegang
 
     // ===== SIHIR (F / G) =====
-    public void activateF() { if (!isSpellCasting()) skillFire.activate(); }
-    public void activateG() { if (!isSpellCasting()) skillLightning.activate(); }
+    public void activateF() { if (role == Role.MAGIC && !isSpellCasting()) skillFire.activate(); }
+    public void activateG() { if (role == Role.MAGIC && !isSpellCasting()) skillLightning.activate(); }
 
     /** Batalin sihir yang lagi dikecas tapi belum dilepas (player mati / mulai cutscene portal). */
     public void cancelSpells() { skillFire.cancelCharge(); }

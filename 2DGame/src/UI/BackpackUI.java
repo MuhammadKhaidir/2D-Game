@@ -27,9 +27,10 @@ public class BackpackUI implements MouseWheelListener {
     public List<ItemStack> items; 
 
     // Halaman backpack: ITEM (isi tas) dan PAHLAWAN dipisah
-    private static final int TAB_ITEMS = 0, TAB_HEROES = 1;
+    private static final int TAB_ITEMS = 0, TAB_HEROES = 1, TAB_ROLE = 2;
     private int tab = TAB_ITEMS;
     private final BackpackHeroPage heroPage = new BackpackHeroPage();
+    private final BackpackRolePage rolePage = new BackpackRolePage();
 
     // CHANGED: item yang lagi di-KLIK (bukan hover lagi). Detailnya tampil di panel kanan.
     private ItemStack selectedItem = null;
@@ -102,14 +103,14 @@ public class BackpackUI implements MouseWheelListener {
     }
 
     private String tabLabel(int index, GamePanel gp) {
-        return index == TAB_ITEMS ? "ITEM" : "PAHLAWAN " + BackpackHeroPage.ownedCount(gp) + "/" + Main.HeroRoster.Hero.values().length;
+        return index == TAB_ROLE ? "ROLE" : index == TAB_ITEMS ? "ITEM" : "PAHLAWAN " + BackpackHeroPage.ownedCount(gp) + "/" + Main.HeroRoster.Hero.values().length;
     }
 
     private void drawTabs(Graphics2D g2, int panelX, int panelY, GamePanel gp) {
         Stroke oldStroke = g2.getStroke();
         g2.setStroke(new BasicStroke(1));
         g2.setFont(new Font("Monospaced", Font.BOLD, 12));
-        for (int i = 0; i <= TAB_HEROES; i++) {
+        for (int i = 0; i <= TAB_ROLE; i++) {
             Rectangle r = getTabRect(panelX, panelY, i);
             boolean on = i == tab;
             g2.setColor(on ? colorSubPanel : colorSlot);
@@ -606,6 +607,12 @@ public class BackpackUI implements MouseWheelListener {
             return;
         }
 
+        if (tab == TAB_ROLE) {                        // halaman role: pilih Fighter / Magic
+            rolePage.draw(g2, panelX + 24, panelY + 75, panelW - 48, panelH - 100, gp);
+            CloseButton.draw(g2, CloseButton.rect(panelX, panelY, panelW));
+            return;
+        }
+
         // ── Panel EQUIPPED (kiri) ──
         int eqX = panelX + 24;
         int eqY = panelY + 75;
@@ -1079,7 +1086,7 @@ public class BackpackUI implements MouseWheelListener {
     public void handleKeyPress(int keyCode) {
         if (keyCode != KeyEvent.VK_ESCAPE) return;
 
-        if (tab == TAB_HEROES) {
+        if (tab != TAB_ITEMS) {
             visible = false;
         } else if (showDeleteConfirm) {
             showDeleteConfirm = false;
@@ -1116,7 +1123,7 @@ public class BackpackUI implements MouseWheelListener {
         }
 
         // ── Tab ITEM / PAHLAWAN ──
-        for (int i = 0; i <= TAB_HEROES; i++) {
+        for (int i = 0; i <= TAB_ROLE; i++) {
             if (getTabRect(panelX, panelY, i).contains(mx, my)) {
                 if (i != tab) switchTab(i);
                 return;
@@ -1124,6 +1131,11 @@ public class BackpackUI implements MouseWheelListener {
         }
         if (tab == TAB_HEROES) {                      // halaman pahlawan: klik = pilih, double-click = panggil / pulangkan
             if (e.getButton() == MouseEvent.BUTTON1) heroPage.click(mx, my, e.getClickCount(), gp);
+            return;
+        }
+
+        if (tab == TAB_ROLE) {
+            if (e.getButton() == MouseEvent.BUTTON1) rolePage.click(mx, my, gp);
             return;
         }
 
@@ -1321,7 +1333,7 @@ public class BackpackUI implements MouseWheelListener {
 
     @Override
     public void mouseWheelMoved(MouseWheelEvent e) {
-        if (!visible || tab == TAB_HEROES) return;
+        if (!visible || tab != TAB_ITEMS) return;
 
         // Kalau lagi buka konfirmasi delete, scroll dipakai buat atur quantity
         if (showDeleteConfirm && selectedItem != null) {

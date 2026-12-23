@@ -38,9 +38,9 @@ public class ZombieJuggernaut extends Entity {
     private static final int RESPAWN_MIN = 40 * 90, RESPAWN_VAR = 40 * 60;   // habis mati, muncul lagi 90-150 detik
     private static final int TOO_FAR = 2500;                        // ketinggalan sejauh ini: hilang, muncul lagi nanti
 
-    private final BufferedImage[][] walk = load("walk", WALK_FRAMES);
-    private final BufferedImage[][] attack = load("attack", ATTACK_FRAMES);
-    private final BufferedImage[][] death = load("death", DEATH_FRAMES);
+    private final BufferedImage[][] walk;
+    private final BufferedImage[][] attack;
+    private final BufferedImage[][] death;
     private final Random rand = new Random();
 
     private State state = State.ABSENT;
@@ -50,8 +50,15 @@ public class ZombieJuggernaut extends Entity {
     private boolean swingHit = false;
 
     public ZombieJuggernaut(GamePanel gp) {
+        this(gp, "zombie juggernaut", "ZombieJuggernaut");
+    }
+
+    protected ZombieJuggernaut(GamePanel gp, String name, String folder) {
         super(gp);
-        name = "zombie juggernaut";
+        walk = load(folder, "walk", WALK_FRAMES);
+        attack = load(folder, "attack", ATTACK_FRAMES);
+        death = load(folder, "death", DEATH_FRAMES);
+        this.name = name;
         showName = false;
         maxLife = life = MAX_LIFE;
         getExpValue = EXP;
@@ -64,9 +71,9 @@ public class ZombieJuggernaut extends Entity {
         isDead = true;                               // belum muncul: gak bisa dipukul / ditarget
     }
 
-    private static BufferedImage[][] load(String name, int frames) {
+    private static BufferedImage[][] load(String folder, String name, int frames) {
         BufferedImage[][] out = new BufferedImage[4][frames];
-        String path = "/Aset/ZombieJuggernaut/" + name + ".png";
+        String path = "/Aset/" + folder + "/" + name + ".png";
         try (InputStream is = ZombieJuggernaut.class.getResourceAsStream(path)) {
             if (is == null) throw new IOException("tidak ketemu");
             BufferedImage sheet = ImageIO.read(is);
@@ -78,13 +85,13 @@ public class ZombieJuggernaut extends Entity {
         return out;
     }
 
-    private boolean isNight() {
+    protected boolean isNight() {
         int h = gp.world.hour;
         return h >= 18 || h < 6;
     }
 
     /** Nomor malam sekarang: malam yang mulai jam 18 hari ke-N dipakai sampai subuh hari berikutnya. */
-    private int nightId() {
+    protected int nightId() {
         return gp.world.hour >= 18 ? gp.world.day : gp.world.day - 1;
     }
 
@@ -183,7 +190,7 @@ public class ZombieJuggernaut extends Entity {
         gp.playSEAt(this, "AxeSlash.wav");
     }
 
-    private void heal(int amount) {
+    protected void heal(int amount) {
         int got = Math.min(amount, maxLife - life);
         if (got <= 0) return;
         life += got;
@@ -201,7 +208,7 @@ public class ZombieJuggernaut extends Entity {
         int d = SPAWN_MIN + rand.nextInt(SPAWN_MAX - SPAWN_MIN);
         int nx = gp.player.x + (int) (Math.cos(a) * d);
         int ny = gp.player.y + (int) (Math.sin(a) * d);
-        if (nx < 0 || ny < 0 || blocked(nx, ny)) return;      // coba lagi tick berikutnya
+        if (nx < 0 || ny < 0 || blocked(nx, ny) || !spawnAllowed(nx, ny)) return;      // coba lagi tick berikutnya
         x = nx;
         y = ny;
         life = maxLife;
@@ -213,6 +220,9 @@ public class ZombieJuggernaut extends Entity {
         spawnWait = -1;
         gp.playSEAt(this, "GolemSpawn.wav");
     }
+
+    /** Syarat tambahan tempat muncul (dipakai turunan). */
+    protected boolean spawnAllowed(int nx, int ny) { return true; }
 
     private boolean blocked(int nx, int ny) {
         Rectangle box = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);

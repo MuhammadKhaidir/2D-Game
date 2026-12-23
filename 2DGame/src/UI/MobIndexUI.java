@@ -51,11 +51,11 @@ public class MobIndexUI {
     private List<MobData> mobList = new ArrayList<>();
 
     // Grid Configuration
-    private final int maxCols = 6;
+    private final int maxCols = 7;
     private final int slotSize = 76;
-    private final int slotPadding = 14;
+    private final int slotPadding = 8;
     private final int rowStride = 76 + 40;  // tinggi slot + ruang label nama
-    private final int totalSlots = 12;      // jumlah kotak (sisa yang kosong tampil sebagai "???")
+    private final int totalSlots = 13;      // jumlah kotak (sisa yang kosong tampil sebagai "???")
 
     // Inner class untuk menampung data blueprint mob
     public static class MobData {
@@ -112,6 +112,7 @@ public class MobIndexUI {
         mobList.add(new MobData("ZOMBIE BRUTE", "RARE", "A muscle-bound zombie that walks with the night horde. Shirtless, three times as tough and hits twice as hard as a common zombie.", 1200, 30, 1.5, "Coin (100%)", sheetIcon("/Aset/zombie_berotot_sheet.png", 64)));
         mobList.add(new MobData("MUMMY", "COMMON", "A bandaged corpse scattered across the desert sands. Unlike other undead it roams both day and night.", 300, 18, 1.5, "Coin (100%)", sheetIcon("/Aset/mummy_sheet.png", 64)));
         mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
+        mobList.add(new MobData("M. JUGGERNAUT", "EPIC", "A colossus wrapped head to toe in bandages that roams the desert day and night. It carries no weapon and crushes intruders with its fists.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/MummyJuggernaut/walk.png", 192)));
     }
 
     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.
@@ -487,7 +488,7 @@ public class MobIndexUI {
             g2.setFont(fBold10);
             FontMetrics lfm = g2.getFontMetrics();
             String label = mob.name;
-            while (label.length() > 3 && lfm.stringWidth(label) > slotSize + 8) {
+            while (label.length() > 3 && lfm.stringWidth(label) > slotSize + 4) {
                 label = label.substring(0, label.length() - 1);
             }
             g2.setColor(hover ? Color.WHITE : rc);
