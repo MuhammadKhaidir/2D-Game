@@ -227,7 +227,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	public Barang obj[]= new Barang[10];
 	public Entity npc [] = new Entity[10];
-	public Entity monsters [] = new Entity[222];
+	public Entity monsters [] = new Entity[223];
 	
 	//UI Field Death totem aka sung jin woo
 	public UI.TotemUI totemUI;
@@ -383,6 +383,8 @@ public class GamePanel extends JPanel implements Runnable{
         monsters[220] = new Entitas.ZombieJuggernaut(this);
         // 1 mummy juggernaut (slot 221): di gurun, tinju, tanpa kapak. Lihat Entitas/MummyJuggernaut.java.
         monsters[221] = new Entitas.MummyJuggernaut(this);
+        // 1 skull juggernaut (slot 222): di biome terkutuk, berkapak. Lihat Entitas/SkullJuggernaut.java.
+        monsters[222] = new Entitas.SkullJuggernaut(this);
 
         addMouseListener(new MouseAdapter() {
             @Override

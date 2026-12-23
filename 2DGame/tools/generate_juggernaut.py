@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generator sprite Juggernaut (berserker Viking raksasa). Butuh numpy + pillow.
+Generator sprite Juggernaut. Butuh numpy + pillow.
     python3 tools/generate_juggernaut.py            -> tulis src/Aset/Juggernaut/*.png
 Cara kerja: badan disusun dari bentuk 3D (titik permukaan), dirender 4 arah dengan lampu tetap dari kiri-atas,
 dibulatkan ke ramp warna pixel art, lalu diberi garis tepi. Jadi anatomi di 4 arah & semua frame pasti konsisten.
@@ -726,7 +726,7 @@ def build(p, armed, d):
             scene.add(pp[keep], nn[keep], mm[keep], tn[keep])
     chin = p.get("chin", 0.0)                                 # mata ikut kepala yang mendongak (sama dengan head())
     eye, lift = rot("x", -chin), v(0, 3.5 * chin, 1.5 * chin)
-    eyes = [(R @ (eye @ (v(3.9 * s, 95.6, 11.2) - v(0, 87, 0)) + v(0, 87, 0) + lift + v(*HEAD_OFF)) + t) for s in (-1, 1)]
+    eyes = [(R @ (eye @ (v(*q) - v(0, 87, 0)) + v(0, 87, 0) + lift + v(*HEAD_OFF)) + t) for q in FACE_PTS]
     if p["fall"] > 0:                               # rubuh: depan/belakang ke samping, kiri/kanan telungkup ke depan
         a = p["fall"] * math.radians(86)
         F = rot("z", -a) if d < 2 else rot("x", a)
@@ -744,6 +744,26 @@ def build(p, armed, d):
             return Rm, pivot - Rm @ pivot + v(0, hp + p["up"], 0)
         trail = swoosh(p["trail"], body)
     return scene, eyes, trail
+
+
+FACE_PTS = [(3.9 * s, 95.6, 11.2) for s in (-1, 1)]      # titik muka (model) yang digambar 1:1 setelah render
+
+
+def draw_face(out, view, eyes, z, c, s):
+    """Mata digambar 1:1 (bukan kotak PIX x PIX): kecil, dua-duanya kelihatan."""
+    fin = np.array(out)
+    E = view(np.array(eyes))
+    for ex, ey, ez in E:
+        lx, ly = int(round(RFX + ex * K)), int(round(RFY - ey * K))
+        if c < -0.5 or not (3 <= lx < RW - 3 and 3 <= ly < RH - 3) or z[ly, lx] > ez * K + 2.2 * K + 0.5:
+            continue
+        x, y = int(round(FX + ex * SCALE)), int(round(FY - ey * SCALE))
+        wide = 1 if abs(s) > 0.5 else 2
+        x0 = x - (1 if (wide == 2 and ex < 0) else 0)
+        fin[y - 1, x0 - 1:x0 + wide + 1] = (40, 14, 10, 255)
+        fin[y, x0:x0 + wide] = EYE + (255,)
+        fin[y + 1, x0:x0 + wide] = (60, 20, 16, 255)
+    return Image.fromarray(fin, "RGBA")
 
 
 def render(cloud, yaw, eyes, trail=None):
@@ -836,21 +856,8 @@ def render(cloud, yaw, eyes, trail=None):
         img[on, 3] = np.round(out_a[on] * 255).astype(np.uint8)
 
     out = Image.fromarray(img, "RGBA").resize((W, H), Image.NEAREST)
-    if eyes:                                             # mata digambar 1:1 (bukan kotak PIX x PIX): kecil, dua-duanya kelihatan
-        fin = np.array(out)
-        E = view(np.array(eyes))
-        fz = math.cos(yaw)
-        for ex, ey, ez in E:
-            lx, ly = int(round(RFX + ex * K)), int(round(RFY - ey * K))
-            if fz < -0.5 or not (3 <= lx < RW - 3 and 3 <= ly < RH - 3) or z[ly, lx] > ez * K + 2.2 * K + 0.5:
-                continue
-            x, y = int(round(FX + ex * SCALE)), int(round(FY - ey * SCALE))
-            wide = 1 if abs(s) > 0.5 else 2
-            x0 = x - (1 if (wide == 2 and ex < 0) else 0)
-            fin[y - 1, x0 - 1:x0 + wide + 1] = (40, 14, 10, 255)
-            fin[y, x0:x0 + wide] = EYE + (255,)
-            fin[y + 1, x0:x0 + wide] = (60, 20, 16, 255)
-        out = Image.fromarray(fin, "RGBA")
+    if eyes:
+        out = draw_face(out, view, eyes, z, c, s)
     return out
 
 

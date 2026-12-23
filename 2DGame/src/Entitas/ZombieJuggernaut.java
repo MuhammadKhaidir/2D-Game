@@ -41,6 +41,9 @@ public class ZombieJuggernaut extends Entity {
     private final BufferedImage[][] walk;
     private final BufferedImage[][] attack;
     private final BufferedImage[][] death;
+    private final BufferedImage[][] idle;            // null = gak punya animasi diam
+    private int clock = 0;
+    private boolean moving = false;
     private final Random rand = new Random();
 
     private State state = State.ABSENT;
@@ -57,7 +60,8 @@ public class ZombieJuggernaut extends Entity {
         super(gp);
         walk = load(folder, "walk", WALK_FRAMES);
         attack = load(folder, "attack", ATTACK_FRAMES);
-        death = load(folder, "death", DEATH_FRAMES);
+        death = load(folder, "death", deathFrames());
+        idle = idleFrames() > 0 ? load(folder, "idle", idleFrames()) : null;
         this.name = name;
         showName = false;
         maxLife = life = MAX_LIFE;
@@ -97,8 +101,11 @@ public class ZombieJuggernaut extends Entity {
 
     @Override
     public void update() {
+        clock++;
+        boolean wasMoving = moving;
+        moving = false;
         if (state == State.DYING) {
-            if (++timer >= DEATH_FRAMES * deathTicks() + lieTicks() + fadeOutTicks()) vanish();
+            if (++timer >= deathFrames() * deathTicks() + lieTicks() + fadeOutTicks()) vanish();
             return;
         }
         if (healFxTimer > 0) healFxTimer--;
@@ -161,6 +168,7 @@ public class ZombieJuggernaut extends Entity {
             if (Math.abs(dx) >= Math.abs(dy) && !blocked(x, y + sy * 2)) { y += sy * 2; moved = true; }
             else if (!blocked(x + sx * 2, y)) { x += sx * 2; moved = true; }
         }
+        moving = moved || (wasMoving && stepX == 0 && stepY == 0);   // tick tanpa geser 1 px tetap dihitung jalan
         if (moved) {
             face(mx, my);
             if (++tick >= WALK_TICKS) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
@@ -251,6 +259,15 @@ public class ZombieJuggernaut extends Entity {
         gp.player.killMonster(this);                          // exp, koin, potion
     }
 
+    /** Jumlah frame di sheet idle (0 = diam pakai frame jalan). */
+    protected int idleFrames() { return 0; }
+
+    /** Jumlah frame di sheet death. */
+    protected int deathFrames() { return DEATH_FRAMES; }
+
+    /** Tinggi badan sprite (buat posisi bar HP). */
+    protected int bodyHeight() { return 78; }
+
     /** Lama tiap frame mati. */
     protected int deathTicks() { return DEATH_TICKS; }
 
@@ -279,10 +296,12 @@ public class ZombieJuggernaut extends Entity {
         BufferedImage img;
         float alpha;
         if (state == State.DYING) {
-            img = death[row][Math.min(DEATH_FRAMES - 1, timer / deathTicks())];
-            alpha = Math.min(1f, (DEATH_FRAMES * deathTicks() + lieTicks() + fadeOutTicks() - timer) / (float) fadeOutTicks());
+            img = death[row][Math.min(deathFrames() - 1, timer / deathTicks())];
+            alpha = Math.min(1f, (deathFrames() * deathTicks() + lieTicks() + fadeOutTicks() - timer) / (float) fadeOutTicks());
         } else {
-            img = state == State.ATTACK ? attack[row][Math.min(ATTACK_FRAMES - 1, frame)] : walk[row][frame % WALK_FRAMES];
+            img = state == State.ATTACK ? attack[row][Math.min(ATTACK_FRAMES - 1, frame)]
+                    : idle != null && !moving ? idle[row][clock / 12 % idle[row].length]
+                    : walk[row][frame % WALK_FRAMES];
             alpha = fade / (float) FADE_TICKS;
         }
         if (img == null) return;
@@ -295,7 +314,7 @@ public class ZombieJuggernaut extends Entity {
         g2.setComposite(old);
         if (state == State.DYING) return;
 
-        int top = foot - 78 - 10;                              // 78 = tinggi badan sprite
+        int top = foot - bodyHeight() - 10;
         int bw = 70, bx = sx + ts / 2 - bw / 2;
         g2.setColor(new Color(15, 20, 15, 220));
         g2.fillRect(bx - 1, top - 1, bw + 2, 8);
