@@ -107,25 +107,25 @@ public class RoyalWizard extends Entity {
     // ---- keterangan buat halaman PAHLAWAN di backpack
     public static int baseLife() { return MAX_LIFE; }
 
-    public static String passiveInfo() { return "Patroli sendiri, menembak monster yang mendekat"; }
+    public static String passiveInfo() { return "Patrols on its own and shoots approaching monsters"; }
 
     public static HeroSkillInfo[] skillInfos() {
         final int tile = 48;
         int ball = Math.round(MIN_DAMAGE + (MAX_DAMAGE - MIN_DAMAGE) * POWER);
         int burnHits = (MeteorFx.BURN_TICKS - 1) / MeteorFx.BURN_EVERY;
         return new HeroSkillInfo[] {
-            new HeroSkillInfo("eldrin_api", "Bola Api",
+            new HeroSkillInfo("eldrin_api", "Fireball",
                     HeroSkillInfo.num(ball),
-                    "ledakan " + HeroSkillInfo.num(BLAST_RADIUS * (1 + BLAST_BOOST * POWER) / tile) + " tile",
+                    "blast " + HeroSkillInfo.num(BLAST_RADIUS * (1 + BLAST_BOOST * POWER) / tile) + " tiles",
                     HeroSkillInfo.sec(CAST_COOLDOWN),
-                    "Meledak saat kena musuh atau tembok, jarak tembak " + HeroSkillInfo.num(RANGE_TILES) + " tile."),
+                    "Explodes on hitting an enemy or a wall, range " + HeroSkillInfo.num(RANGE_TILES) + " tiles."),
             new HeroSkillInfo("eldrin_meteor", "Meteor",
-                    METEOR_DAMAGE + " + " + burnHits + " x " + METEOR_BURN_DAMAGE + " (maks "
+                    METEOR_DAMAGE + " + " + burnHits + " x " + METEOR_BURN_DAMAGE + " (max "
                             + HeroSkillInfo.num(METEOR_DAMAGE + burnHits * METEOR_BURN_DAMAGE) + ")",
-                    "radius " + HeroSkillInfo.num(MeteorFx.RADIUS / (double) tile) + " tile",
+                    "radius " + HeroSkillInfo.num(MeteorFx.RADIUS / (double) tile) + " tiles",
                     HeroSkillInfo.sec(METEOR_COOLDOWN),
-                    "Kawah terbakar " + HeroSkillInfo.sec(MeteorFx.BURN_TICKS) + ": musuh yang masih di dalamnya kena "
-                            + METEOR_BURN_DAMAGE + " tiap " + HeroSkillInfo.sec(MeteorFx.BURN_EVERY) + ".")
+                    "Burning crater " + HeroSkillInfo.sec(MeteorFx.BURN_TICKS) + ": enemies still inside take "
+                            + METEOR_BURN_DAMAGE + " every " + HeroSkillInfo.sec(MeteorFx.BURN_EVERY) + ".")
         };
     }
 

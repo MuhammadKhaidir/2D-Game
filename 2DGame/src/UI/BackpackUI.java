@@ -103,7 +103,7 @@ public class BackpackUI implements MouseWheelListener {
     }
 
     private String tabLabel(int index, GamePanel gp) {
-        return index == TAB_ROLE ? "ROLE" : index == TAB_ITEMS ? "ITEM" : "PAHLAWAN " + BackpackHeroPage.ownedCount(gp) + "/" + Main.HeroRoster.Hero.values().length;
+        return index == TAB_ROLE ? "ROLE" : index == TAB_ITEMS ? "ITEM" : "HEROES " + BackpackHeroPage.ownedCount(gp) + "/" + Main.HeroRoster.Hero.values().length;
     }
 
     private void drawTabs(Graphics2D g2, int panelX, int panelY, GamePanel gp) {

@@ -19,13 +19,13 @@ public final class HeroSkillInfo {
         this.effect = effect;
     }
 
-    /** Angka gaya Indonesia: 10500 -> "10.500", 2.5 -> "2,5". */
+    /** English-style numbers: 10500 -> "10,500", 2.5 -> "2.5". */
     static String num(double v) {
         java.text.DecimalFormat f = new java.text.DecimalFormat("#,##0.#",
-                java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("id-ID")));
+                java.text.DecimalFormatSymbols.getInstance(java.util.Locale.forLanguageTag("en-US")));
         return f.format(v);
     }
 
-    /** Tick game (40 = 1 detik) -> "8 dtk". */
-    static String sec(int ticks) { return num(ticks / 40.0) + " dtk"; }
+    /** Game ticks (40 = 1 second) -> "8 s". */
+    static String sec(int ticks) { return num(ticks / 40.0) + " s"; }
 }

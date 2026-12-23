@@ -153,7 +153,7 @@ public class Juggernaut extends Entity {
     public static int baseLife() { return MAX_LIFE; }
 
     public static String passiveInfo() {
-        return "Damage masuk -" + pct(DAMAGE_TAKEN_MULTIPLIER) + " / -" + pct(DAMAGE_TAKEN_LOW_HP_MULTIPLIER)
+        return "Damage taken -" + pct(DAMAGE_TAKEN_MULTIPLIER) + " / -" + pct(DAMAGE_TAKEN_LOW_HP_MULTIPLIER)
                 + " (HP<50%) / -" + pct(DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER) + " (HP<20%)";
     }
 
@@ -161,25 +161,25 @@ public class Juggernaut extends Entity {
 
     public static HeroSkillInfo[] skillInfos() {
         return new HeroSkillInfo[] {
-            new HeroSkillInfo("jugg_pukulan", "Pukulan Kapak",
-                    PUNCH_DAMAGE + " x2 per combo", "1 musuh, jarak dekat",
-                    HeroSkillInfo.sec(PUNCH_COOLDOWN), "Serangan biasa, tanpa efek tambahan."),
-            new HeroSkillInfo("jugg_tanah", "Hantaman Tanah",
-                    HeroSkillInfo.num(JUMP_DAMAGE), "radius " + HeroSkillInfo.num(SLAM_TILES) + " tile",
+            new HeroSkillInfo("jugg_pukulan", "Axe Strike",
+                    PUNCH_DAMAGE + " x2 per combo", "1 enemy, close range",
+                    HeroSkillInfo.sec(PUNCH_COOLDOWN), "Basic attack, no extra effect."),
+            new HeroSkillInfo("jugg_tanah", "Ground Slam",
+                    HeroSkillInfo.num(JUMP_DAMAGE), "radius " + HeroSkillInfo.num(SLAM_TILES) + " tiles",
                     HeroSkillInfo.sec(COMMAND_SLAM_COOLDOWN),
-                    "Lompat lalu menghantam. Pohon yang tertimpa tumbang. Otomatis dipakai saat pertama lihat musuh."),
-            new HeroSkillInfo("jugg_kapak", "Kapak Berputar",
-                    JuggernautAxe.DAMAGE + " pergi + " + JuggernautAxe.DAMAGE + " pulang",
-                    "lintasan, maks " + HeroSkillInfo.num(AXE_MAX_TILES) + " tile",
-                    HeroSkillInfo.sec(AXE_COOLDOWN) + " (sejak balik)",
-                    "Musuh terpental (knockback), kecuali boss dan Golem."),
-            new HeroSkillInfo("jugg_bumi", "Hantaman Bumi",
-                    HeroSkillInfo.num(SMASH_DAMAGE), "radius " + HeroSkillInfo.num(SMASH_TILES) + " tile",
-                    HeroSkillInfo.sec(SMASH_COOLDOWN), "Kapak menancap di tanah, semua musuh di sekitarnya kena."),
-            new HeroSkillInfo("jugg_teriak", "Teriakan Tantangan",
-                    "tidak ada", "radius " + HeroSkillInfo.num(TAUNT_TILES) + " tile",
+                    "Leaps and slams down. Trees it lands on fall. Used automatically when he first sees an enemy."),
+            new HeroSkillInfo("jugg_kapak", "Spinning Axe",
+                    JuggernautAxe.DAMAGE + " out + " + JuggernautAxe.DAMAGE + " back",
+                    "path, max " + HeroSkillInfo.num(AXE_MAX_TILES) + " tiles",
+                    HeroSkillInfo.sec(AXE_COOLDOWN) + " (from return)",
+                    "Enemies are knocked back, except bosses and Golems."),
+            new HeroSkillInfo("jugg_bumi", "Earth Smash",
+                    HeroSkillInfo.num(SMASH_DAMAGE), "radius " + HeroSkillInfo.num(SMASH_TILES) + " tiles",
+                    HeroSkillInfo.sec(SMASH_COOLDOWN), "The axe sticks into the ground and hits every enemy around it."),
+            new HeroSkillInfo("jugg_teriak", "Taunting Roar",
+                    "none", "radius " + HeroSkillInfo.num(TAUNT_TILES) + " tiles",
                     HeroSkillInfo.sec(TAUNT_COOLDOWN),
-                    "Taunt: monster di sekitar dipaksa mengincar Juggernaut selama " + HeroSkillInfo.sec(TAUNT_HOLD) + ".")
+                    "Taunt: nearby monsters are forced to target Juggernaut for " + HeroSkillInfo.sec(TAUNT_HOLD) + ".")
         };
     }
 
@@ -307,7 +307,7 @@ public class Juggernaut extends Entity {
     public void toggleCall() {
         if (!gp.inOutsideWorld()) return;
         if (state != State.FOLLOW && gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) {
-            say("Maksimal 2 pahlawan bisa mengikuti.");
+            say("At most 2 heroes can follow you.");
             return;
         }
         bestDist = Double.MAX_VALUE;
@@ -315,11 +315,11 @@ public class Juggernaut extends Entity {
         walkTicks = 0;
         if (state == State.FOLLOW) {
             state = State.RETURN;
-            say(sparPartner != null ? "Juggernaut lanjut latihan." : "Juggernaut kembali ke pos.");
+            say(sparPartner != null ? "Juggernaut goes back to training." : "Juggernaut returns to his post.");
         } else {
             state = State.FOLLOW;
             if (distToPlayer() > FAR_TILES * gp.tileSize) warpNearPlayer();
-            say("Juggernaut datang!");
+            say("Juggernaut is coming!");
         }
     }
 
@@ -893,10 +893,10 @@ public class Juggernaut extends Entity {
     public int commandSkillCount() { return 4; }
 
     public String commandSkillName(int index) {
-        if (index == 0) return "Hantaman Tanah";
-        if (index == 1) return "Kapak Berputar";
-        if (index == 2) return "Hantaman Bumi";
-        if (index == 3) return "Teriakan Tantangan";
+        if (index == 0) return "Ground Slam";
+        if (index == 1) return "Spinning Axe";
+        if (index == 2) return "Earth Smash";
+        if (index == 3) return "Taunting Roar";
         return "Skill";
     }
 
@@ -1332,7 +1332,7 @@ public class Juggernaut extends Entity {
         String text = messageTimer > 0 ? message : null;
         if (text == null && state != State.FOLLOW && gp.castleNightRaid != null && gp.castleNightRaid.isActive()
                 && playerInCastle()) {
-            text = "Kastil diserang!  Tekan [J] untuk panggil Juggernaut";
+            text = "The castle is under attack!  Press [J] to call Juggernaut";
         }
         if (text == null) return;
         g2.setFont(new Font("Arial", Font.BOLD, 14));

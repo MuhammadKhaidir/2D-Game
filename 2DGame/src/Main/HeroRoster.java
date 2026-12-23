@@ -16,10 +16,10 @@ import Item.PotionType;
 public class HeroRoster {
 
     public enum Hero {
-        JUGGERNAUT("Juggernaut", "Berserker raksasa.", "Double-click di backpack"),
-        NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "Double-click di backpack"),
-        ELDRIN("Eldrin the Wise", "Bola api + Meteor.", "Patroli air mancur - gerbang"),
-        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Double-click di backpack");
+        JUGGERNAUT("Juggernaut", "Giant berserker.", "Double-click in backpack"),
+        NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "Double-click in backpack"),
+        ELDRIN("Eldrin the Wise", "Fireball + Meteor.", "Patrols fountain - gate"),
+        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Double-click in backpack");
 
         public final String title, desc, hint;
         Hero(String title, String desc, String hint) { this.title = title; this.desc = desc; this.hint = hint; }
@@ -109,16 +109,16 @@ public class HeroRoster {
             Hero h = left.get(rnd.nextInt(left.size()));
             misses = 0;
             unlock(h);
-            return new Pull(h, h.title + " bergabung!");
+            return new Pull(h, h.title + " joined!");
         }
 
         misses++;
         int roll = rnd.nextInt(100);
-        if (roll < 40) { im.add(im.COIN, 5);  return new Pull(null, "Hiburan: 5 Coin kembali."); }
-        if (roll < 50) { im.add(im.COIN, 15); return new Pull(null, "Lumayan: 15 Coin kembali."); }
+        if (roll < 40) { im.add(im.COIN, 5);  return new Pull(null, "Consolation: 5 Coins back."); }
+        if (roll < 50) { im.add(im.COIN, 15); return new Pull(null, "Not bad: 15 Coins back."); }
         PotionType p = roll < 85 ? PotionType.SMALL_HP : PotionType.MEDIUM_HP;
         im.add(im.getPotion(p), 1);
-        return new Pull(null, "Hiburan: " + p.itemName + " x1.");
+        return new Pull(null, "Consolation: " + p.itemName + " x1.");
     }
 
     public void unlock(Hero h) {

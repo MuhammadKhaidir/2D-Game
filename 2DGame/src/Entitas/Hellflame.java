@@ -116,28 +116,28 @@ public class Hellflame extends Entity {
     // ---- keterangan buat halaman PAHLAWAN di backpack
     public static int baseLife() { return MAX_LIFE; }
 
-    public static String passiveInfo() { return "Skill cuma dipakai di dunia luar"; }
+    public static String passiveInfo() { return "Skills are only used in the outside world"; }
 
     public static HeroSkillInfo[] skillInfos() {
-        String burn = TORNADO_BURN_DAMAGE > 0 ? TORNADO_BURN_DAMAGE + " tiap " + HeroSkillInfo.sec(10) : "tidak ada";
+        String burn = TORNADO_BURN_DAMAGE > 0 ? TORNADO_BURN_DAMAGE + " every " + HeroSkillInfo.sec(10) : "none";
         return new HeroSkillInfo[] {
-            new HeroSkillInfo("hell_pukul", "Ayunan Api",
-                    HIT_DAMAGE + " per serangan", "1 musuh, jarak dekat",
-                    HeroSkillInfo.sec(ATTACK_GAP), "Dua ayunan, satu kali damage. Tidak membakar."),
+            new HeroSkillInfo("hell_pukul", "Flame Swing",
+                    HIT_DAMAGE + " per attack", "1 enemy, close range",
+                    HeroSkillInfo.sec(ATTACK_GAP), "Two swings, one hit of damage. Does not burn."),
             new HeroSkillInfo("hell_prison", "Ashen Prison",
                     HeroSkillInfo.num(AshenPrison.BLAST_DAMAGE),
-                    "ledakan " + HeroSkillInfo.num(AshenPrison.BLAST_RADIUS_TILES) + "+ tile",
-                    HeroSkillInfo.sec(CMD_PRISON_COOLDOWN) + " (otomatis " + HeroSkillInfo.sec(PRISON_COOLDOWN) + ")",
-                    "Target dijepit (tak bisa gerak/serang) sampai sangkar meledak, "
+                    "blast " + HeroSkillInfo.num(AshenPrison.BLAST_RADIUS_TILES) + "+ tiles",
+                    HeroSkillInfo.sec(CMD_PRISON_COOLDOWN) + " (auto " + HeroSkillInfo.sec(PRISON_COOLDOWN) + ")",
+                    "Target is trapped (cannot move or attack) until the cage explodes, "
                             + HeroSkillInfo.sec(AshenPrison.JAIL_TICKS) + "."),
-            new HeroSkillInfo("hell_tali", "Tali Api",
-                    "tidak ada", "1 target, " + HeroSkillInfo.num(CMD_HAND_RANGE_TILES) + " tile",
-                    HeroSkillInfo.sec(CMD_HAND_COOLDOWN) + " (otomatis " + HeroSkillInfo.sec(HAND_COOLDOWN) + ")",
-                    "Mengikat musuh lalu menariknya ke depan Hellflame."),
-            new HeroSkillInfo("hell_tornado", "Tornado Api",
-                    burn, "sedot " + HeroSkillInfo.num(TORNADO_PULL_TILES) + " tile",
-                    HeroSkillInfo.sec(CMD_TORNADO_COOLDOWN) + " (otomatis " + HeroSkillInfo.sec(TORNADO_COOLDOWN) + ")",
-                    "Musuh disedot dan diputar selama " + HeroSkillInfo.sec(TORNADO_ACTIVE) + ".")
+            new HeroSkillInfo("hell_tali", "Fire Rope",
+                    "none", "1 target, " + HeroSkillInfo.num(CMD_HAND_RANGE_TILES) + " tiles",
+                    HeroSkillInfo.sec(CMD_HAND_COOLDOWN) + " (auto " + HeroSkillInfo.sec(HAND_COOLDOWN) + ")",
+                    "Binds an enemy and pulls it in front of Hellflame."),
+            new HeroSkillInfo("hell_tornado", "Fire Tornado",
+                    burn, "pull " + HeroSkillInfo.num(TORNADO_PULL_TILES) + " tiles",
+                    HeroSkillInfo.sec(CMD_TORNADO_COOLDOWN) + " (auto " + HeroSkillInfo.sec(TORNADO_COOLDOWN) + ")",
+                    "Enemies are pulled in and spun for " + HeroSkillInfo.sec(TORNADO_ACTIVE) + ".")
         };
     }
 
@@ -1022,8 +1022,8 @@ public class Hellflame extends Entity {
 
     public String commandSkillName(int index) {
         if (index == 0) return "Ashen Prison";
-        if (index == 1) return "Tali Api";
-        if (index == 2) return "Tornado Api";
+        if (index == 1) return "Fire Rope";
+        if (index == 2) return "Fire Tornado";
         return "Skill";
     }
 

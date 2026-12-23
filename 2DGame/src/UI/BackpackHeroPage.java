@@ -126,9 +126,9 @@ final class BackpackHeroPage {
     }
 
     private static String statusText(Info i) {
-        if (!i.owned) return "Belum didapat";
-        if (!i.alive) return "Gugur";
-        return i.follow ? "Mengikuti kamu" : "Berjaga";
+        if (!i.owned) return "Not obtained";
+        if (!i.alive) return "Fallen";
+        return i.follow ? "Following you" : "On guard";
     }
 
     private static Color statusColor(Info i) {
@@ -301,7 +301,7 @@ final class BackpackHeroPage {
         g2.drawString(statusText(inf), tx + g2.getFontMetrics().stringWidth(hp) + 14, y + 37);
         g2.setFont(new Font("Monospaced", Font.PLAIN, 10));
         g2.setColor(new Color(200, 180, 150));
-        g2.drawString(fit(g2.getFontMetrics(), "Pasif: " + passiveOf(hero), tw), tx, y + 52);
+        g2.drawString(fit(g2.getFontMetrics(), "Passive: " + passiveOf(hero), tw), tx, y + 52);
 
         HeroSkillInfo[] list = skills.computeIfAbsent(hero, BackpackHeroPage::skillsOf);
         if (selectedSkill >= list.length) selectedSkill = 0;
@@ -333,14 +333,14 @@ final class BackpackHeroPage {
         ly = field(g2, "Damage  ", skill.damage, px, ly, lw, GOOD);
         ly = field(g2, "Area    ", skill.area, px, ly, lw, Color.WHITE);
         ly = field(g2, "Cooldown", skill.cooldown, px, ly, lw, Color.WHITE);
-        field(g2, "Efek    ", skill.effect, px, ly, lw, Color.WHITE);
+        field(g2, "Effect  ", skill.effect, px, ly, lw, Color.WHITE);
 
         // baris bawah: cara memanggil
         g2.setFont(new Font("Monospaced", Font.BOLD, 10));
         String foot;
-        if (!inf.owned) foot = "Dapatkan lewat panggilan (gacha) di Seraphine.";
+        if (!inf.owned) foot = "Get heroes by summoning (gacha) from Seraphine.";
         else if (hero == Hero.ELDRIN) foot = hero.hint;              // Eldrin patroli sendiri, nggak bisa dipanggil
-        else foot = "Double-click nama = panggil/pulang   Dipanggil " + gp.heroRoster.calledCount()
+        else foot = "Double-click a name = call / send home   Called " + gp.heroRoster.calledCount()
                 + "/" + Main.HeroRoster.MAX_CALLED_HEROES;
         g2.setColor(inf.owned ? ACCENT : DIM);
         g2.drawString(fit(g2.getFontMetrics(), foot, lw), px, y + h - 7);
@@ -370,7 +370,7 @@ final class BackpackHeroPage {
         } else {
             g2.setFont(new Font("Monospaced", Font.PLAIN, 11));
             g2.setColor(DIM);
-            g2.drawString("Animasi belum ada", x + 70, y + PREVIEW_H / 2);
+            g2.drawString("No animation yet", x + 70, y + PREVIEW_H / 2);
         }
         g2.setColor(OUTER);
         g2.drawRect(x, y, PREVIEW_W, PREVIEW_H);

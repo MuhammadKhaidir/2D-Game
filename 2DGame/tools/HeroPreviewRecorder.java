@@ -15,7 +15,7 @@ import Main.GamePanel;
 
 /**
  * Merekam animasi skill pahlawan jadi GIF looping buat halaman PAHLAWAN di backpack. Yang jalan kode game asli
- * (update + draw tiap hero), lawannya boneka latihan. Jalankan lagi kalau sprite / skill berubah.
+ * (update + draw tiap hero), lawannya Skeleton latihan (nggak bisa mati). Jalankan lagi kalau sprite / skill berubah.
  *
  * Dari folder 2DGame (bin = hasil build Eclipse):
  *   javac -d tools/out -cp bin tools/HeroPreviewRecorder.java
@@ -39,7 +39,7 @@ public class HeroPreviewRecorder {
     static final List<Hit> hits = new ArrayList<>();
     static int clock;
 
-    /** Boneka latihan: nggak bisa mati, cuma mencatat damage yang masuk. */
+    /** Target latihan (digambar sebagai Skeleton): nggak bisa mati, cuma mencatat damage yang masuk. */
     static final class Dummy extends Entity {
         long total;
         Dummy(int cx, int cy) {
@@ -252,29 +252,21 @@ public class HeroPreviewRecorder {
         return img;
     }
 
+    /** Target latihan digambar sebagai Skeleton (idle menghadap depan, kena hit = pose terluka), bukan boneka kayu. */
     static void drawDummy(Graphics2D g, Dummy m, boolean taunted) {
-        int x = m.x - gp.player.x + gp.player.screenX + 24, y = m.y - gp.player.y + gp.player.screenY + 48;
+        Skeleton.preloadImages();
+        int x = m.x - gp.player.x + gp.player.screenX + 24, y = m.y - gp.player.y + gp.player.screenY + 48;   // tengah-kaki
+        boolean hurt = false;
+        for (Hit h : hits) if (h.x == m.x + 24 && clock - h.tick >= 0 && clock - h.tick <= 4) hurt = true;
+        BufferedImage img = hurt && Skeleton.S_hurtFront != null ? Skeleton.S_hurtFront : Skeleton.S_idleFront[(clock / 12) % 2];
+        int size = TS * 2;                                   // sprite Skeleton 64x64 digambar 96x96 di game
         g.setColor(new Color(0, 0, 0, 90));
-        g.fillOval(x - 18, y - 7, 36, 12);
-        g.setColor(new Color(35, 22, 14));
-        g.fillRect(x - 6, y - 21, 12, 21);
-        g.fillRect(x - 21, y - 39, 42, 12);
-        g.fillRect(x - 15, y - 45, 30, 30);
-        g.fillRect(x - 12, y - 63, 24, 21);
-        g.setColor(new Color(150, 104, 60));
-        g.fillRect(x - 3, y - 18, 6, 18);
-        g.fillRect(x - 18, y - 36, 36, 6);
-        g.setColor(new Color(196, 160, 96));
-        g.fillRect(x - 12, y - 42, 24, 24);
-        g.fillRect(x - 9, y - 60, 18, 15);
-        g.setColor(new Color(150, 50, 40));
-        g.fillRect(x - 6, y - 36, 12, 12);
-        g.setColor(new Color(196, 160, 96));
-        g.fillRect(x - 3, y - 33, 6, 6);
+        g.fillOval(x - 16, y - 8, 32, 11);
+        if (img != null) g.drawImage(img, x - size / 2, y - 70, size, size, null);
         if (taunted) {
             g.setColor(new Color(235, 70, 50));
-            g.fillRect(x - 3, y - 84, 6, 12);
-            g.fillRect(x - 3, y - 69, 6, 6);
+            g.fillRect(x - 3, y - 98, 6, 12);
+            g.fillRect(x - 3, y - 83, 6, 6);
         }
     }
 
