@@ -378,7 +378,7 @@ def mantle(pts):
 HEAD_OFF = (0, 1.5, 4.0)
 
 
-def head(out, sway, roar):
+def head(out, sway, roar, chin=0.0):
     capsule((0, 80, -0.5), (0, 92.5, 5.0), 8.2, 7.2, "skin", out, amp=0.03, seed=50)
     pts = Cloud()
     band = Cloud()
@@ -449,6 +449,22 @@ def head(out, sway, roar):
             end = v(s * (13 + k * 1.9) + sway[0] * 0.7, 71 + rng.rand() * 7 - k, 8 - k * 1.6 + sway[1] * 0.7)
             strand(bez(base, mid, end, 6), 2.1, 0.6, "hair", pts, tone=rng.rand() * 0.4 - 0.12, seed=62)
     pts.merge(band, t=v(0, 0, 0))
+    if chin:
+        piv, up = v(0, 87, 0), v(0, 3.5 * chin, 1.5 * chin)               # leher memanjang: kepala keluar dari mantel bulu
+        for k in range(len(pts.P)):
+            p, n, m = pts.P[k], pts.N[k], pts.Mt[k]
+            hair = (m == M["hair"]) & (p[:, 1] < 99)
+            w = np.where(hair, 0.0, np.where(m == M["beard"], np.clip((p[:, 1] - 62) / 26.0, 0.0, 0.85), 1.0))
+            a = chin * w
+            c, sn = np.cos(a), np.sin(a)
+            for q, o in ((p, piv), (n, v(0, 0, 0))):                       # +Z (muka) naik ke +Y
+                y, z = q[:, 1] - o[1], q[:, 2].copy()
+                r = q.copy()
+                r[:, 1], r[:, 2] = c * y + sn * z + o[1], -sn * y + c * z
+                if q is p:
+                    pts.P[k] = r + up * np.where(hair, 0.4, 1.0)[:, None]
+                else:
+                    pts.N[k] = r
     out.merge(pts, t=v(*HEAD_OFF))
 
 
@@ -649,6 +665,19 @@ def poses(anim):
         for i, (tw, ln, hp, hand, u, blade, free, zl, zr, sway, roar) in enumerate(keys):
             out.append(pose(foot_l=(13, 0, zl), foot_r=(-13, 0, zr), sway=sway, roar=roar, buried=i >= 5, lunge=(0, 1, 2, 3, 8, 13, 13, 6)[i],
                             skirt=(max(0, zl - 12) * 0.35, 0), **planted(tw, ln, hp, hand, u, free, blade)))
+    elif anim == "taunt":
+        # Teriakan tantangan: kuda-kuda lebar, dua tangan mengepal di bawah agak terbuka, kepala mendongak. Mulut diam.
+        # 0 ancang-ancang (menunduk), 1 naik, 2 & 3 teriak (badan gemetar, dipakai bergantian).
+        keys = [  # condong, pinggul, dongak, rentang tangan, tinggi tangan, lebar kaki
+            (0.20, -8, -0.15, 31, 42, 18),
+            (-0.02, -6, 0.4, 35, 39, 19),
+            (-0.16, -5, 0.9, 40, 38, 20),
+            (-0.19, -6, 1.0, 42, 39, 20),
+        ]
+        for i, (ln, hp, chin, hx, hy, fx) in enumerate(keys):
+            r = (-hx, hy, 8)
+            out.append(pose(lean=ln, hip=hp, chin=chin, foot_l=(fx, 0, 6), foot_r=(-fx, 0, -6), hand_l=(hx, hy, 8), hand_r=r,
+                            axe=carry(r, (-0.55, -0.32, 0.77), (-0.6, 0.75, 0.2)), hand_r_empty=r, sway=(0, (2, 0, -3, -5)[i])))
     elif anim == "death":
         out.append(pose(lean=-0.24, hip=-2, roar=True, hand_l=(40, 55, 8), hand_r=(-38, 58, 6), ground_axe=False,
                         axe=((-38, 58, 6), (-0.5, 0.8, -0.3), (0.7, 0.4, 0.5)), sway=(0, 5)))
@@ -671,7 +700,7 @@ def build(p, armed, d):
     lower.merge(sk, t=v(0, p["hip"], 0))
     torso(upper)
     mantle(upper)
-    head(upper, p["sway"], p["roar"])
+    head(upper, p["sway"], p["roar"], p.get("chin", 0.0))
     hr = arm(upper, -1, p["hand_r"] if armed else p.get("hand_r_empty", p["hand_r"]))
     arm(upper, 1, p["hand_l"])
     if armed and p["axe"] is not None:
@@ -695,7 +724,9 @@ def build(p, armed, d):
         for pp, nn, mm, tn in zip(sunk.P, sunk.N, sunk.Mt, sunk.T):
             keep = pp[:, 1] > 0.0
             scene.add(pp[keep], nn[keep], mm[keep], tn[keep])
-    eyes = [(R @ (v(3.9 * s, 95.6, 11.2) + v(*HEAD_OFF)) + t) for s in (-1, 1)]
+    chin = p.get("chin", 0.0)                                 # mata ikut kepala yang mendongak (sama dengan head())
+    eye, lift = rot("x", -chin), v(0, 3.5 * chin, 1.5 * chin)
+    eyes = [(R @ (eye @ (v(3.9 * s, 95.6, 11.2) - v(0, 87, 0)) + v(0, 87, 0) + lift + v(*HEAD_OFF)) + t) for s in (-1, 1)]
     if p["fall"] > 0:                               # rubuh: depan/belakang ke samping, kiri/kanan telungkup ke depan
         a = p["fall"] * math.radians(86)
         F = rot("z", -a) if d < 2 else rot("x", a)
@@ -824,7 +855,7 @@ def render(cloud, yaw, eyes, trail=None):
 
 
 YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, kanan
-ANIMS = ("idle", "walk", "run", "jump", "attack", "smash", "death")
+ANIMS = ("idle", "walk", "run", "jump", "attack", "smash", "taunt", "death")
 
 
 def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):

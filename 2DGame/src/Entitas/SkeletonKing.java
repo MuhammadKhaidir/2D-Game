@@ -256,7 +256,8 @@ public class SkeletonKing extends Entity {
         int cy = y + solidArea.y + solidArea.height / 2;
 
         // Raid: Guardian pos istana. Domain: Player ATAU GolemMinion yang lagi alive.
-        Entity target = castleRaider ? findNearestCastleGuard() : findNearestTarget(cx, cy);
+        Entity target = Tamed.MinionTargeting.taunted(gp, this) ? gp.juggernaut
+                : castleRaider ? findNearestCastleGuard() : findNearestTarget(cx, cy);
         currentTarget = target;
         if (target == null) { state = KingState.IDLE; return; }
 

@@ -70,6 +70,13 @@ public class Juggernaut extends Entity {
     private static final int DEATH_SHOW_TICKS = 4 * 40;      // lama badan yang roboh masih kelihatan
     private static final int ACTIVE_TILES = 30;              // lebih jauh dari player = diam saja
 
+    // ---- Teriakan Tantangan (skill 4): monster di sekitarnya dipaksa mengincar Juggernaut
+    private static final int TAUNT_TICKS = 80;               // lama teriakan (40 tick = 1 detik)
+    private static final int TAUNT_SHOUT_AT = 16;            // sebelum ini masih ancang-ancang
+    private static final int TAUNT_COOLDOWN = 15 * 40;       // 15 detik
+    private static final double TAUNT_TILES = 6.0;           // radius taunt
+    private static final int TAUNT_HOLD = 6 * 40;            // monster tetap mengincar dia selama 6 detik
+
     // ---- kapak lempar (damage, kecepatan, dll ada di JuggernautAxe)
     private static final int AXE_COOLDOWN = 160;             // jeda sejak kapak balik ke tangan sampai boleh lempar lagi (40 tick = 1 detik)
     private static final double AXE_FAR_TILES = 1.5;         // musuh di luar jangkauan pukul DAN lebih jauh dari ini (diukur ke tepi badan) = lempar
@@ -94,6 +101,10 @@ public class Juggernaut extends Entity {
     private int commandSlamCooldown = 0;
     private int smashTick = 0;                               // > 0 = lagi Hantaman Bumi
     private int smashCooldown = 0;
+    private int tauntTick = 0;                               // > 0 = lagi teriak
+    private int tauntCooldown = 0;
+    private int tauntHold = 0;                               // > 0 = monster di taunted[] masih mengincar dia
+    private final java.util.Set<Entity> taunted = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private double impactRadius = SLAM_TILES;                // radius gelombang kejut efek terakhir
     private final JuggernautLook look = JuggernautLook.get();
     private final JuggernautAxe axe;
@@ -189,6 +200,9 @@ public class Juggernaut extends Entity {
         moving = false;
         jumpTick = 0;
         smashTick = 0;
+        tauntTick = 0;
+        tauntHold = 0;
+        taunted.clear();
         punchTick = 0;
         punchTarget = null;
         throwTick = 0;
@@ -216,6 +230,10 @@ public class Juggernaut extends Entity {
         commandSlamCooldown = 0;
         smashTick = 0;
         smashCooldown = 0;
+        tauntTick = 0;
+        tauntCooldown = 0;
+        tauntHold = 0;
+        taunted.clear();
         crowd = 0;
         axe.cancel();
         moving = false;
@@ -284,6 +302,9 @@ public class Juggernaut extends Entity {
         jumpTick = 0;
         recoverTimer = 0;
         smashTick = 0;
+        tauntTick = 0;
+        tauntHold = 0;
+        taunted.clear();
         punchTick = 0;
         punchTarget = null;
         throwTick = 0;
@@ -328,6 +349,8 @@ public class Juggernaut extends Entity {
         if (punchCooldown > 0) punchCooldown--;
         if (commandSlamCooldown > 0) commandSlamCooldown--;
         if (smashCooldown > 0) smashCooldown--;
+        if (tauntCooldown > 0) tauntCooldown--;
+        if (tauntHold > 0 && --tauntHold == 0) taunted.clear();
         if (axeCooldown > 0 && !axe.isActive()) axeCooldown--;     // cooldown baru jalan setelah kapaknya balik
         if (axe.update(this)) axeCooldown = sparring() ? SPAR_AXE_COOLDOWN : AXE_COOLDOWN;          // true = kapak baru saja kembali ke tangan
         if (jumpTick > 0) {
@@ -345,6 +368,13 @@ public class Juggernaut extends Entity {
             animTick++;
             moving = false;
             updateSmash();
+            return;
+        }
+        if (tauntTick > 0) {                     // Teriakan Tantangan: berdiri di tempat sampai selesai
+            animTick++;
+            moving = false;
+            if (++tauntTick == TAUNT_SHOUT_AT) shoutImpact();
+            if (tauntTick > TAUNT_TICKS) tauntTick = 0;
             return;
         }
         // Begitu ayunan dimulai, selesaikan seluruh animasi dan hit ke target yang dikunci.
@@ -401,6 +431,10 @@ public class Juggernaut extends Entity {
                 punchTick = 0;
             } else {
                 boolean inReach = inPunchReach(enemy);
+                if (punchTick == 0 && tauntCooldown == 0 && edgeDistanceTo(enemy) <= TAUNT_TILES * ts) {
+                    startTaunt(enemy.x - x, enemy.y - y);    // tank: tantang dulu biar semua mengincar dia
+                    return;
+                }
                 if (punchTick == 0 && smashCooldown == 0 && !axe.isActive()
                         && edgeDistanceTo(enemy) <= SMASH_AI_TILES * ts) {
                     startSmash(enemy.x - x, enemy.y - y);
@@ -458,6 +492,7 @@ public class Juggernaut extends Entity {
         sparBusy = false;
         sparJumpCooldown = 0;
         smashTick = 0;
+        tauntTick = 0;
         alerted = false;
         calmTicks = 0;
         enemy = null;
@@ -694,6 +729,38 @@ public class Juggernaut extends Entity {
         stuckTicks = 0;
     }
 
+    private void startTaunt(int dx, int dy) {
+        if (Math.abs(dy) > Math.abs(dx)) facing = dy < 0 ? 1 : 0;
+        else facing = dx < 0 ? 2 : 3;
+        tauntTick = 1;
+        tauntCooldown = TAUNT_COOLDOWN;
+        punchTick = 0;
+        punchTarget = null;
+        throwTick = 0;
+        runHold = 0;
+        moving = false;
+        bestDist = Double.MAX_VALUE;
+        stuckTicks = 0;
+    }
+
+    /** Teriakan lepas: catat semua monster dalam radius. Mereka mengincar dia (lihat MinionTargeting). */
+    private void shoutImpact() {
+        taunted.clear();
+        tauntHold = TAUNT_HOLD;
+        List<Entity> near = new ArrayList<>();
+        if (!gp.inOutsideWorld()) near.addAll(gp.heroEscort.domainEnemies());
+        else if (gp.monsters != null)
+            for (Entity m : gp.monsters) if (m != null) near.add(m);
+        for (Entity m : near)
+            if (RoyalWizard.isLive(m) && inRadius(m, bodyCenterX(), bodyCenterY(), TAUNT_TILES)) taunted.add(m);
+        gp.playSEAt(this, "GolemSpawn.wav");
+    }
+
+    /** Monster ini lagi terpancing teriakan dan Juggernaut masih bisa diserang. */
+    public boolean isTaunting(Entity hunter) {
+        return tauntHold > 0 && isAlive() && taunted.contains(hunter);
+    }
+
     private void updateSmash() {
         smashTick++;
         if (smashTick == SMASH_SWING_TICK) gp.playSEAt(this, "AxeSlash.wav");
@@ -788,12 +855,13 @@ public class Juggernaut extends Entity {
     int bodyCenterY() { return y + solidArea.y + solidArea.height / 2; }
 
     /** Dua skill yang bisa diarahkan manual dari menu perintah pahlawan. */
-    public int commandSkillCount() { return 3; }
+    public int commandSkillCount() { return 4; }
 
     public String commandSkillName(int index) {
         if (index == 0) return "Hantaman Tanah";
         if (index == 1) return "Kapak Berputar";
         if (index == 2) return "Hantaman Bumi";
+        if (index == 3) return "Teriakan Tantangan";
         return "Skill";
     }
 
@@ -801,11 +869,14 @@ public class Juggernaut extends Entity {
         if (index == 0) return 8.0;
         if (index == 1) return AXE_MAX_TILES;
         if (index == 2) return SMASH_TILES;              // cuma buat milih arah
+        if (index == 3) return TAUNT_TILES;
         return 0.0;
     }
 
     public boolean canCommandSkill(int index) {
-        if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || axe.isActive() || punchTick > 0 || smashTick > 0) return false;
+        if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || punchTick > 0 || smashTick > 0 || tauntTick > 0) return false;
+        if (index == 3) return tauntCooldown <= 0;         // boleh teriak walau kapaknya lagi terbang
+        if (axe.isActive()) return false;
         if (index == 0) return commandSlamCooldown <= 0;
         if (index == 1) return axeCooldown <= 0;
         if (index == 2) return smashCooldown <= 0;
@@ -835,6 +906,10 @@ public class Juggernaut extends Entity {
             bestDist = Double.MAX_VALUE;
             stuckTicks = 0;
             faceThrow();
+            return true;
+        }
+        if (index == 3) {
+            startTaunt(worldX - bodyCenterX(), worldY - bodyCenterY());
             return true;
         }
         if (index == 2) {
@@ -1323,6 +1398,10 @@ public class Juggernaut extends Entity {
             img = leap[2];                                   // kapak menghantam tanah
         } else if (smashTick > 0) {
             img = look.smash[facing][smashFrame()];
+        } else if (tauntTick > 0) {
+            int f = tauntTick < 8 || tauntTick > TAUNT_TICKS - 8 ? 0 : tauntTick < TAUNT_SHOUT_AT ? 1 : 2 + tauntTick / 4 % 2;
+            img = (empty ? look.tauntEmpty : look.taunt)[facing][f];
+            if (shouting()) drawX += tauntTick / 2 % 2 == 0 ? 1 : -1;          // badan gemetar
         } else if (throwTick > 0) {
             img = swing[Math.min(THROW_FRAMES - 1, (throwTick - 1) / THROW_FRAME_TICKS)];   // ayunan lempar
         } else if (punchTick > 0) {
@@ -1331,6 +1410,7 @@ public class Juggernaut extends Entity {
         int eyeMode = life * 5 < maxLife ? 2 : life * 2 < maxLife ? 1 : 0;
         img = look.withEyeMode(img, eyeMode, animTick / 5);
         Gfx.Fx.sprite(g2, img, drawX, drawY);
+        if (shouting()) drawShout(g2, sx + ts / 2, foot);
         impact.drawAir(g2, impact.worldX - gp.player.x + gp.player.screenX,
                 impact.worldY - gp.player.y + gp.player.screenY, ts);
         axe.draw(g2);
@@ -1356,6 +1436,38 @@ public class Juggernaut extends Entity {
             g2.setColor(new Color(255, 214, 107));
             g2.drawString(name, tx, ty);
         }
+    }
+
+    private boolean shouting() { return tauntTick >= TAUNT_SHOUT_AT && tauntTick <= TAUNT_TICKS - 8; }
+
+    /** Getaran teriakan: garis lengkung putus-putus di kanan-kiri & atas badan, plus gelombang pipih di tanah. */
+    private void drawShout(Graphics2D g2, int cx, int foot) {
+        java.awt.Stroke old = g2.getStroke();
+        int age = tauntTick - TAUNT_SHOUT_AT, cy = foot - JuggernautLook.HEIGHT / 2;
+        int fade = Math.min(255, (TAUNT_TICKS - 8 - tauntTick) * 20 + 40);
+        java.awt.Stroke back = new java.awt.BasicStroke(7f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
+        java.awt.Stroke front = new java.awt.BasicStroke(3f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND);
+        for (int w = 0; w < 3; w++) {                                     // tiga lapis menyebar bergantian
+            int phase = (age + w * 7) % 21;
+            int r = 34 + phase * 2, a = Math.max(0, fade - phase * 8);
+            int shake = (age / 2 + w) % 2 == 0 ? 2 : -2;
+            for (int pass = 0; pass < 2; pass++) {                        // garis tepi gelap dulu biar kelihatan di lantai terang
+                g2.setStroke(pass == 0 ? back : front);
+                g2.setColor(pass == 0 ? new Color(70, 30, 10, a * 3 / 4) : new Color(255, 248, 225, a));
+                for (int start : new int[]{ -32, 8, 148, 188 })          // kanan dan kiri
+                    g2.drawArc(cx - r + shake, cy - r, r * 2, r * 2, start, 22);
+                g2.drawArc(cx - r - shake, cy - r - 6, r * 2, r * 2, 62, 18);   // atas kepala
+                g2.drawArc(cx - r - shake, cy - r - 6, r * 2, r * 2, 100, 18);
+            }
+        }
+        g2.setStroke(front);
+        for (int w = 0; w < 2; w++) {                                     // gelombang di tanah sampai radius taunt
+            double k = ((age + w * 16) % 32) / 32.0;
+            int r = (int) (24 + k * (TAUNT_TILES * gp.tileSize - 24));
+            g2.setColor(new Color(255, 120, 40, (int) (Math.max(0, fade) * 0.8 * (1 - k))));
+            g2.drawOval(cx - r, foot - r / 2, r * 2, r);
+        }
+        g2.setStroke(old);
     }
 
     /** Roboh lalu tergeletak sebentar dan memudar (dia bangkit lagi setelah RESPAWN_TIME). */

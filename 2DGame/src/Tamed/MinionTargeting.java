@@ -26,6 +26,11 @@ public final class MinionTargeting {
         return gp.inOutsideWorld() || (gp.heroEscort != null && gp.heroEscort.isEscorted(hero));
     }
 
+    /** Monster yang kena Teriakan Tantangan cuma mengincar Juggernaut. */
+    public static boolean taunted(GamePanel gp, Entity hunter) {
+        return gp.juggernaut != null && gp.juggernaut.isTaunting(hunter) && heroTargetable(gp, gp.juggernaut);
+    }
+
     /** Hero hanya boleh jadi prioritas kalau sudah berada dalam radius aggro mob. */
     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter, Entity currentTarget) {
         return prioritizeNearbyHero(gp, hunter, currentTarget, 0.0);
@@ -76,6 +81,7 @@ public final class MinionTargeting {
 
     public static Entity findNearestTarget(GamePanel gp, Entity hunter, double heroAggroRange) {
         if (gp == null || hunter == null || hunter.solidArea == null) return null;
+        if (taunted(gp, hunter)) return gp.juggernaut;
 
         Entity nearest = null;
         double bestDistance = Double.MAX_VALUE;

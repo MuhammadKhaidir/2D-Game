@@ -366,6 +366,13 @@ public class Skeleton extends Entity {
             minDist = Math.hypot(distX, distY);
         }
         
+        if (Tamed.MinionTargeting.taunted(gp, this)) {      // kena Teriakan Tantangan Juggernaut
+            target = gp.juggernaut;
+            distX = target.x + target.solidArea.x + target.solidArea.width / 2 - skCX;
+            distY = target.y + target.solidArea.y + target.solidArea.height / 2 - skCY;
+            minDist = Math.hypot(distX, distY);
+        }
+
         double dist = minDist; 
         // ───────────────────────────────────────────────────────────────────
 
