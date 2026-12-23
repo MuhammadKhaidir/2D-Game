@@ -1003,7 +1003,7 @@ public TileM(GamePanel gp) {
 			
 			
 			// ── GIF & animated objects — selalu di atas ──
-			animObjManager.update();
+			if (gp.tickFrame) animObjManager.update();
 			animObjManager.draw(g2, fCamX, fCamY,
 			            gp.player.screenX, gp.player.screenY,
 			            gp.viewMinX(), gp.viewMinY(),
@@ -1048,7 +1048,7 @@ public TileM(GamePanel gp) {
 			        boolean visible = nearView(bk.worldX, bk.worldY, bk.width, bk.height, fCamX, fCamY);
 			        // Animasi idle objek jauh tidak perlu diproses. Hit/jatuh/respawn tetap berjalan.
 			        if (!visible && !bk.destroyed && !bk.isFalling && !bk.isPlayingHitAnim && !bk.isHit) continue;
-			        bk.update();
+			        if (gp.tickFrame) bk.update();
 			        // Hanya objek terlihat dan belum hancur yang masuk daftar gambar.
 			        if (!visible || bk.destroyed) continue;
 			        

@@ -355,7 +355,7 @@ public class SettingsUI {
         else drawControls(g, c);
 
         if (statusTicks > 0) {
-            statusTicks--;
+            if (gp.tickFrame) statusTicks--;
             g.setFont(F_SMALL);
             g.setColor(status.startsWith("That") || status.startsWith("Unsupported") ? ERROR : ACCENT);
             g.drawString(status, c.x + PAD, c.y + c.height - 12);

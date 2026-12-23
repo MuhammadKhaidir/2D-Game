@@ -204,7 +204,11 @@ public class GamePanel extends JPanel implements Runnable{
 	public final UI.DevMenu devMenu = new UI.DevMenu(this, devMode);
 	RainDrop[] rain;
 	
-	public final int FPS = 40;
+	public final int FPS = 40;                   // tick logika game per detik (semua kecepatan/timer pakai ini)
+	public static final int MAX_FPS = 120;       // batas frame yang digambar per detik
+	/** true kalau frame ini yang pertama sejak tick terakhir; animasi yang maju di kode gambar wajib cek ini */
+	public boolean tickFrame = true;
+	private boolean newTick = true;
 	public WorldObject objCol = new WorldObject();
 	/** kotak collision yang asalnya dari tile air: tetap menahan monster / NPC, tapi bisa direnangi player */
 	public final java.util.Set<java.awt.Rectangle> waterBoxes =
@@ -1079,6 +1083,8 @@ public class GamePanel extends JPanel implements Runnable{
 		double drawInterval = 1000000000.0 / FPS;
 		double delta = 0;
 		long lastTime = System.nanoTime();
+		long frameInterval = 1000000000L / MAX_FPS;
+		long nextFrame = lastTime;
 
 		while (gameThread != null) {
 			long currentTime = System.nanoTime();
@@ -1101,11 +1107,17 @@ public class GamePanel extends JPanel implements Runnable{
 						t.printStackTrace();
 					}
 				}
-				repaint();
 				delta--;
 				// kalau sempat ketinggalan jauh (mis. layar freeze), jangan dikejar sekaligus
 				if (delta > 5) delta = 0;
-			} else {
+			}
+
+			long now = System.nanoTime();
+			if (now >= nextFrame) {
+				repaint();
+				nextFrame += frameInterval;
+				if (now - nextFrame > frameInterval) nextFrame = now + frameInterval;
+			} else if (delta < 1) {
 				// tidur sebentar supaya tidak makan 100% satu core CPU
 				try {
 					Thread.sleep(1);
@@ -1401,6 +1413,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 
 	public void update() {
+		newTick = true;
 		if (heroSkillCommand != null) heroSkillCommand.update();
 		if (areaBanner != null && !mainMenu.active) areaBanner.update(); // harus sebelum updateMusic(): musik ngikut area
 		updateMusic(); // NEW: cek & ganti BGM sesuai state, jalan tiap frame
@@ -2073,6 +2086,8 @@ private int viewX = 0, viewY = 0;
 
 @Override
 public void paintComponent(Graphics g) {
+    tickFrame = newTick;
+    newTick = false;
     int w = getWidth(), h = getHeight();
     viewScale = Math.max(0.1, Math.min(w / (double) screenWidth, h / (double) screenHeight));
     viewX = (int) Math.round((w - screenWidth * viewScale) / 2.0);
