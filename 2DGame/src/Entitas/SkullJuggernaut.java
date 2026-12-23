@@ -25,6 +25,18 @@ public class SkullJuggernaut extends ZombieJuggernaut {
     @Override
     protected int bodyHeight() { return 84; }
 
+    // Serangan = hantaman kapak ke tanah: atas kepala, turun, kena, tertahan, bangkit (tanpa ancang-ancang).
+    private static final int[] ATTACK_TICKS = { 4, 3, 8, 6, 5 };
+
+    @Override
+    protected int attackFrames() { return ATTACK_TICKS.length; }
+
+    @Override
+    protected int attackFrameTicks(int f) { return ATTACK_TICKS[f]; }
+
+    @Override
+    protected boolean isHitFrame(int f) { return f == 2; }
+
     @Override
     protected int idleFrames() { return 4; }
 

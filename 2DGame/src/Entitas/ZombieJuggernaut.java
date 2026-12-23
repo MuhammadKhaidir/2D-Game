@@ -59,7 +59,7 @@ public class ZombieJuggernaut extends Entity {
     protected ZombieJuggernaut(GamePanel gp, String name, String folder) {
         super(gp);
         walk = load(folder, "walk", WALK_FRAMES);
-        attack = load(folder, "attack", ATTACK_FRAMES);
+        attack = load(folder, "attack", attackFrames());
         death = load(folder, "death", deathFrames());
         idle = idleFrames() > 0 ? load(folder, "idle", idleFrames()) : null;
         this.name = name;
@@ -178,11 +178,11 @@ public class ZombieJuggernaut extends Entity {
     private int reach() { return gp.tileSize + gp.tileSize / 4; }
 
     private void updateAttack(Entity target, double dist) {
-        if (++tick < ATTACK_FRAME_TICKS) return;
+        if (++tick < attackFrameTicks(frame)) return;
         tick = 0;
         frame++;
-        if (frame == HIT_FRAME_A || frame == HIT_FRAME_B) swing(target, dist);
-        if (frame >= ATTACK_FRAMES) {
+        if (isHitFrame(frame)) swing(target, dist);
+        if (frame >= attackFrames()) {
             state = State.WALK;
             frame = 0;
             pause = ATTACK_PAUSE;
@@ -259,6 +259,13 @@ public class ZombieJuggernaut extends Entity {
         gp.player.killMonster(this);                          // exp, koin, potion
     }
 
+    /** Jumlah frame di sheet attack, lama tiap frame, dan frame yang kena. */
+    protected int attackFrames() { return ATTACK_FRAMES; }
+
+    protected int attackFrameTicks(int f) { return ATTACK_FRAME_TICKS; }
+
+    protected boolean isHitFrame(int f) { return f == HIT_FRAME_A || f == HIT_FRAME_B; }
+
     /** Jumlah frame di sheet idle (0 = diam pakai frame jalan). */
     protected int idleFrames() { return 0; }
 
@@ -299,7 +306,7 @@ public class ZombieJuggernaut extends Entity {
             img = death[row][Math.min(deathFrames() - 1, timer / deathTicks())];
             alpha = Math.min(1f, (deathFrames() * deathTicks() + lieTicks() + fadeOutTicks() - timer) / (float) fadeOutTicks());
         } else {
-            img = state == State.ATTACK ? attack[row][Math.min(ATTACK_FRAMES - 1, frame)]
+            img = state == State.ATTACK ? attack[row][Math.min(attackFrames() - 1, frame)]
                     : idle != null && !moving ? idle[row][clock / 12 % idle[row].length]
                     : walk[row][frame % WALK_FRAMES];
             alpha = fade / (float) FADE_TICKS;
