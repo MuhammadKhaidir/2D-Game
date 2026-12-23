@@ -53,7 +53,7 @@ public class DeathTotemManager {
         if (!totem.canCapture())  return;
 
         CapturedType type = null;
-        if (killed instanceof Skeleton)      type = CapturedType.SKELETON;
+        if (killed instanceof Skeleton && !(killed instanceof Entitas.TombSkullJuggernaut)) type = CapturedType.SKELETON;
         if (killed instanceof Entitas.Golem) type = CapturedType.GOLEM;
         if (killed instanceof Entitas.Golemite) type = CapturedType.GOLEMITE;
 

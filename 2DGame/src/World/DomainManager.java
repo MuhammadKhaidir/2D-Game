@@ -733,7 +733,8 @@ public class DomainManager {
 
 
     private void spawnSkeleton(int wx, int wy) {
-        Skeleton sk = new Skeleton(gp);
+        // Tomb: 20% Skull Juggernaut, 80% skeleton biasa
+        Skeleton sk = Math.random() < 0.2 ? new Entitas.TombSkullJuggernaut(gp) : new Skeleton(gp);
         sk.x = wx; sk.y = wy;
         sk.spawnX = wx; sk.spawnY = wy;
         skeletons.add(sk);

@@ -75,7 +75,7 @@ public class ZombieJuggernaut extends Entity {
         isDead = true;                               // belum muncul: gak bisa dipukul / ditarget
     }
 
-    private static BufferedImage[][] load(String folder, String name, int frames) {
+    static BufferedImage[][] load(String folder, String name, int frames) {
         BufferedImage[][] out = new BufferedImage[4][frames];
         String path = "/Aset/" + folder + "/" + name + ".png";
         try (InputStream is = ZombieJuggernaut.class.getResourceAsStream(path)) {
@@ -202,10 +202,12 @@ public class ZombieJuggernaut extends Entity {
     private void swing(Entity target, double dist) {
         if (target == null || dist > reach() + 10) return;
         int before = target.life;
-        Tamed.MinionTargeting.applyDamage(gp, target, DAMAGE, this);
+        Tamed.MinionTargeting.applyDamage(gp, target, damage(), this);
         if (target.life < before || target.isDead) heal(HEAL_PER_HIT);   // meleset / kebal: gak sembuh
         hitSound();
     }
+
+    protected int damage() { return DAMAGE; }
 
     protected void heal(int amount) {
         int got = Math.min(amount, maxLife - life);

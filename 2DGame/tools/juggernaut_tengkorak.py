@@ -566,8 +566,13 @@ if __name__ == "__main__":
     sys.path.insert(0, here)
     import generate_juggernaut
     pasang(generate_juggernaut)
-    dest = os.path.join(here, "..", "src", "Aset", "SkullJuggernaut")
+    args = sys.argv[1:]
+    merah = "merah" in args                              # versi mata merah: sama persis, cuma warna mata beda
+    if merah:
+        args.remove("merah")
+        G.EYE = (255, 45, 30)
+    dest = os.path.join(here, "..", "src", "Aset", "SkullJuggernaut" + ("Red" if merah else ""))
     os.makedirs(dest, exist_ok=True)
-    for anim in sys.argv[1:] or ("idle", "walk", "attack", "death"):
+    for anim in args or ("idle", "walk", "attack", "death"):
         G.sheet(anim, True).save(os.path.join(dest, anim + ".png"), optimize=True)
         print(anim, "ok", flush=True)

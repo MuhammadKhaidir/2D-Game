@@ -14,6 +14,10 @@ public class SkullJuggernaut extends ZombieJuggernaut {
         super(gp, "skull juggernaut", "SkullJuggernaut");
     }
 
+    protected SkullJuggernaut(GamePanel gp, String name, String folder) {
+        super(gp, name, folder);
+    }
+
     @Override
     protected boolean isNight() { return true; }        // gak peduli jam
 
@@ -27,18 +31,18 @@ public class SkullJuggernaut extends ZombieJuggernaut {
     protected int bodyHeight() { return 80; }
 
     // Serangan = animasi skill 3 Juggernaut (Hantaman Bumi): 8 frame, frame 2 ancang-ancang ditahan, frame 5 kena tanah.
-    private static final int[] ATTACK_TICKS = { 6, 6, 16, 4, 4, 8, 18, 10 };   // sama dengan SMASH_FRAME_TICKS
-    private static final int SWING_FRAME = 3, HIT_FRAME = 5;
+    static final int[] ATTACK_TICKS = { 6, 6, 16, 4, 4, 8, 18, 10 };   // sama dengan SMASH_FRAME_TICKS
+    static final int SWING_FRAME = 3, HIT_FRAME = 5;
     private static final double RING_TILES = 1.5;                               // gelombang kejut seukuran jangkauan serang
     // mata kapak di tanah relatif titik kaki, per arah (sama dengan SMASH_POINT di Juggernaut)
-    private static final int[][] HIT_POINT = { { -39, 14 }, { 39, -14 }, { -55, -10 }, { 55, 10 } };
+    static final int[][] HIT_POINT = { { -39, 14 }, { 39, -14 }, { -55, -10 }, { 55, 10 } };
 
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
 
     // Jalan berat: frame 0 & 3 = kaki menghantam (ditahan). Badan cuma maju pas frame ganti, sejauh geseran kaki tumpu
     // di sprite (selisih z di TAPAK x SKALA 0.68), jadi kaki yang menapak gak meluncur. Total 38 px per 60 tick.
-    private static final int[] WALK_TICKS = { 14, 9, 7, 14, 9, 7 };
-    private static final double[] WALK_STEP = { 5.44, 6.8, 6.8, 5.44, 6.8, 6.8 };   // maju saat keluar dari frame ini
+    static final int[] WALK_TICKS = { 14, 9, 7, 14, 9, 7 };
+    static final double[] WALK_STEP = { 5.44, 6.8, 6.8, 5.44, 6.8, 6.8 };   // maju saat keluar dari frame ini
 
     @Override
     protected int walkFrameTicks(int f) { return WALK_TICKS[f]; }

@@ -383,8 +383,8 @@ public class GamePanel extends JPanel implements Runnable{
         monsters[220] = new Entitas.ZombieJuggernaut(this);
         // 1 mummy juggernaut (slot 221): di gurun, tinju, tanpa kapak. Lihat Entitas/MummyJuggernaut.java.
         monsters[221] = new Entitas.MummyJuggernaut(this);
-        // 1 skull juggernaut (slot 222): di biome terkutuk, berkapak. Lihat Entitas/SkullJuggernaut.java.
-        monsters[222] = new Entitas.SkullJuggernaut(this);
+        // 1 skull juggernaut mata merah (slot 222): di biome terkutuk. Versi biasa cuma di Tomb (DomainManager).
+        monsters[222] = new Entitas.RedSkullJuggernaut(this);
 
         addMouseListener(new MouseAdapter() {
             @Override
