@@ -1,0 +1,76 @@
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index 4ad49ea..eead461 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -49,10 +49,10 @@ public class Juggernaut extends Entity {
+     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
+     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
+     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
+-    private static final int PUNCH_FRAME_TICKS = 4;          // ayunan kapak berat dan lambat (FPS 40)
+-    /** Lama tampil frame 0-3 tiap ayunan (tick); totalnya harus PUNCH_FRAME_TICKS * 4 biar frame benturan tetap pas sama damage. */
+-    private static final int[] PUNCH_HOLD = { 3, 5, 5, 3 };   // tahan ancang-ancang & benturan, sentakannya cepat
+-    private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
++    /** Satu tebasan: frame sheet yang dipakai + lama tampilnya (tick). Frame 1 (tarik penuh) dilewati biar langsung nyabet. */
++    private static final int[] PUNCH_SHOW = { 0, 2, 3 };     // ancang-ancang, kena, tindak lanjut
++    private static final int[] PUNCH_HOLD = { 2, 5, 5 };
++    private static final int PUNCH_COOLDOWN = 20;            // jeda antar tebasan
+     private static final int COMMAND_SLAM_COOLDOWN = 8 * 40;    // skill manual Hantaman Tanah
+     private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
+     private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
+@@ -137,7 +137,7 @@ public class Juggernaut extends Entity {
+     private int calmTicks = 0;
+     private int jumpTick = 0, jumpLength = 1;                // jumpTick > 0 = lagi lompat
+     private int fromX, fromY, toX, toY;
+-    private int punchTick = 0, punchCooldown = 0;            // punchTick > 0 = lagi mukul (8 frame: pukulan ke-3 lalu ke-4)
++    private int punchTick = 0, punchCooldown = 0;            // punchTick > 0 = lagi nebas (sekali)
+     private Entity punchTarget;                               // target dikunci sampai seluruh animasi pukulan selesai
+     private String message = "";
+     private int messageTimer = 0;
+@@ -164,7 +164,7 @@ public class Juggernaut extends Entity {
+     public static HeroSkillInfo[] skillInfos() {
+         return new HeroSkillInfo[] {
+             new HeroSkillInfo("jugg_pukulan", "Axe Strike",
+-                    PUNCH_DAMAGE + " x2 per combo", "1 enemy, close range",
++                    HeroSkillInfo.num(PUNCH_DAMAGE), "1 enemy, close range",
+                     HeroSkillInfo.sec(PUNCH_COOLDOWN), "Basic attack, no extra effect."),
+             new HeroSkillInfo("jugg_tanah", "Ground Slam",
+                     HeroSkillInfo.num(JUMP_DAMAGE), "radius " + HeroSkillInfo.num(SLAM_TILES) + " tiles",
+@@ -845,10 +845,9 @@ public class Juggernaut extends Entity {
+ 
+     /** Frame basic attack yang ditampilkan di tick sekarang (cuma tampilan, waktu damage diatur updatePunch). */
+     private int punchFrame() {
+-        int perSwing = PUNCH_FRAME_TICKS * 4, t = (punchTick - 1) % perSwing, swingStart = (punchTick - 1) / perSwing * 4;
+-        int i = 0;
++        int i = 0, t = punchTick - 1;
+         while (i < PUNCH_HOLD.length - 1 && t >= PUNCH_HOLD[i]) t -= PUNCH_HOLD[i++];
+-        return Math.min(JuggernautLook.PUNCH_FRAMES - 1, swingStart + i);
++        return PUNCH_SHOW[i];
+     }
+ 
+     /** Kill dari Juggernaut tidak memberikan reward kepada player. */
+@@ -866,8 +865,8 @@ public class Juggernaut extends Entity {
+     }
+ 
+     /**
+-     * Mukul kalau musuh dalam jangkauan: satu putaran = frame pukulan ke-3 player lalu ke-4, habis itu jeda sebentar.
+-     * Tiap ayunan memberi PUNCH_DAMAGE saat frame benturan.
++     * Mukul kalau musuh dalam jangkauan: sekali tebas, habis itu jeda, baru tebas lagi.
++     * PUNCH_DAMAGE diberikan saat frame benturan muncul.
+      */
+     private void updatePunch() {
+         if (punchTick == 0) {
+@@ -879,12 +878,12 @@ public class Juggernaut extends Entity {
+         }
+         punchTick++;
+         // Hit memakai target saat ayunan dimulai, bukan posisi/jarak target sekarang.
+-        if ((punchTick == PUNCH_FRAME_TICKS * 2 + 1 || punchTick == PUNCH_FRAME_TICKS * 6 + 1)
++        if (punchTick == PUNCH_HOLD[0] + 1
+                 && punchTarget != null && RoyalWizard.isLive(punchTarget)) {
+             hurt(punchTarget, PUNCH_DAMAGE);
+             gp.playSEAt(this, "AxeSlash.wav");
+         }
+-        if (punchTick > PUNCH_FRAME_TICKS * JuggernautLook.PUNCH_FRAMES) {
++        if (punchTick > PUNCH_HOLD[0] + PUNCH_HOLD[1] + PUNCH_HOLD[2]) {
+             punchTick = 0;
+             punchCooldown = PUNCH_COOLDOWN;
+             punchTarget = null;
