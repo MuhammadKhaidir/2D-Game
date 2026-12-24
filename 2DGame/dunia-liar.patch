@@ -1,0 +1,356 @@
+diff --git a/2DGame/src/Entitas/Goblin.java b/2DGame/src/Entitas/Goblin.java
+index a2ab923..29046de 100644
+--- a/2DGame/src/Entitas/Goblin.java
++++ b/2DGame/src/Entitas/Goblin.java
+@@ -120,6 +120,20 @@ public class Goblin extends Entity {
+         respawnTick = RESPAWN_TICKS - rand.nextInt(FIRST_SPAWN_MAX);
+     }
+ 
++    // ───────────────────────── Titik stand by (lihat WildSpawns) ─────────────────────────
++    public boolean standby(int nx, int ny) {
++        if (blockedAt(nx, ny, solidAreaDefaultX, solidAreaDefaultY, gp.tileSize / 2)) return false;
++        spawnX = nx;
++        spawnY = ny;
++        levelDead = true;            // level dihitung ulang sesuai tempat barunya
++        reviveAtSpawn();
++        return true;
++    }
++
++    public boolean isGone() { return state == GoblinState.ABSENT; }
++
++    public void leave() { becomeAbsent(); }
++
+     // ───────────────────────── Status publik ─────────────────────────
+ 
+     /** True kalau goblin lagi hidup dan masih bisa dipukul / ditarget skill. */
+@@ -152,9 +166,7 @@ public class Goblin extends Entity {
+ 
+         switch (state) {
+             case ABSENT:
+-                respawnTick++;
+-                if (respawnTick >= RESPAWN_TICKS && placeInPlains()) reviveAtSpawn();
+-                return;
++                return;              // yang ngidupin lagi: WildSpawns
+ 
+             case DYING:
+                 dyingTimer++;
+@@ -168,12 +180,8 @@ public class Goblin extends Entity {
+         }
+ 
+         // ── Hidup ──
+-        if (state != GoblinState.ATTACK && provokedTimer == 0
+-                && Math.hypot(gp.player.x - x, gp.player.y - y) > spawnRadius() + SPAWN_SPREAD + 400) {
+-            becomeAbsent();                    // ketinggalan jauh: pindah ke dekat player
+-            respawnTick = RESPAWN_TICKS;
+-            return;
+-        }
++        // jauh dari player: diam di tempat (collision area jauh belum dimuat)
++        if (provokedTimer == 0 && Math.hypot(gp.player.x - x, gp.player.y - y) > 2500) return;
+         moving = false;
+         if (fadeIn < FADE_IN_TICKS) fadeIn++;
+         if (attackCd > 0) attackCd--;
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+index 70602b0..b420b92 100644
+--- a/2DGame/src/Entitas/MonsterLevel.java
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -10,6 +10,8 @@ import Main.GamePanel;
+ public final class MonsterLevel {
+     // ---- angka gampang diubah di sini
+     public static final int MAX = 5;
++    public static final int TILES_PER_LEVEL = 250;          // tiap sejauh ini dari rumah, naik 1 level
++    public static final int HOME_X = 1100, HOME_Y = 900;    // depan pintu rumah utama
+     private static final double HP_PER_LEVEL = 0.02;       // Lv5 = HP +8%
+     private static final double DAMAGE_PER_LEVEL = 0.02;   // Lv5 = damage +8%
+ 
+@@ -31,7 +33,7 @@ public final class MonsterLevel {
+             }
+             if (e.monsterLevel == 0 || e.levelDead) {
+                 if (e.monsterLevel > 0 && e.maxLife == e.levelMaxLife) e.maxLife = e.levelBaseLife;
+-                e.monsterLevel = 1 + RNG.nextInt(MAX);
++                e.monsterLevel = levelFor(gp, e);
+                 e.levelDead = false;
+                 e.levelMaxLife = -1;
+             }
+@@ -45,6 +47,13 @@ public final class MonsterLevel {
+         }
+     }
+ 
++    /** Dunia luar: makin jauh dari rumah makin tinggi. Domain / dungeon (koordinat sendiri): acak. */
++    private static int levelFor(GamePanel gp, Entity e) {
++        if (gp.gameState == GamePanel.GameState.DOMAIN) return 1 + RNG.nextInt(MAX);
++        double tiles = Math.hypot(e.x - HOME_X, e.y - HOME_Y) / gp.tileSize;
++        return Math.min(MAX, 1 + (int) (tiles / TILES_PER_LEVEL));
++    }
++
+     /** Damage pukulan monster sesuai levelnya. attacker tanpa level (null / bukan monster) = apa adanya. */
+     public static int scale(Entity attacker, int damage) {
+         if (attacker == null || attacker.monsterLevel <= 1) return damage;
+diff --git a/2DGame/src/Entitas/Troll.java b/2DGame/src/Entitas/Troll.java
+index 4ab5e6c..ce2eba4 100644
+--- a/2DGame/src/Entitas/Troll.java
++++ b/2DGame/src/Entitas/Troll.java
+@@ -11,6 +11,7 @@ public class Troll extends SkullJuggernaut {
+ 
+     public Troll(GamePanel gp) {
+         super(gp, "troll", "Troll");
++        camped = true;
+     }
+ 
+     // ujung pentungan di tanah per arah (depan, belakang, kiri, kanan): efek hantaman ikut ayunan lurus
+diff --git a/2DGame/src/Entitas/WildSpawns.java b/2DGame/src/Entitas/WildSpawns.java
+new file mode 100644
+index 0000000..4b8df45
+--- /dev/null
++++ b/2DGame/src/Entitas/WildSpawns.java
+@@ -0,0 +1,116 @@
++package Entitas;
++
++import java.util.HashMap;
++import java.util.Map;
++import java.util.Random;
++
++import Main.GamePanel;
++
++/**
++ * Goblin & Troll "stand by" di titik tetap seluruh dunia (tiap petak area punya titik acak yang selalu sama).
++ * Biar ringan, yang dihidupkan cuma titik di petak sekitar player, dan itu sudah siap jauh di luar layar.
++ */
++public class WildSpawns {
++    private static final int SAFE_TILES = 20;   // sekitar rumah utama dikosongin
++
++    /** Satu jenis musuh: ukuran petak, jangkauan petak aktif, peluang & jumlah per petak, jeda muncul lagi. */
++    private static final class Kind {
++        final int id, cell, ring, min, max, respawnTicks;
++        final double chance;
++        final Entity[] pool;
++        final Map<String, Entity> used = new HashMap<>();
++        final Map<String, Long> cooldown = new HashMap<>();
++        Kind(int id, int cell, int ring, double chance, int min, int max, int respawnTicks, Entity[] pool) {
++            this.id = id; this.cell = cell; this.ring = ring; this.chance = chance;
++            this.min = min; this.max = max; this.respawnTicks = respawnTicks; this.pool = pool;
++        }
++    }
++
++    private final GamePanel gp;
++    private final Kind goblins, trolls;
++    private long now;
++
++    public WildSpawns(GamePanel gp, Entity[] goblinPool, Entity[] trollPool) {
++        this.gp = gp;
++        // ---- kepadatan diatur di sini: petak 40 tile, 80% ada kelompok isi 3-5 goblin
++        goblins = new Kind(1, 40, 2, 0.8, 3, 5, 3 * 60 * 40, goblinPool);
++        // satu troll per area 150 tile
++        trolls = new Kind(2, 150, 1, 1.0, 1, 1, 5 * 60 * 40, trollPool);
++    }
++
++    public void tick() {
++        if (now++ % 20 != 0) return;           // cek 2x per detik sudah cukup
++        update(goblins);
++        update(trolls);
++    }
++
++    private void update(Kind k) {
++        int pc = Math.floorDiv(gp.player.x / gp.tileSize, k.cell), pr = Math.floorDiv(gp.player.y / gp.tileSize, k.cell);
++        for (java.util.Iterator<Map.Entry<String, Entity>> it = k.used.entrySet().iterator(); it.hasNext(); ) {
++            Map.Entry<String, Entity> en = it.next();
++            Entity e = en.getValue();
++            if (gone(e)) {                                       // mati: titiknya kosong dulu
++                k.cooldown.put(en.getKey(), now + k.respawnTicks);
++                it.remove();
++                continue;
++            }
++            String[] p = en.getKey().split(",");
++            int dist = Math.max(Math.abs(Integer.parseInt(p[0]) - pc), Math.abs(Integer.parseInt(p[1]) - pr));
++            if (dist > k.ring + 1) {                             // petaknya sudah jauh: simpan lagi
++                leave(e);
++                it.remove();
++            }
++        }
++        for (int cx = pc - k.ring; cx <= pc + k.ring; cx++)
++            for (int cy = pr - k.ring; cy <= pr + k.ring; cy++) fill(k, cx, cy);
++    }
++
++    private void fill(Kind k, int cx, int cy) {
++        Random r = new Random(cx * 73856093L ^ cy * 19349663L ^ k.id * 83492791L);
++        if (r.nextDouble() >= k.chance) return;
++        int count = k.min + r.nextInt(k.max - k.min + 1);
++        int campC = cx * k.cell + 5 + r.nextInt(k.cell - 10), campR = cy * k.cell + 5 + r.nextInt(k.cell - 10);
++        for (int i = 0; i < count; i++) {
++            long seed = r.nextLong();
++            String key = cx + "," + cy + "," + i;
++            if (k.used.containsKey(key) || k.cooldown.getOrDefault(key, 0L) > now) continue;
++            Random spot = new Random(seed);
++            for (int attempt = 0; attempt < 6; attempt++) {
++                int c = campC + spot.nextInt(9) - 4, row = campR + spot.nextInt(9) - 4;
++                Entity free = free(k);
++                if (free == null) return;
++                if (place(k, free, c, row)) {
++                    k.used.put(key, free);
++                    break;
++                }
++            }
++        }
++    }
++
++    private Entity free(Kind k) {
++        for (Entity e : k.pool) if (!k.used.containsValue(e) && gone(e)) return e;
++        return null;
++    }
++
++    private boolean place(Kind k, Entity e, int c, int r) {
++        int ts = gp.tileSize;
++        if (c < 1 || r < 1 || c >= bahan.WorldGen.WORLD_COLS - 1 || r >= bahan.WorldGen.WORLD_ROWS - 1) return false;
++        if (Math.hypot(c * ts - MonsterLevel.HOME_X, r * ts - MonsterLevel.HOME_Y) < SAFE_TILES * ts) return false;
++        if (Math.hypot(c * ts - gp.player.x, r * ts - gp.player.y) < Math.max(900, gp.screenWidth * 0.75)) return false;
++        boolean ok = k.id == 1 ? gp.tileM.gen.isPlains(c, r)
++                : gp.tileM.gen.isLand(c, r) && gp.tileM.gen.curse(c + 0.5f, r + 0.5f) <= bahan.WorldGen.CURSE_OWN;
++        if (!ok) return false;
++        int x = c * ts + ts / 2 - e.solidAreaDefaultX - 16, y = r * ts + ts / 2 - e.solidAreaDefaultY - 16;
++        if (e instanceof Goblin) return ((Goblin) e).standby(c * ts, r * ts);
++        return ((ZombieJuggernaut) e).standby(x, y);
++    }
++
++    private static boolean gone(Entity e) {
++        return e instanceof Goblin ? ((Goblin) e).isGone() : ((ZombieJuggernaut) e).isGone();
++    }
++
++    private static void leave(Entity e) {
++        if (e instanceof Goblin) ((Goblin) e).leave();
++        else ((ZombieJuggernaut) e).leave();
++    }
++}
+diff --git a/2DGame/src/Entitas/ZombieJuggernaut.java b/2DGame/src/Entitas/ZombieJuggernaut.java
+index f127c4e..8d3fe7a 100644
+--- a/2DGame/src/Entitas/ZombieJuggernaut.java
++++ b/2DGame/src/Entitas/ZombieJuggernaut.java
+@@ -122,7 +122,7 @@ public class ZombieJuggernaut extends Entity {
+         }
+         if (healFxTimer > 0) healFxTimer--;
+         if (state == State.ABSENT) {
+-            if (raidPath != null) return;              // penyerbu yang sudah mati: nunggu dibersihkan raid
++            if (raidPath != null || camped) return;    // penyerbu mati nunggu raid; yang camped diurus WildSpawns
+             if (!isNight()) { spawnWait = -1; return; }
+             if (spawnWait < 0) spawnWait = rand.nextInt(SPAWN_WAIT_MAX);
+             if (spawnWait > 0) { spawnWait--; return; }
+@@ -131,13 +131,13 @@ public class ZombieJuggernaut extends Entity {
+         }
+ 
+         // pagi: hancur pelan-pelan, hilang
+-        if (!isNight() || nightId() != bornNight) {
++        if (!camped && (!isNight() || nightId() != bornNight)) {
+             if (--fade <= 0) vanish();
+             return;
+         }
+         if (fade < FADE_TICKS) fade++;
+         if (pause > 0) pause--;
+-        if (raidPath == null && Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
++        if (raidPath == null && !camped && Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
+ 
+         int dx = gp.player.x - x, dy = gp.player.y - y;
+         double dist = Math.hypot(dx, dy);
+@@ -165,7 +165,11 @@ public class ZombieJuggernaut extends Entity {
+             }
+             return;
+         }
+-        if (!chasing) { frame = 0; return; }              // player jauh / mati: diam menunggu
++        if (!chasing) {                                   // player jauh / mati: keliling (camped) atau diam
++            if (camped) roam();
++            else frame = 0;
++            return;
++        }
+ 
+         double pace = walkPace(frame, tick);
+         if (raidPath != null) {                           // penyerbu: memutari halangan kayak raider lain
+@@ -266,6 +270,55 @@ public class ZombieJuggernaut extends Entity {
+         gp.playSEAt(this, "GolemSpawn.wav");
+     }
+ 
++    // ───────────────────────── Stand by & keliling (lihat WildSpawns) ─────────────────────────
++    protected boolean camped;                  // dikelola WildSpawns: gak muncul / hilang sendiri
++    private int homeX, homeY, goalX, goalY, rest;
++
++    public boolean standby(int nx, int ny) {
++        if (blocked(nx, ny) || !spawnAllowed(nx, ny)) return false;
++        levelDead = true;
++        homeX = goalX = nx;
++        homeY = goalY = ny;
++        enterWorld(nx, ny);
++        return true;
++    }
++
++    public boolean isGone() { return state == State.ABSENT; }
++
++    public void leave() { vanish(); }
++
++    /** Jalan santai di sekitar titiknya, sesekali berhenti. */
++    private void roam() {
++        if (rest > 0 || Math.hypot(gp.player.x - x, gp.player.y - y) > 2500) { rest--; frame = 0; return; }
++        double dx = goalX - x, dy = goalY - y, dist = Math.hypot(dx, dy);
++        if (dist < 8) {
++            newGoal();
++            return;
++        }
++        double pace = walkPace(frame, tick);
++        accX += dx / dist * pace;
++        accY += dy / dist * pace;
++        int stepX = (int) accX, stepY = (int) accY;
++        accX -= stepX;
++        accY -= stepY;
++        if ((stepX != 0 || stepY != 0) && blocked(x + stepX, y + stepY)) {
++            newGoal();
++            return;
++        }
++        x += stepX;
++        y += stepY;
++        face(dx, dy);
++        moving = true;
++        if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
++    }
++
++    private void newGoal() {
++        goalX = homeX + rand.nextInt(601) - 300;
++        goalY = homeY + rand.nextInt(601) - 300;
++        rest = 60 + rand.nextInt(140);
++        frame = 0;
++    }
++
+     /** Syarat tambahan tempat muncul (dipakai turunan). */
+     protected boolean spawnAllowed(int nx, int ny) { return true; }
+ 
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index ee8657c..e5babe6 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -227,7 +227,8 @@ public class GamePanel extends JPanel implements Runnable{
+ 
+ 	public Barang obj[]= new Barang[10];
+ 	public Entity npc [] = new Entity[10];
+-	public Entity monsters [] = new Entity[224];
++	public Entity monsters [] = new Entity[224 + 96 + 8];   // +96 goblin, +8 troll (WildSpawns)
++	private Entitas.WildSpawns wildSpawns;
+ 	
+ 	//UI Field Death totem aka sung jin woo
+ 	public UI.TotemUI totemUI;
+@@ -388,6 +389,14 @@ public class GamePanel extends JPanel implements Runnable{
+         // 1 troll (slot 223): di daratan biasa. Lihat Entitas/Troll.java.
+         monsters[223] = new Entitas.Troll(this);
+ 
++        // goblin & troll stand by di seluruh dunia (lihat Entitas/WildSpawns.java)
++        Entity[] goblinPool = new Entity[100], trollPool = new Entity[9];
++        for (int i = 0; i < 4; i++) goblinPool[i] = monsters[48 + i];
++        for (int i = 4; i < 100; i++) goblinPool[i] = monsters[220 + i] = new Entitas.Goblin(this);   // slot 224-319
++        trollPool[0] = monsters[223];
++        for (int i = 1; i < 9; i++) trollPool[i] = monsters[319 + i] = new Entitas.Troll(this);      // slot 320-327
++        wildSpawns = new Entitas.WildSpawns(this, goblinPool, trollPool);
++
+         addMouseListener(new MouseAdapter() {
+             @Override
+             public void mousePressed(MouseEvent e) {
+@@ -1866,6 +1875,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    houseManager.update();
+ 	    domainManager.update(); 
+ 	    heroEscort.update();   // pahlawan yang dipanggil ikut pindah ke / dari rumah & domain
++	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) wildSpawns.tick();
+ 	    Entitas.MonsterLevel.tick(this);
+ 	    
+ 	    if (deathTotemManager != null && !isWorldFrozen()) { // minion ikut berhenti pas SkillV nge-freeze dunia

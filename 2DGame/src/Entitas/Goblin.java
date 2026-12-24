@@ -120,6 +120,20 @@ public class Goblin extends Entity {
         respawnTick = RESPAWN_TICKS - rand.nextInt(FIRST_SPAWN_MAX);
     }
 
+    // ───────────────────────── Titik stand by (lihat WildSpawns) ─────────────────────────
+    public boolean standby(int nx, int ny) {
+        if (blockedAt(nx, ny, solidAreaDefaultX, solidAreaDefaultY, gp.tileSize / 2)) return false;
+        spawnX = nx;
+        spawnY = ny;
+        levelDead = true;            // level dihitung ulang sesuai tempat barunya
+        reviveAtSpawn();
+        return true;
+    }
+
+    public boolean isGone() { return state == GoblinState.ABSENT; }
+
+    public void leave() { becomeAbsent(); }
+
     // ───────────────────────── Status publik ─────────────────────────
 
     /** True kalau goblin lagi hidup dan masih bisa dipukul / ditarget skill. */
@@ -152,9 +166,7 @@ public class Goblin extends Entity {
 
         switch (state) {
             case ABSENT:
-                respawnTick++;
-                if (respawnTick >= RESPAWN_TICKS && placeInPlains()) reviveAtSpawn();
-                return;
+                return;              // yang ngidupin lagi: WildSpawns
 
             case DYING:
                 dyingTimer++;
@@ -168,12 +180,8 @@ public class Goblin extends Entity {
         }
 
         // ── Hidup ──
-        if (state != GoblinState.ATTACK && provokedTimer == 0
-                && Math.hypot(gp.player.x - x, gp.player.y - y) > spawnRadius() + SPAWN_SPREAD + 400) {
-            becomeAbsent();                    // ketinggalan jauh: pindah ke dekat player
-            respawnTick = RESPAWN_TICKS;
-            return;
-        }
+        // jauh dari player: diam di tempat (collision area jauh belum dimuat)
+        if (provokedTimer == 0 && Math.hypot(gp.player.x - x, gp.player.y - y) > 2500) return;
         moving = false;
         if (fadeIn < FADE_IN_TICKS) fadeIn++;
         if (attackCd > 0) attackCd--;

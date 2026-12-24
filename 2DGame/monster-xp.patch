@@ -1,0 +1,43 @@
+diff --git a/2DGame/src/Entitas/Entity.java b/2DGame/src/Entitas/Entity.java
+index 3548cc9..f0becab 100644
+--- a/2DGame/src/Entitas/Entity.java
++++ b/2DGame/src/Entitas/Entity.java
+@@ -23,7 +23,7 @@ public class Entity {
+ 	public int attributePoints = 0;
+ 	public int getExpValue = 0;
+ 	// level monster (lihat MonsterLevel). 0 = belum / bukan monster
+-	public int monsterLevel, levelBaseLife, levelMaxLife;
++	public int monsterLevel, levelBaseLife, levelMaxLife, levelBaseExp, levelExp;
+ 	public boolean levelDead;
+ 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
+ 	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+index b420b92..865e8f5 100644
+--- a/2DGame/src/Entitas/MonsterLevel.java
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -15,6 +15,8 @@ public final class MonsterLevel {
+     private static final double HP_PER_LEVEL = 0.02;       // Lv5 = HP +8%
+     private static final double DAMAGE_PER_LEVEL = 0.02;   // Lv5 = damage +8%
+ 
++    private static final double EXP_PER_LEVEL = 0.10;      // Lv5 = XP +40%
++
+     private static final java.util.Random RNG = new java.util.Random();
+     private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),
+             new Color(110, 180, 255), new Color(200, 130, 255), new Color(255, 90, 80) };
+@@ -33,9 +35,16 @@ public final class MonsterLevel {
+             }
+             if (e.monsterLevel == 0 || e.levelDead) {
+                 if (e.monsterLevel > 0 && e.maxLife == e.levelMaxLife) e.maxLife = e.levelBaseLife;
++                if (e.monsterLevel > 0 && e.getExpValue == e.levelExp) e.getExpValue = e.levelBaseExp;
+                 e.monsterLevel = levelFor(gp, e);
+                 e.levelDead = false;
+                 e.levelMaxLife = -1;
++                e.levelExp = -1;
++            }
++            if (e.getExpValue != e.levelExp) {                   // XP ikut naik sesuai level
++                e.levelBaseExp = e.getExpValue;
++                e.levelExp = (int) Math.round(e.getExpValue * (1 + EXP_PER_LEVEL * (e.monsterLevel - 1)));
++                e.getExpValue = e.levelExp;
+             }
+             if (e.maxLife != e.levelMaxLife) {                   // baru diacak, atau class-nya nge-set ulang HP
+                 double ratio = e.maxLife > 0 ? Math.min(1.0, e.life / (double) e.maxLife) : 1.0;

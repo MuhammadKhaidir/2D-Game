@@ -10,8 +10,12 @@ import Main.GamePanel;
 public final class MonsterLevel {
     // ---- angka gampang diubah di sini
     public static final int MAX = 5;
+    public static final int TILES_PER_LEVEL = 250;          // tiap sejauh ini dari rumah, naik 1 level
+    public static final int HOME_X = 1100, HOME_Y = 900;    // depan pintu rumah utama
     private static final double HP_PER_LEVEL = 0.02;       // Lv5 = HP +8%
     private static final double DAMAGE_PER_LEVEL = 0.02;   // Lv5 = damage +8%
+
+    private static final double EXP_PER_LEVEL = 0.10;      // Lv5 = XP +40%
 
     private static final java.util.Random RNG = new java.util.Random();
     private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),
@@ -31,9 +35,16 @@ public final class MonsterLevel {
             }
             if (e.monsterLevel == 0 || e.levelDead) {
                 if (e.monsterLevel > 0 && e.maxLife == e.levelMaxLife) e.maxLife = e.levelBaseLife;
-                e.monsterLevel = 1 + RNG.nextInt(MAX);
+                if (e.monsterLevel > 0 && e.getExpValue == e.levelExp) e.getExpValue = e.levelBaseExp;
+                e.monsterLevel = levelFor(gp, e);
                 e.levelDead = false;
                 e.levelMaxLife = -1;
+                e.levelExp = -1;
+            }
+            if (e.getExpValue != e.levelExp) {                   // XP ikut naik sesuai level
+                e.levelBaseExp = e.getExpValue;
+                e.levelExp = (int) Math.round(e.getExpValue * (1 + EXP_PER_LEVEL * (e.monsterLevel - 1)));
+                e.getExpValue = e.levelExp;
             }
             if (e.maxLife != e.levelMaxLife) {                   // baru diacak, atau class-nya nge-set ulang HP
                 double ratio = e.maxLife > 0 ? Math.min(1.0, e.life / (double) e.maxLife) : 1.0;
@@ -43,6 +54,13 @@ public final class MonsterLevel {
                 e.life = Math.max(1, (int) Math.round(e.maxLife * ratio));
             }
         }
+    }
+
+    /** Dunia luar: makin jauh dari rumah makin tinggi. Domain / dungeon (koordinat sendiri): acak. */
+    private static int levelFor(GamePanel gp, Entity e) {
+        if (gp.gameState == GamePanel.GameState.DOMAIN) return 1 + RNG.nextInt(MAX);
+        double tiles = Math.hypot(e.x - HOME_X, e.y - HOME_Y) / gp.tileSize;
+        return Math.min(MAX, 1 + (int) (tiles / TILES_PER_LEVEL));
     }
 
     /** Damage pukulan monster sesuai levelnya. attacker tanpa level (null / bukan monster) = apa adanya. */

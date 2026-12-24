@@ -122,7 +122,7 @@ public class ZombieJuggernaut extends Entity {
         }
         if (healFxTimer > 0) healFxTimer--;
         if (state == State.ABSENT) {
-            if (raidPath != null) return;              // penyerbu yang sudah mati: nunggu dibersihkan raid
+            if (raidPath != null || camped) return;    // penyerbu mati nunggu raid; yang camped diurus WildSpawns
             if (!isNight()) { spawnWait = -1; return; }
             if (spawnWait < 0) spawnWait = rand.nextInt(SPAWN_WAIT_MAX);
             if (spawnWait > 0) { spawnWait--; return; }
@@ -131,13 +131,13 @@ public class ZombieJuggernaut extends Entity {
         }
 
         // pagi: hancur pelan-pelan, hilang
-        if (!isNight() || nightId() != bornNight) {
+        if (!camped && (!isNight() || nightId() != bornNight)) {
             if (--fade <= 0) vanish();
             return;
         }
         if (fade < FADE_TICKS) fade++;
         if (pause > 0) pause--;
-        if (raidPath == null && Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
+        if (raidPath == null && !camped && Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
 
         int dx = gp.player.x - x, dy = gp.player.y - y;
         double dist = Math.hypot(dx, dy);
@@ -165,7 +165,11 @@ public class ZombieJuggernaut extends Entity {
             }
             return;
         }
-        if (!chasing) { frame = 0; return; }              // player jauh / mati: diam menunggu
+        if (!chasing) {                                   // player jauh / mati: keliling (camped) atau diam
+            if (camped) roam();
+            else frame = 0;
+            return;
+        }
 
         double pace = walkPace(frame, tick);
         if (raidPath != null) {                           // penyerbu: memutari halangan kayak raider lain
@@ -264,6 +268,55 @@ public class ZombieJuggernaut extends Entity {
         bornNight = nightId();
         spawnWait = -1;
         gp.playSEAt(this, "GolemSpawn.wav");
+    }
+
+    // ───────────────────────── Stand by & keliling (lihat WildSpawns) ─────────────────────────
+    protected boolean camped;                  // dikelola WildSpawns: gak muncul / hilang sendiri
+    private int homeX, homeY, goalX, goalY, rest;
+
+    public boolean standby(int nx, int ny) {
+        if (blocked(nx, ny) || !spawnAllowed(nx, ny)) return false;
+        levelDead = true;
+        homeX = goalX = nx;
+        homeY = goalY = ny;
+        enterWorld(nx, ny);
+        return true;
+    }
+
+    public boolean isGone() { return state == State.ABSENT; }
+
+    public void leave() { vanish(); }
+
+    /** Jalan santai di sekitar titiknya, sesekali berhenti. */
+    private void roam() {
+        if (rest > 0 || Math.hypot(gp.player.x - x, gp.player.y - y) > 2500) { rest--; frame = 0; return; }
+        double dx = goalX - x, dy = goalY - y, dist = Math.hypot(dx, dy);
+        if (dist < 8) {
+            newGoal();
+            return;
+        }
+        double pace = walkPace(frame, tick);
+        accX += dx / dist * pace;
+        accY += dy / dist * pace;
+        int stepX = (int) accX, stepY = (int) accY;
+        accX -= stepX;
+        accY -= stepY;
+        if ((stepX != 0 || stepY != 0) && blocked(x + stepX, y + stepY)) {
+            newGoal();
+            return;
+        }
+        x += stepX;
+        y += stepY;
+        face(dx, dy);
+        moving = true;
+        if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
+    }
+
+    private void newGoal() {
+        goalX = homeX + rand.nextInt(601) - 300;
+        goalY = homeY + rand.nextInt(601) - 300;
+        rest = 60 + rand.nextInt(140);
+        frame = 0;
     }
 
     /** Syarat tambahan tempat muncul (dipakai turunan). */

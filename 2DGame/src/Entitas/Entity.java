@@ -23,7 +23,7 @@ public class Entity {
 	public int attributePoints = 0;
 	public int getExpValue = 0;
 	// level monster (lihat MonsterLevel). 0 = belum / bukan monster
-	public int monsterLevel, levelBaseLife, levelMaxLife;
+	public int monsterLevel, levelBaseLife, levelMaxLife, levelBaseExp, levelExp;
 	public boolean levelDead;
 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
 	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan

@@ -11,6 +11,7 @@ public class Troll extends SkullJuggernaut {
 
     public Troll(GamePanel gp) {
         super(gp, "troll", "Troll");
+        camped = true;
     }
 
     // ujung pentungan di tanah per arah (depan, belakang, kiri, kanan): efek hantaman ikut ayunan lurus
