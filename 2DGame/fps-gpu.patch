@@ -1,0 +1,178 @@
+diff --git a/2DGame/src/Gfx/Renderer.java b/2DGame/src/Gfx/Renderer.java
+index 1366027..94bb9a0 100644
+--- a/2DGame/src/Gfx/Renderer.java
++++ b/2DGame/src/Gfx/Renderer.java
+@@ -104,12 +104,23 @@ public final class Renderer {
+     // ================================================================ frame
+ 
+     /** Mulai frame dunia. Kembalikan Graphics yang harus dipakai menggambar dunia. */
++    /**
++     * MEDIUM & HIGH: dunia digambar LANGSUNG ke layar (dibantu GPU), cahaya & bayangan ditempel sebagai lapisan kecil.
++     * Cuma ULTRA yang masih menghitung tiap pixel di CPU.
++     */
++    private boolean direct;
++    private final AffineTransform baseTx = new AffineTransform();
++    private BufferedImage tintImg;
++    private int[] tintPix;
++
+     public Graphics2D begin(Graphics2D screen) {
+         Fx.active = null;
+         if (!enabled()) return screen;
+         screenG = screen;
+         // dunia dirender di resolusi asli game; pembesaran layar (125% / 150%) dikerjakan GPU, jadi tetap ringan
+-        int ss = gp.frameScale;
++        direct = quality != ULTRA;
++        baseTx.setTransform(screen.getTransform());
++        int ss = direct ? 1 : gp.frameScale;
+         if (scene == null || bw != gp.screenWidth * ss) allocate(gp.screenWidth * ss, gp.screenHeight * ss);
+ 
+         long now = System.nanoTime();
+@@ -137,6 +148,11 @@ public final class Renderer {
+         lights.clear();
+         waterCount = 0;
+ 
++        if (direct) {
++            worldTx.setToIdentity();
++            Fx.active = this;
++            return screen;
++        }
+         sceneG = scene.createGraphics();
+         sceneG.setColor(Color.BLACK);
+         sceneG.fillRect(0, 0, bw, bh);
+@@ -160,6 +176,8 @@ public final class Renderer {
+         blurB = new byte[hw * hh];
+         lw = w / CELL + 2; lh = h / CELL + 2;
+         int n = lw * lh;
++        tintImg = new BufferedImage(lw, lh, BufferedImage.TYPE_INT_ARGB);
++        tintPix = ((DataBufferInt) tintImg.getRaster().getDataBuffer()).getData();
+         mR = new int[n]; mG = new int[n]; mB = new int[n];
+         aR = new int[n]; aG = new int[n]; aB = new int[n];
+         dR = new int[n]; dG = new int[n]; dB = new int[n];
+@@ -265,8 +283,8 @@ public final class Renderer {
+     /** Panggil setelah tile dasar digambar, dengan transform dunia aktif. */
+     public void water(Graphics2D g) {
+         if (Fx.active != this) return;
+-        worldTx.setTransform(g.getTransform());
+-        if (waterCount == 0) return;
++        takeWorld(g);
++        if (direct || waterCount == 0) return;   // jalur GPU: air cukup dari WaterAnimator
+         double k = worldTx.getScaleX();
+         double tx = worldTx.getTranslateX(), ty = worldTx.getTranslateY();
+         Arrays.fill(mask, (byte) 0);
+@@ -433,7 +451,7 @@ public final class Renderer {
+     /** Panggil setelah lantai / benda rata digambar dan SEBELUM benda berdiri, dengan transform dunia aktif. */
+     public void shadows(Graphics2D g) {
+         if (Fx.active != this || !GameSettings.shadows()) return;
+-        worldTx.setTransform(g.getTransform());
++        takeWorld(g);
+         if (lastCasters.isEmpty()) return;
+         Arrays.fill(shadowPix, 0);
+         Graphics2D s = shadowImg.createGraphics();
+@@ -474,7 +492,30 @@ public final class Renderer {
+             }
+         }
+         s.dispose();
+-        applyShadows();
++        applyShadows(g);
++    }
++
++    /** Transform dunia terhadap buffer cahaya (di jalur GPU, skala frame dikeluarkan dulu). */
++    private void takeWorld(Graphics2D g) {
++        worldTx.setTransform(g.getTransform());
++        if (!direct) return;
++        try {
++            worldTx.preConcatenate(baseTx.createInverse());
++        } catch (java.awt.geom.NoninvertibleTransformException e) {
++            worldTx.setToIdentity();
++        }
++    }
++
++    /** Tempel gambar kecil ke layar (koordinat layar, diperhalus). */
++    private void stamp(Graphics2D g, BufferedImage img, int x, int y, int w, int h) {
++        AffineTransform t = g.getTransform();
++        Object hint = g.getRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION);
++        g.setTransform(baseTx);
++        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
++        g.drawImage(img, x, y, w, h, null);
++        g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
++                hint != null ? hint : java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
++        g.setTransform(t);
+     }
+ 
+     /** Proyeksikan siluet ke tanah: titik setinggi H di atas kaki jatuh di kaki + (H*kx, H*ky). */
+@@ -490,7 +531,7 @@ public final class Renderer {
+         g.drawImage(sh.silhouette, at, null);
+     }
+ 
+-    private void applyShadows() {
++    private void applyShadows(Graphics2D layar) {
+         final int cap = 150;
+         for (int i = 0; i < shadowPix.length; i++) blurA[i] = (byte) Math.min(cap, shadowPix[i] >>> 24);
+         // blur 3x3 terpisah supaya tepi bayangan lembut
+@@ -507,6 +548,14 @@ public final class Renderer {
+                 blurA[row + x] = (byte) (((blurB[up + x] & 255) + 2 * (blurB[row + x] & 255) + (blurB[dn + x] & 255)) >> 2);
+             }
+         }
++        if (direct) {
++            for (int i = 0; i < shadowPix.length; i++) {
++                int a = blurA[i] & 255;   // ARGB premultiplied, bayangan sedikit biru
++                shadowPix[i] = (a << 24) | ((a * 8 >> 8) << 8) | (a * 30 >> 8);
++            }
++            stamp(layar, shadowImg, 0, 0, hw * 2, hh * 2);
++            return;
++        }
+         IntStream.range(0, bh).parallel().forEach(y -> {
+             int row = (y >> 1) * hw;
+             for (int x = 0, p = y * bw; x < bw; x++, p++) {
+@@ -528,24 +577,44 @@ public final class Renderer {
+     public void end() {
+         if (Fx.active != this) return;
+         Fx.active = null;
+-        sceneG.dispose();
++        if (!direct) sceneG.dispose();
+ 
+         gatherLights();
+         flash = particles.lightning(raining, dt);
+         spawnParticles();
+         particles.update(dt);
+         buildLightMap();
+-        downsample();
+-        buildBloom();
+-        buildGrade();
+-        composite();
+-
+-        screenG.drawImage(scene, 0, 0, gp.screenWidth, gp.screenHeight, null);
++        if (direct) {
++            tint();
++        } else {
++            downsample();
++            buildBloom();
++            buildGrade();
++            composite();
++            screenG.drawImage(scene, 0, 0, gp.screenWidth, gp.screenHeight, null);
++        }
+ 
+         List<Caster> c = lastCasters; lastCasters = casters; casters = c;
+         List<Light> l = lastLights; lastLights = lights; lights = l;
+     }
+ 
++    /** Peta cahaya (kali + tambah) didekati dengan satu lapisan transparan kecil yang diperbesar GPU. */
++    private void tint() {
++        for (int k = 0; k < mR.length; k++) {
++            float r = mR[k] / 256f, g = mG[k] / 256f, b = mB[k] / 256f;
++            float a = Math.max(0.08f, Math.min(0.85f, 1f - (r + g + b) / 3f));
++            int cr = tintChannel(r, aR[k], a), cg = tintChannel(g, aG[k], a), cb = tintChannel(b, aB[k], a);
++            tintPix[k] = ((int) (a * 255) << 24) | (cr << 16) | (cg << 8) | cb;
++        }
++        stamp(screenG, tintImg, -CELL / 2, -CELL / 2, lw * CELL, lh * CELL);
++    }
++
++    /** Pas untuk warna dasar setengah terang (0,45): hasil = dasar x kali + tambah. */
++    private static int tintChannel(float mul, int add, float a) {
++        float c = (add / 255f + 0.45f * (mul - (1f - a))) / a;
++        return c <= 0 ? 0 : c >= 1 ? 255 : (int) (c * 255);
++    }
++
+     private void gatherLights() {
+         float n = sky.night;
+         int ts = gp.tileSize;
