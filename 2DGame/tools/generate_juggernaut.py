@@ -630,14 +630,32 @@ def poses(anim):
         out.append(pose(hip=-13, lean=0.55, foot_l=(19, 0, 9), foot_r=(-19, 0, -9), sway=(0, 4), roar=True,
                         **two_hand((0, 52, 25), (0, 0.14, 1.0), "v")))
     elif anim == "attack":
-        # Dua tebasan diagonal: frame 0-3 dari kanan atas ke kiri bawah, frame 4-7 dari kiri atas ke kanan bawah.
-        # Frame 2 dan 6 = saat kena (harus sama dengan updatePunch di Juggernaut.java).
+        # Basic attack: tebasan horizontal berat dari kanan ke kiri (sisi karakter). Dua pukulan per combo, gerakannya sama:
+        # frame 0-3 dan 4-7 = tarik ke kanan, puntir penuh, kena, tindak lanjut. Frame 2 dan 6 = saat kena (updatePunch).
+        keys = [  # putar, condong, pinggul, tangan kapak, arah gagang, tangan bebas, kaki kiri (z), kaki kanan (z), rambut, teriak
+            (-0.50, 0.04, -4, (-46, 66, -5), (-0.83, 0.20, -0.52), (22, 58, 26), 8, -9, (3, 1), False),     # kapak ditarik ke kanan
+            (-0.88, 0.10, -7, (-39, 69, -22), (-0.55, 0.16, -0.82), (8, 60, 32), 5, -13, (6, -2), True),   # torso memuntir penuh
+            (0.34, 0.34, -11, (-3, 58, 42), (0.80, -0.06, 0.60), (37, 50, -10), 18, -13, (-6, -4), True),  # kena: badan ikut maju
+            (0.82, 0.24, -9, (24, 61, 25), (0.86, 0.10, -0.50), (30, 43, -18), 17, -10, (-7, 1), False),  # tindak lanjut
+        ]
+        for i in range(8):
+            tw, ln, hp, hand, u, free, zl, zr, sway, roar = keys[i % 4]
+            back = rot("y", -tw)                                      # posisi ditulis relatif arah hadap
+            u = back @ nz(u)
+            h = back @ v(*hand)
+            flat = nz((u[2], 0.0, -u[0]))                             # arah gerak ayunan (mendatar)
+            G = h + u * 13                                            # pegang dekat ujung gagang biar jangkauannya panjang
+            out.append(pose(twist=tw, lean=ln, hip=hp, sway=sway, roar=roar, hand_r=tuple(h), hand_l=tuple(back @ v(*free)),
+                            foot_l=(16, 0, zl), foot_r=(-16, 0, zr),  # bilah dimiringkan biar gak tinggal garis
+                            axe=(tuple(G), tuple(u), tuple(flat * 0.6 + v(0, 1.0, 0)))))
+    elif anim == "throw":
+        # Ayunan lempar kapak (throwTick di Juggernaut.java): tebasan diagonal satu tangan, frame 2 = kapak lepas.
         keys = [  # putar badan, condong, pinggul, pegangan, arah gagang, tangan bebas (ditulis buat tebasan dari kanan)
             (-0.55, -0.10, 0, (-18, 84, 7), (-0.55, 0.48, -0.70), (30, 62, 20), (3, 1), False),    # angkat ke belakang
             (-0.15, 0.06, -3, (-12, 79, 22), (-0.10, 0.82, 0.56), (34, 54, 12), (4, -2), True),     # puncak ayunan
             (0.40, 0.30, -7, (2, 59, 28), (0.70, -0.32, 0.64), (37, 47, -8), (-4, -4), True),       # kena
             (0.58, 0.28, -6, (10, 54, 22), (0.78, -0.54, 0.32), (33, 43, -13), (-5, -1), False)]    # tindak lanjut
-        for side in (1, -1):                                          # -1 = cermin: tebasan dari kiri, pindah tangan
+        for side in (1,):
             stance = (dict(foot_l=(15, 0, 10), foot_r=(-16, 0, -8)) if side > 0
                       else dict(foot_l=(16, 0, -8), foot_r=(-15, 0, 10)))
             ks = [(tw * side, ln, hp, v(G[0] * side, G[1], G[2]), nz((u[0] * side, u[1], u[2])),
@@ -862,7 +880,7 @@ def render(cloud, yaw, eyes, trail=None):
 
 
 YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, kanan
-ANIMS = ("idle", "walk", "run", "jump", "attack", "smash", "taunt", "death")
+ANIMS = ("idle", "walk", "run", "jump", "attack", "throw", "smash", "taunt", "death")
 
 
 def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):

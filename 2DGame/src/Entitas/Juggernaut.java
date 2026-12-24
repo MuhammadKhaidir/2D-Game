@@ -50,6 +50,8 @@ public class Juggernaut extends Entity {
     private static final int PUNCH_DAMAGE = 35;              // damage setiap pukulan biasa
     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
     private static final int PUNCH_FRAME_TICKS = 4;          // ayunan kapak berat dan lambat (FPS 40)
+    /** Lama tampil frame 0-3 tiap ayunan (tick); totalnya harus PUNCH_FRAME_TICKS * 4 biar frame benturan tetap pas sama damage. */
+    private static final int[] PUNCH_HOLD = { 3, 5, 5, 3 };   // tahan ancang-ancang & benturan, sentakannya cepat
     private static final int PUNCH_COOLDOWN = 20;            // jeda antar putaran pukulan
     private static final int COMMAND_SLAM_COOLDOWN = 8 * 40;    // skill manual Hantaman Tanah
     private static final int RECOVER_TICKS = 26;             // bertahan di pose mendarat sebelum lanjut
@@ -841,6 +843,14 @@ public class Juggernaut extends Entity {
         return SMASH_FRAME_TICKS.length - 1;
     }
 
+    /** Frame basic attack yang ditampilkan di tick sekarang (cuma tampilan, waktu damage diatur updatePunch). */
+    private int punchFrame() {
+        int perSwing = PUNCH_FRAME_TICKS * 4, t = (punchTick - 1) % perSwing, swingStart = (punchTick - 1) / perSwing * 4;
+        int i = 0;
+        while (i < PUNCH_HOLD.length - 1 && t >= PUNCH_HOLD[i]) t -= PUNCH_HOLD[i++];
+        return Math.min(JuggernautLook.PUNCH_FRAMES - 1, swingStart + i);
+    }
+
     /** Kill dari Juggernaut tidak memberikan reward kepada player. */
     private void hurt(Entity e) {
         hurt(e, JUMP_DAMAGE);
@@ -1458,9 +1468,9 @@ public class Juggernaut extends Entity {
             img = (empty ? look.tauntEmpty : look.taunt)[facing][f];
             if (shouting()) drawX += tauntTick / 2 % 2 == 0 ? 1 : -1;          // badan gemetar
         } else if (throwTick > 0) {
-            img = swing[Math.min(THROW_FRAMES - 1, (throwTick - 1) / THROW_FRAME_TICKS)];   // ayunan lempar
+            img = (empty ? look.throwSwingEmpty : look.throwSwing)[facing][Math.min(THROW_FRAMES - 1, (throwTick - 1) / THROW_FRAME_TICKS)];   // ayunan lempar
         } else if (punchTick > 0) {
-            img = swing[Math.min(JuggernautLook.PUNCH_FRAMES - 1, (punchTick - 1) / PUNCH_FRAME_TICKS)];
+            img = swing[punchFrame()];
         }
         int eyeMode = life * 5 < maxLife ? 2 : life * 2 < maxLife ? 1 : 0;
         img = look.withEyeMode(img, eyeMode, animTick / 5);
