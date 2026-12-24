@@ -26,7 +26,7 @@ final class JuggernautLook {
     static final int WALK_FRAMES = 6;
     static final int RUN_FRAMES = 8;
     static final int JUMP_FRAMES = 3;                   // jongkok, di udara, hantam tanah
-    static final int PUNCH_FRAMES = 8;                  // dua tebasan horizontal kanan ke kiri (0-3, 4-7); hantaman di frame 2 & 6
+    static final int PUNCH_FRAMES = 8;                  // satu tebasan kanan ke kiri; ancang-ancang 0-3, hantaman di frame 5
     static final int THROW_SWING_FRAMES = 4;          // ayunan lempar kapak
     static final int DEATH_FRAMES = 6;
     static final int TAUNT_FRAMES = 4;                  // ancang-ancang (0-1), teriak (2-3)

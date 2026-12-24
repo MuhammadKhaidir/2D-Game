@@ -630,24 +630,38 @@ def poses(anim):
         out.append(pose(hip=-13, lean=0.55, foot_l=(19, 0, 9), foot_r=(-19, 0, -9), sway=(0, 4), roar=True,
                         **two_hand((0, 52, 25), (0, 0.14, 1.0), "v")))
     elif anim == "attack":
-        # Basic attack: tebasan horizontal berat dari kanan ke kiri (sisi karakter). Dua pukulan per combo, gerakannya sama:
-        # frame 0-3 dan 4-7 = tarik ke kanan, puntir penuh, kena, tindak lanjut. Frame 2 dan 6 = saat kena (updatePunch).
-        keys = [  # putar, condong, pinggul, tangan kapak, arah gagang, tangan bebas, kaki kiri (z), kaki kanan (z), rambut, teriak
-            (-0.50, 0.04, -4, (-46, 66, -5), (-0.83, 0.20, -0.52), (22, 58, 26), 8, -9, (3, 1), False),     # kapak ditarik ke kanan
-            (-0.88, 0.10, -7, (-39, 69, -22), (-0.55, 0.16, -0.82), (8, 60, 32), 5, -13, (6, -2), True),   # torso memuntir penuh
-            (0.34, 0.34, -11, (-3, 58, 42), (0.80, -0.06, 0.60), (37, 50, -10), 18, -13, (-6, -4), True),  # kena: badan ikut maju
-            (0.82, 0.24, -9, (24, 61, 25), (0.86, 0.10, -0.50), (30, 43, -18), 17, -10, (-7, 1), False),  # tindak lanjut
+        # Basic attack: SATU tebasan horizontal berat dari kanan ke kiri (sisi karakter). Kaki dipaku biar nggak kayak joget.
+        # 0-1 tarik ke kanan, 2-3 ancang-ancang ditahan, 4 nyabet, 5 kena (updatePunch), 6 tindak lanjut, 7 bangkit.
+        keys = [  # putar, condong, pinggul, tangan kapak, arah gagang, tangan bebas, rambut, teriak
+            (-0.30, 0.06, -5, (-42, 64, 4), (-0.90, 0.20, -0.20), (24, 56, 26), (1, 0), False),
+            (-0.60, 0.10, -8, (-43, 68, -12), (-0.70, 0.22, -0.68), (14, 60, 30), (3, 0), False),
+            (-0.80, 0.14, -11, (-39, 70, -21), (-0.52, 0.22, -0.83), (8, 60, 32), (4, -1), False),
+            (-0.86, 0.16, -12, (-37, 70, -24), (-0.45, 0.22, -0.87), (7, 60, 32), (4, -1), True),
+            (-0.20, 0.28, -13, (-34, 62, 30), (-0.55, 0.05, 0.84), (28, 56, 6), (-2, -2), True),
+            (0.42, 0.38, -15, (-2, 56, 42), (0.82, -0.08, 0.56), (38, 49, -12), (-6, -4), True),
+            (0.78, 0.30, -13, (22, 58, 26), (0.86, 0.04, -0.50), (31, 43, -18), (-7, 0), True),
+            (0.30, 0.14, -7, (-18, 56, 30), (0.10, 0.20, 0.97), (32, 46, 2), (-2, 0), False),
         ]
-        for i in range(8):
-            tw, ln, hp, hand, u, free, zl, zr, sway, roar = keys[i % 4]
-            back = rot("y", -tw)                                      # posisi ditulis relatif arah hadap
-            u = back @ nz(u)
-            h = back @ v(*hand)
-            flat = nz((u[2], 0.0, -u[0]))                             # arah gerak ayunan (mendatar)
-            G = h + u * 13                                            # pegang dekat ujung gagang biar jangkauannya panjang
-            out.append(pose(twist=tw, lean=ln, hip=hp, sway=sway, roar=roar, hand_r=tuple(h), hand_l=tuple(back @ v(*free)),
-                            foot_l=(16, 0, zl), foot_r=(-16, 0, zr),  # bilah dimiringkan biar gak tinggal garis
-                            axe=(tuple(G), tuple(u), tuple(flat * 0.6 + v(0, 1.0, 0)))))
+        level = 60.0                                                  # tinggi ayunan (setinggi dada), sama di semua frame
+        world = []                                                    # (putar, condong, pinggul, tangan, arah gagang) di dunia
+        for tw, ln, hp, hand, u, free, sway, roar in keys:
+            R = rot("y", tw) @ rot("x", ln)
+            t = v(0, 42, 0) - R @ v(0, 42, 0) + v(0, hp, 0)
+            hw, uw = v(hand[0], level, hand[2]), nz((u[0], 0.0, u[2]))   # condong badan nggak bikin kapaknya turun
+            i = len(world)
+            if i <= 5:    # ancang-ancang s/d kena: lengan lurus penuh, searah gagang (frame 6-7 baru ditekuk)
+                sh = R @ v(-24.5, 76, -0.5) + t                       # bahu kanan (sama dengan arm())
+                reach, dy = 23 + 21 - 0.05, level - sh[1]
+                hw = sh + (uw if i < 5 else nz((0.35, 0.0, 0.94))) * math.sqrt(reach ** 2 - dy ** 2) + v(0, dy, 0)
+            h, um = R.T @ (hw - t), R.T @ uw
+            world.append((tw, ln, hp, hw, uw))
+            out.append(pose(twist=tw, lean=ln, hip=hp, sway=sway, roar=roar, hand_r=tuple(h),
+                            hand_l=tuple(rot("y", -tw) @ v(*free)), foot_l=(17, 0, 14), foot_r=(-17, 0, -13),
+                            axe=(tuple(h + um * 13), tuple(um), (0, 1, 0))))
+        own = [(w[0], w[1], w[4]) for w in world]
+        for i, p in enumerate(out):                                   # 0-3 (ancang-ancang) miringnya sama, biar nggak goyang
+            p["edge"] = (own[i], own[:4] if i < 4 else [own[i]])
+        out[5].update(noaxe=True, flash=level)                        # frame kena: kapaknya hilang, jadi kilat tebasan putih
     elif anim == "throw":
         # Ayunan lempar kapak (throwTick di Juggernaut.java): tebasan diagonal satu tangan, frame 2 = kapak lepas.
         keys = [  # putar badan, condong, pinggul, pegangan, arah gagang, tangan bebas (ditulis buat tebasan dari kanan)
@@ -708,6 +722,19 @@ def poses(anim):
     return out
 
 
+def edge_blade(frames, d):
+    """Arah mata kapak = arah gerak ayunan + sedikit miring. frames = pose yang harus miring ke sisi yang sama."""
+    a = YAWS[d]
+    cam = v(-math.sin(a) * math.cos(PITCH), math.sin(PITCH), math.cos(a) * math.cos(PITCH))
+    def blade(tw, ln, uw, k):
+        R = rot("y", tw) @ rot("x", ln)
+        b = nz((uw[2], 0.0, -uw[0])) + v(0, k, 0)
+        b = nz(b - uw * np.dot(b, uw))
+        return R.T @ b, abs(np.dot(cam, nz(np.cross(uw, b))))
+    k = max((0.7, -0.7), key=lambda k: sum(blade(*f, k)[1] for f in frames[1]))
+    return blade(*frames[0], k)[0]
+
+
 def build(p, armed, d):
     lower, upper, scene = Cloud(), Cloud(), Cloud()
     hip = 42 + p["hip"]
@@ -721,7 +748,7 @@ def build(p, armed, d):
     head(upper, p["sway"], p["roar"], p.get("chin", 0.0))
     hr = arm(upper, -1, p["hand_r"] if armed else p.get("hand_r_empty", p["hand_r"]))
     arm(upper, 1, p["hand_l"])
-    if armed and p["axe"] is not None:
+    if armed and p["axe"] is not None and not p.get("noaxe"):
         G, u, b = p["axe"]
         if p.get("straight") and d >= 2:     # lari menyamping: kapak lurus ke depan, bilah menghadap kamera biar utuh tiap frame
             back = (rot("y", p["twist"]) @ rot("x", p["lean"])).T      # batalkan putaran badan: kapaknya nggak ikut goyang
@@ -729,6 +756,8 @@ def build(p, armed, d):
             G = v(*p["hand_r"]) + nz(u) * 13
         if p.get("buried") and d == 3:      # dari kanan: bilah menghadap kamera biar nggak tinggal garis tipis
             b = (rot("y", p["twist"]) @ rot("x", p["lean"])).T @ v(0, 1, 0)
+        if p.get("edge"):    # mata tajam di depan arah ayunan (kanan -> kiri); miringnya dipilih yang bilahnya paling kelihatan
+            b = edge_blade(p["edge"], d)
         weapon = Cloud() if p.get("buried") else upper
         axe(weapon, G, u, b)
     R = rot("y", p["twist"]) @ rot("x", p["lean"])
@@ -883,6 +912,29 @@ YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, ka
 ANIMS = ("idle", "walk", "run", "jump", "attack", "throw", "smash", "taunt", "death")
 
 
+def slash_flash(frame, yaw, level):
+    """Kilat tebasan putih setinggi dada, kanan -> kiri. Bagian di belakang badan digambar di balik sprite."""
+    c, sn = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(PITCH), math.sin(PITCH)
+    front, back = Image.new("RGBA", (W, H)), Image.new("RGBA", (W, H))
+    pts = []
+    for t in np.linspace(0, 1, 41):
+        a = math.radians(-105 + 180 * t)
+        x, y, z = 88 * math.sin(a), level, 88 * math.cos(a)
+        sx, d = x * c + z * sn, -x * sn + z * c
+        px = (RFX + sx * K) * W / RW
+        py = (RFY - (y * cp - d * sp) * K) * H / RH
+        half = 6.0 * t ** 0.7 * (1 - t ** 6) ** 0.5             # ekor lancip, tebal di dekat ujung depan
+        pts.append((px, py, half, d * cp + y * sp - level * sp))
+    for (x0, y0, h0, d0), (x1, y1, h1, d1) in zip(pts, pts[1:]):
+        draw = ImageDraw.Draw(front if d0 + d1 > 0 else back)
+        for grow, rgba in ((1.0, (170, 205, 255, 235)), (0.62, (255, 255, 255, 255))):
+            draw.polygon([(x0, y0 - h0 * grow), (x1, y1 - h1 * grow), (x1, y1 + h1 * grow), (x0, y0 + h0 * grow)], fill=rgba)
+    back.alpha_composite(frame)
+    back.alpha_composite(front)
+    return back
+
+
 def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):
     ps = poses(anim)
     if only is not None:
@@ -891,7 +943,10 @@ def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):
     for r, d in enumerate(rows):
         for i, p in enumerate(ps):
             cloud, eyes, trail = build(p, armed, d)
-            out.paste(render(cloud, YAWS[d], eyes, trail), (i * W, r * H))
+            frame = render(cloud, YAWS[d], eyes, trail)
+            if armed and p.get("flash"):
+                frame = slash_flash(frame, YAWS[d], p["flash"])
+            out.paste(frame, (i * W, r * H))
     return out
 
 
