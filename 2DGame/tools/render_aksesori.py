@@ -4,7 +4,7 @@ Render 3D (Blender Cycles) aksesori drop Red Giant Skeleton. Tulang, tengkorak, 
 memakai definisi bentuk yang SAMA dengan monsternya (tools/juggernaut_tengkorak.py), cuma dirender resolusi tinggi.
 
     pip install bpy numpy pillow
-    python3 tools/render_aksesori.py [nama ...] [--sampel 96] [--ukuran 512]     -> tulis src/drop/<nama>.png
+    python3 tools/render_aksesori.py [nama ...] [--sampel 96] [--ukuran 512]     -> tulis src/drop/<nama>.png (pixel 64x64)
 """
 import math
 import sys
@@ -20,6 +20,7 @@ sys.path.insert(0, str(DIR))
 sys.dont_write_bytecode = True
 import generate_juggernaut as G            # noqa: E402
 import juggernaut_tengkorak as T           # noqa: E402
+import pixel_aksesori                      # noqa: E402
 
 T.pasang(G)
 
@@ -511,6 +512,7 @@ def main():
         studio(arah, ukuran, sampel)
         bpy.context.scene.render.filepath = str(dest / (nama + ".png"))
         bpy.ops.render.render(write_still=True)
+        pixel_aksesori.ubah(dest / (nama + ".png"))     # hasil akhir di game = pixel 64x64
         print(nama, "ok", flush=True)
 
 

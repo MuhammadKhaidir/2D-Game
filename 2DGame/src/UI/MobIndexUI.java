@@ -114,7 +114,7 @@ public class MobIndexUI {
         mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
         mobList.add(new MobData("M. JUGGERNAUT", "EPIC", "A colossus wrapped head to toe in bandages that roams the desert day and night. It carries no weapon and crushes intruders with its fists.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/MummyJuggernaut/walk.png", 192)));
         mobList.add(new MobData("GIANT SKELETON", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
-        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
+        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%), Rib Ring (60%), Fang Necklace (20%), Spine Bracelet (5%), Red Skull Amulet (0,5%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
     }
 
     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.

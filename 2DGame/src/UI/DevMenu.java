@@ -353,6 +353,10 @@ public class DevMenu {
         l.add(Node.act("Iron Armor", () -> dev.giveItem(im.IRON_ARMOR, 1), false));
         l.add(Node.act("Dread Armor", () -> dev.giveItem(im.DREAD_ARMOR, 1), false));
         l.add(Node.act("Umbral Armor", () -> dev.giveItem(im.UMBRAL_ARMOR, 1), false));
+        l.add(Node.act("Rib Ring", () -> dev.giveItem(im.RIB_RING, 1), false));
+        l.add(Node.act("Fang Necklace", () -> dev.giveItem(im.FANG_NECKLACE, 1), false));
+        l.add(Node.act("Spine Bracelet", () -> dev.giveItem(im.SPINE_BRACELET, 1), false));
+        l.add(Node.act("Red Skull Amulet", () -> dev.giveItem(im.RED_SKULL_AMULET, 1), false));
         return l;
     }
 

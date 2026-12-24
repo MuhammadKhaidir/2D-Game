@@ -33,6 +33,7 @@ public class ItemManager {
     // ITEM DARI DARK MERCHANT
     public Item BONE_SWORD;
     // EQUIPMENT (armor = satu set utuh per item, data-nya di ArmorSet)
+    public Item RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET; // drop Red Giant Skeleton
     public Item DREAD_ARMOR;      // dijual Dark Merchant (Tomb Domain)
     public Item IRON_ARMOR;       // dijual Armor Merchant (dekat rumah spawn), bayar Coin
     public Item UMBRAL_ARMOR;     // dijual Dark Merchant (Tomb Domain)
@@ -96,6 +97,11 @@ public class ItemManager {
             IRON_ARMOR.maxStack = 1;
             UMBRAL_ARMOR = new Item(ArmorSet.UMBRAL.itemName, safeLoad("/Aset/UmbralArmor.png", "/drop/Ore.png"));
             UMBRAL_ARMOR.maxStack = 1;
+            // AKSESORI RED GIANT SKELETON (lihat rollRedSkullDrops)
+            RIB_RING         = new Item("Rib Ring",         loadAccessoryIcon("/drop/RibRing.png"));
+            FANG_NECKLACE    = new Item("Fang Necklace",    loadAccessoryIcon("/drop/FangNecklace.png"));
+            SPINE_BRACELET   = new Item("Spine Bracelet",   loadAccessoryIcon("/drop/SpineBracelet.png"));
+            RED_SKULL_AMULET = new Item("Red Skull Amulet", loadAccessoryIcon("/drop/RedSkullAmulet.png"));
             COIN       = new Item("Coin",       safeLoad("/drop/Coin.png",      "/drop/Ore.png"));
             // MANCING: ikonnya digambar lewat kode (gak butuh file gambar). Mau pakai gambar sendiri? ganti icon-nya di sini.
             FISHING_ROD = new Item("Fishing Rod", createRodIcon());
@@ -187,6 +193,47 @@ public class ItemManager {
     public void rollPotionDrops(Main.GamePanel gp) {
         rollPotion(gp, PotionType.SMALL_HP,  SMALL_HP_DROP_CHANCE);
         rollPotion(gp, PotionType.MEDIUM_HP, MEDIUM_HP_DROP_CHANCE);
+    }
+
+    // ===================================================================
+    // DROP AKSESORI DARI RED GIANT SKELETON
+    // ===================================================================
+
+    public static final double RIB_RING_DROP_CHANCE         = 0.60;  // Rare 60%
+    public static final double FANG_NECKLACE_DROP_CHANCE    = 0.20;  // Epic 20%
+    public static final double SPINE_BRACELET_DROP_CHANCE   = 0.05;  // Legendary 5%
+    public static final double RED_SKULL_AMULET_DROP_CHANCE = 0.005; // Mythic 0,5%
+
+    private final java.util.Random accessoryDropRng = new java.util.Random();
+
+    /**
+     * Dipanggil sekali tiap Red Giant Skeleton mati. Tiap aksesori di-roll sendiri-sendiri, jadi bisa
+     * keluar lebih dari satu (atau gak sama sekali). Langsung masuk backpack.
+     */
+    public void rollRedSkullDrops(Main.GamePanel gp) {
+        java.util.List<String> got = new java.util.ArrayList<>();
+        rollAccessory(RIB_RING,         RIB_RING_DROP_CHANCE,         got);
+        rollAccessory(FANG_NECKLACE,    FANG_NECKLACE_DROP_CHANCE,    got);
+        rollAccessory(SPINE_BRACELET,   SPINE_BRACELET_DROP_CHANCE,   got);
+        rollAccessory(RED_SKULL_AMULET, RED_SKULL_AMULET_DROP_CHANCE, got);
+        if (!got.isEmpty()) say(gp, "Obtained " + String.join(", ", got) + "!");
+    }
+
+    private void rollAccessory(Item item, double chance, java.util.List<String> got) {
+        if (item == null || accessoryDropRng.nextDouble() >= chance) return;
+        add(item, 1);
+        got.add(item.name);
+    }
+
+    /** Render aksesorinya 768px; dikecilin halus ke 128px biar gak pecah waktu digambar di slot kecil. */
+    private BufferedImage loadAccessoryIcon(String path) {
+        BufferedImage src = safeLoad(path, "/drop/Ore.png");
+        if (src == null) return null;
+        BufferedImage out = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = out.createGraphics();
+        g.drawImage(src.getScaledInstance(128, 128, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
+        g.dispose();
+        return out;
     }
 
     private void rollPotion(Main.GamePanel gp, PotionType type, double chance) {
