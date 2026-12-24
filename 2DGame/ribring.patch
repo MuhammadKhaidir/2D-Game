@@ -1,0 +1,191 @@
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index 49900bf..6b4205f 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -181,7 +181,46 @@ public class player extends Entity {
+ 
+     /** Max HP tanpa bonus dari boost potion. Ini yang disimpan ke save & dipakai stat UI. */
+     public int getBaseMaxLife() {
+-        return maxLife - buffs.getMaxHpBonus();
++        return maxLife - buffs.getMaxHpBonus() - ribRingHp;
++    }
++
++    // ───────────────────────── Rib Ring — Grave Shelter ─────────────────────────
++    public static final int RIB_RING_HP = 50, RIB_RING_DEF = 5;
++    private static final int RIB_DELAY_FRAMES = 6 * 60;   // 6 detik tanpa kena damage
++    private static final double RIB_SHIELD_PERCENT = 0.10;
++    private boolean ribRingOn;
++    public int ribRingHp;    // bonus Max HP yang lagi nempel di maxLife
++    private int ribShield;   // sisa perlindungan tulang (0 = gak ada)
++    private int ribTimer;
++
++    /** Samain bonus dengan isi slot Ring. Aman dipanggil tiap frame. */
++    public void syncAccessories() {
++        if (gp.backpack == null) return;
++        Item.ItemStack ring = gp.backpack.equippedSlots[UI.BackpackUI.SLOT_RING];
++        boolean on = ring != null && ring.item != null && "Rib Ring".equals(ring.item.name);
++        int hp = on ? RIB_RING_HP : 0;
++        maxLife += hp - ribRingHp;
++        ribRingHp = hp;
++        if (life > maxLife) life = maxLife;
++        if (on != ribRingOn) { ribRingOn = on; ribShield = 0; ribTimer = 0; }
++    }
++
++    private void updateRibRing() {
++        syncAccessories();
++        if (!ribRingOn || isDead || ribShield > 0) return;
++        if (++ribTimer >= RIB_DELAY_FRAMES) {
++            ribShield = (int) Math.round(maxLife * RIB_SHIELD_PERCENT);
++            ribTimer = 0;
++        }
++    }
++
++    /** Perlindungan menyerap satu serangan lalu hancur. Balikin damage yang tembus. */
++    private int ribAbsorb(int dmg) {
++        ribTimer = 0;
++        if (ribShield <= 0) return dmg;
++        int left = Math.max(0, dmg - ribShield);
++        ribShield = 0;
++        return left;
+     }
+ 
+     public Race getRace() { return race; }
+@@ -494,7 +533,7 @@ public class player extends Entity {
+ 
+     /** Bonus defense flat dari armor yang dipakai (0 kalau gak pakai armor). */
+     public int getArmorDefense() {
+-        return currentArmor != null ? currentArmor.set.defense : 0;
++        return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0);
+     }
+ 
+     /** Pengurang damage persen dari armor yang dipakai (0 kalau gak pakai armor). */
+@@ -711,6 +750,7 @@ public class player extends Entity {
+         if (race == Race.GOLEMITE && raceFormActive) reduction *= golemiteEvolved ? 0.65 : 0.80;
+         int actualDmg = Math.max(1, (int) Math.round(flat * reduction));
+         if (skillManager != null) actualDmg = skillManager.skillMaw.reduceDamage(actualDmg); // Maw of the Forgotten: damage -50% selama skill aktif
++        actualDmg = ribAbsorb(actualDmg);
+         life -= actualDmg;
+         if (gp.damagePopups != null) gp.damagePopups.spawn(this, actualDmg, Main.DamagePopup.Type.PLAYER);
+         isHit = true;
+@@ -778,6 +818,7 @@ public class player extends Entity {
+         double reduction = 1.0 - getArmorDamageReduction() / 100.0;
+         if (gp.armorEffects != null) reduction *= gp.armorEffects.getIncomingDamageMultiplier();
+         int actual = Math.max(1, (int) Math.round(dmg * reduction));
++        actual = ribAbsorb(actual);
+         life -= actual;
+         if (gp.damagePopups != null) gp.damagePopups.spawn(this, actual, Main.DamagePopup.Type.PLAYER);
+         isHit = true;
+@@ -846,6 +887,8 @@ public class player extends Entity {
+         x = gp.tileSize * 13;
+         y = gp.tileSize * 20;
+         life = maxLife;
++        ribShield = 0;
++        ribTimer = 0;
+         isDead         = false;
+         deadFrameIndex = 0;
+         deadAnimTimer  = 0;
+@@ -870,6 +913,10 @@ public class player extends Entity {
+ 
+     public void drawHPBar(Graphics2D g2) {
+         if (scripted && scriptSink > 0) return; // lagi tenggelam di air portal: HP bar ikut hilang
++        if (ribShield > 0) {                    // bar warna tulang = perlindungan aktif
++            g2.setColor(new Color(235, 225, 195));
++            g2.fillRect(screenX, screenY - 15, 40, 4);
++        }
+         if (life >= maxLife) return;            // HP penuh: bar hilang
+         int barWidth = 40;
+         int barHeight = 5;
+@@ -994,6 +1041,7 @@ public class player extends Entity {
+ 
+     public void update() {
+         buffs.update();
++        updateRibRing();
+         updateBurn();
+         updateRaceState();
+         if (raceTransformTimer > 0) raceTransformTimer--;
+diff --git a/2DGame/src/Main/SaveManager.java b/2DGame/src/Main/SaveManager.java
+index 39d9503..94bb240 100644
+--- a/2DGame/src/Main/SaveManager.java
++++ b/2DGame/src/Main/SaveManager.java
+@@ -160,6 +160,7 @@ public class SaveManager {
+         gp.player.y             = data.playerY;
+         gp.player.life          = data.playerLife;
+         gp.player.maxLife       = data.playerMaxLife;
++        gp.player.ribRingHp     = 0; // maxLife di save = tanpa bonus cincin
+         gp.player.level         = data.playerLevel;
+         gp.player.exp           = data.playerExp;
+         gp.player.nextLevelExp  = data.playerNextLevelExp;
+@@ -230,6 +231,7 @@ public class SaveManager {
+         if (gp.backpack != null) {
+             gp.backpack.restoreEquippedArmor(data.equippedArmor, gp);
+             gp.backpack.restoreEquippedAccessories(data.equippedAccessories);
++            gp.player.syncAccessories();
+         }
+         // Restore peti penyimpanan (save lama yang belum punya peti → chestNames null → peti dikosongin)
+         if (gp.chest != null) {
+diff --git a/2DGame/src/UI/BackpackUI.java b/2DGame/src/UI/BackpackUI.java
+index 5b657f6..ab8f3d2 100644
+--- a/2DGame/src/UI/BackpackUI.java
++++ b/2DGame/src/UI/BackpackUI.java
+@@ -343,6 +343,9 @@ public class BackpackUI implements MouseWheelListener {
+             int statsY = nextY + 2;
+ 
+             if (stats != null) {
++                if (stats.hp != null) {
++                    statsY = drawStatRow(g2, "MAX HP", "+" + stats.hp, statsX, statsY, statsW);
++                }
+                 if (stats.damage != null) {
+                     statsY = drawStatRow(g2, "DAMAGE", String.valueOf(stats.damage), statsX, statsY, statsW);
+                 }
+@@ -449,6 +452,9 @@ public class BackpackUI implements MouseWheelListener {
+ 
+     private String getItemDescriptionText(String itemName) {
+ 
++        if (itemName.equals("Rib Ring"))
++            return "Grave Shelter: after 6s without damage, gain a bone shield (10% Max HP) that absorbs the next hit.";
++
+         // Armor set: deskripsi diambil dari ArmorSet
+         ArmorSet armorSet = ArmorSet.byItemName(itemName);
+         if (armorSet != null) return armorSet.description;
+@@ -565,6 +571,7 @@ public class BackpackUI implements MouseWheelListener {
+     public void draw(Graphics2D g2, int screenW, int screenH, GamePanel gp) {
+         if (!visible) return;
+         this.hotbarRef = gp.hotbar;
++        gp.player.syncAccessories(); // stat langsung berubah walau game lagi dijeda
+ 
+         // kalau item yang lagi dipilih udah gak ada di inventory (kehapus/kepake), lepas pilihannya
+         if (selectedItem != null && !items.contains(selectedItem)) {
+@@ -870,6 +877,7 @@ public class BackpackUI implements MouseWheelListener {
+         Integer critDamage;
+         Integer damageReduction;
+ 
++        Integer hp;
+         ItemStats(String equipType) {
+             this.equipType = equipType;
+         }
+@@ -915,6 +923,12 @@ public class BackpackUI implements MouseWheelListener {
+ 
+         switch (name) {
+ 
++            case "rib ring":
++                stats = new ItemStats("RING");
++                stats.hp = Entitas.player.RIB_RING_HP;
++                stats.defense = Entitas.player.RIB_RING_DEF;
++                break;
++
+             case "sword":
+                 stats = new ItemStats("WEAPON");
+                 stats.damage = 20;       // TODO: Sesuaikan damage asli
+diff --git a/2DGame/src/UI/PlayerStatUI.java b/2DGame/src/UI/PlayerStatUI.java
+index e0c9a5e..d9b9d0f 100644
+--- a/2DGame/src/UI/PlayerStatUI.java
++++ b/2DGame/src/UI/PlayerStatUI.java
+@@ -247,7 +247,7 @@ public class PlayerStatUI {
+         int total = totalSpent();   // hitung dulu sebelum stat diubah
+         if (total == 0) return;
+ 
+-        player.maxLife = startMaxLife + player.buffs.getMaxHpBonus(); // bonus Max HP Potion (kalau lagi aktif) tetap nempel
++        player.maxLife = startMaxLife + player.buffs.getMaxHpBonus() + player.ribRingHp; // bonus Max HP Potion (kalau lagi aktif) tetap nempel
+         player.life = Math.min(player.life, player.maxLife);
+ 
+         player.maxStamina = startMaxStamina;

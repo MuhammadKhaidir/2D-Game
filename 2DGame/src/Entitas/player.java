@@ -181,7 +181,52 @@ public class player extends Entity {
 
     /** Max HP tanpa bonus dari boost potion. Ini yang disimpan ke save & dipakai stat UI. */
     public int getBaseMaxLife() {
-        return maxLife - buffs.getMaxHpBonus();
+        return maxLife - buffs.getMaxHpBonus() - accessoryHp;
+    }
+
+    // ───────────────────────── Rib Ring — Grave Shelter ─────────────────────────
+    public static final int RIB_RING_HP = 50, RIB_RING_DEF = 5;
+    private static final int RIB_DELAY_FRAMES = 6 * 60;   // 6 detik tanpa kena damage
+    private static final double RIB_SHIELD_PERCENT = 0.10;
+    public static final int AMULET_HP = 300, AMULET_DEF = 20;
+    private boolean amuletOn;
+    private DeathSpirit deathSpirit;
+    private boolean ribRingOn;
+    public int accessoryHp;    // bonus Max HP yang lagi nempel di maxLife
+    private int ribShield;   // sisa perlindungan tulang (0 = gak ada)
+    private int ribTimer;
+
+    /** Samain bonus dengan isi slot Ring. Aman dipanggil tiap frame. */
+    public void syncAccessories() {
+        if (gp.backpack == null) return;
+        Item.ItemStack ring = gp.backpack.equippedSlots[UI.BackpackUI.SLOT_RING];
+        boolean on = ring != null && ring.item != null && "Rib Ring".equals(ring.item.name);
+        Item.ItemStack neck = gp.backpack.equippedSlots[UI.BackpackUI.SLOT_NECKLACE];
+        amuletOn = neck != null && neck.item != null && "Red Skull Amulet".equals(neck.item.name);
+        if (!amuletOn && deathSpirit != null) deathSpirit.reset();
+        int hp = (on ? RIB_RING_HP : 0) + (amuletOn ? AMULET_HP : 0);
+        maxLife += hp - accessoryHp;
+        accessoryHp = hp;
+        if (life > maxLife) life = maxLife;
+        if (on != ribRingOn) { ribRingOn = on; ribShield = 0; ribTimer = 0; }
+    }
+
+    private void updateRibRing() {
+        syncAccessories();
+        if (!ribRingOn || isDead || ribShield > 0) return;
+        if (++ribTimer >= RIB_DELAY_FRAMES) {
+            ribShield = (int) Math.round(maxLife * RIB_SHIELD_PERCENT);
+            ribTimer = 0;
+        }
+    }
+
+    /** Perlindungan menyerap satu serangan lalu hancur. Balikin damage yang tembus. */
+    private int ribAbsorb(int dmg) {
+        ribTimer = 0;
+        if (ribShield <= 0) return dmg;
+        int left = Math.max(0, dmg - ribShield);
+        ribShield = 0;
+        return left;
     }
 
     public Race getRace() { return race; }
@@ -494,7 +539,7 @@ public class player extends Entity {
 
     /** Bonus defense flat dari armor yang dipakai (0 kalau gak pakai armor). */
     public int getArmorDefense() {
-        return currentArmor != null ? currentArmor.set.defense : 0;
+        return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0) + (amuletOn ? AMULET_DEF : 0);
     }
 
     /** Pengurang damage persen dari armor yang dipakai (0 kalau gak pakai armor). */
@@ -711,6 +756,7 @@ public class player extends Entity {
         if (race == Race.GOLEMITE && raceFormActive) reduction *= golemiteEvolved ? 0.65 : 0.80;
         int actualDmg = Math.max(1, (int) Math.round(flat * reduction));
         if (skillManager != null) actualDmg = skillManager.skillMaw.reduceDamage(actualDmg); // Maw of the Forgotten: damage -50% selama skill aktif
+        actualDmg = ribAbsorb(actualDmg);
         life -= actualDmg;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, actualDmg, Main.DamagePopup.Type.PLAYER);
         isHit = true;
@@ -778,6 +824,7 @@ public class player extends Entity {
         double reduction = 1.0 - getArmorDamageReduction() / 100.0;
         if (gp.armorEffects != null) reduction *= gp.armorEffects.getIncomingDamageMultiplier();
         int actual = Math.max(1, (int) Math.round(dmg * reduction));
+        actual = ribAbsorb(actual);
         life -= actual;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, actual, Main.DamagePopup.Type.PLAYER);
         isHit = true;
@@ -846,6 +893,8 @@ public class player extends Entity {
         x = gp.tileSize * 13;
         y = gp.tileSize * 20;
         life = maxLife;
+        ribShield = 0;
+        ribTimer = 0;
         isDead         = false;
         deadFrameIndex = 0;
         deadAnimTimer  = 0;
@@ -870,6 +919,10 @@ public class player extends Entity {
 
     public void drawHPBar(Graphics2D g2) {
         if (scripted && scriptSink > 0) return; // lagi tenggelam di air portal: HP bar ikut hilang
+        if (ribShield > 0) {                    // bar warna tulang = perlindungan aktif
+            g2.setColor(new Color(235, 225, 195));
+            g2.fillRect(screenX, screenY - 15, 40, 4);
+        }
         if (life >= maxLife) return;            // HP penuh: bar hilang
         int barWidth = 40;
         int barHeight = 5;
@@ -994,6 +1047,11 @@ public class player extends Entity {
 
     public void update() {
         buffs.update();
+        updateRibRing();
+        if (amuletOn) {   // Death Manifestation
+            if (deathSpirit == null) deathSpirit = new DeathSpirit(gp);
+            deathSpirit.update();
+        }
         updateBurn();
         updateRaceState();
         if (raceTransformTimer > 0) raceTransformTimer--;
@@ -1762,7 +1820,14 @@ public class player extends Entity {
     }
 
     public void draw(Graphics2D g2) {
+        boolean roh = amuletOn && deathSpirit != null && !isDead && !scripted;
+        boolean rohDepan = "up".equals(direction); // hadap belakang: roh ada di punggung, jadi nutupin player
+        if (roh && !rohDepan) deathSpirit.draw(g2);
         drawCore(g2);
+        if (roh && rohDepan) {
+            deathSpirit.draw(g2);
+            drawHPBar(g2); // bar HP jangan ketutup roh
+        }
         drawBurn(g2);   // api di badan (di atas semua pose & efek transformasi)
     }
 

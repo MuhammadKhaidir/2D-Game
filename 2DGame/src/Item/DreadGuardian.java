@@ -209,7 +209,7 @@ public class DreadGuardian {
 
     // ================= CARI MUSUH =================
 
-    private List<Entity> enemies() {
+    public List<Entity> enemies() {
         List<Entity> list = new ArrayList<>();
         if (gp.gameState == GamePanel.GameState.OUTSIDE) {
             if (gp.monsters != null) {
@@ -231,7 +231,7 @@ public class DreadGuardian {
         return isAlive(e) && enemies().contains(e);
     }
 
-    private static boolean isAlive(Entity e) {
+    public static boolean isAlive(Entity e) {
         if (e == null || e.isDead) return false;
         if (e instanceof Skeleton)     return ((Skeleton) e).alive;
         if (e instanceof SkeletonKing) return ((SkeletonKing) e).alive;

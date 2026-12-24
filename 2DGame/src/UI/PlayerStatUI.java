@@ -247,7 +247,7 @@ public class PlayerStatUI {
         int total = totalSpent();   // hitung dulu sebelum stat diubah
         if (total == 0) return;
 
-        player.maxLife = startMaxLife + player.buffs.getMaxHpBonus(); // bonus Max HP Potion (kalau lagi aktif) tetap nempel
+        player.maxLife = startMaxLife + player.buffs.getMaxHpBonus() + player.accessoryHp; // bonus Max HP Potion (kalau lagi aktif) tetap nempel
         player.life = Math.min(player.life, player.maxLife);
 
         player.maxStamina = startMaxStamina;

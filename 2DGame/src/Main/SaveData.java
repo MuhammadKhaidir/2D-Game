@@ -45,6 +45,9 @@ public class SaveData implements Serializable {
     // Field baru dengan serialVersionUID yang sama: save lama tetap kebaca (nilainya null).
     public String equippedArmor;
 
+    // Aksesori dipakai: Ring, Bracelet, Necklace, Belt. Save lama: null = kosong.
+    public java.util.List<String> equippedAccessories;
+
     // Pahlawan hasil gacha (nama HeroRoster.Hero) + hitungan pity. Save lama: null / 0 = belum punya.
     public List<String> ownedHeroes;
     public int gachaMisses;

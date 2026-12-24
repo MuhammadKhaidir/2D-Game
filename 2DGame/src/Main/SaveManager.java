@@ -69,6 +69,7 @@ public class SaveManager {
         }
         // Armor yang lagi dipakai
         data.equippedArmor = gp.backpack != null ? gp.backpack.getEquippedArmorName() : null;
+        data.equippedAccessories = gp.backpack != null ? gp.backpack.getEquippedAccessoryNames() : null;
         // Hotbar
         data.hotbarNames = new ArrayList<>();
         if (gp.hotbar != null) {
@@ -159,6 +160,7 @@ public class SaveManager {
         gp.player.y             = data.playerY;
         gp.player.life          = data.playerLife;
         gp.player.maxLife       = data.playerMaxLife;
+        gp.player.accessoryHp     = 0; // maxLife di save = tanpa bonus cincin
         gp.player.level         = data.playerLevel;
         gp.player.exp           = data.playerExp;
         gp.player.nextLevelExp  = data.playerNextLevelExp;
@@ -228,6 +230,8 @@ public class SaveManager {
         // Restore armor yang dipakai (harus setelah inventory di-restore; save lama -> null -> armor dilepas)
         if (gp.backpack != null) {
             gp.backpack.restoreEquippedArmor(data.equippedArmor, gp);
+            gp.backpack.restoreEquippedAccessories(data.equippedAccessories);
+            gp.player.syncAccessories();
         }
         // Restore peti penyimpanan (save lama yang belum punya peti → chestNames null → peti dikosongin)
         if (gp.chest != null) {

@@ -46,7 +46,14 @@ public class BackpackUI implements MouseWheelListener {
     // Slot equip: 0 = weapon, 1 = armor. Armor = SATU set utuh (helm + badan + celana + sepatu dalam satu item).
     public static final int SLOT_WEAPON = 0;
     public static final int SLOT_ARMOR  = 1;
-    public ItemStack[] equippedSlots = new ItemStack[2]; 
+    // Slot aksesori (digambar sebaris di bawah weapon & armor)
+    public static final int SLOT_RING     = 2;
+    public static final int SLOT_BRACELET = 3;
+    public static final int SLOT_NECKLACE = 4;
+    public static final int SLOT_BELT     = 5;
+    private static final String[] ACC_LABELS = {"Ring", "Bracelet", "Necklace", "Belt"};
+    private static final int ACC_SIZE = 40, ACC_GAP = 4, ACC_X = 9;
+    public ItemStack[] equippedSlots = new ItemStack[6]; 
     private final String[] slotShortcuts = {"[W]", "[A]"}; 
     private final String[] slotLabels = {"WEAPON", "ARMOR"};
 
@@ -336,6 +343,9 @@ public class BackpackUI implements MouseWheelListener {
             int statsY = nextY + 2;
 
             if (stats != null) {
+                if (stats.hp != null) {
+                    statsY = drawStatRow(g2, "MAX HP", "+" + stats.hp, statsX, statsY, statsW);
+                }
                 if (stats.damage != null) {
                     statsY = drawStatRow(g2, "DAMAGE", String.valueOf(stats.damage), statsX, statsY, statsW);
                 }
@@ -441,6 +451,12 @@ public class BackpackUI implements MouseWheelListener {
     }
 
     private String getItemDescriptionText(String itemName) {
+
+        if (itemName.equals("Rib Ring"))
+            return "Grave Shelter: after 6s without damage, gain a bone shield (10% Max HP) that absorbs the next hit.";
+
+        if (itemName.equals("Red Skull Amulet"))
+            return "Death Manifestation: an untouchable Red Skull floats behind you and strikes for 100% of your damage.";
 
         // Armor set: deskripsi diambil dari ArmorSet
         ArmorSet armorSet = ArmorSet.byItemName(itemName);
@@ -558,6 +574,7 @@ public class BackpackUI implements MouseWheelListener {
     public void draw(Graphics2D g2, int screenW, int screenH, GamePanel gp) {
         if (!visible) return;
         this.hotbarRef = gp.hotbar;
+        gp.player.syncAccessories(); // stat langsung berubah walau game lagi dijeda
 
         // kalau item yang lagi dipilih udah gak ada di inventory (kehapus/kepake), lepas pilihannya
         if (selectedItem != null && !items.contains(selectedItem)) {
@@ -629,7 +646,7 @@ public class BackpackUI implements MouseWheelListener {
         g2.drawString("- EQUIPPED -", eqX + 15, eqY + 22);
 
         int startSlotY = eqY + 35;
-        for (int i = 0; i < equippedSlots.length; i++) {
+        for (int i = 0; i < SLOT_RING; i++) {
             int slotYPosition = startSlotY + i * (slotSize + 11);
             int slotXPosition = eqX + 15;
 
@@ -663,9 +680,27 @@ public class BackpackUI implements MouseWheelListener {
             }
         }
 
+        // ── Slot aksesori: Ring, Bracelet, Necklace, Belt ──
+        int accY = startSlotY + SLOT_RING * (slotSize + 11);
+        for (int i = 0; i < ACC_LABELS.length; i++) {
+            int ax = eqX + ACC_X + i * (ACC_SIZE + ACC_GAP);
+            ItemStack eq = equippedSlots[SLOT_RING + i];
+            g2.setColor(colorSlotDark);
+            g2.fillRect(ax, accY, ACC_SIZE, ACC_SIZE);
+            g2.setColor(eq != null ? colorAccent : colorBgOuter);
+            g2.drawRect(ax, accY, ACC_SIZE, ACC_SIZE);
+            if (eq != null && eq.item != null) {
+                g2.drawImage(eq.item.icon, ax + 4, accY + 4, ACC_SIZE - 8, ACC_SIZE - 8, null);
+            }
+            g2.setFont(new Font("Monospaced", Font.BOLD, 9));
+            g2.setColor(eq != null ? Color.WHITE : new Color(130, 110, 95));
+            int lw = g2.getFontMetrics().stringWidth(ACC_LABELS[i]);
+            g2.drawString(ACC_LABELS[i], ax + (ACC_SIZE - lw) / 2, accY + ACC_SIZE + 11);
+        }
+
         // ── Preview karakter (armor/baju yang lagi dipakai kelihatan langsung) ──
         int prevX = eqX + 15;
-        int prevY = startSlotY + equippedSlots.length * (slotSize + 11) + 4;
+        int prevY = accY + ACC_SIZE + 18;
         int prevW = eqW - 30;
         int prevH = eqY + eqH - 12 - prevY;
         if (prevH > 60) {
@@ -845,6 +880,7 @@ public class BackpackUI implements MouseWheelListener {
         Integer critDamage;
         Integer damageReduction;
 
+        Integer hp;
         ItemStats(String equipType) {
             this.equipType = equipType;
         }
@@ -889,6 +925,18 @@ public class BackpackUI implements MouseWheelListener {
         ItemStats stats = null;
 
         switch (name) {
+
+            case "red skull amulet":
+                stats = new ItemStats("NECKLACE");
+                stats.hp = Entitas.player.AMULET_HP;
+                stats.defense = Entitas.player.AMULET_DEF;
+                break;
+
+            case "rib ring":
+                stats = new ItemStats("RING");
+                stats.hp = Entitas.player.RIB_RING_HP;
+                stats.defense = Entitas.player.RIB_RING_DEF;
+                break;
 
             case "sword":
                 stats = new ItemStats("WEAPON");
@@ -963,6 +1011,12 @@ public class BackpackUI implements MouseWheelListener {
     public int getEquipSlotFor(Item.Item item) {
         if (item == null || item.name == null) return -1;
         String itemName = item.name.toLowerCase();
+        // aksesori dikenali dari kata terakhir nama (biar "Herring" gak dianggap ring)
+        String lastWord = itemName.substring(itemName.lastIndexOf(' ') + 1);
+        if (lastWord.equals("ring")) return SLOT_RING;
+        if (lastWord.equals("bracelet")) return SLOT_BRACELET;
+        if (lastWord.equals("necklace") || lastWord.equals("amulet")) return SLOT_NECKLACE;
+        if (lastWord.equals("belt")) return SLOT_BELT;
         if (itemName.contains("sword") || itemName.contains("weapon") || itemName.contains("axe") || itemName.contains("kapak") || itemName.contains("bone sword")) return SLOT_WEAPON;
         if (ItemManager.get().fishingLoot.isWeapon(item.name)) return SLOT_WEAPON;   // senjata hasil mancing (Rusty Cutlass, Tidebreaker, dst.)
         if (ArmorSet.byItemName(item.name) != null) return SLOT_ARMOR;
@@ -989,6 +1043,37 @@ public class BackpackUI implements MouseWheelListener {
                 equippedSlots[SLOT_ARMOR] = stack;
                 gp.player.setArmor(set);
                 return;
+            }
+        }
+    }
+
+    /** Kotak klik slot equip (posisinya sama dengan yang digambar). */
+    private Rectangle getEquipSlotRect(int i, int eqX, int startSlotY) {
+        if (i < SLOT_RING) return new Rectangle(eqX + 15, startSlotY + i * (slotSize + 11), slotSize, slotSize);
+        return new Rectangle(eqX + ACC_X + (i - SLOT_RING) * (ACC_SIZE + ACC_GAP),
+                startSlotY + SLOT_RING * (slotSize + 11), ACC_SIZE, ACC_SIZE);
+    }
+
+    /** Nama aksesori yang dipakai, urut Ring, Bracelet, Necklace, Belt (null = kosong). Dipakai SaveManager. */
+    public java.util.List<String> getEquippedAccessoryNames() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (int i = SLOT_RING; i < equippedSlots.length; i++) {
+            names.add(equippedSlots[i] != null ? equippedSlots[i].item.name : null);
+        }
+        return names;
+    }
+
+    /** Pasang lagi aksesori dari save. Save lama (null) = semua slot kosong. */
+    public void restoreEquippedAccessories(java.util.List<String> names) {
+        for (int i = SLOT_RING; i < equippedSlots.length; i++) {
+            equippedSlots[i] = null;
+            int n = i - SLOT_RING;
+            if (names == null || n >= names.size() || names.get(n) == null) continue;
+            for (ItemStack stack : items) {
+                if (stack != null && stack.item != null && names.get(n).equals(stack.item.name)) {
+                    equippedSlots[i] = stack;
+                    break;
+                }
             }
         }
     }
@@ -1207,10 +1292,9 @@ public class BackpackUI implements MouseWheelListener {
         int startSlotY = eqY + 35;
         int slotXPosition = eqX + 15;
 
-        if (mx >= slotXPosition && mx <= slotXPosition + slotSize) {
+        {
             for (int i = 0; i < equippedSlots.length; i++) {
-                int slotYPosition = startSlotY + i * (slotSize + 11);
-                if (my >= slotYPosition && my <= slotYPosition + slotSize) {
+                if (getEquipSlotRect(i, eqX, startSlotY).contains(mx, my)) {
                     
                     if (e.getButton() == MouseEvent.BUTTON3) { // KLIK KANAN: Lepas Equip
                         if (equippedSlots[i] != null) {
