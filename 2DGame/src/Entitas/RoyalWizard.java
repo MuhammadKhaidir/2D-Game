@@ -210,7 +210,17 @@ public class RoyalWizard extends Entity {
 
     // =====================================================================  logika
 
+    private int gearDir;
+
     public void update() {
+        int bx = x, by = y;
+        updateHero();
+        if (x != bx || y != by)
+            gearDir = Math.abs(x - bx) > Math.abs(y - by) ? (x < bx ? 2 : 3) : (y < by ? 1 : 0);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).update(this, isAlive(), gearDir);
+    }
+
+    private void updateHero() {
         int ox = x, oy = y;
         animTick++;
         if (whiteFlashTimer > 0) whiteFlashTimer--;
@@ -465,6 +475,7 @@ public class RoyalWizard extends Entity {
      */
     public void takeDamageFromMonster(int dmg, Entity attacker) {
         if (!isAlive() || dmg <= 0) return;
+        dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
         life -= dmg;
         whiteFlashTimer = HIT_FLASH_FRAMES;
         regenTimer = 0;
@@ -484,6 +495,7 @@ public class RoyalWizard extends Entity {
     @Override
     public void takeDamageFromGuardian(int dmg, Guardian attacker) {
         if (!isAlive() || dmg <= 0) return;
+        dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
         life -= dmg;
         whiteFlashTimer = HIT_FLASH_FRAMES;
         regenTimer = 0;
@@ -801,6 +813,7 @@ public class RoyalWizard extends Entity {
         boolean lethal = m.life <= dmg;
         if (lethal) m.noRewardKill = true;
         m.takeDamageFromGuardian(dmg, null);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).struck = m;
         if (m.life > 0 && !m.isDead) m.noRewardKill = false;
     }
 
@@ -1079,6 +1092,10 @@ public class RoyalWizard extends Entity {
     private float scrY(float wy) { return wy - gp.player.y + gp.player.screenY; }
 
     public void draw(Graphics2D g2) {
+        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).draw(g2, this, isAlive(), gearDir, () -> drawHero(g2));
+    }
+
+    private void drawHero(Graphics2D g2) {
         float a = Math.max(0f, Math.min(1f, alpha()));
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;

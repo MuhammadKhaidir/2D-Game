@@ -1,0 +1,550 @@
+diff --git a/2DGame/src/Entitas/DeathSpirit.java b/2DGame/src/Entitas/DeathSpirit.java
+index 7c9dd57..303c49b 100644
+--- a/2DGame/src/Entitas/DeathSpirit.java
++++ b/2DGame/src/Entitas/DeathSpirit.java
+@@ -42,23 +42,30 @@ public class DeathSpirit {
+ 
+     public void reset() { placed = false; frame = -1; target = null; cooldown = 0; }
+ 
++    /** Roh punya player. */
+     public void update() {
+         player p = gp.player;
+         if (p.isDead) { reset(); return; }
++        String d = p.direction == null ? "down" : p.direction;
++        update(p.x, p.y, d.equals("up") ? 1 : d.equals("left") ? 2 : d.equals("right") ? 3 : 0,
++                p.getTotalDamage(), 28, 23, true);
++    }
++
++    /** Roh milik siapa pun (player / pahlawan). dir: 0 bawah, 1 atas, 2 kiri, 3 kanan. */
++    public void update(int ox, int oy, int dir, int damage, int sideGap, int waistY, boolean fromPlayer) {
+         age++;
+         int ts = gp.tileSize;
+-        String dir = p.direction == null ? "down" : p.direction;
+-        // di belakang punggung player, hadap kiri/kanan ada jarak sedikit (x, y = posisi pinggang roh)
+-        x = p.x + ts / 2.0 + (dir.equals("left") ? 28 : dir.equals("right") ? -28 : 0);
+-        y = p.y + 23;
++        // di belakang punggung pemiliknya, hadap kiri/kanan ada jarak sedikit (x, y = posisi pinggang roh)
++        x = ox + ts / 2.0 + (dir == 2 ? sideGap : dir == 3 ? -sideGap : 0);
++        y = oy + waistY;
+         placed = true;
+ 
+         if (frame < 0) {
+-            row = dir.equals("up") ? 1 : dir.equals("left") ? 2 : dir.equals("right") ? 3 : 0;
++            row = dir;
+             if (cooldown > 0) { cooldown--; return; }
+-            target = nearest();
++            target = nearest(ox + ts / 2.0, oy + ts / 2.0);
+             if (target == null) return;
+-            double dx = centerX(target) - x, dy = centerY(target) - p.y - ts / 2.0;
++            double dx = centerX(target) - x, dy = centerY(target) - oy - ts / 2.0;
+             row = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+             frame = 0;
+             tick = 0;
+@@ -69,7 +76,13 @@ public class DeathSpirit {
+         frame++;
+         if (frame == HIT && target != null && Item.DreadGuardian.isAlive(target)
+                 && gp.dreadGuardian.enemies().contains(target)) {
+-            target.takeDamage(p.getTotalDamage());   // 100% damage player
++            if (fromPlayer) {
++                target.takeDamage(damage);             // 100% damage player
++            } else {                                   // 100% damage pahlawan, hadiah diatur sama kayak pukulan pahlawan
++                if (target.life <= damage) target.noRewardKill = true;
++                target.takeDamageFromGuardian(damage, null);
++                if (target.life > 0 && !target.isDead) target.noRewardKill = false;
++            }
+         }
+         if (frame >= TICKS.length) { frame = -1; target = null; cooldown = COOLDOWN; }
+     }
+@@ -77,8 +90,7 @@ public class DeathSpirit {
+     private static double centerX(Entity e) { return e.x + e.solidArea.x + e.solidArea.width / 2.0; }
+     private static double centerY(Entity e) { return e.y + e.solidArea.y + e.solidArea.height / 2.0; }
+ 
+-    private Entity nearest() {
+-        double px = gp.player.x + gp.tileSize / 2.0, py = gp.player.y + gp.tileSize / 2.0;
++    private Entity nearest(double px, double py) {
+         double best = gp.tileSize * RANGE_TILES;
+         Entity found = null;
+         for (Entity e : gp.dreadGuardian.enemies()) {
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index b1f73ca..a5f5180 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -193,6 +193,11 @@ public class Hellflame extends Entity {
+     private final HeroRegen regen = new HeroRegen();
+ 
+     public void update() {
++        updateHero();
++        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).update(this, isAlive(), facing);
++    }
++
++    private void updateHero() {
+         prison.update();                               // sangkar jalan terus walau Hellflame lagi di jauh / lagi apa pun
+         if (isDead) {
+             moving = false;
+@@ -886,6 +891,12 @@ public class Hellflame extends Entity {
+         return Math.hypot(a.getCenterX() - b.getCenterX(), a.getCenterY() - b.getCenterY());
+     }
+ 
++    @Override
++    public void takeDamage(int damage, player attacker) {
++        if (isDead || damage <= 0) return;
++        super.takeDamage(gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).reduce(damage), attacker);
++    }
++
+     public void takeDamageFromMonster(int damage, Entity attacker) {
+         if (!isAlive() || damage <= 0) return;
+         takeDamage(damage, (player) null);
+@@ -949,6 +960,10 @@ public class Hellflame extends Entity {
+     }
+ 
+     public void draw(Graphics2D g2) {
++        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).draw(g2, this, isAlive(), facing, () -> drawHero(g2));
++    }
++
++    private void drawHero(Graphics2D g2) {
+         if (!isAlive()) return;
+         int ts = gp.tileSize;
+         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index 06dc590..d3375ad 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -203,6 +203,7 @@ public class Juggernaut extends Entity {
+         if (life * 2 < maxLife) multiplier = DAMAGE_TAKEN_LOW_HP_MULTIPLIER;
+         if (life * 5 < maxLife) multiplier = DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER;
+         int reducedDamage = Math.max(1, (int) Math.round(dmg * multiplier));
++        reducedDamage = gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).reduce(reducedDamage);
+         super.takeDamage(reducedDamage, attacker);
+     }
+ 
+@@ -371,6 +372,11 @@ public class Juggernaut extends Entity {
+     private final HeroRegen regen = new HeroRegen();
+ 
+     public void update() {
++        updateHero();
++        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).update(this, isAlive(), facing);
++    }
++
++    private void updateHero() {
+         if (isDead) {
+             if (++respawnTimer >= RESPAWN_TIME) respawn();
+             return;
+@@ -1396,6 +1402,10 @@ public class Juggernaut extends Entity {
+     }
+ 
+     public void draw(Graphics2D g2) {
++        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).draw(g2, this, isAlive(), facing, () -> drawHero(g2));
++    }
++
++    private void drawHero(Graphics2D g2) {
+         int ts = gp.tileSize;
+         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+         // kaki sprite dibuat sejajar dengan kaki player; sprite digambar 1:1 (nggak diskala, biar pikselnya tajam)
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 6231aec..65878f7 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -230,6 +230,11 @@ public class Nyx extends Entity {
+     private final HeroRegen regen = new HeroRegen();
+ 
+     public void update() {
++        updateHero();
++        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).update(this, isAlive(), facing);
++    }
++
++    private void updateHero() {
+         updateShurikens();
+         if (isDead) {
+             if (++respawnTimer >= RESPAWN_TICKS) respawn();
+@@ -890,6 +895,7 @@ public class Nyx extends Entity {
+             dodgeTimer = 18;
+             return;
+         }
++        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).reduce(damage);
+         super.takeDamage(damage, attacker);
+     }
+ 
+@@ -985,6 +991,10 @@ public class Nyx extends Entity {
+     }
+ 
+     public void draw(Graphics2D g2) {
++        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).draw(g2, this, isAlive(), facing, () -> drawHero(g2));
++    }
++
++    private void drawHero(Graphics2D g2) {
+         if (!isAlive()) return;
+         int ts = gp.tileSize;
+         int sx = x - gp.player.x + gp.player.screenX;
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 91a91a6..b59e764 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -210,7 +210,17 @@ public class RoyalWizard extends Entity {
+ 
+     // =====================================================================  logika
+ 
++    private int gearDir;
++
+     public void update() {
++        int bx = x, by = y;
++        updateHero();
++        if (x != bx || y != by)
++            gearDir = Math.abs(x - bx) > Math.abs(y - by) ? (x < bx ? 2 : 3) : (y < by ? 1 : 0);
++        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).update(this, isAlive(), gearDir);
++    }
++
++    private void updateHero() {
+         int ox = x, oy = y;
+         animTick++;
+         if (whiteFlashTimer > 0) whiteFlashTimer--;
+@@ -465,6 +475,7 @@ public class RoyalWizard extends Entity {
+      */
+     public void takeDamageFromMonster(int dmg, Entity attacker) {
+         if (!isAlive() || dmg <= 0) return;
++        dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
+         life -= dmg;
+         whiteFlashTimer = HIT_FLASH_FRAMES;
+         regenTimer = 0;
+@@ -484,6 +495,7 @@ public class RoyalWizard extends Entity {
+     @Override
+     public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+         if (!isAlive() || dmg <= 0) return;
++        dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
+         life -= dmg;
+         whiteFlashTimer = HIT_FLASH_FRAMES;
+         regenTimer = 0;
+@@ -1079,6 +1091,10 @@ public class RoyalWizard extends Entity {
+     private float scrY(float wy) { return wy - gp.player.y + gp.player.screenY; }
+ 
+     public void draw(Graphics2D g2) {
++        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).draw(g2, this, isAlive(), gearDir, () -> drawHero(g2));
++    }
++
++    private void drawHero(Graphics2D g2) {
+         float a = Math.max(0f, Math.min(1f, alpha()));
+         int ts = gp.tileSize;
+         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+diff --git a/2DGame/src/Item/HeroGear.java b/2DGame/src/Item/HeroGear.java
+new file mode 100644
+index 0000000..c221e5f
+--- /dev/null
++++ b/2DGame/src/Item/HeroGear.java
+@@ -0,0 +1,95 @@
++package Item;
++
++import java.awt.Color;
++import java.awt.Graphics2D;
++
++import Entitas.DeathSpirit;
++import Entitas.Entity;
++import Entitas.player;
++import Main.GamePanel;
++
++/** Aksesori yang dipegang satu pahlawan. Stat & pasifnya sama dengan punya player. */
++public class HeroGear {
++    public static final String[] SLOT_NAMES = { "Ring", "Bracelet", "Necklace", "Belt" };
++    public static final String[][] OPTIONS = {
++        { "Rib Ring" }, { "Spine Bracelet" }, { "Fang Necklace", "Red Skull Amulet" }, {} };
++
++    private final GamePanel gp;
++    private final int damage, sideGap, waistY;   // damage pahlawan & posisi roh
++    private final String[] slots = new String[4];
++    private int bonusHp, shield, timer;
++    private DeathSpirit spirit;
++
++    public HeroGear(GamePanel gp, int damage, int sideGap, int waistY) {
++        this.gp = gp;
++        this.damage = damage;
++        this.sideGap = sideGap;
++        this.waistY = waistY;
++    }
++
++    public String get(int slot) { return slots[slot]; }
++    public void set(int slot, String name) { slots[slot] = name; }
++
++    private boolean ring()   { return "Rib Ring".equals(slots[0]); }
++    private boolean amulet() { return "Red Skull Amulet".equals(slots[2]); }
++    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0); }
++
++    /** Samain Max HP dengan isi slot. Gak nambah darah (biar gak bisa dipakai buat heal gratis). */
++    public void sync(Entity hero) {
++        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0);
++        hero.maxLife += hp - bonusHp;
++        bonusHp = hp;
++        if (hero.life > hero.maxLife) hero.life = hero.maxLife;
++        if (!ring()) { shield = 0; timer = 0; }
++        if (!amulet() && spirit != null) spirit.reset();
++    }
++
++    /** Dipanggil save / load: lepas semua dulu. */
++    public void clear(Entity hero) {
++        java.util.Arrays.fill(slots, null);
++        if (hero != null) sync(hero);
++    }
++
++    /** Damage masuk: dikurangi DEF, lalu perlindungan tulang (Grave Shelter). */
++    public int reduce(int dmg) {
++        if (defense() > 0) dmg = Math.max(1, dmg - defense());
++        timer = 0;
++        if (shield > 0) {
++            dmg = Math.max(0, dmg - shield);
++            shield = 0;
++        }
++        return dmg;
++    }
++
++    /** dir: 0 bawah, 1 atas, 2 kiri, 3 kanan. */
++    public void update(Entity hero, boolean alive, int dir) {
++        sync(hero);
++        if (!alive) {
++            shield = 0;
++            timer = 0;
++            if (spirit != null) spirit.reset();
++            return;
++        }
++        if (ring() && shield == 0 && ++timer >= 6 * 60) {
++            shield = (int) Math.round(hero.maxLife * 0.10);
++            timer = 0;
++        }
++        if (amulet()) {
++            if (spirit == null) spirit = new DeathSpirit(gp);
++            spirit.update(hero.x, hero.y, dir, damage, sideGap, waistY, false);
++        }
++    }
++
++    public void draw(Graphics2D g2, Entity hero, boolean alive, int dir, Runnable body) {
++        boolean ghost = alive && amulet() && spirit != null;
++        if (ghost && dir != 1) spirit.draw(g2);
++        body.run();
++        if (ghost && dir == 1) spirit.draw(g2);    // hadap belakang: roh nutupin pahlawan
++        if (alive && shield > 0) {
++            g2.setColor(new Color(235, 225, 195));
++            g2.fillRect(hero.x - gp.player.x + gp.player.screenX, hero.y - gp.player.y + gp.player.screenY - barOffset(), 40, 4);
++        }
++    }
++
++    private int barOffset() { return waistY < 20 ? 62 : 22; }   // Juggernaut lebih tinggi
++}
+diff --git a/2DGame/src/Item/ItemManager.java b/2DGame/src/Item/ItemManager.java
+index d1b122d..6dd0e55 100644
+--- a/2DGame/src/Item/ItemManager.java
++++ b/2DGame/src/Item/ItemManager.java
+@@ -427,6 +427,13 @@ public class ItemManager {
+     // INVENTORY
+     // ===================================================================
+ 
++    /** Item aksesori dari namanya (buat slot pahlawan). */
++    public Item accessory(String name) {
++        for (Item i : new Item[] { RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET })
++            if (i != null && i.name.equals(name)) return i;
++        return null;
++    }
++
+     public void add(Item item, int amount) {
+         if (item == null || amount <= 0) return;
+         for (ItemStack stack : inventory) {
+diff --git a/2DGame/src/Main/HeroRoster.java b/2DGame/src/Main/HeroRoster.java
+index 1fadc9a..7b49488 100644
+--- a/2DGame/src/Main/HeroRoster.java
++++ b/2DGame/src/Main/HeroRoster.java
+@@ -44,6 +44,69 @@ public class HeroRoster {
+ 
+     public HeroRoster(GamePanel gp) { this.gp = gp; }
+ 
++    // ───────────────────────── aksesori pahlawan ─────────────────────────
++    private final java.util.EnumMap<Hero, Item.HeroGear> gear = new java.util.EnumMap<>(Hero.class);
++
++    public Item.HeroGear gear(Hero h) {
++        return gear.computeIfAbsent(h, k -> k == Hero.JUGGERNAUT ? new Item.HeroGear(gp, 35, 46, 8)
++                : k == Hero.NYX ? new Item.HeroGear(gp, 105, 28, 23)
++                : k == Hero.HELLFLAME ? new Item.HeroGear(gp, 200, 28, 23)
++                : new Item.HeroGear(gp, 200, 28, 23));   // Eldrin: damage fireball penuh
++    }
++
++    public Entitas.Entity entity(Hero h) {
++        return h == Hero.JUGGERNAUT ? gp.juggernaut : h == Hero.NYX ? gp.nyx
++                : h == Hero.HELLFLAME ? gp.hellflame : gp.royalWizard;
++    }
++
++    /** Klik slot: ganti ke aksesori cadangan berikutnya di tas; kalau habis, slot dikosongin. */
++    public void cycleGear(Hero h, int slot) {
++        Item.HeroGear g = gear(h);
++        String[] options = Item.HeroGear.OPTIONS[slot];
++        String current = g.get(slot);
++        int start = current == null ? 0 : java.util.Arrays.asList(options).indexOf(current) + 1;
++        for (int i = start; i < options.length; i++) {
++            if (gp.backpack.takeSpare(options[i])) {
++                removeGear(h, slot);
++                g.set(slot, options[i]);
++                if (entity(h) != null) g.sync(entity(h));
++                return;
++            }
++        }
++        removeGear(h, slot);
++    }
++
++    /** Balikin aksesori pahlawan ke tas. */
++    public void removeGear(Hero h, int slot) {
++        Item.HeroGear g = gear(h);
++        String name = g.get(slot);
++        if (name == null) return;
++        Item.Item item = Item.ItemManager.get().accessory(name);
++        if (item != null) Item.ItemManager.get().add(item, 1);
++        g.set(slot, null);
++        if (entity(h) != null) g.sync(entity(h));
++    }
++
++    public java.util.Map<String, String[]> gearNames() {
++        java.util.Map<String, String[]> out = new java.util.HashMap<>();
++        for (Hero h : Hero.values()) {
++            String[] names = new String[4];
++            for (int i = 0; i < 4; i++) names[i] = gear(h).get(i);
++            out.put(h.name(), names);
++        }
++        return out;
++    }
++
++    public void restoreGear(java.util.Map<String, String[]> saved) {
++        for (Hero h : Hero.values()) {
++            gear(h).clear(entity(h));
++            String[] names = saved == null ? null : saved.get(h.name());
++            if (names == null) continue;
++            for (int i = 0; i < 4 && i < names.length; i++) gear(h).set(i, names[i]);
++            if (entity(h) != null) gear(h).sync(entity(h));
++        }
++    }
++
+     public static final int MAX_CALLED_HEROES = 2;
+ 
+     public boolean has(Hero h) { return owned.contains(h); }
+diff --git a/2DGame/src/Main/SaveData.java b/2DGame/src/Main/SaveData.java
+index 2509920..cef493e 100644
+--- a/2DGame/src/Main/SaveData.java
++++ b/2DGame/src/Main/SaveData.java
+@@ -48,6 +48,9 @@ public class SaveData implements Serializable {
+     // Aksesori dipakai: Ring, Bracelet, Necklace, Belt. Save lama: null = kosong.
+     public java.util.List<String> equippedAccessories;
+ 
++    // Aksesori tiap pahlawan (nama Hero -> 4 slot). Save lama: null = kosong.
++    public java.util.Map<String, String[]> heroGear;
++
+     // Pahlawan hasil gacha (nama HeroRoster.Hero) + hitungan pity. Save lama: null / 0 = belum punya.
+     public List<String> ownedHeroes;
+     public int gachaMisses;
+diff --git a/2DGame/src/Main/SaveManager.java b/2DGame/src/Main/SaveManager.java
+index 6561600..5da249e 100644
+--- a/2DGame/src/Main/SaveManager.java
++++ b/2DGame/src/Main/SaveManager.java
+@@ -42,6 +42,7 @@ public class SaveManager {
+         data.playerRole = gp.player.skillManager.role.name();
+         data.ownedHeroes = gp.heroRoster.ownedNames();
+         data.gachaMisses = gp.heroRoster.getMisses();
++        data.heroGear = gp.heroRoster.gearNames();
+         data.werewolfTransformed = gp.player.isWerewolfTransformed();
+         data.skeletonSecondLifeUsed = gp.player.isSkeletonSecondLifeUsed();
+         data.golemiteEvolved = gp.player.isGolemiteEvolved();
+@@ -232,6 +233,7 @@ public class SaveManager {
+             gp.backpack.restoreEquippedArmor(data.equippedArmor, gp);
+             gp.backpack.restoreEquippedAccessories(data.equippedAccessories);
+             gp.player.syncAccessories();
++            gp.heroRoster.restoreGear(data.heroGear);
+         }
+         // Restore peti penyimpanan (save lama yang belum punya peti → chestNames null → peti dikosongin)
+         if (gp.chest != null) {
+diff --git a/2DGame/src/UI/BackpackHeroPage.java b/2DGame/src/UI/BackpackHeroPage.java
+index c16c3b9..043fe46 100644
+--- a/2DGame/src/UI/BackpackHeroPage.java
++++ b/2DGame/src/UI/BackpackHeroPage.java
+@@ -45,6 +45,14 @@ final class BackpackHeroPage {
+     private final Map<Hero, BufferedImage> faces = new EnumMap<>(Hero.class);
+     private final Map<Hero, BufferedImage> shadows = new EnumMap<>(Hero.class);
+     private int selected = 0;
++    private final Rectangle[] gearRects = new Rectangle[4];
++
++    /** Klik kanan slot aksesori = lepas, balik ke tas. */
++    void rightClick(int mx, int my, GamePanel gp) {
++        Hero h = Hero.values()[selected];
++        for (int i = 0; i < gearRects.length; i++)
++            if (gearRects[i] != null && gearRects[i].contains(mx, my)) gp.heroRoster.removeGear(h, i);
++    }
+ 
+     // skill: animasi GIF + daftar tombol
+     private static final int PREVIEW_W = 264, PREVIEW_H = 198, MAX_SKILLS = 5, GIF_CACHE = 3;
+@@ -60,6 +68,12 @@ final class BackpackHeroPage {
+     /** Klik skill = putar animasinya. Klik baris = pilih pahlawan; double-click = panggil / pulangkan (Juggernaut, Nyx, Hellflame). */
+     boolean click(int mx, int my, int clickCount, GamePanel gp) {
+         Hero[] heroes = Hero.values();
++        for (int i = 0; i < gearRects.length; i++) {
++            if (gearRects[i] != null && gearRects[i].contains(mx, my)) {
++                gp.heroRoster.cycleGear(heroes[selected], i);
++                return true;
++            }
++        }
+         for (int i = 0; i < skillRects.length; i++) {
+             if (skillRects[i] != null && skillRects[i].contains(mx, my)) {
+                 selectSkill(i);
+@@ -288,9 +302,28 @@ final class BackpackHeroPage {
+         drawFace(g2, face(hero, inf.owned), dx + pad + 2, y + 10, box - 4);
+ 
+         int tx = dx + pad + box + 10, tw = dx + dw - pad - tx;
++        int gs = 28, gx = dx + dw - pad - 4 * (gs + 6) + 6;   // 4 slot aksesori di pojok kanan atas
++        for (int i = 0; i < gearRects.length; i++) {
++            gearRects[i] = null;
++            if (!inf.owned) continue;
++            Rectangle r = new Rectangle(gx + i * (gs + 6), y + 4, gs, gs);
++            gearRects[i] = r;
++            String name = gp.heroRoster.gear(hero).get(i);
++            g2.setColor(DARK);
++            g2.fillRect(r.x, r.y, gs, gs);
++            g2.setColor(name != null ? ACCENT : OUTER);
++            g2.drawRect(r.x, r.y, gs, gs);
++            Item.Item item = name == null ? null : Item.ItemManager.get().accessory(name);
++            if (item != null) g2.drawImage(item.icon, r.x + 3, r.y + 3, gs - 6, gs - 6, null);
++            g2.setFont(new Font("Monospaced", Font.BOLD, 8));
++            g2.setColor(DIM);
++            String label = Item.HeroGear.SLOT_NAMES[i];
++            g2.drawString(label, r.x + (gs - g2.getFontMetrics().stringWidth(label)) / 2, r.y + gs + 9);
++        }
++        int headW = inf.owned ? gx - tx - 8 : tw;
+         g2.setFont(new Font("Monospaced", Font.BOLD, 15));
+         g2.setColor(inf.owned ? ACCENT : DIM);
+-        g2.drawString(fit(g2.getFontMetrics(), hero.title, tw), tx, y + 21);
++        g2.drawString(fit(g2.getFontMetrics(), hero.title, headW), tx, y + 21);
+ 
+         g2.setFont(new Font("Monospaced", Font.BOLD, 11));
+         boolean showLife = inf.owned && inf.alive && inf.max > 0;
+diff --git a/2DGame/src/UI/BackpackUI.java b/2DGame/src/UI/BackpackUI.java
+index 364ecaa..670984d 100644
+--- a/2DGame/src/UI/BackpackUI.java
++++ b/2DGame/src/UI/BackpackUI.java
+@@ -1078,6 +1078,22 @@ public class BackpackUI implements MouseWheelListener {
+         }
+     }
+ 
++    /** Ambil satu item cadangan (yang gak lagi dipakai player) dari tas. */
++    public boolean takeSpare(String name) {
++        for (ItemStack stack : items) {
++            if (stack == null || stack.item == null || !stack.item.name.equals(name)) continue;
++            boolean worn = false;
++            for (ItemStack eq : equippedSlots) if (eq == stack) worn = true;
++            if (stack.amount - (worn ? 1 : 0) <= 0) continue;
++            if (--stack.amount <= 0) {
++                items.remove(stack);
++                if (selectedItem == stack) selectedItem = null;
++            }
++            return true;
++        }
++        return false;
++    }
++
+     /** Item ini lagi dipakai (equipped)? */
+     public boolean isEquipped(Item.Item item) {
+         if (item == null) return false;
+@@ -1216,6 +1232,7 @@ public class BackpackUI implements MouseWheelListener {
+         }
+         if (tab == TAB_HEROES) {                      // halaman pahlawan: klik = pilih, double-click = panggil / pulangkan
+             if (e.getButton() == MouseEvent.BUTTON1) heroPage.click(mx, my, e.getClickCount(), gp);
++            else if (e.getButton() == MouseEvent.BUTTON3) heroPage.rightClick(mx, my, gp);
+             return;
+         }
+ 

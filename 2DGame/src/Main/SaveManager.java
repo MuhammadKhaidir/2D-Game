@@ -42,6 +42,7 @@ public class SaveManager {
         data.playerRole = gp.player.skillManager.role.name();
         data.ownedHeroes = gp.heroRoster.ownedNames();
         data.gachaMisses = gp.heroRoster.getMisses();
+        data.heroGear = gp.heroRoster.gearNames();
         data.werewolfTransformed = gp.player.isWerewolfTransformed();
         data.skeletonSecondLifeUsed = gp.player.isSkeletonSecondLifeUsed();
         data.golemiteEvolved = gp.player.isGolemiteEvolved();
@@ -232,6 +233,7 @@ public class SaveManager {
             gp.backpack.restoreEquippedArmor(data.equippedArmor, gp);
             gp.backpack.restoreEquippedAccessories(data.equippedAccessories);
             gp.player.syncAccessories();
+            gp.heroRoster.restoreGear(data.heroGear);
         }
         // Restore peti penyimpanan (save lama yang belum punya peti → chestNames null → peti dikosongin)
         if (gp.chest != null) {

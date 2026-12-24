@@ -203,6 +203,7 @@ public class Juggernaut extends Entity {
         if (life * 2 < maxLife) multiplier = DAMAGE_TAKEN_LOW_HP_MULTIPLIER;
         if (life * 5 < maxLife) multiplier = DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER;
         int reducedDamage = Math.max(1, (int) Math.round(dmg * multiplier));
+        reducedDamage = gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).reduce(reducedDamage);
         super.takeDamage(reducedDamage, attacker);
     }
 
@@ -371,6 +372,11 @@ public class Juggernaut extends Entity {
     private final HeroRegen regen = new HeroRegen();
 
     public void update() {
+        updateHero();
+        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).update(this, isAlive(), facing);
+    }
+
+    private void updateHero() {
         if (isDead) {
             if (++respawnTimer >= RESPAWN_TIME) respawn();
             return;
@@ -843,6 +849,7 @@ public class Juggernaut extends Entity {
         if (e == sparPartner && e != null) return;           // latihan: nggak ada damage
         if (e.life <= damage) e.noRewardKill = true;
         e.takeDamageFromGuardian(damage, null);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).struck = e;
         if (e.life > 0 && !e.isDead) e.noRewardKill = false;
     }
 
@@ -1396,6 +1403,10 @@ public class Juggernaut extends Entity {
     }
 
     public void draw(Graphics2D g2) {
+        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).draw(g2, this, isAlive(), facing, () -> drawHero(g2));
+    }
+
+    private void drawHero(Graphics2D g2) {
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         // kaki sprite dibuat sejajar dengan kaki player; sprite digambar 1:1 (nggak diskala, biar pikselnya tajam)

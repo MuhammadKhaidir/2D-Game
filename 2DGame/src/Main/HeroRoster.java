@@ -44,6 +44,69 @@ public class HeroRoster {
 
     public HeroRoster(GamePanel gp) { this.gp = gp; }
 
+    // ───────────────────────── aksesori pahlawan ─────────────────────────
+    private final java.util.EnumMap<Hero, Item.HeroGear> gear = new java.util.EnumMap<>(Hero.class);
+
+    public Item.HeroGear gear(Hero h) {
+        return gear.computeIfAbsent(h, k -> k == Hero.JUGGERNAUT ? new Item.HeroGear(gp, 35, 46, 8)
+                : k == Hero.NYX ? new Item.HeroGear(gp, 105, 28, 23)
+                : k == Hero.HELLFLAME ? new Item.HeroGear(gp, 200, 28, 23)
+                : new Item.HeroGear(gp, 200, 28, 23));   // Eldrin: damage fireball penuh
+    }
+
+    public Entitas.Entity entity(Hero h) {
+        return h == Hero.JUGGERNAUT ? gp.juggernaut : h == Hero.NYX ? gp.nyx
+                : h == Hero.HELLFLAME ? gp.hellflame : gp.royalWizard;
+    }
+
+    /** Klik slot: ganti ke aksesori cadangan berikutnya di tas; kalau habis, slot dikosongin. */
+    public void cycleGear(Hero h, int slot) {
+        Item.HeroGear g = gear(h);
+        String[] options = Item.HeroGear.OPTIONS[slot];
+        String current = g.get(slot);
+        int start = current == null ? 0 : java.util.Arrays.asList(options).indexOf(current) + 1;
+        for (int i = start; i < options.length; i++) {
+            if (gp.backpack.takeSpare(options[i])) {
+                removeGear(h, slot);
+                g.set(slot, options[i]);
+                if (entity(h) != null) g.sync(entity(h));
+                return;
+            }
+        }
+        removeGear(h, slot);
+    }
+
+    /** Balikin aksesori pahlawan ke tas. */
+    public void removeGear(Hero h, int slot) {
+        Item.HeroGear g = gear(h);
+        String name = g.get(slot);
+        if (name == null) return;
+        Item.Item item = Item.ItemManager.get().accessory(name);
+        if (item != null) Item.ItemManager.get().add(item, 1);
+        g.set(slot, null);
+        if (entity(h) != null) g.sync(entity(h));
+    }
+
+    public java.util.Map<String, String[]> gearNames() {
+        java.util.Map<String, String[]> out = new java.util.HashMap<>();
+        for (Hero h : Hero.values()) {
+            String[] names = new String[4];
+            for (int i = 0; i < 4; i++) names[i] = gear(h).get(i);
+            out.put(h.name(), names);
+        }
+        return out;
+    }
+
+    public void restoreGear(java.util.Map<String, String[]> saved) {
+        for (Hero h : Hero.values()) {
+            gear(h).clear(entity(h));
+            String[] names = saved == null ? null : saved.get(h.name());
+            if (names == null) continue;
+            for (int i = 0; i < 4 && i < names.length; i++) gear(h).set(i, names[i]);
+            if (entity(h) != null) gear(h).sync(entity(h));
+        }
+    }
+
     public static final int MAX_CALLED_HEROES = 2;
 
     public boolean has(Hero h) { return owned.contains(h); }

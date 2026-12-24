@@ -1078,6 +1078,22 @@ public class BackpackUI implements MouseWheelListener {
         }
     }
 
+    /** Ambil satu item cadangan (yang gak lagi dipakai player) dari tas. */
+    public boolean takeSpare(String name) {
+        for (ItemStack stack : items) {
+            if (stack == null || stack.item == null || !stack.item.name.equals(name)) continue;
+            boolean worn = false;
+            for (ItemStack eq : equippedSlots) if (eq == stack) worn = true;
+            if (stack.amount - (worn ? 1 : 0) <= 0) continue;
+            if (--stack.amount <= 0) {
+                items.remove(stack);
+                if (selectedItem == stack) selectedItem = null;
+            }
+            return true;
+        }
+        return false;
+    }
+
     /** Item ini lagi dipakai (equipped)? */
     public boolean isEquipped(Item.Item item) {
         if (item == null) return false;
@@ -1216,6 +1232,7 @@ public class BackpackUI implements MouseWheelListener {
         }
         if (tab == TAB_HEROES) {                      // halaman pahlawan: klik = pilih, double-click = panggil / pulangkan
             if (e.getButton() == MouseEvent.BUTTON1) heroPage.click(mx, my, e.getClickCount(), gp);
+            else if (e.getButton() == MouseEvent.BUTTON3) heroPage.rightClick(mx, my, gp);
             return;
         }
 

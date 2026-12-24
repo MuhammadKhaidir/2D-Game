@@ -48,6 +48,9 @@ public class SaveData implements Serializable {
     // Aksesori dipakai: Ring, Bracelet, Necklace, Belt. Save lama: null = kosong.
     public java.util.List<String> equippedAccessories;
 
+    // Aksesori tiap pahlawan (nama Hero -> 4 slot). Save lama: null = kosong.
+    public java.util.Map<String, String[]> heroGear;
+
     // Pahlawan hasil gacha (nama HeroRoster.Hero) + hitungan pity. Save lama: null / 0 = belum punya.
     public List<String> ownedHeroes;
     public int gachaMisses;

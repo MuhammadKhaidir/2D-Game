@@ -45,6 +45,14 @@ final class BackpackHeroPage {
     private final Map<Hero, BufferedImage> faces = new EnumMap<>(Hero.class);
     private final Map<Hero, BufferedImage> shadows = new EnumMap<>(Hero.class);
     private int selected = 0;
+    private final Rectangle[] gearRects = new Rectangle[4];
+
+    /** Klik kanan slot aksesori = lepas, balik ke tas. */
+    void rightClick(int mx, int my, GamePanel gp) {
+        Hero h = Hero.values()[selected];
+        for (int i = 0; i < gearRects.length; i++)
+            if (gearRects[i] != null && gearRects[i].contains(mx, my)) gp.heroRoster.removeGear(h, i);
+    }
 
     // skill: animasi GIF + daftar tombol
     private static final int PREVIEW_W = 264, PREVIEW_H = 198, MAX_SKILLS = 5, GIF_CACHE = 3;
@@ -60,6 +68,12 @@ final class BackpackHeroPage {
     /** Klik skill = putar animasinya. Klik baris = pilih pahlawan; double-click = panggil / pulangkan (Juggernaut, Nyx, Hellflame). */
     boolean click(int mx, int my, int clickCount, GamePanel gp) {
         Hero[] heroes = Hero.values();
+        for (int i = 0; i < gearRects.length; i++) {
+            if (gearRects[i] != null && gearRects[i].contains(mx, my)) {
+                gp.heroRoster.cycleGear(heroes[selected], i);
+                return true;
+            }
+        }
         for (int i = 0; i < skillRects.length; i++) {
             if (skillRects[i] != null && skillRects[i].contains(mx, my)) {
                 selectSkill(i);
@@ -288,9 +302,28 @@ final class BackpackHeroPage {
         drawFace(g2, face(hero, inf.owned), dx + pad + 2, y + 10, box - 4);
 
         int tx = dx + pad + box + 10, tw = dx + dw - pad - tx;
+        int gs = 28, gx = dx + dw - pad - 4 * (gs + 6) + 6;   // 4 slot aksesori di pojok kanan atas
+        for (int i = 0; i < gearRects.length; i++) {
+            gearRects[i] = null;
+            if (!inf.owned) continue;
+            Rectangle r = new Rectangle(gx + i * (gs + 6), y + 4, gs, gs);
+            gearRects[i] = r;
+            String name = gp.heroRoster.gear(hero).get(i);
+            g2.setColor(DARK);
+            g2.fillRect(r.x, r.y, gs, gs);
+            g2.setColor(name != null ? ACCENT : OUTER);
+            g2.drawRect(r.x, r.y, gs, gs);
+            Item.Item item = name == null ? null : Item.ItemManager.get().accessory(name);
+            if (item != null) g2.drawImage(item.icon, r.x + 3, r.y + 3, gs - 6, gs - 6, null);
+            g2.setFont(new Font("Monospaced", Font.BOLD, 8));
+            g2.setColor(DIM);
+            String label = Item.HeroGear.SLOT_NAMES[i];
+            g2.drawString(label, r.x + (gs - g2.getFontMetrics().stringWidth(label)) / 2, r.y + gs + 9);
+        }
+        int headW = inf.owned ? gx - tx - 8 : tw;
         g2.setFont(new Font("Monospaced", Font.BOLD, 15));
         g2.setColor(inf.owned ? ACCENT : DIM);
-        g2.drawString(fit(g2.getFontMetrics(), hero.title, tw), tx, y + 21);
+        g2.drawString(fit(g2.getFontMetrics(), hero.title, headW), tx, y + 21);
 
         g2.setFont(new Font("Monospaced", Font.BOLD, 11));
         boolean showLife = inf.owned && inf.alive && inf.max > 0;

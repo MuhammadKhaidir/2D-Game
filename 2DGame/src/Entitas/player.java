@@ -191,6 +191,7 @@ public class player extends Entity {
     public static final int AMULET_HP = 300, AMULET_DEF = 20;
     private boolean amuletOn;
     private DeathSpirit deathSpirit;
+    public Entity struck;   // musuh terakhir yang dipukul (dikunci roh Red Skull)
     private boolean ribRingOn;
     public int accessoryHp;    // bonus Max HP yang lagi nempel di maxLife
     private int ribShield;   // sisa perlindungan tulang (0 = gak ada)
@@ -1307,6 +1308,7 @@ public class player extends Entity {
                                 int currentAtk = getTotalDamage();
                                 int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                 m.takeDamage(damageDealt);
+                                struck = m;
                                 if (m instanceof Entitas.Golemite) ((Entitas.Golemite) m).knockbackFrom(this);
                                 hitSomething = true;
                                 attackHit = true;
@@ -1331,6 +1333,7 @@ public class player extends Entity {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                     sk.takeDamage(damageDealt);
+                                    struck = sk;
                                     sk.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
@@ -1354,6 +1357,7 @@ public class player extends Entity {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                     gl.takeDamage(damageDealt);
+                                    struck = gl;
                                     gl.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
@@ -1374,6 +1378,7 @@ public class player extends Entity {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                     gl.takeDamage(damageDealt);
+                                    struck = gl;
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
@@ -1394,6 +1399,7 @@ public class player extends Entity {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                     ds.takeDamage(damageDealt);
+                                    struck = ds;
                                     ds.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
@@ -1415,6 +1421,7 @@ public class player extends Entity {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                     sk.takeDamage(damageDealt);
+                                    struck = sk;
                                     sk.knockbackFrom(this);
                                     hitSomething = true;
                                     attackHit = true;
@@ -1437,6 +1444,7 @@ public class player extends Entity {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                     king.takeDamage(damageDealt);
+                                    struck = king;
                                     hitSomething = true;
                                     attackHit = true;
                                     bloodlustEligibleHit = true;
@@ -1457,6 +1465,7 @@ public class player extends Entity {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
                                     npc.takeDamage(damageDealt);
+                                    struck = npc;
                                     npc.applyKnockback(direction);
                                     hitSomething = true;
                                     attackHit = true;
@@ -1829,7 +1838,7 @@ public class player extends Entity {
 
     public void draw(Graphics2D g2) {
         boolean roh = amuletOn && deathSpirit != null && !isDead && !scripted;
-        boolean rohDepan = "up".equals(direction); // hadap belakang: roh ada di punggung, jadi nutupin player
+        boolean rohDepan = roh && deathSpirit.front();
         if (roh && !rohDepan) deathSpirit.draw(g2);
         drawCore(g2);
         if (roh && rohDepan) {

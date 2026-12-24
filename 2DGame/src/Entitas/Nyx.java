@@ -230,6 +230,11 @@ public class Nyx extends Entity {
     private final HeroRegen regen = new HeroRegen();
 
     public void update() {
+        updateHero();
+        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).update(this, isAlive(), facing);
+    }
+
+    private void updateHero() {
         updateShurikens();
         if (isDead) {
             if (++respawnTimer >= RESPAWN_TICKS) respawn();
@@ -879,6 +884,7 @@ public class Nyx extends Entity {
         if (target == sparPartner) return;                   // latihan: nggak ada damage
         if (target.life <= damage) target.noRewardKill = true;
         target.takeDamageFromGuardian(damage, null);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).struck = target;
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }
 
@@ -890,6 +896,7 @@ public class Nyx extends Entity {
             dodgeTimer = 18;
             return;
         }
+        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).reduce(damage);
         super.takeDamage(damage, attacker);
     }
 
@@ -985,6 +992,10 @@ public class Nyx extends Entity {
     }
 
     public void draw(Graphics2D g2) {
+        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).draw(g2, this, isAlive(), facing, () -> drawHero(g2));
+    }
+
+    private void drawHero(Graphics2D g2) {
         if (!isAlive()) return;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX;

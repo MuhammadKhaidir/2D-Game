@@ -427,6 +427,13 @@ public class ItemManager {
     // INVENTORY
     // ===================================================================
 
+    /** Item aksesori dari namanya (buat slot pahlawan). */
+    public Item accessory(String name) {
+        for (Item i : new Item[] { RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET })
+            if (i != null && i.name.equals(name)) return i;
+        return null;
+    }
+
     public void add(Item item, int amount) {
         if (item == null || amount <= 0) return;
         for (ItemStack stack : inventory) {

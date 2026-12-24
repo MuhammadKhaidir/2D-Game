@@ -193,6 +193,11 @@ public class Hellflame extends Entity {
     private final HeroRegen regen = new HeroRegen();
 
     public void update() {
+        updateHero();
+        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).update(this, isAlive(), facing);
+    }
+
+    private void updateHero() {
         prison.update();                               // sangkar jalan terus walau Hellflame lagi di jauh / lagi apa pun
         if (isDead) {
             moving = false;
@@ -497,6 +502,7 @@ public class Hellflame extends Entity {
         if (!attackBox().intersects(box)) return;
         if (target.life <= HIT_DAMAGE) target.noRewardKill = true;
         target.takeDamageFromGuardian(HIT_DAMAGE, null);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).struck = target;
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }
 
@@ -886,6 +892,12 @@ public class Hellflame extends Entity {
         return Math.hypot(a.getCenterX() - b.getCenterX(), a.getCenterY() - b.getCenterY());
     }
 
+    @Override
+    public void takeDamage(int damage, player attacker) {
+        if (isDead || damage <= 0) return;
+        super.takeDamage(gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).reduce(damage), attacker);
+    }
+
     public void takeDamageFromMonster(int damage, Entity attacker) {
         if (!isAlive() || damage <= 0) return;
         takeDamage(damage, (player) null);
@@ -949,6 +961,10 @@ public class Hellflame extends Entity {
     }
 
     public void draw(Graphics2D g2) {
+        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).draw(g2, this, isAlive(), facing, () -> drawHero(g2));
+    }
+
+    private void drawHero(Graphics2D g2) {
         if (!isAlive()) return;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;

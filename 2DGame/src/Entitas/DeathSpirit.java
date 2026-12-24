@@ -15,7 +15,9 @@ public class DeathSpirit {
     private static final int[] TICKS = { 6, 14, 4, 5, 14 };  // lama tiap frame ayunan
     private static final int HIT = 4;                        // frame kapak menghantam
     private static final int COOLDOWN = 30;
-    private static final double RANGE_TILES = 2.5;           // jarak musuh dari player
+    private static final double RANGE_TILES = 6;             // radius cari musuh dari tuannya
+    private static final double LEASH_TILES = 9;             // tuan / target lebih jauh dari ini = roh balik
+    private static final double FLY_SPEED = 6;               // px per tick
 
     private final GamePanel gp;
     private final BufferedImage[][] idle = new BufferedImage[4][1], attack = new BufferedImage[4][TICKS.length];
@@ -23,6 +25,8 @@ public class DeathSpirit {
     private boolean placed;
     private int frame = -1, tick, cooldown, age, row;
     private Entity target;
+    private boolean attached = true;   // lagi nempel di punggung tuannya
+    private boolean front;             // digambar di depan tuannya?
 
     public DeathSpirit(GamePanel gp) {
         this.gp = gp;
@@ -40,50 +44,116 @@ public class DeathSpirit {
         }
     }
 
-    public void reset() { placed = false; frame = -1; target = null; cooldown = 0; }
+    public void reset() { placed = false; frame = -1; target = null; cooldown = 0; attached = true; }
 
+    public boolean front() { return front; }
+
+    /** Roh punya player. */
     public void update() {
         player p = gp.player;
         if (p.isDead) { reset(); return; }
+        String d = p.direction == null ? "down" : p.direction;
+        update(p.x, p.y, d.equals("up") ? 1 : d.equals("left") ? 2 : d.equals("right") ? 3 : 0,
+                p.getTotalDamage(), 28, 23, true, p.struck);
+    }
+
+    /**
+     * Roh milik siapa pun (player / pahlawan). dir: 0 bawah, 1 atas, 2 kiri, 3 kanan.
+     * locked = musuh yang terakhir dipukul tuannya; itu yang diincar duluan.
+     */
+    public void update(int ox, int oy, int dir, int damage, int sideGap, int waistY, boolean fromPlayer, Entity locked) {
         age++;
         int ts = gp.tileSize;
-        String dir = p.direction == null ? "down" : p.direction;
-        // di belakang punggung player, hadap kiri/kanan ada jarak sedikit (x, y = posisi pinggang roh)
-        x = p.x + ts / 2.0 + (dir.equals("left") ? 28 : dir.equals("right") ? -28 : 0);
-        y = p.y + 23;
-        placed = true;
+        double cx = ox + ts / 2.0, cy = oy + ts / 2.0;
+        // posisi siaga di belakang punggung tuannya (x, y = posisi pinggang roh)
+        double homeX = cx + (dir == 2 ? sideGap : dir == 3 ? -sideGap : 0), homeY = oy + waistY;
+        if (!placed || Math.hypot(x - homeX, y - homeY) > ts * 20) {   // baru muncul / pindah map
+            x = homeX;
+            y = homeY;
+            attached = true;
+            target = null;
+            frame = -1;
+            placed = true;
+        }
+        if (frame < 0) {
+            if (cooldown > 0) cooldown--;
+            if (locked != null && valid(locked, cx, cy)) target = locked;
+            else if (target == null || !valid(target, cx, cy)) target = nearest(cx, cy);
+        }
+        if (Math.hypot(x - cx, y - cy) > ts * LEASH_TILES) {           // ditinggal terlalu jauh: batal, balik
+            target = null;
+            frame = -1;
+        }
 
         if (frame < 0) {
-            row = dir.equals("up") ? 1 : dir.equals("left") ? 2 : dir.equals("right") ? 3 : 0;
-            if (cooldown > 0) { cooldown--; return; }
-            target = nearest();
-            if (target == null) return;
-            double dx = centerX(target) - x, dy = centerY(target) - p.y - ts / 2.0;
-            row = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
-            frame = 0;
-            tick = 0;
+            if (target == null) {                                       // balik ke tuannya
+                if (!attached && flyTo(homeX, homeY, FLY_SPEED + 3)) attached = true;
+                if (attached) {
+                    x = homeX;
+                    y = homeY;
+                    row = dir;
+                }
+            } else {                                                    // samperin musuh dari sisi terdekat
+                attached = false;
+                double gap = target.solidArea.width / 2.0 + 24;
+                double side = x < centerX(target) ? -1 : 1;
+                if (flyTo(centerX(target) + side * gap, centerY(target) + 8, FLY_SPEED)) {
+                    row = side < 0 ? 3 : 2;                             // hadap ke musuh
+                    if (cooldown == 0) {
+                        frame = 0;
+                        tick = 0;
+                    }
+                }
+            }
+            front = attached ? dir == 1 : y > homeY;
             return;
         }
+        front = y > homeY;
         if (++tick < TICKS[frame]) return;
         tick = 0;
         frame++;
         if (frame == HIT && target != null && Item.DreadGuardian.isAlive(target)
                 && gp.dreadGuardian.enemies().contains(target)) {
-            target.takeDamage(p.getTotalDamage());   // 100% damage player
+            if (fromPlayer) {
+                target.takeDamage(damage);             // 100% damage player
+            } else {                                   // 100% damage pahlawan, hadiah diatur sama kayak pukulan pahlawan
+                if (target.life <= damage) target.noRewardKill = true;
+                target.takeDamageFromGuardian(damage, null);
+                if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+            }
         }
-        if (frame >= TICKS.length) { frame = -1; target = null; cooldown = COOLDOWN; }
+        if (frame >= TICKS.length) { frame = -1; cooldown = COOLDOWN; }   // target tetap dikunci
     }
 
     private static double centerX(Entity e) { return e.x + e.solidArea.x + e.solidArea.width / 2.0; }
     private static double centerY(Entity e) { return e.y + e.solidArea.y + e.solidArea.height / 2.0; }
 
-    private Entity nearest() {
-        double px = gp.player.x + gp.tileSize / 2.0, py = gp.player.y + gp.tileSize / 2.0;
-        double best = gp.tileSize * RANGE_TILES;
+    /** Terbang lurus (tembus apa pun). true = sudah sampai. */
+    private boolean flyTo(double tx, double ty, double speed) {
+        double dx = tx - x, dy = ty - y, dist = Math.hypot(dx, dy);
+        if (dist <= speed) {
+            x = tx;
+            y = ty;
+            return true;
+        }
+        x += dx / dist * speed;
+        y += dy / dist * speed;
+        row = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+        return false;
+    }
+
+    /** Musuh masih hidup, ada di map ini, dan dalam radius tuannya. */
+    private boolean valid(Entity e, double cx, double cy) {
+        return Item.DreadGuardian.isAlive(e) && e.solidArea != null && gp.dreadGuardian.enemies().contains(e)
+                && Math.hypot(centerX(e) - cx, centerY(e) - cy) <= gp.tileSize * RANGE_TILES;
+    }
+
+    private Entity nearest(double cx, double cy) {
+        double best = Double.MAX_VALUE;
         Entity found = null;
         for (Entity e : gp.dreadGuardian.enemies()) {
-            if (!Item.DreadGuardian.isAlive(e) || e.solidArea == null) continue;
-            double d = Math.hypot(centerX(e) - px, centerY(e) - py);
+            if (e == null || !valid(e, cx, cy)) continue;
+            double d = Math.hypot(centerX(e) - x, centerY(e) - y);
             if (d < best) { best = d; found = e; }
         }
         return found;
