@@ -537,6 +537,14 @@ public class player extends Entity {
         return currentArmor != null ? currentArmor.set : null;
     }
 
+    /** Lapisan paling atas di kepala: tengkorak Red Skull Amulet (nutupin helm), kalau gak ya helm armor. */
+    BufferedImage headLayer(String state, int frameIndex, String dir) {
+        if (amuletOn) return RedSkullHead.get(state, frameIndex, dir);
+        return currentArmor != null ? currentArmor.getHead(state, frameIndex, dir) : null;
+    }
+
+    boolean hasSkullHead() { return amuletOn; }
+
     /** Bonus defense flat dari armor yang dipakai (0 kalau gak pakai armor). */
     public int getArmorDefense() {
         return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0) + (amuletOn ? AMULET_DEF : 0);
@@ -555,12 +563,12 @@ public class player extends Entity {
         if (currentArmor != null) {
             BufferedImage layer = currentArmor.getBody("idle", 0, "down");
             if (layer != null) g2.drawImage(layer, x, y, size, size, null);
-            layer = currentArmor.getHead("idle", 0, "down");
-            if (layer != null) g2.drawImage(layer, x, y, size, size, null);
         } else if (currentCloth != null) {
             BufferedImage cloth = currentCloth.getIdleFrame("down");
             if (cloth != null) g2.drawImage(cloth, x, y, size, size, null);
         }
+        BufferedImage head = headLayer("idle", 0, "down");
+        if (head != null) g2.drawImage(head, x, y, size, size, null);
         if (isWeaponEquipped) HeldWeapon.draw(g2, currentWeapon, false, "idle", "down", 0, body, x, y, size);
     }
 
@@ -1883,12 +1891,12 @@ public class player extends Entity {
             // sprite armor disimpan per index frame jump BODY (beda sama baju dasar yang indexnya kebalik)
             BufferedImage armorBody = currentArmor.getBody("jump", frameIndex, dir);
             if (armorBody != null) g2.drawImage(armorBody, drawX, drawY, size, size, null);
-            BufferedImage armorHead = currentArmor.getHead("jump", frameIndex, dir);
-            if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, size, size, null);
         } else if (currentCloth != null) {
             BufferedImage clothJump = currentCloth.getJumpFrame((frameIndex == 0) ? 1 : 0, dir);
             if (clothJump != null) g2.drawImage(clothJump, drawX, drawY, size, size, null);
         }
+        BufferedImage jumpHead = headLayer("jump", frameIndex, dir);
+        if (jumpHead != null) g2.drawImage(jumpHead, drawX, drawY, size, size, null);
         HeldWeapon.draw(g2, held, false, "jump", dir, frameIndex, image, drawX, drawY, size);
     }
 
@@ -1950,14 +1958,14 @@ public class player extends Entity {
             if (currentArmor != null) {
                 BufferedImage armorBody = currentArmor.getBody("dead", safeIdx, direction);
                 if (armorBody != null) g2.drawImage(armorBody, drawX, drawY, drawSize, drawSize, null);
-                BufferedImage armorHead = currentArmor.getHead("dead", safeIdx, direction);
-                if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, drawSize, drawSize, null);
             } else if (currentCloth != null) {
                 BufferedImage clothImage = currentCloth.getDeadFrame(safeIdx, direction);
                 if (clothImage != null) {
                     g2.drawImage(clothImage, drawX, drawY, drawSize, drawSize, null);
                 }
             }
+            BufferedImage deadHead = headLayer("dead", safeIdx, direction);
+            if (deadHead != null) g2.drawImage(deadHead, drawX, drawY, drawSize, drawSize, null);
             return;
         }
 
@@ -2076,11 +2084,9 @@ public class player extends Entity {
                 }
             }
 
-            if (currentArmor != null) {
-                BufferedImage armorHead = currentArmor.getHead(PlayerArmor.attackState(attackType), attackFrameIndex, direction);
-                if (armorHead != null) {
-                    g2.drawImage(armorHead, attackDrawX, attackDrawY, attackDrawSize, attackDrawSize, null);
-                }
+            BufferedImage attackHead = headLayer(PlayerArmor.attackState(attackType), attackFrameIndex, direction);
+            if (attackHead != null) {
+                g2.drawImage(attackHead, attackDrawX, attackDrawY, attackDrawSize, attackDrawSize, null);
             }
             return;
         }
@@ -2175,12 +2181,8 @@ public class player extends Entity {
                 g2.drawImage(clothImage, drawX, drawY, drawSize, drawSize, null);
         }
 
-        if (currentArmor != null) {
-            String armorState = isSprinting ? "run" : (isMoving ? "walk" : "idle");
-            int armorFrame = isSprinting ? runFrameIndex : (isMoving ? walkFrameIndex : 0);
-            BufferedImage armorHead = currentArmor.getHead(armorState, armorFrame, direction);
-            if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, drawSize, drawSize, null);
-        }
+        BufferedImage head = headLayer(heldState, heldFrame, direction);
+        if (head != null) g2.drawImage(head, drawX, drawY, drawSize, drawSize, null);
 
         HeldWeapon.draw(g2, held, false, heldState, direction, heldFrame, image, drawX, drawY, drawSize);
     }
@@ -2638,18 +2640,18 @@ public class player extends Entity {
         if (currentArmor != null) {
             BufferedImage armorBody = currentArmor.getBody("atk1", idx, dir);
             if (armorBody != null) g.drawImage(armorBody, px, py, size, size, null);
-            BufferedImage armorHead = currentArmor.getHead("atk1", idx, dir);
-            if (armorHead != null) g.drawImage(armorHead, px, py, size, size, null);
         } else if (currentCloth != null) {
             BufferedImage cloth = currentCloth.getFrame(1, idx, dir);
             if (cloth != null) g.drawImage(cloth, px, py, size, size, null);
         }
+        BufferedImage punchHead = headLayer("atk1", idx, dir);
+        if (punchHead != null) g.drawImage(punchHead, px, py, size, size, null);
     }
 
     // Siluet berwarna untuk afterimage. Di-cache per (arah, frame, baju, armor, warna) biar gak bikin gambar baru tiap frame.
     private BufferedImage getTintedPunchFrame(BufferedImage[] frames, int idx, String dir, Color tint, int size) {
         String key = dir + ":" + idx + ":" + System.identityHashCode(currentCloth) + ":"
-                + System.identityHashCode(currentArmor) + ":" + tint.getRGB();
+                + System.identityHashCode(currentArmor) + ":" + amuletOn + ":" + tint.getRGB();
         BufferedImage cached = punchTintCache.get(key);
         if (cached != null) return cached;
 

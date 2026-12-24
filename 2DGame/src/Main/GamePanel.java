@@ -783,6 +783,8 @@ public class GamePanel extends JPanel implements Runnable{
 	    AffineTransform previous = g2.getTransform();
 	    float z = renderZoom();
 	    if (z != 1.0f) {
+	        g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+	        g2.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS, java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_ON);
 	        double cx = screenWidth / 2.0;
 	        double cy = screenHeight / 2.0;
 	        g2.translate(cx, cy);
@@ -2050,6 +2052,8 @@ public void paintComponent(Graphics g) {
         view.fillRect(0, 0, w, h);
         // Pixel-art: nearest-neighbor. Satu kali perbesaran untuk seluruh frame.
         view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        if (frameScale > 1)
+            view.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         view.drawImage(frameImage, viewX, viewY,
                 (int) Math.round(screenWidth * viewScale), (int) Math.round(screenHeight * viewScale), null);
     } finally {
@@ -2071,16 +2075,23 @@ public void paintComponent(Graphics g) {
  * satu per satu ke ukuran window, jadi makin besar layar makin berat.
  */
 private java.awt.image.VolatileImage frameImage;
+/** Pengali resolusi frame yang sedang digambar (1 atau 2). */
+public int frameScale = 1;
 
 private void drawFrame() {
     java.awt.GraphicsConfiguration gc = getGraphicsConfiguration();
     int tries = 0;
+    // Zoom out: frame dirender 2x lalu dikecilkan halus, jadi pixel karakter & tulisan gak ada yang kebuang.
+    int ss = renderZoom() < 0.995f ? 2 : 1;
+    if (frameImage != null && frameImage.getWidth() != screenWidth * ss) { frameImage.flush(); frameImage = null; }
+    frameScale = ss;
     do {
         if (frameImage == null || frameImage.validate(gc) == java.awt.image.VolatileImage.IMAGE_INCOMPATIBLE)
-            frameImage = createVolatileImage(screenWidth, screenHeight);
+            frameImage = createVolatileImage(screenWidth * ss, screenHeight * ss);
         Graphics2D f = frameImage.createGraphics();
         try {
             f.setColor(Color.BLACK);
+            f.scale(ss, ss);
             f.fillRect(0, 0, screenWidth, screenHeight);
             f.setFont(getFont());
             f.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);

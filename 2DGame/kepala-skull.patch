@@ -1,0 +1,2328 @@
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_down_1.png b/2DGame/src/Aset/RedSkullHead/head_atk1_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..7f9e4d9dd6d54cb1a6d1437b57c5fcc6769b4797
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y>94rxIpCi
+z$9OM6_Vx*m{}i6E%(QCjTk8HoLvDe)2HzvjCU${#zCOvLip?onGm99PI!{n~#5%8A
+z*H>Vd>Vz8m%a7d^e%gPM`=iRhz`$_eLq+T!6K~<kORi7f9#!}M!<}E>dv;sZm~@Kz
+zK5~u|+o=+H+gGBz^vANrYp$yGwC!V#%5^Ay#(tII`JA)QE>Avx_F1sy^EKC%KWzWt
+zm$o;$>7q(l<da?dcG{-+_m@u!IbBk=&Qa&!_tV|=ujBqPhK5$APQ0F0{rBhM)r+H~
+zUOs+(J9z%uY23x<BB!ZMTiV&$n4kC{dYam{C_SIr?fD1tc5gKJkh}fvl~;~;SikjV
+jq{ZH01vwiI7F@4m49`rS?N;&lHAv9Y)z4*}Q$iB}Avu&3
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_down_2.png b/2DGame/src/Aset/RedSkullHead/head_atk1_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..07b7b5fa46a57a9d92e4952434743b4330023aa4
+GIT binary patch
+literal 332
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$g*{yyLn>~)y=v%n#6jfP
+zNAa6M(+paDrV20dlH3;ajiY;NMC4mRG46@B4j&jcZRkz)+UTJecJLH8hh`AVN4E3F
+zc=IA|>M<Mtk2kepI{aJhvl|No7&v$=+GxJ!l#{DV+`M@HSKs;lCw4Qa>CN)r9CJzM
+z{cHL6`ASN!lv+BwpSAzH;>Q0_=ZmC46vJU_`4EO{QFHav)c4QUPfJ=Gx_<qE_Xn&a
+zKj(2Qi@az4EB^3wbLsu_9R(+@eto-cZ|xrI6<g!)Pn>SNAoq4g#jE+^&)u)bMX#SW
+zYes~y@auCvTeGv?&Wb8eTh-ZVIzwR9rVHy<{x(>(>B846NjC;1rQgrK*E<+2=ZCl%
+b1RA96FSDm{MEv(r2XQ@J{an^LB{Ts5GzNw_
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_down_3.png b/2DGame/src/Aset/RedSkullHead/head_atk1_down_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..14db0ce91a5c9f5f5b01b39f748a66b3f47f1c02
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y=Lge94K(?
+zW4<a2cXujx<<)r#p{FJoJ>k$i%KU`mpp(tPM~p|5Tu<p9P2%3j6&B~<@sVR?kmsz8
+zC-nkd)_gm-@BjL!w$|f3`Dyc57+}CfG4uC<qcv%hOlJ0}dY<>!pR{E6?@*yd413M^
+zSD!k>cKG7<8wnPde&1fL64{~j#YwF`s%7!D?gFvjJQ-^lO4qwbGCZGi)%m^t<d+fW
+zEMMnv%e3F!|9I|griGJvzwxbDU;6*U%_DO1d8(e_*Uf$3T(F<6Qu%(e-`0ljc9y=c
+z9)EJ$U;F>h`pww|JMWtBuHSk0_||gq&oe_)6Dy}h&088awe{-x#~Du|vv!}oRW^I;
+h(@3fCPcWw|%+Nn^F~V?P#D#SrAx~F7mvv4FO#p1$ljHyZ
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_down_4.png b/2DGame/src/Aset/RedSkullHead/head_atk1_down_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..14db0ce91a5c9f5f5b01b39f748a66b3f47f1c02
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y=Lge94K(?
+zW4<a2cXujx<<)r#p{FJoJ>k$i%KU`mpp(tPM~p|5Tu<p9P2%3j6&B~<@sVR?kmsz8
+zC-nkd)_gm-@BjL!w$|f3`Dyc57+}CfG4uC<qcv%hOlJ0}dY<>!pR{E6?@*yd413M^
+zSD!k>cKG7<8wnPde&1fL64{~j#YwF`s%7!D?gFvjJQ-^lO4qwbGCZGi)%m^t<d+fW
+zEMMnv%e3F!|9I|griGJvzwxbDU;6*U%_DO1d8(e_*Uf$3T(F<6Qu%(e-`0ljc9y=c
+z9)EJ$U;F>h`pww|JMWtBuHSk0_||gq&oe_)6Dy}h&088awe{-x#~Du|vv!}oRW^I;
+h(@3fCPcWw|%+Nn^F~V?P#D#SrAx~F7mvv4FO#p1$ljHyZ
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_left_1.png b/2DGame/src/Aset/RedSkullHead/head_atk1_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..92231fd7e0cab00bf61432c8277815cc8494d824
+GIT binary patch
+literal 375
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$?L1u^Ln>~)y=LfrI6$QB
+zq5f8@DO!roE1SRaTUd52wy^9DE);ew5EpFcd!({-@(!+`Iabs7T)mc0aQwvH!slpY
+zVX-r2c}rB3fXUmXwely5mi?YP=Z*{~0|+D>v@nx>_UX-qo@-gXY0J{j+!m?HuMdyD
+zZJlY$^J`MdrW}`hZ66jN6h6GQ{kgcX>&5-%is{)uGEbhZVp416Z?5~q=`m^EJN*#7
+z>1XelCItOxo!M~T&tv)B%XjWFZgso7bN5c!-`|#(>PKv3FNrQy_PqLd^%k)`WtZAY
+zZtXo&)->}!o4fwD?LmRF-_N%{l)jheYz_a4iglgr`&L%0tNe1!=V-C-_E7W3W`}o*
+z@YhVXIefN*z3v%r#HNLe+VS$&k2Wp7^sCL!Z#7r*zA*07Ru)#}EMR{@!Jm`nIr~ee
+T%T)*PfkZrA{an^LB{Ts5AqSpe
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_left_2.png b/2DGame/src/Aset/RedSkullHead/head_atk1_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b3fbd1c19d31f31ee3e656897629dba75b03885
+GIT binary patch
+literal 352
+zcmV-m0iXVfP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003eNkl<Zc-rmO
+zF-pWh6vpwFWlNC|L{dn+z*dXZVksWMQapes5V5ilD-kQP6-2Bo!xSPRRhVMQ1(Xy)
+zf>_u;tAr4?)QlwmAEbFr=6y4H6A=Ia0001hk?~x<{Pg%hyS4M1$6nVob=mmd{;tgC
+zi>992R76Dk48lnO-NtL}+TGKumSy?pAxvEC{;K9(nf#Z9<TkB80TB^-xIK|D40RL%
+zv>PAo3FyuN6DKmr8PJ{X_3pcx3saXz{_yCmsoABG*?b|nO~u5?a0BQLwzthS+5Y%$
+zf-!N@`_EAC*I*R*S{0c_fv@+$x<-MoFVEMy>d$bHsv^_+X@^l2nU3NXxVpG(=73!q
+y$!#j{pI_d_){Z9t00000000000002MulfN;e{%6!YXWNk0000<MNUMnLSTXv8J}$c
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_left_3.png b/2DGame/src/Aset/RedSkullHead/head_atk1_left_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0bc9e14de52fe346d9faee90407b23f4d6553c17
+GIT binary patch
+literal 315
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$nLJ$_Ln>~)y{^l5$Ux-4
+zM{}c21r8N;g$~aq2OW<mevTH5lY|A%H8?1pWNBJ(g5@ETibm5TCfBJszG4BjOa9cK
+zytFp0a{c;vB?d64SNrt$@J|!ty!%O8JGTf4{N}Tf<zG6T=icAxk2I8$wg?IS=DNpw
+zXH)IZcMF0TdCxvL?dfs+uz_%Z+|#0)x1V4BC2&US!I_`8-YaN7xP6MljInG=?r-kK
+z>iJBb_O<)PpT|_4bkI8*`01`=F5{OV#;1G#-pUMHb%;0avCM-~-iZ72w;t?Q+w9?F
+zIzR1Mq4mtX-JzM^Z!f)g<5$Q#rgx1e!Wy61LL3SO{~xg4Oi4d2GoeBUB;x7n=d#Wz
+Gp$Py8ErG`X
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_left_4.png b/2DGame/src/Aset/RedSkullHead/head_atk1_left_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0bc9e14de52fe346d9faee90407b23f4d6553c17
+GIT binary patch
+literal 315
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$nLJ$_Ln>~)y{^l5$Ux-4
+zM{}c21r8N;g$~aq2OW<mevTH5lY|A%H8?1pWNBJ(g5@ETibm5TCfBJszG4BjOa9cK
+zytFp0a{c;vB?d64SNrt$@J|!ty!%O8JGTf4{N}Tf<zG6T=icAxk2I8$wg?IS=DNpw
+zXH)IZcMF0TdCxvL?dfs+uz_%Z+|#0)x1V4BC2&US!I_`8-YaN7xP6MljInG=?r-kK
+z>iJBb_O<)PpT|_4bkI8*`01`=F5{OV#;1G#-pUMHb%;0avCM-~-iZ72w;t?Q+w9?F
+zIzR1Mq4mtX-JzM^Z!f)g<5$Q#rgx1e!Wy61LL3SO{~xg4Oi4d2GoeBUB;x7n=d#Wz
+Gp$Py8ErG`X
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_right_1.png b/2DGame/src/Aset/RedSkullHead/head_atk1_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..25841e3f4eb477736704101c1ca2fa484d6a5f69
+GIT binary patch
+literal 353
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$H9TD$Ln>~)y=Lfj#6jfP
+zNApcfJvfv!RpJs>AI-X1bW?eW2>%3Oj|~FcH@%LW@?vq+(M{#%zUdWoBF<rh#F0z?
+zZdxdEuDd(I;9tFflbUPAeVaHp76uS_FyC;WeZZ5M+phcRzxR!2lK7!lV>SCkfyugS
+z;ZK8HTz(6+OlO#+a`9!3lF}uOd$#=UkF`41IZKp$eHdjhw{642<nQm-^-1ae-+a5i
+zRpB7ZhI6|Fnz#={WsCKn-+S|6TuB4>qPwim(~CLFIJWJ6@ZiIas`BDmCCC44*{zwj
+zE!*e%-u(R|i^nH>?ZgS9mCOA3#b+Ixc<)&BtYZ`F_U+G*a{qN()6inwjbC?T9pzi+
+wzP(!;{AA|3Q%k3;@6M9gCCLc(1Qh)E%6m1VSYpz8jp-l}Pgg&ebxsLQ06|uiM*si-
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_right_2.png b/2DGame/src/Aset/RedSkullHead/head_atk1_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..3acd95bf707928f374cb2bf7438a71e16dccfcd3
+GIT binary patch
+literal 350
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$RXtrCLn>~)y|&Tou!GF;
+zkN-OtdvF99dHiCU+Z9|`pdl-3-NheJ(-0(cL|s5#U67@)WD1|`lF2C(_BA{x=ve&w
+z{!;OEj&r`~ExXU(av;^>UHSjt@h%KtaIJ^a_F;<2l~*@@KHb|XdLZpZ>v#6wmtKB5
+z_0iQ(T<~IqBg;&K(?)xDOLcdw(Yd!><5^Kbg^*1{@2)vV{kDI9`|-zj#vi-imsLf6
+z+bXb@>6Or-`Roa6O)no`E`R?2t<VPUMNzDVd5sCz6Si{o_4%L9H@}{K>BWDB{Pe5*
+z54Ubref$0V)V9pErk7GCUkpg+7oWAf^WL)CvzB+(?Xk_CrzZ7Siszi}wff!5FYZ5d
+t?%cb1k!B9Mam!MTOKh1S9)N%!vGJ<D*&)2{KhJ;!JYD@<);T3K0RRo?nW+E(
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_right_3.png b/2DGame/src/Aset/RedSkullHead/head_atk1_right_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..50e69d9e19da05e71a02613470e095ac9959401b
+GIT binary patch
+literal 326
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$c|BbmLn>~)y}pp^kb}(e
+zkNY=e2sB?*kBE|CYnJGB`^eblZ@}|NxPxDTt@)yb7*De2v~NsJo<92yM3(GuUR-Xp
+zUtXd)`o_QgyQTjNGctg{4`b8W`uxokFC7<KJ@;aMQI6O>`I4hw|0LO*4-yniHR3pa
+z?ak|>-5opT>92b(?l^<v;LoX#zADJ=lXJTJZQuFLTXxvBC`{#Y(2tQfJ{!fbEd5tH
+z^M&S$bxgsl4{nSskx^ax==kKwk2#y?g%`8#`FHhq^SUE}L9^Zl?@rvJxoHz?)!~=N
+z1-4DU{r}6uM1!FAzd^C*-LGbvdVep^EqZ#6>AXOk^kN%t)jpxe=}ce;LqW(@Sp$a*
+T{z$QF$3P;Uu6{1-oD!M<u>^)U
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_right_4.png b/2DGame/src/Aset/RedSkullHead/head_atk1_right_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..50e69d9e19da05e71a02613470e095ac9959401b
+GIT binary patch
+literal 326
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$c|BbmLn>~)y}pp^kb}(e
+zkNY=e2sB?*kBE|CYnJGB`^eblZ@}|NxPxDTt@)yb7*De2v~NsJo<92yM3(GuUR-Xp
+zUtXd)`o_QgyQTjNGctg{4`b8W`uxokFC7<KJ@;aMQI6O>`I4hw|0LO*4-yniHR3pa
+z?ak|>-5opT>92b(?l^<v;LoX#zADJ=lXJTJZQuFLTXxvBC`{#Y(2tQfJ{!fbEd5tH
+z^M&S$bxgsl4{nSskx^ax==kKwk2#y?g%`8#`FHhq^SUE}L9^Zl?@rvJxoHz?)!~=N
+z1-4DU{r}6uM1!FAzd^C*-LGbvdVep^EqZ#6>AXOk^kN%t)jpxe=}ce;LqW(@Sp$a*
+T{z$QF$3P;Uu6{1-oD!M<u>^)U
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_up_1.png b/2DGame/src/Aset/RedSkullHead/head_atk1_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb5544caf69f3e9398e652631f6d23fb3d390d13
+GIT binary patch
+literal 256
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$j(fT|hE&{od(Dum*+Asj
+z$McU0=g2Hgekr&_{lybO8E<|C+3KcCCj(`cbS$3y-E+Bzz{1&@AOGKeB=qU&UK>>g
+z2)HpZ<Mi26O6HSFtmIWab1!>O%IgmosbPqXovCv6*;f-juS-6cEmq`K<trYs<9lDU
+zPg-74re^BAy?<Rfxbzy<t?PMPIz6{>tGUt&2EFUQ*I$}%dtd(TGS+EVA9(M1s(3x>
+wV4th}_Wds<bh_`{`1$@<dp#r6W-w@Z!##uF_V$v4$Nq!(p00i_>zopr01kU+u>b%7
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_up_2.png b/2DGame/src/Aset/RedSkullHead/head_atk1_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..108827fd09a479501148834968f3cf245d49cd60
+GIT binary patch
+literal 264
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&U?BzhE&{od)1Ju*?^(-
+zVfsf4zrITwzi=#7e{n^*WQv@FOf}QXCmMV~M=qXpej@f#L{M<o6pml@(VJTKJW&;5
+z0E2I;5y=;i|4mYTSz_lk>D8*KDoZN`bL<+HoyieVe_Zjx+O=@e!uKKJYrhK|GBvk1
+zow?o4*<#II$MRpB1-9&Dm}Rti-Rt0WOy2oNmND(PH*f#Ce=olN%P<$6ai8t}Ayc!R
+zA*|nZf7#ToXOu{8GSOE#x$A%Zx^+>K$xMt8`=Q|9WA6QDoCIGkv{43$c)I$ztaD0e
+F0sxrlX!QU9
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_up_3.png b/2DGame/src/Aset/RedSkullHead/head_atk1_up_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0af15a82d9144f1b97d8c4107933f7d6c47a24b7
+GIT binary patch
+literal 263
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&Uv~xhE&{odvzmcvxCIZ
+zkLd+6+NUQNrLdf2St)bSD22iECCkB6K{_r+E}c@m^C)O;2S;WT`>+3{<-K=ySJw$K
+zfWU!+6?%5Fj!c}m<n>!6&sC?wCVi=?-*cBeKzt?Vq0d|7e)&08T)R-d>Qvchftu;<
+z^Jl-Et?O*D^WB2Ie_c6l#WIvml)C-ZGP-eV{gHJ{JM823&-<rxT3U7))9LFQOz$66
+zyuK>o_@imt->2}X6{fuTGk^7|u*iEEGVcCh+u`8PQSqm99d7fP_FMspdAj<!taD0e
+F0swU7ZlM4G
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk1_up_4.png b/2DGame/src/Aset/RedSkullHead/head_atk1_up_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0af15a82d9144f1b97d8c4107933f7d6c47a24b7
+GIT binary patch
+literal 263
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&Uv~xhE&{odvzmcvxCIZ
+zkLd+6+NUQNrLdf2St)bSD22iECCkB6K{_r+E}c@m^C)O;2S;WT`>+3{<-K=ySJw$K
+zfWU!+6?%5Fj!c}m<n>!6&sC?wCVi=?-*cBeKzt?Vq0d|7e)&08T)R-d>Qvchftu;<
+z^Jl-Et?O*D^WB2Ie_c6l#WIvml)C-ZGP-eV{gHJ{JM823&-<rxT3U7))9LFQOz$66
+zyuK>o_@imt->2}X6{fuTGk^7|u*iEEGVcCh+u`8PQSqm99d7fP_FMspdAj<!taD0e
+F0swU7ZlM4G
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_down_1.png b/2DGame/src/Aset/RedSkullHead/head_atk2_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e3c8af1bf105db3caf7bec3ff08b3c884ef7fbe
+GIT binary patch
+literal 332
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$g*{yyLn>~)y}r@waDd3M
+zkNTG`E-cX~e<hr9O2TT|FSetebLRZwIO=$Wox`r7<i&#-8!b`<mOpyJ%^~ZgsZ`te
+zIH;M|OWgCpz5n^UWSGpKKe<=j!NLHtrC^bnx&Eg!DlapC)(Gt1Tc7i0uT`$Py!y&V
+zDr+C*uh*ZH;w!rFa@nU+`=nlxhbmv>E_gA%Dz{s~Wbr)5L{6?Y&qVH&WqMqEW9?yU
+zsn6>;k9kI^{t7?zJiNTF-_di|jy>zHeQuxK9P#s`WaUlfQ=58T#sA$~|LgUw+rk0!
+znYz#VrT_l9|Hhj`GtX^)d8Er`^V_P_=D6!@d)J9prfq(CM5OEelkKlVLpka$f}9Hn
+af2QmEOo??5c>j_IB<AVr=d#Wzp$PyXF_BLI
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_down_2.png b/2DGame/src/Aset/RedSkullHead/head_atk2_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..edf87180bd777cf4ccc3a7d94eb0ef68c35dce35
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y=Lge94K(?
+zW4<a2cXujx<<)r#p{FJoJ>k$i%KU`mpp(tPM~p|5Tu<p9P2%3j6&B~<@sVR?kmsz8
+zC-nkd*4#U^@BjL!w$|f3`Dyc57(k$5hsr|!m^0~Wo|9ijO#1TYi<0NA-SMiqA`8Sn
+zZCIs~V<1!8&D*BDcmH0mNm~P3;%1+mFZNKQLhxMDe8z)Z0pF{puoj$)wEgnWXlCEj
+zIh)UIJ5YGzul2p1x);het=-G~D*LW|joHTI?a`i>u733uw*GQn)$`u(CBeE6_WJux
+z{<UMzh5Y;W|6jk6ipl$a_Fa75_rkY#kJhAxMn=qAIxT%=Xlmlu&lXaZ({AN$-gY-F
+jw{qICsWxDTLx4j@{6Uil!;ja6EkFXEu6{1-oD!M<M7oqH
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_down_3.png b/2DGame/src/Aset/RedSkullHead/head_atk2_down_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..81b1ba2e5d5e5d345103c39fa69c407031c8e44d
+GIT binary patch
+literal 345
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$6+B%WLn>~)y=Lge94K(?
+z<9kmIF|pHPpH|sAu9~8l+F`yyg#Ury5ht62j~I_AwLYDew6QgURa<|-l8P3ENnV$F
+z&gOL}C2i&Y{cnGkq?nxXo|%<G3}Eo+(JZ?Uf8N|s$uyGno+S59Uez=FdilCurZ2N>
+z*60*T^SIwnYJTXUf8KvmO0LMl>uH~MyRI;aYuS4v-65HEMYZiIri%A#<*Mpu`W*js
+zFFHMXfmGT5zVbZoEpv0S-#7e<`ffh|_Kmk^m#Vyc@+C?7_LuLfo{B8jSBh~c?zp=o
+zj-UU_?eFLRTU}?$e=o1+Ej(NIy49+(|2aGR@};M{=0(nmn5Gscw)5)w#~CS^Nvn_E
+m3G3dOnkf|i3F3MP@cqr?(h(&*U*TafNWjz8&t;ucLK6VnagZ|r
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_down_4.png b/2DGame/src/Aset/RedSkullHead/head_atk2_down_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..81b1ba2e5d5e5d345103c39fa69c407031c8e44d
+GIT binary patch
+literal 345
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$6+B%WLn>~)y=Lge94K(?
+z<9kmIF|pHPpH|sAu9~8l+F`yyg#Ury5ht62j~I_AwLYDew6QgURa<|-l8P3ENnV$F
+z&gOL}C2i&Y{cnGkq?nxXo|%<G3}Eo+(JZ?Uf8N|s$uyGno+S59Uez=FdilCurZ2N>
+z*60*T^SIwnYJTXUf8KvmO0LMl>uH~MyRI;aYuS4v-65HEMYZiIri%A#<*Mpu`W*js
+zFFHMXfmGT5zVbZoEpv0S-#7e<`ffh|_Kmk^m#Vyc@+C?7_LuLfo{B8jSBh~c?zp=o
+zj-UU_?eFLRTU}?$e=o1+Ej(NIy49+(|2aGR@};M{=0(nmn5Gscw)5)w#~CS^Nvn_E
+m3G3dOnkf|i3F3MP@cqr?(h(&*U*TafNWjz8&t;ucLK6VnagZ|r
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_left_1.png b/2DGame/src/Aset/RedSkullHead/head_atk2_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..d9c7a7ace79ee45a803fdac175ecbdec8044fa16
+GIT binary patch
+literal 364
+zcmV-y0h9iTP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003qNkl<Zc-rmO
+zu}Z^G6vpwB(ov*@A{k120VnAsj?zbPa40^2PaxvdL7b#?5?4WrQ^%5_NXZm3l)QkD
+zAxK8|<CIWC3l8?)kp6#=<t(}1xi>dQ1ONa4003amICWUW-OZ&|Yop23$lBU<2!1g*
+zmy^@8vYy1Dh=`hKMB8TgYVg8(?dAPLvn<<L6Iyi(Z(7UNi?@YO;;{GxL`3B6`Bps7
+z)5bMmTll>>0e?Lq!F(x=y8}j(sq^&kxN-MQ-wRgffW>UAA|k`<`?40Vg0dmOe7W<P
+zz}j!Hda->T9mw(5_pk7#h9PTnfbVuRPb2l+j=s8w>bo6X%*MKDGHj$gjkI{yn~|rH
+zu?AQjg}c4JQ|xxU3M7d`8D0&f+v__5000000000000000{EHt<wRXr*TZ^>-0000<
+KMNUMnLSTaLET*LZ
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_left_2.png b/2DGame/src/Aset/RedSkullHead/head_atk2_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..5522e5a989968c7bdabcb28ce15bdc31cb604857
+GIT binary patch
+literal 373
+zcmV-*0gC>KP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003zNkl<Zc-rmO
+zp-Tf{7{~G7&1o1@#)WYP=RaUFicw5vF%6ptf?Y%m3u2P7BvwI&X>nW_GA@k^a{qvE
+zVT=WX$?}>u=GegE`;Oc916Q8%@ciz*_Z|rV00000V99v48(v==o9SAu(ezvekheYf
+z!QsAkcK62hB#tD>xC$a~YxwEGM<#1euWzQ`?^_Ka=W_T(kh9Tb-tb8rjXnWM(#zwO
+zf*>%N3t-;xOLGGLdP2f>SDCv5YK^A%aCblR?JvT;U@h%Vt8OHzdU`Xi#qZ%bkg(l#
+zvJ+VO4NhNdALXL92VcL2cexB%*#jzm$qdt;srV)H>~ENgUoxFm-OSnyGijLi%;=d6
+zW0>}w2C!nQ(c1UtZL#2~yt$>b^Qw|K(t2T4M<<t_000000000000000fPeD?M)q}=
+T@Wly800000NkvXXu0mjfAOER0
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_left_3.png b/2DGame/src/Aset/RedSkullHead/head_atk2_left_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e9bb608f238234ce681570e3f4219317c1b4848d
+GIT binary patch
+literal 343
+zcmV-d0jU0oP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003VNkl<Zc-rmO
+zFKfd<9LDh{VRDQTG1*s8RaqiKUP5Hq3&=|dQx#)sjLO-WQZ+d$#wbzY#K;>MMCLu*
+z%n~l5GJj~kABeaU3BTv=cR2|F00000%#An1N3t}rk`%?EB<b{dmL%==2XE{EZu%}f
+zibJi|o6h`dy-{g$NwQ-H;SXKB8$z=q#^m?;@=L|LqBv|@<my`BlK<^L3I3dm?>zvw
+z*wW;kvD+SF9)i8Kz;1u=qByjr$+dlWZ0F6-sSTp}9nPW!e(!HPtN-%!theL$_1>_u
+zG_lKIVe6`}%V1&OgS&Q|rHLK$<R2`6x+>bo4Wq6KJBzFE*T<`E4!hFilez*A5`eqS
+pr&Kfm00000000000000mBY*SIa}Tzfj@JMH002ovPDHLkV1je|oCg2^
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_left_4.png b/2DGame/src/Aset/RedSkullHead/head_atk2_left_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e9bb608f238234ce681570e3f4219317c1b4848d
+GIT binary patch
+literal 343
+zcmV-d0jU0oP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003VNkl<Zc-rmO
+zFKfd<9LDh{VRDQTG1*s8RaqiKUP5Hq3&=|dQx#)sjLO-WQZ+d$#wbzY#K;>MMCLu*
+z%n~l5GJj~kABeaU3BTv=cR2|F00000%#An1N3t}rk`%?EB<b{dmL%==2XE{EZu%}f
+zibJi|o6h`dy-{g$NwQ-H;SXKB8$z=q#^m?;@=L|LqBv|@<my`BlK<^L3I3dm?>zvw
+z*wW;kvD+SF9)i8Kz;1u=qByjr$+dlWZ0F6-sSTp}9nPW!e(!HPtN-%!theL$_1>_u
+zG_lKIVe6`}%V1&OgS&Q|rHLK$<R2`6x+>bo4Wq6KJBzFE*T<`E4!hFilez*A5`eqS
+pr&Kfm00000000000000mBY*SIa}Tzfj@JMH002ovPDHLkV1je|oCg2^
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_right_1.png b/2DGame/src/Aset/RedSkullHead/head_atk2_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..03294fd4faf2584bb320fd97145745a80bec5cde
+GIT binary patch
+literal 345
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$6+B%WLn>~)y}r@waDd3M
+zkHRk_R8ll%KH@HU6=5~a&gs}A<|mvg7E|~hsXTh3(xlKQdvsxQiPqejMyK}fk~ej`
+zDx8JZL{~q3_P<%6$hhV6+{3;~Obj4!!QkLZxhd%@uU%ippWpbJA!@l+jfIrQ_UroB
+z_J?r`3YN+q31seg9MQhGvBP6&MfKgcU%M4zS}zpYHZ4t<(^61&=G}g~xKOu$%Wv1W
+zD%@i!II&P*5BC8H;hH`5R_{OTpT!{UQp@!&FYoAW-wk%Gk59jTbno+Jmpyg7)3`1d
+zalH16*4tM;mG`oQaL4&iI#++biJPo(W%`Sl$r@MQrmgf8d6ggEd2i#<Y3ILXoat|$
+n+w?YVW#u%p#h<~Bhk}9}{u^v1i57wJ?I00PS3j3^P6<r_28fj<
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_right_2.png b/2DGame/src/Aset/RedSkullHead/head_atk2_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..7865f0f8b4d20d14140966ebfea821c50509d0a3
+GIT binary patch
+literal 355
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$wLD!MLn>~)y|&Tou!GF;
+zkM&CydvGX8s_b)EeraWiPHjuiBjzWZDi$5hB|<N+tQ27>ESbW`cgfSpBi^CF;>g9n
+z?;o|QM2LTkT6dqnWy0wRf9lJBK6haNgKa(=&b2>}Ty=J1_s6-H%d^&Q{%~-E{#(EG
+zGVx;Ef`X-zEuR@4SzJ4~L0>6I`(E63>%B%C;)+|$KJH$_^7*~un;rB1-aeU`d$Rug
+zw|vD8bH+8Bv{>FV860Ez+^)Xdc+W@e18f&#Si`3)f854t7Jl&K$;irlGh6ZX_03Zc
+zZIL?k`rta5z4h0mmKmxE%zqlWs{i}-SuP9jxm3?`Sy;EnHe0Cm*JZtn*4u8px+xcz
+y-@5ki;k*gyEA_ftMf5*!lDs9y2=N63{JAUcc&1q5pYor}AOTNTKbLh*2~7Y!d7761
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_right_3.png b/2DGame/src/Aset/RedSkullHead/head_atk2_right_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..64e5a23f35255172cc0eb5f31c67dc4009f75240
+GIT binary patch
+literal 340
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9E97Ln>~)y}r@wu!GF;
+zkMUiLJx)G|h+kllqQl2`bYt>7rH<g26Fh5Jj`O*`2&!qi<mt6+lBT|bMd#w*ma!I#
+zO0D(P?(?@y*sZwp{@=;FJs3b>LH;5$8<%-Y-6kzF51+K;ZkfJkRmB~bxqJs?e^|_{
+zdA<IW)9$zTvIW!^rvJb3Ky~NaW8oal6E^32|1&>+=;wDv6YsrR-3s6HTp98N_HrJm
+zU4GXnKdkwEKvNyd+oE)433XxB>6dr?&n$gkYss^ZOJ{z(if4Iu<=t;pb*s9+pa1vf
+z*e4y+%4xIuw>L{3b>7@}{)~p)wd-a3FJzW&cz09Ij=AGj80XoufuUl%=G}GM%kf~j
+i!M|7Y!A^&P7c2Cqi|3|Pl(=w!ggjmST-G@yGywqH-H{Uj
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_right_4.png b/2DGame/src/Aset/RedSkullHead/head_atk2_right_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..64e5a23f35255172cc0eb5f31c67dc4009f75240
+GIT binary patch
+literal 340
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9E97Ln>~)y}r@wu!GF;
+zkMUiLJx)G|h+kllqQl2`bYt>7rH<g26Fh5Jj`O*`2&!qi<mt6+lBT|bMd#w*ma!I#
+zO0D(P?(?@y*sZwp{@=;FJs3b>LH;5$8<%-Y-6kzF51+K;ZkfJkRmB~bxqJs?e^|_{
+zdA<IW)9$zTvIW!^rvJb3Ky~NaW8oal6E^32|1&>+=;wDv6YsrR-3s6HTp98N_HrJm
+zU4GXnKdkwEKvNyd+oE)433XxB>6dr?&n$gkYss^ZOJ{z(if4Iu<=t;pb*s9+pa1vf
+z*e4y+%4xIuw>L{3b>7@}{)~p)wd-a3FJzW&cz09Ij=AGj80XoufuUl%=G}GM%kf~j
+i!M|7Y!A^&P7c2Cqi|3|Pl(=w!ggjmST-G@yGywqH-H{Uj
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_up_1.png b/2DGame/src/Aset/RedSkullHead/head_atk2_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b7628960b0978c71f1f8fc78c313479294b030b
+GIT binary patch
+literal 261
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&Um^whE&{od(Dum*+8Q0
+z;rT~}b7Yn}w_n=0_zTP2CF%t_whbk3IK9-}3nwV``Q1~WtEA+#o#jjIwiM2vlkDqN
+z7$6{8Xh(#~`5<M_<Co(mg@mtFdHJt~eKr3AO>W_%CoSZD`326&cwv1t^tElvg{RM!
+zt9?F}&S8C>`_|?8tqZQQUYOFlajRXbcf!lwh){;<uOHvPD!<n*K6e?*v+W1BUpT5Z
+z-Rs~s*ZIreFX4R_nU(W@zSW%kd;g(UL%;#HKMbq4Slwox_VY4G#M9N!Wt~$(69AR=
+BYB>M^
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_up_2.png b/2DGame/src/Aset/RedSkullHead/head_atk2_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..3eaa89eac360a45c88688f29194c3363a46e8d9c
+GIT binary patch
+literal 264
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&U?BzhE&{od)1Ju*?^(-
+zVfsf4zrITwzi=#7e{n^*WQv@FOf}QXCmMV~M=qXpej@f#L{M<o6pml@(VJTKJW&;5
+z0D&8`6M9|czjseva`~r*=c?6Vlcqd#-SCrPmeJ<GIX#aTz85*#*|sk@cI!Q7j_Y^+
+zTuHh2i|65nGWNSK&pTas#*}gD%&v9*JGpfB3eM(wP*weJ*RRFbe=oipl29jI!+rh6
+zlOWMM+h2VCvX?EPhx5{&2`aDu{olDOE47D{1#CSW{Cmiqz1>OByJ#sNNX*mK&t;uc
+GLK6TX#&N3v
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_up_3.png b/2DGame/src/Aset/RedSkullHead/head_atk2_up_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..85bc2fade77fa62f16a865788698aef5fe9e1c91
+GIT binary patch
+literal 260
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PJ6mIhE&{od(Duq$$+8t
+zVf#l5pPnNZD_9<L&ar7){E^|vMPUhbw?hs*i7AilQnQ>pCayJo`rmAqN$uOkQyD-Y
+zVy?=SBiBz~^tkkI!(^4Kq1v9iY~wt?Fq)($UeYPQ?|fhLY!Pqm@?BYb+cxm-{ju`o
+zj*p^;p2=5bl-G+jE#h9F$(_90E>-)(TY14yhUK4YU%s$D|J{A{$^(B)T%sG}yJdcz
+z>-~M}Z^HElLHldtnjPhxz6qxMtYZdS4hI4|1v&eiS5=-~`41%K>FVdQ&MBb@02`KS
+AW&i*H
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk2_up_4.png b/2DGame/src/Aset/RedSkullHead/head_atk2_up_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..85bc2fade77fa62f16a865788698aef5fe9e1c91
+GIT binary patch
+literal 260
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PJ6mIhE&{od(Duq$$+8t
+zVf#l5pPnNZD_9<L&ar7){E^|vMPUhbw?hs*i7AilQnQ>pCayJo`rmAqN$uOkQyD-Y
+zVy?=SBiBz~^tkkI!(^4Kq1v9iY~wt?Fq)($UeYPQ?|fhLY!Pqm@?BYb+cxm-{ju`o
+zj*p^;p2=5bl-G+jE#h9F$(_90E>-)(TY14yhUK4YU%s$D|J{A{$^(B)T%sG}yJdcz
+z>-~M}Z^HElLHldtnjPhxz6qxMtYZdS4hI4|1v&eiS5=-~`41%K>FVdQ&MBb@02`KS
+AW&i*H
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_down_1.png b/2DGame/src/Aset/RedSkullHead/head_atk3_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..a4aafd26246fa5ca64e9e2b1b306e427e3f2bb27
+GIT binary patch
+literal 337
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$B|KdmLn>~)y}r@waDd3M
+zkL#CqG&`SE5O1+@T-LKR`K5A-h`d6-fXoqf4!Z`6l7cfDe3B}`C$ESHSg~j-?K@C7
+zagx}=Xr`V2@0a}GQ29Qg_<<J#7|fIW`t{MK6TXw;;_vZ&`rZEAZ-3^c=MNWGEYq0x
+z_OoxS=cLk`EuQn+?XR7(%06`CyX=KZ=DzfMtJy4`=WLuazb0?voYR)+&2o+VTg#24
+z?+EognrT+L^!4o9wcox}sC%-{Ja_KtQK6dsdwy(}dm?|q<ZMQ8IQ!<kzy4edT|MpC
+zuOGkUGEZzWF?>E}s%u{A#Apd0U7lrOVmnhalRi04Q`>fXoi5L^ZMWBb-)dgoSf>1I
+g7dyn+5O9Ef{{!Q=oquPh9tR0{y85}Sb4q9e07?*)FaQ7m
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_down_2.png b/2DGame/src/Aset/RedSkullHead/head_atk3_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..07b7b5fa46a57a9d92e4952434743b4330023aa4
+GIT binary patch
+literal 332
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$g*{yyLn>~)y=v%n#6jfP
+zNAa6M(+paDrV20dlH3;ajiY;NMC4mRG46@B4j&jcZRkz)+UTJecJLH8hh`AVN4E3F
+zc=IA|>M<Mtk2kepI{aJhvl|No7&v$=+GxJ!l#{DV+`M@HSKs;lCw4Qa>CN)r9CJzM
+z{cHL6`ASN!lv+BwpSAzH;>Q0_=ZmC46vJU_`4EO{QFHav)c4QUPfJ=Gx_<qE_Xn&a
+zKj(2Qi@az4EB^3wbLsu_9R(+@eto-cZ|xrI6<g!)Pn>SNAoq4g#jE+^&)u)bMX#SW
+zYes~y@auCvTeGv?&Wb8eTh-ZVIzwR9rVHy<{x(>(>B846NjC;1rQgrK*E<+2=ZCl%
+b1RA96FSDm{MEv(r2XQ@J{an^LB{Ts5GzNw_
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_down_3.png b/2DGame/src/Aset/RedSkullHead/head_atk3_down_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..492c21bac4ecd6233f81f38004a70da330829e63
+GIT binary patch
+literal 338
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$B|TjnLn>~)y=Lfj#6jfP
+zNAsji!Jrc%mW@-FF4@3wGw<}2M~qGC9Ab|+#rPG(q9gKl=4?EgB)Vo#!=$8$rW0`w
+zZq5)mTDm(&;{X0vPfZWk?6GlUVE}<Y=F8SMciCKiS3c>Ol2Vb~KBIf=0Z(SCW$LIe
+zPrv_5|Ga-S|HFj%>EaW&ZJ*<N<u*fGo&clHGi`h34cD?Zzxg+5$;OE6tFJjT#O|$&
+zyU+LACg*l*ee{HTECq#?cdzk(H;=B4d&ls6PG$9f10|*P$K7-HN1IQ6ILA2dKhx!}
+zZf^05?PBw9y%GOB_0Bz8sgI$bPiTJfS!{4YgJ;V+uh?^Hzdl#KS-MMWYxMQdm4OmJ
+h>I=cHhJpkMJ4PMB$kI!$*PeicJYD@<);T3K0RSmPkGcQ=
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_down_4.png b/2DGame/src/Aset/RedSkullHead/head_atk3_down_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..492c21bac4ecd6233f81f38004a70da330829e63
+GIT binary patch
+literal 338
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$B|TjnLn>~)y=Lfj#6jfP
+zNAsji!Jrc%mW@-FF4@3wGw<}2M~qGC9Ab|+#rPG(q9gKl=4?EgB)Vo#!=$8$rW0`w
+zZq5)mTDm(&;{X0vPfZWk?6GlUVE}<Y=F8SMciCKiS3c>Ol2Vb~KBIf=0Z(SCW$LIe
+zPrv_5|Ga-S|HFj%>EaW&ZJ*<N<u*fGo&clHGi`h34cD?Zzxg+5$;OE6tFJjT#O|$&
+zyU+LACg*l*ee{HTECq#?cdzk(H;=B4d&ls6PG$9f10|*P$K7-HN1IQ6ILA2dKhx!}
+zZf^05?PBw9y%GOB_0Bz8sgI$bPiTJfS!{4YgJ;V+uh?^Hzdl#KS-MMWYxMQdm4OmJ
+h>I=cHhJpkMJ4PMB$kI!$*PeicJYD@<);T3K0RSmPkGcQ=
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_left_1.png b/2DGame/src/Aset/RedSkullHead/head_atk3_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..958662f592cc5285faba4f2e8cf6c830d4d7ec46
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y{4Gg;vjPD
+zW4>qV<s5;j)lH$=<{pOxC;0Lo5cIg(wQN;p*tKgpVWDQ)vz9pux*TSmrLgnx6%nJ3
+zsmv+Q|9cDc%=-TEo`Dbp2sEUN72j}~x72OYBb7-ibM5x2dhY&v@aMmE%k*sgl-8Qx
+zKKQF@b7-vSq?8zT!82<stXtM8$8ars(@=c$_9K;7?oS@MJ(%<Vo4o6T;*XQr6U3v#
+zk3P67$3MOOL5lK*+wx+CLNj-1m6ZR#us+;=xn0M*@)t)r{@jb>-}mqH<H>RT@zblB
+zPj9}m=Frm2*_YNFT3X4S|LePrckk)R^=6D)d~e#9N#q7g>90F9|GoY)>o>1fNqpt9
+m>1KFiCcilY?0zWt@r0jeaxwq<Ew46$L_A&nT-G@yGywqZ;ghKV
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_left_2.png b/2DGame/src/Aset/RedSkullHead/head_atk3_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..cabe1b26c0cf57f5e0c77c315ceb619203737e56
+GIT binary patch
+literal 345
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$6+B%WLn>~)y|ysxaDd3M
+zkNSy4Nj^UBI9F+Tr<_oBnP%r8rx+4CWtEZEa`jUoPgh7RcA45SQCz~O#c-?m4&&3R
+zf?L1$-TBY&bfWi!t@?8ncP0i9;P83!`e5orX-}`sE|W@XEIlWM?cRIYHufin%~>Je
+zWt$KFO0fzK4xf|~qo(wa|KRt@7eZUKH@@cDAyN}ROLd#8+jXYtf2Qs)E<ACt+S9@Q
+z#<F#6*Z+Pi_$pX(i)r;;JFm@0OiGvjOv=3e`uk#Em+#g*i&*X6tz*xx-+k}J$Dg@-
+zI5oQOoDuhqe&ru;|LtDc-iaz(bEPxaoKiBsKR><t&i#8l=Nx+ut#4<)9O@7p-aN0|
+nmaW>;q5i-}K?AV+p}^@g_cZ6MiCz{auR$W7u6{1-oD!M<<cW{p
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_left_3.png b/2DGame/src/Aset/RedSkullHead/head_atk3_left_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..868c7119f5a0d059fc5aae950b19b5358fe64591
+GIT binary patch
+literal 352
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$)jeGtLn>~)y|yu{IY8vt
+zNB@^M7M8rYp?+eDp+#5!gA0mZ7;9KwJ`pftEqrrDu{ouPM{<eC@<#zRjZW;EbAK^y
+z_ZF2k3hVw?Um*Ct$ntpcI(H@p5GYROt&EWP;WjDe{6v+xefpD@Xn3yOC{$n=@?hQb
+zjEym0zlooox@yw|72`0aHyfMYt1VpFVR*w?rbzFH-u2>JVl!j7=X{R-w|LWYnLi1f
+zFW91|y1w6gTP``Kss0{Q;H0Q^&u6UC*|M)b<NN9D!LvJ_m0NU+RqWsSruOgMwAIHC
+zZ&ovBZ)wb*_sxCn`#o_p-`nrMz307Iv}aK4^{^>RE=w7H)-kITn{Dvn?DgZ>yYtqs
+vuR0&ubEr~m_A;(jn|_EZ8-P6l1r3!y82$GbC`{*C0~Ysm^>bP0l+XkKdcB!S
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_left_4.png b/2DGame/src/Aset/RedSkullHead/head_atk3_left_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..868c7119f5a0d059fc5aae950b19b5358fe64591
+GIT binary patch
+literal 352
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$)jeGtLn>~)y|yu{IY8vt
+zNB@^M7M8rYp?+eDp+#5!gA0mZ7;9KwJ`pftEqrrDu{ouPM{<eC@<#zRjZW;EbAK^y
+z_ZF2k3hVw?Um*Ct$ntpcI(H@p5GYROt&EWP;WjDe{6v+xefpD@Xn3yOC{$n=@?hQb
+zjEym0zlooox@yw|72`0aHyfMYt1VpFVR*w?rbzFH-u2>JVl!j7=X{R-w|LWYnLi1f
+zFW91|y1w6gTP``Kss0{Q;H0Q^&u6UC*|M)b<NN9D!LvJ_m0NU+RqWsSruOgMwAIHC
+zZ&ovBZ)wb*_sxCn`#o_p-`nrMz307Iv}aK4^{^>RE=w7H)-kITn{Dvn?DgZ>yYtqs
+vuR0&ubEr~m_A;(jn|_EZ8-P6l1r3!y82$GbC`{*C0~Ysm^>bP0l+XkKdcB!S
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_right_1.png b/2DGame/src/Aset/RedSkullHead/head_atk3_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc6826f8b14aaa933bf2c7040ff8fedc04c44c58
+GIT binary patch
+literal 341
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$WjtLRLn>~)y}r@wu!GF;
+zkMUiLJx)G|h+kllq9ZHQwK#d6QpaSA6e0P87Z-}e98uSpyCh|jPi3Q%dSQwEa&Gr6
+zdDFX3erHyEl4tR5di^^+AqEgQaKI&(XHxpgiA#<?jhVD1GGEn`zh6IaJ#&G&oo|}`
+zuhp9_r0wOEIx_J+BcE^Fq}zE;tp=Zde#<@i|7n25f4hdXmEoxuPr4Rdd6p2%b1<6W
+zo%!2om7ArU+8>n)Zn-^|H(}P9DRcB+{k!_f?nl{+TJegi+Q}++@7%qXyZdtT+}ax6
+z=Ub+xuROW=O3l0bXI128KmT#W=TYI`ob%j!)6`$zdn;<xu;Q&(hFssOO&5+{Ej8(2
+ksN-I&{htNwcqn+WIzOu<H^p8wX(mX-)78&qol`;+0N_`Y@&Et;
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_right_2.png b/2DGame/src/Aset/RedSkullHead/head_atk3_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..7e4dd0eb4ffbe121b4ff97d78b0554baf3966fbf
+GIT binary patch
+literal 350
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$RXtrCLn>~)y{?#j*g@jh
+zNA=XABp;u3@e6!hrge52Sw=?wVsx7+C7hfTGG$fg$u1*9!*85kp_+lJTJZ}E1W#R=
+zaXzGP@zSa9OJDwHS1eHPtA2O(t}7D*2v`_Q{MyjJ{jJlasO!@wEqR%u=lN=Xoy%0d
+z1M@4C^YXr=XD)h~k|%d$;?soNYWgSh^>v(AM6Rui{IolV`}uwL4RNm`XT3SA7Qt=$
+zVP8vvP{V)U->LiJcom%tZ?l|!ypCsqpt)%LmYDyye^{O<%&6k(u}hz{WOsY@^=&rR
+zVYOeYC8{0fJ)fwum#1yr+uE;>wH95jE&AT-_4{9x$n)jut^f7pUo$kt*#GtXHGQ#;
+sZ%OIpZY}u(>l~c^3WJ>w1q)XFW7r^;@@&!~KOvBir>mdKI;Vst01l^=Qvd(}
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_right_3.png b/2DGame/src/Aset/RedSkullHead/head_atk3_right_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..33478f7b0a0773331f5998265308186de234e00f
+GIT binary patch
+literal 355
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$wLD!MLn>~)y=Lfr*g@jh
+zNA*W90<0{q=?lmhv9Y&5dNIRa@QA03ktciMq)QhaWn{X7k6&8oaZ+XGCsvmBfH_D0
+z&e4;ZS~l^S!QcN1Ecc`j*?xcaPK5ykHe@r+mp^~$h)2->H!hP*X6vbVHea;JC}nte
+z<gms+(>Sr6X_sA<9pC(p`dd1A`jcyCw>jVVyz$qzr{<C3=l1g_Y`uC~>H99uD&7OU
+zN$E@l|1-Cr4d1<RWx$@Crf)koGqwb-d9fqD-`@6~NtsNQHLF})oT}&a>*1wu|9)_A
+zKmGpOd&cIA7Asb1O<3~#_U>K(_WW68t<;m0nweB}w{PS3wy<A+DvbB$9p91vJ0&ye
+y+2n;Y{o9sJ4S(oset6S~(yBT^4zMp^;NJuGW~S`6<sv)0Kti6belF{r5}E)ak)4nL
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_right_4.png b/2DGame/src/Aset/RedSkullHead/head_atk3_right_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..33478f7b0a0773331f5998265308186de234e00f
+GIT binary patch
+literal 355
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$wLD!MLn>~)y=Lfr*g@jh
+zNA*W90<0{q=?lmhv9Y&5dNIRa@QA03ktciMq)QhaWn{X7k6&8oaZ+XGCsvmBfH_D0
+z&e4;ZS~l^S!QcN1Ecc`j*?xcaPK5ykHe@r+mp^~$h)2->H!hP*X6vbVHea;JC}nte
+z<gms+(>Sr6X_sA<9pC(p`dd1A`jcyCw>jVVyz$qzr{<C3=l1g_Y`uC~>H99uD&7OU
+zN$E@l|1-Cr4d1<RWx$@Crf)koGqwb-d9fqD-`@6~NtsNQHLF})oT}&a>*1wu|9)_A
+zKmGpOd&cIA7Asb1O<3~#_U>K(_WW68t<;m0nweB}w{PS3wy<A+DvbB$9p91vJ0&ye
+y+2n;Y{o9sJ4S(oset6S~(yBT^4zMp^;NJuGW~S`6<sv)0Kti6belF{r5}E)ak)4nL
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_up_1.png b/2DGame/src/Aset/RedSkullHead/head_atk3_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c721b00dad81b569ecb67ac53d0b2013c2bb71c4
+GIT binary patch
+literal 254
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$j(WN{hE&{od)1KZkb%gt
+zkLw>5T9xYbJrX=3Y+-59*}S;J!n5!T%cCnBOEi|2yt(rGi00CagD0ad{m(xg?X+*t
+z9uEcxFi^U;-rOQ*n%ksj-7{4*eYrd@ef;)e4!=UT@?-YI&FfYN)d{Rx=e5++utQ*3
+zt?a(Fq2~Yj5-&YZ`}Xa=(}ZHil){uZ(fOPG7i7Cxh#ttQ{dMhE?{DMsVz!9upO<dV
+tt7lDbUy%FrZQb`k=~Hi+p_YPy@&~5mDDy={m9AbOzNf37%Q~loCIGG<X6pa|
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_up_2.png b/2DGame/src/Aset/RedSkullHead/head_atk3_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0eaa45b931bf4d1a61c80e77e588e222e014f0e1
+GIT binary patch
+literal 255
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$j(NH`hE&{od(Dum*+Amx
+z$MlaDetnlVe&M(zT=I#dZz=nPK3m6^Pc-;~j$AzXdr7d0$iir*kN<C%a8{oD9L&T3
+z0yk!=99dKvD&=W4w|~--ebTC)+mCB^+BGc9^_eFA`m>S$sZUO)ZC1W_d#|`e(fobU
+zJ?Z(1GEU_e=Kb^M=+bLgnA`Jq*Xgi?*V2Na4AWo#y?-^{_P+evWla0GAKY$oL~Z-3
+wgyW0OU*<Prd%en}?B8yuf81be;UMWNtN0Gv+v^?v2!X^rUHx3vIVCg!00DDnrT_o{
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_up_3.png b/2DGame/src/Aset/RedSkullHead/head_atk3_up_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..8623816bb6263c4a9d86eaec398cc3d5eab8fbae
+GIT binary patch
+literal 258
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PI|gHhE&{od(Duq$w8p?
+zA^Ss%kSQ&b3RoU<uCZxaYIy9FfVY3b8VycX!<I>1zY|(-CM9p*aq$1^8Cf%DZdYJr
+z0D}YaoHdpw68Fzk(bPBc3<@rvwB+$y!8Q9Bb3^?KC)Le6zA${w5~=n$-@BH%PET&1
+zp5627$tuo;{X6F@-{11#`sMkX^JXb0>{brD+VJ+>m(s6ib$8guN9D5QyxteWq7+|L
+zZyUen>z)&HeDAOR->^+<tz`LMNfwCJ5c_ZKW&H8NUf3m3E(|2#>FVdQ&MBb@03V-e
+ANdN!<
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk3_up_4.png b/2DGame/src/Aset/RedSkullHead/head_atk3_up_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..8623816bb6263c4a9d86eaec398cc3d5eab8fbae
+GIT binary patch
+literal 258
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PI|gHhE&{od(Duq$w8p?
+zA^Ss%kSQ&b3RoU<uCZxaYIy9FfVY3b8VycX!<I>1zY|(-CM9p*aq$1^8Cf%DZdYJr
+z0D}YaoHdpw68Fzk(bPBc3<@rvwB+$y!8Q9Bb3^?KC)Le6zA${w5~=n$-@BH%PET&1
+zp5627$tuo;{X6F@-{11#`sMkX^JXb0>{brD+VJ+>m(s6ib$8guN9D5QyxteWq7+|L
+zZyUen>z)&HeDAOR->^+<tz`LMNfwCJ5c_ZKW&H8NUf3m3E(|2#>FVdQ&MBb@03V-e
+ANdN!<
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_down_1.png b/2DGame/src/Aset/RedSkullHead/head_atk4_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..d0f31ec2b7f88c23320a38f6c4990642c48aaab6
+GIT binary patch
+literal 328
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$`8{16Ln>~)y>94rBtW3y
+zVdb@Go$eDNo76W5X?rFL21Pv+IVim33(G;{h=^q(-6Bb%YxXpFceS%beq&1hdgz^2
+z)LQ9#|KwTJF1MJU;n7!O009}9@A2|l-FL3tzpNuDIC1rBY4KXdQ%c)Syq~=JQ>6U=
+z+pkUEm1N$&{-9*^WY(@t8QcbCi!}~heq20<H6WDx^gHv+X&tMguE+|A-HYG3V#TVn
+z>6ag7zB)B)*RN@>cVAodzTx}ill_HPyf0M07n|>`u2l4YqtvI@g%Ygq_jZ?woKm`<
+z@z;QBRn~3uBQILK&()Z1-Iu-geH8ac3BLWGx4qtdt<PWo&bR*u-rj8%2D=vqZfw+l
+WB2qZzxYW)yAR$jzKbLh*2~7aA8IUso
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_down_2.png b/2DGame/src/Aset/RedSkullHead/head_atk4_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..45a29937084570462b24abddbb4aa2c95a2f9c53
+GIT binary patch
+literal 336
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$#XVgdLn>~)y=v%n#6jfP
+zNAbubPSYkhEjz^-w3H`WuexQ*BgUeZ1jTs@6%2ygHu`9aX{M~+FjYJt$Vc#qw2icR
+z#<m-J%rpP5my&CISUb5=nTY`m4yYfzB5hW>R7q*Qe*XVg-}%osb~A|S&GNtGGs#5y
+z)%)LbJ34l8BtBg9bEEy%lg<{OYuS9n4*WP*E!tq{c768Mlkcz1o+^=CaxMHp`GdJ@
+z&gOBbWty41+LXBb{DO`XU(deXP*=6bdezCFNB^WXY&DaZ|LgeGrx$;Her>(s8k<pg
+z>cniBRw?&|d5f2Ri(OrN{gqi%mQ1Ubokn-e>|K}kWw#s5+I4BuiN72UE>AA}dC33a
+g*%wBL!$F|nG5a6u^wvo)dftM#p00i_>zopr07{ROJpcdz
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_down_3.png b/2DGame/src/Aset/RedSkullHead/head_atk4_down_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2bd715831040426795a82d27f4b4fe00536923d
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y>95m>?m^V
+zW4`LrmQ=2pS^g8WQavP#S`t*l!YrLO2z+EX$lNjEm{CNhE7!)THARf6-I`(_+0MI(
+z$1*#X6yE*&f7Qc{N6*Zze7{kM0R$XQyOiEMk!5M_xohvv-y-(5`&X6p&$W`>cU^wP
+zb$OAGUk~q9iJa>B;>ybpsq#rvRTG!LwS912IAGn+Fx3Oq`HMdmye?n-F<|q{BT}(U
+z`MmkrYXXxmROi3`@++GCuDw+-hho+hi788(4?j+-tt{MRxGgj2&ubwLMVF_y>+jtD
+zyQ!|KuJfMvBlG<IW@(o@RrR(VIl8SN_Vnf}pLDjizK(j76db)~TJh=4TRhxC=kC8I
+kBrdMs5N`^0Iu!i5qg`Q|zD9OKdmc!{)78&qol`;+0EbtSQUCw|
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_down_4.png b/2DGame/src/Aset/RedSkullHead/head_atk4_down_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2bd715831040426795a82d27f4b4fe00536923d
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y>95m>?m^V
+zW4`LrmQ=2pS^g8WQavP#S`t*l!YrLO2z+EX$lNjEm{CNhE7!)THARf6-I`(_+0MI(
+z$1*#X6yE*&f7Qc{N6*Zze7{kM0R$XQyOiEMk!5M_xohvv-y-(5`&X6p&$W`>cU^wP
+zb$OAGUk~q9iJa>B;>ybpsq#rvRTG!LwS912IAGn+Fx3Oq`HMdmye?n-F<|q{BT}(U
+z`MmkrYXXxmROi3`@++GCuDw+-hho+hi788(4?j+-tt{MRxGgj2&ubwLMVF_y>+jtD
+zyQ!|KuJfMvBlG<IW@(o@RrR(VIl8SN_Vnf}pLDjizK(j76db)~TJh=4TRhxC=kC8I
+kBrdMs5N`^0Iu!i5qg`Q|zD9OKdmc!{)78&qol`;+0EbtSQUCw|
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_left_1.png b/2DGame/src/Aset/RedSkullHead/head_atk4_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..70720ba7fd45e2237142d0ebb7f612a68f7b76c1
+GIT binary patch
+literal 351
+zcmV-l0igbgP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003dNkl<Zc-rmO
+zv1)@*6vpw-(6K}5(6LXDDPwRHAHktR=mYo&(#auY3gXzQLk7v@7&1sHPQ{`40)-Az
+zI`su^mnu4By@LLKa1rlvImdIZM*;u<003Zi9NPy*VPGW5^Ib{O`Sd19iqp&)BLP=7
+z1NVGa%hh_Yzg(?VSEVGGF%q#DGx&ZI+KRAkVe6nv!S{K-+qKB#THuoZ@*mA&&cRzv
+zKtI^JDhKcV_ON{kT4{ke%^c5nO<k4RJU(^%)yKI@MEg6OMGJi1T@Swge!J82@l}(X
+z1EMf6FNc#h5B{Lc58uCC?)TfBB&lf{Cr-0zjhRKBm?BS16b9z!>%Cj|w>N|5EJooX
+xPfS|{bybc&0s{a50000000000006)&`~f9Xa3I}J!{q<~002ovPDHLkV1icxmev3O
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_left_2.png b/2DGame/src/Aset/RedSkullHead/head_atk4_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..96e4da73dccc8b2c29ac270529450b878f32a1d5
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y=Ito*g&G~
+z;rV6Bng^Ya&rt|I_Tb_V4mofB2g)=2B)ygg8I`>ivMSY)^wONy)BcEC#O4>@t03;m
+z6A_w6-ZRTBas4y@%jroBU|^s>@%+(Mn+zsRdAd^N<%fT&p10n83tYjVS0g&_>B_Lz
+zXH)97-dmBK?P;{Isl!?HeVf6&4uK^3ZW--+Q=hKPowzx>G5KF#eZa>#-QUF;qI0fa
+zo4oP1oTA>r`uxVXdGe{1S-ZAfJNtI--2DCgW*r~PExN^i?A$l!&A-Qgo9D&bpZ~rz
+zbZTp)8n^M6-bgj>&y!+q7KVzc9Xb2nwqarZo9AtYUwUUA4gT@??a7|$vDdGue`NV4
+l)lhxLe_;m1{b0}#`IFTrteF2Hi}yy5fTydU%Q~loCIA)ym#hE)
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_left_3.png b/2DGame/src/Aset/RedSkullHead/head_atk4_left_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..011323eb14a6a8fe0bc562c5e4a965ef74f78672
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y|ysxu!GF;
+zkMW0}NT?=l@(&1&RC1P6-1LU=6G!5zB%j_uOY7iOYVJoRRJB}s_8d?!dS76Cx=?WH
+z$*IqNH+Ia~^<V%0|EDSpVBmB5%y+g=I;N9E)F-OE{82ecCAa){;J32Jn?G1|Zi!i2
+z{rdFPsM1i6Ns`JP4<>b$JHN0>%4l5AXA!<f+fT__Dcqdt`Je6oGnzET-<vXQzp+cJ
+z>ixS4o?4D7$;P*N_T7_DTnSxx_VD7^^>uw_9q-C5It731-T$`s@AT#Adu8{n|Nd=i
+z`pU?b;>%`BBU_3;%iX*A-NyUu1@-@~EEmj{*4{C=wajGl4zBvzJ+t0zSiL&wi}r@^
+l40p`rcV|G{4+agMKbZqo7xV975ZwS0@O1TaS?83{1OOgbl~Diy
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_left_4.png b/2DGame/src/Aset/RedSkullHead/head_atk4_left_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..011323eb14a6a8fe0bc562c5e4a965ef74f78672
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y|ysxu!GF;
+zkMW0}NT?=l@(&1&RC1P6-1LU=6G!5zB%j_uOY7iOYVJoRRJB}s_8d?!dS76Cx=?WH
+z$*IqNH+Ia~^<V%0|EDSpVBmB5%y+g=I;N9E)F-OE{82ecCAa){;J32Jn?G1|Zi!i2
+z{rdFPsM1i6Ns`JP4<>b$JHN0>%4l5AXA!<f+fT__Dcqdt`Je6oGnzET-<vXQzp+cJ
+z>ixS4o?4D7$;P*N_T7_DTnSxx_VD7^^>uw_9q-C5It731-T$`s@AT#Adu8{n|Nd=i
+z`pU?b;>%`BBU_3;%iX*A-NyUu1@-@~EEmj{*4{C=wajGl4zBvzJ+t0zSiL&wi}r@^
+l40p`rcV|G{4+agMKbZqo7xV975ZwS0@O1TaS?83{1OOgbl~Diy
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_right_1.png b/2DGame/src/Aset/RedSkullHead/head_atk4_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0256b6203067de330448e17668ccc67fa5523ab5
+GIT binary patch
+literal 356
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$wLM)NLn>~)y=Lfr*g@jh
+zNA;r@7nZz;*zZtqLPAESYjLujtAKjp2^HBRo?h<lj~)cfv6{x`>ZNvaioSwH%OjO{
+z&r1|TZn^F_{Nw*Y!5z|*s^6Wx>&XBDf2<qVi>GHMsbp4^DS1ZeU7NJzVv5)ntA=Ms
+z4r}}~j1${At$XWc1-_a!|JI%K&iW=Tu2>SYexL5o+OpQq&zW!Necg0oZ+?^PefbC0
+zEXx^9{=ZC{nIGPKI$%zI)3+U)8CwF^yr_uixA)7RBiA11*Vz7C-1E}Yuc3FpU$eh*
+z@!9IX)dw<+xL2*>QhE9B+q!r4w`#753c79FWMbGHcl}1Svv%#C{j(g`XV3D#y~)II
+z_0Jn?o+V#Cwfe)p*@=-)tZesluz<Y*13%{GtFO#%vp-nI3lj2l^>bP0l+XkKM#G&K
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_right_2.png b/2DGame/src/Aset/RedSkullHead/head_atk4_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..8159e5681ee94bdbccb32cc1560fd2c283ac77ea
+GIT binary patch
+literal 340
+zcmV-a0jvIrP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003SNkl<Zc-rmP
+zu}Z^09LMorq@$FQp<{i4(jjB%;7~et%u@t$k`9@~M{slyp^NwgrIVCQB~xCY;3SUj
+z=XBvnt($k6d_NFE?uKx``{(W=0RR91005v{qL44ov(!k^d@++GZ8tkf(%t=Y)an4-
+zfsd2vQGZny+HQ7Ug6M^s{ZoUN<hGmN4&f}s?Awz6$*FMueE`i;ugW6mA{aCPH;B#z
+z;C|C?nK!G!S13UiLA%}A0LIBw$z)#lKRw=h+YW>60uL{*lBDa^P2F}Fp6lZMvpc7-
+zJWEZUrRL*pZ$|OJtmD2J#e@3Uo)=op4%WTf%SQmwU#W!V;ixJLT`sSpP6Y5>7{31r
+m000000000000000TI&l`0c~XdK(n0y0000<MNUMnLSTYAHkrTx
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_right_3.png b/2DGame/src/Aset/RedSkullHead/head_atk4_right_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa6ab32ee90842f73249a911196374324e1ff05f
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y}r@wu!GF;
+zkMUiLJx)G|h+kllqQl2`bYt>7C6DEo6es`S=;L#J5meK3$<u4uBu#w<i_XQrOLrBx
+zyq*^0vrnEwvHWo1{y)X#6B)qZg1%!g^HR?omCUMgWzSo=-zP0OzTEf1ONKk0{fkfb
+z|5G}@<@US1tcBN(C@fdgKbdQ8=Ol6E@3-8O|DT3f{I_e!S}9(6ZI^4og)a@c+zYQU
+z+{wSC`#H<>2hY-Pt{3vk%^C_#0!wUlf5(UM$8A6CR@V6Zy1D12nw=WA@9Cc}{rdCn
+zeBtm}N7Q_iK7TDVSX_{C?P05A>)}r~=ZRaL^}DwB_UUkj#(u9Aa(!Jkm*2jzd*RBk
+kzx85UJrl(BV9;>Ris@cxZi>}yDOHewr>mdKI;Vst0Q~`#hyVZp
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_right_4.png b/2DGame/src/Aset/RedSkullHead/head_atk4_right_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..aa6ab32ee90842f73249a911196374324e1ff05f
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y}r@wu!GF;
+zkMUiLJx)G|h+kllqQl2`bYt>7C6DEo6es`S=;L#J5meK3$<u4uBu#w<i_XQrOLrBx
+zyq*^0vrnEwvHWo1{y)X#6B)qZg1%!g^HR?omCUMgWzSo=-zP0OzTEf1ONKk0{fkfb
+z|5G}@<@US1tcBN(C@fdgKbdQ8=Ol6E@3-8O|DT3f{I_e!S}9(6ZI^4og)a@c+zYQU
+z+{wSC`#H<>2hY-Pt{3vk%^C_#0!wUlf5(UM$8A6CR@V6Zy1D12nw=WA@9Cc}{rdCn
+zeBtm}N7Q_iK7TDVSX_{C?P05A>)}r~=ZRaL^}DwB_UUkj#(u9Aa(!Jkm*2jzd*RBk
+kzx85UJrl(BV9;>Ris@cxZi>}yDOHewr>mdKI;Vst0Q~`#hyVZp
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_up_1.png b/2DGame/src/Aset/RedSkullHead/head_atk4_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..d38d5c805676713f04956461fd26c96e50a84eee
+GIT binary patch
+literal 275
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Zh5*mhE&{odu=0clY_{y
+zkNl4WcpP0lb$XR0)Hf6{C1=VUh>&DAICg4MfP}NgN{J@jbFa>b9=X8r<i~%j6QXx^
+ze=qcBVgLg*Rf%8B-)>Kxxa4S&p698}PLoP3?lZsV{!lf~XU>xQ&v$8ws;_*tDrBDM
+zUXetzX=iuO`Tp#_E64FE?$y6)x!SF2XO~Xzb+~PRXf@Ls^W*c^zAroY_2abdf*IN0
+z_bD5k&=qi<IC07C)axsQXD#F0vy1gj+ov@KvDYf?Ic_SRc$E$E6auI{VD^>q@|~(Q
+Q-2)`(>FVdQ&MBb@0GfDhxBvhE
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_up_2.png b/2DGame/src/Aset/RedSkullHead/head_atk4_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0eaa45b931bf4d1a61c80e77e588e222e014f0e1
+GIT binary patch
+literal 255
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$j(NH`hE&{od(Dum*+Amx
+z$MlaDetnlVe&M(zT=I#dZz=nPK3m6^Pc-;~j$AzXdr7d0$iir*kN<C%a8{oD9L&T3
+z0yk!=99dKvD&=W4w|~--ebTC)+mCB^+BGc9^_eFA`m>S$sZUO)ZC1W_d#|`e(fobU
+zJ?Z(1GEU_e=Kb^M=+bLgnA`Jq*Xgi?*V2Na4AWo#y?-^{_P+evWla0GAKY$oL~Z-3
+wgyW0OU*<Prd%en}?B8yuf81be;UMWNtN0Gv+v^?v2!X^rUHx3vIVCg!00DDnrT_o{
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_up_3.png b/2DGame/src/Aset/RedSkullHead/head_atk4_up_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c721b00dad81b569ecb67ac53d0b2013c2bb71c4
+GIT binary patch
+literal 254
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$j(WN{hE&{od)1KZkb%gt
+zkLw>5T9xYbJrX=3Y+-59*}S;J!n5!T%cCnBOEi|2yt(rGi00CagD0ad{m(xg?X+*t
+z9uEcxFi^U;-rOQ*n%ksj-7{4*eYrd@ef;)e4!=UT@?-YI&FfYN)d{Rx=e5++utQ*3
+zt?a(Fq2~Yj5-&YZ`}Xa=(}ZHil){uZ(fOPG7i7Cxh#ttQ{dMhE?{DMsVz!9upO<dV
+tt7lDbUy%FrZQb`k=~Hi+p_YPy@&~5mDDy={m9AbOzNf37%Q~loCIGG<X6pa|
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_atk4_up_4.png b/2DGame/src/Aset/RedSkullHead/head_atk4_up_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c721b00dad81b569ecb67ac53d0b2013c2bb71c4
+GIT binary patch
+literal 254
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$j(WN{hE&{od)1KZkb%gt
+zkLw>5T9xYbJrX=3Y+-59*}S;J!n5!T%cCnBOEi|2yt(rGi00CagD0ad{m(xg?X+*t
+z9uEcxFi^U;-rOQ*n%ksj-7{4*eYrd@ef;)e4!=UT@?-YI&FfYN)d{Rx=e5++utQ*3
+zt?a(Fq2~Yj5-&YZ`}Xa=(}ZHil){uZ(fOPG7i7Cxh#ttQ{dMhE?{DMsVz!9upO<dV
+tt7lDbUy%FrZQb`k=~Hi+p_YPy@&~5mDDy={m9AbOzNf37%Q~loCIGG<X6pa|
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_down_1.png b/2DGame/src/Aset/RedSkullHead/head_dead_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..496ee50318795e58a6184b27631eff6cd375320c
+GIT binary patch
+literal 332
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$g*{yyLn>~)y|yvykb}(e
+zkMSWgU7MFU-#>6NP^P(G!Ol^A{sIe)4*v%szZhI=m<okXKA50s=h)unH+T1(%Ton7
+zJ1$uJ?w_yguJHZ$|Mz<8j0_A62kb?D%sY@`V{&xk&!VR}alH2rE_RHcoA<ul#y82+
+zXdTzZ52E`d?rciFefHkTn5^w0cKT9ZR!26}Oz*y=vMqYSmzo{Fnf9zLU;0qL_WQf=
+z16#G17_n-U-L~7!^X{#jK-<EJOTJ&9e(BtD&ovi6J58FB8X2(ieuCZv&1l)%XaAjV
+zuD;7O`QwF>U3)jH<{#d@hx1zA!vmi;eqXz*zyBTI@yO55t8Z0tT&b&>q*7a3XYt;S
+c0U0cK<)?Ba!hg0?<9?8^r>mdKI;Vst0Gzp%5dZ)H
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_down_2.png b/2DGame/src/Aset/RedSkullHead/head_dead_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8401b04600628fcdf9402e7ec77d34b3f4ba991
+GIT binary patch
+literal 262
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&U(5yhE&{odvzn{AqSCT
+zAN3D19$}oL5V3@3+Cjk}Hue)tP8$RcvdTCFMOZj_NCquCWi#(;XGU^iBlpk$s~)f0
+z@m;R`y(a?%JX4wBG$D1O<Zioo`GYxJ0b(;f%Wu#ByDV?6Xwt*#Pl0nhCOz`~Ww$y{
+z-P1^~OW@axKUG^zuI>%nXYVzsZQo>-*e@k@;V)j-|M$7Jujw$y!>Zq`Ih&mCYjz3$
+zelz!b!-4PX^gXu;nw46gQkii?;*TE4X9)1;G3)XO(^DQt_s<0hdb;|#taD0e0su`N
+BXo&y-
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_down_3.png b/2DGame/src/Aset/RedSkullHead/head_dead_down_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf40ee314990e6e00666a8fd75173a56fbb91db8
+GIT binary patch
+literal 249
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$4tTmahE&{od)1JO$xxv6
+z;qr=x3CvGe!lor@$|d@56c^Yg^5$r8L{wL6YeeT%_YGfo`g$Y9Voy8V_-pSm(bIV5
+z839fP82D>&LU-XRoj2CoZoQlI)biBZPoIyjd3z#AG-*aK<0IDNlQZ|Kyz~#;rCyPK
+z(7M`gUD>UCop;UU*UY5mzG`?dckS0z-#>nxz0ptHVbZkuCGWPM_Fp5u-(mCF$9LrU
+qpFgp8oVIF{huL?SZ43+z`zo1Ve>3>>zv$R(kf^7tpUXO@geCy*cW1}|
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_left_1.png b/2DGame/src/Aset/RedSkullHead/head_dead_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..2621b9867ea2f84777550a05c1226f1aa8e0a374
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y|yvykb}(e
+zkMTh-1FWW(ypXoA?6T<eS6IrgFt>*3<psqlkDg5M{KX(t!&E4Aa)xI9g@p@)pX)sr
+z5xm{e-0A-5Z;$!i_x1mO-}htyfdzRov&}vmRhhJB*9nO2I^O1cu=;P`thL|rY&(@b
+zja<bRB|85&{9xwat^G%DEy=9<rnF;Qn|^ooOTH7_^N$3Uv8s4}z8Nv^`OH(I3i>s<
+zRu8W5Me3Tby2JCK`NGV7{{L+MZhCg;Xgs4m$K1I6$)Eh}JC$v1_h(wX2;0nXoGn_&
+zefPER%^PMJCs@2#bu;UK=1-lPi}sG!+q5^_|CIWlb6w7iFW2|muitLo_wJp%is$|K
+i`Ag^6fn5#-0nE{kS&_-F79F<%iFmsDxvX<aXaWGc$CMxd
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_left_2.png b/2DGame/src/Aset/RedSkullHead/head_dead_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1db82dd3088c46bbc147e9c8b1ae2e8b78cb0b4e
+GIT binary patch
+literal 261
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&Um^whE&{od)1KZkb%gt
+zkL!;zcd&n8IjWdks3W&<aYaL%g9e{c1tY(Ltc;D*%LuEoSCu`%E+R4}%?tnE7ZKuk
+zZ#(I`3Ii0lDRb#Q*mPoTw7lQ-3=>w3?mKC#pWdzu-fl0NBoy?i(^J(mZKCbDRiEP~
+zz1i;C@!$66&z!8)-fO?6se4NO@|#q0<?QLdg&hC?T1I~7+BVOL{}K0&l=gkWNkQM=
+z?ETW9v1FaT=Q=^N($~2{Eaq(S-Apix85kHE_}|H_G(Gk0*Q%2suBWS?%Q~loCIA<?
+BV>bW*
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_left_3.png b/2DGame/src/Aset/RedSkullHead/head_dead_left_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a7bd2b6e7155c4b9b97832894471de4f1179f2a
+GIT binary patch
+literal 249
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$4tTmahE&{od)1JO$xxv6
+z;qr=x3CvGe!lor@$|d@56c^Yg^5$r8L{wL6YeeT%_YGfo`g$Y9Vt0!={jv9$=xIFj
+zi~uJC98B0Bcj{zlYU2BiN2@Mpo@<_>Z$H=fR^OV_PG5p`9ripZFj+TUrB>6cuBlvX
+z&*tB6bK2jYdSq9Tp1XKrC_BshoR#i-``6#^NsVRjoV7n_cbuR6#{EB7XXVO0uiJ0^
+m?}@rcT&URGbGC5%{#_L2y<_lcwbkwQATdu@KbLh*2~7aD4PgWT
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_right_1.png b/2DGame/src/Aset/RedSkullHead/head_dead_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ebf1f94c7dcfbeedc23337519f87cd688717d135
+GIT binary patch
+literal 309
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!${&>1LhE&{od(Duq$w1`T
+z$M%N;wk?yD75&<TB_1>OOjcLuJ0hXZuI86u(Nt*C=O@<`edVZ-OJa7$ssGy#Ui$L7
+z`mHb{0|+Dw--t`tAN}&%ejR=0a3+r2{F;eJjOMz2{eS(lqSB&R&O=@dUYdJ7k_0EN
+zKRf&VOPy8C5>_n*D_W%w@<<&za_nV%*O%2#?3dpaZ>kV>n7&S65BGvqs~(i?wJtv7
+z7t+AFD3<m4W6wQ%S+3u1j_LZcoNJcijt@LhD;sq5nJ;tI?p;6S(mg(>Ug2x8x*H?U
+zsh;+hJS%e{k3C=gV0~zUnsYJ#jOk2ZheAO^Xnxc0pc7IXCqD&=c)I$ztaD0e0suq`
+BdT;;$
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_right_2.png b/2DGame/src/Aset/RedSkullHead/head_dead_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..016348a4de46ad61dcff4a0602ac69634d0427b2
+GIT binary patch
+literal 260
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PJ6mIhE&{odvzmMlY`9h
+zkMkcrHZgTe{=(6Bk=eq;waJ8YZ-f7X2M?5G`X0Ryu=BrOlDIRq`Pp~llZx!$pYGVt
+z!T<pWk}CG!Q0a7fz3=jxFJi(9old)N=d-__x-wl@Nuv129)nZd%AQ&8uRhl=;}dM!
+zD1GNkfKGhuZI4NO$6rS;S?Mkzt1wO9Git4Qv&Qn%m7mNXzGlb_tNLrcAbWN=i}=yI
+zUHj)T<uUCLn7WdEp_rlnWQ{F<3pt>6gFr)P1=HIPwz;QOC8a=oPgg&ebxsLQ0J2eJ
+A!2kdN
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_right_3.png b/2DGame/src/Aset/RedSkullHead/head_dead_right_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..a2965e6c7df9ff1280c065ac00466dea11198b56
+GIT binary patch
+literal 253
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$j(EB_hE&{odv#+cQ=kCD
+zg+Lt#odaAwdLqsnS)6w=tz&$+!+}M51B2lf7DJK6hfi?vIa{u4iWV+s7F?{q?sWA-
+z9-jKPhyE-K5O6izJNCop<QcKYmwgUhyM{SqN!}j&7k9nVQ)Qi$Q#bDUc`kZ;hwQiA
+zLHQ1w+P6lZP5L^$+tbCR=idIVKj+`aYqkgYN9KtAKg#wbdctwP<L}peVwQ+MCHrmn
+x?v1D78ejJpY`(Yeh-!!XoI}yi1t3<=d(Jawmwxf8Sr-C80-mmZF6*2UngG@^W(NQO
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_up_1.png b/2DGame/src/Aset/RedSkullHead/head_dead_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bb496953db0f5258a5f1f52e7774c15e0cd4a88
+GIT binary patch
+literal 298
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$K6<)1hE&{od(DvRkby+o
+z!}X5}=g2Hg{>br&)5_AKvtw~b$*Tt{at=p?r}za~mAz7|>b5dna&(>Gqu)Ncnl1mm
+z|EUNufWU$IoH6_rch*FCc1>HTqIsUn^U}*-JbU;K=+&6TdrW$@>W%I5$cHu^D^DMM
+z^Qe8z`?aS9)Yhf#kN$Lc(d$)z#G3YS9Y_<;*?wTX1?Pi*Rp0Mj_FnX5QVnnVkM-i!
+z4wp?Dmu$QJb^GtRoR6;0+3GM)^wj1<X9{Acs&$msm>pku{d>bZ4Vmo8$KNg}t$7#L
+qGhck+Mu$bI8DSl#!H$E21KINTq9a`%tlgOl67zKRb6Mw<&;$U(@q=0b
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_up_2.png b/2DGame/src/Aset/RedSkullHead/head_dead_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c0a574642dc4011ee901c510473b262da8969eb
+GIT binary patch
+literal 284
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$9(%ethE&{odu=0clY_{y
+zkL`&ZZ5uY39Eq5qy_QEfLP&i<3X7Mzf}g{RGp&=l6mKxCHg?qPVJw>SKmMl^$Nk;A
+z%R3lg;DLFj(DzKC@7X`^oxSo<S#(|2LABflPWhDq*EVtgv5bqF8kP6`_yW#}Tu&=@
+zRh=_C&|>;f|9SHsdG^mf)5Nct9Gaai;HEX@ZJzy#?Y_F9E7#uQ{TKAm^-1VzFI`80
+zFR|Av{df<WE@CXc%aj{jf8}`Axw8#A`ZmUIk28fYE&FeO;Mjt0xyJl=mC|`ICowSm
+ZnXF#S?X{y$zOxP_=;`X`vd$@?2>>iTZ@B;f
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_dead_up_3.png b/2DGame/src/Aset/RedSkullHead/head_dead_up_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0e5a0fa8d47c4313808a8da6d0fe38c03aae7239
+GIT binary patch
+literal 262
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&U(5yhE&{od(DvRkb%gt
+zkJBF&&XGA9Xw$U(14rLH2N~N&3(GbhrG?4M<&?Is2v%*gu&X%opWn)4irM?e6YT^U
+zkb!Qol)kOpx8S<^U3cbOWe}4(nqNM<sB)8(%kscKMO**HC@B>yoIhTfW!A9gM~s})
+zhl?>BbHA}4Tlk+#^~a4g_L%qUUsc@{+&?dS5pz?&5nt_A?pgo2mrS`+bL%?Swrjt#
+z(jC?YtUkJ$$LXm+$R;!H6}ijATAp?afZgyQe-C5l2B*{>ra4t00Z&&ymvv4FO#l!4
+BWqJSr
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_idle_down_1.png b/2DGame/src/Aset/RedSkullHead/head_idle_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..110b89d4c15ff109ad782e764253ccccebf5e9f6
+GIT binary patch
+literal 335
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$#XMacLn>~)y>95m>?m^V
+zqyD5zNjIIA-4b5nB^lIK!R#rzW{pi#L`Ox#QRWU;uG6|llej%agDM#nj|v4nWjdc$
+z9_e^AODyf*{#S-PXWq@8X>P;Gz`(%J@Pg-8#FuBk4yk0C&G(vgFYdmo=l6d7d;8O0
+zR3F@QBG+VIjkI*H`mY=7R8Q8ZC*JsezI<}P=UFY2Z)7)IXE7<aJ;h@2e2r#R{miq=
+zi_S%E2w$LA_Fs<wooGbdy=@;qU%tCO*>PUO(W}nV_4DTblPG`AQp&Vym6S)&G&MEP
+z)qew@f4#i@mi+C#8P8bP>J(YOF`KruGc_|Qbz*enlVvkfGLzcxF7tH>+3T=fKI6+p
+ec94_dfaAWn(S@+Y<wnI8ATdu@KbLh*2~7ah3XK5(
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_idle_left_1.png b/2DGame/src/Aset/RedSkullHead/head_idle_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e2937a7ee83fd2adc55e29143fa229212c40344d
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y=Ito*g&G~
+zq5iUD&4bRz=O_dpdvNgwhnzS61LYZhl3vS$jLO~$8I|ftdTGw<X@A5mV)KjdRS<XO
+z2`$Gjb`Kn*p8Vfj7b(O50v97&BDSpaQueHz=sC$x{{EyTcmF;3Tf44Ce4hBsYqQ_x
+z)a|{w>b;bw(Y|I6C-L`f25&j$3(fDIt9@^(_{`ji-Pw)B|F+i)c%C_0&3{05+xuBJ
+zZ{+gNZ(p!o?8aOE?mZ`b?wjt~UBBV;-Sa2e4FB>i&S<=U`}NK1^>sCuUVnUDlpj+X
+zIxBRS$>R$kGXG_-?Df#hnt6W?GD);wv&)lsd|{Txx<m8d>!(@0`L&L-ij_~OVfR^Q
+fF<!9ap+G^d-uq)Qztlh7n;;QSS3j3^P6<r_9ZHho
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_idle_right_1.png b/2DGame/src/Aset/RedSkullHead/head_idle_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b75e4dd1cce421ad4ee78d3790b9901e9fcb2b96
+GIT binary patch
+literal 340
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9E97Ln>~)y}r@wu!GF;
+zkMUma6DKW9u5ElYVWUNfMxX3w5yv@46es`S=;L!Om}uwtQbjfR<P>p%IY%!3ouemn
+z(du9D<oE1OC+-&9(f@xZR)qlss?@WRFW7j`RngVcSMj`k)^AeD{|`c?Rt*J@E~k83
+zykCnu*WCKDLff@Y`B{6GY`7cQYOtZ^_r53pi!|oc%R6kovU-z6muta=XAh1GG(|Ez
+zG?$%LxmjwBvtcaD-?Hb-Gt`V#pLg&2pIMr|Pj=ROrvBIAo|nG9^}YMe%<kgN<Kgvw
+z@s-nd*?8Z5{`;Qqqlwjh{&!X6uAcw5=R#)PriXXqr!l(ZhC6*O2$|aY?DXmt;*5X9
+i+@k-pfSnElyIx8=v*xBeVo*H}67qEQb6Mw<&;$TJT9YLJ
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_idle_up_1.png b/2DGame/src/Aset/RedSkullHead/head_idle_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..04b82dedc899c3a543a80a87e4e78642b0a9dc00
+GIT binary patch
+literal 277
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$?s&R5hE&{odu=0clY_+3
+zkL`srT3$(+G6yXhrz%GXu`5jRb6BIn$!gd#sY@}BdyPWNg0k|HAODwLnDGAY-p48o
+zAYi6m@bTjBw>BP^K9)>S2~Ab@^x9<e!LDJKN4r7S^5^@qMcp?3S{E8>cFp<5Zkf8g
+zZ*?0a51lJzKYlg7Md3ZuitZAL-FD_-32%EoXf>Sv`Z52t|Gf3v&4L@B=6%@4w7>1m
+z?y{=<;;(D}vGy1`PI@}&%hvm$H%~|i=R8x|^5l`ylP5e8(pQdt0J{Ya?$<KR_V8My
+Sd9dR!NX*mK&t;ucLK6Tnb96WW
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_down_1.png b/2DGame/src/Aset/RedSkullHead/head_jump_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c8de32c865985e3cff4140878674bc382587a2b
+GIT binary patch
+literal 348
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$l|5Y?Ln>~)y=LgwTp)7%
+zqkOL+A79HsgTkg`3zH9fd|>N2#$3SiD8a_@F{4jAUtiC$#)B57esK<$AI@K9xNPz1
+z;)!g%$9Q>a?72TEG=BeKFDJwR1`UcIckRdwJ?As&UEcfsNA%a{Mb*#St2asBf7zrZ
+zRlmRd2$;WZTerb0t)I)RrY+gnWwZI7*aQ2ltqk|8>jGFg4qupL^6&F5m0r=dg<rR^
+zO3Ckexb;B3>x)eqYx@p<Oj&iZaFg}C_;`;=e&^4XZ~XqZxo#c9^EuaRE}wUAw|{5-
+z+~)b5>!(F8%wg*O8m2z~bN$A9UQ#cgemxs}U$ipKbzWrXIUTN=Zl?RIiqdlbGnDFa
+s)!be)ZCj+SF4vz#Rep#UK)_+Q9m7(osNGSonJ$6&p00i_>zopr08jLoCIA2c
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_down_2.png b/2DGame/src/Aset/RedSkullHead/head_jump_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e3e3ded4532686dabc813cc65f4ff5c9038e799b
+GIT binary patch
+literal 354
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$H9cJ%Ln>~)y|&ToaDd3M
+zkNTH3I-dxzIx4QgC+mGY=>CGmKNxCT9x2#47M2LK^F5lfF=a*294GdVtXi^qsvRQV
+zA72t#`ny-<|NRon)4u!e6c?#7fb96olA2>B+3z!n?eIPo&AIxjp61*8@6BKSu==p8
+z(N@3h-<Mx|`R&WTs;MfUWt|qknf_n)(7fvcey{A9_pk+gsmf*EQC+23_17a%p67Sg
+z_S<1M6)OrWOC#3b3-S#5o>Q>G_D+2Gcl`%*xF2blct&lXRduiaYw7Bhm*19a>OT0(
+zQd3jMS}1ZWXZPiwb)U{}+wE+=?DNt&#f_`-jN~F^TE*NK>P}jzJ87k;_>x;E%x6BG
+xeddwImYT^^g&aP}`#EjYd#uF+@&+8N*d)J9IN|z_v^Aa}F;7=Nmvv4FO#u4Jm+Sxl
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_left_1.png b/2DGame/src/Aset/RedSkullHead/head_jump_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd65b06c81cfbcbb8b49c47ad56315eced6df0a0
+GIT binary patch
+literal 332
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$g*{yyLn>~)y}mH-P=Ls>
+zkNiz@A_OMeFlJ3s;Or0B`GG-HqbVbR!)WUS&nqlRGo6H36j@vaTErC`1x54=3@>bn
+zJ$gp9{LcULCOdueiucXAH_wX!3>w0@%*^`_9Z0$UYyN%K=}a0ob@tqSyX0E=?5Qe}
+z)15SKYV5nXX7#VA-=+E+pZRdOO3!{KI{yWO>8!7Ju0OudF3{R|a$D`Tit8fpKMI6*
+zZx=cc-!<2FdesYK1^o$6b{hPOw0S2}@SDryQuJ!^_4(U2TL`STO8Eb2$}5)XUE7V=
+zW4evwAFou&tg$(6S<iFt?~L_}4GfkazBPw0J6O|x`MP_5QqHI!wrKg8k`W_W1939M
+a-Sv7A>A6cLrks%k@jYGrT-G@yGywoi&4<VU
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_left_2.png b/2DGame/src/Aset/RedSkullHead/head_jump_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..621068715d90e4aa47ad68661db6f7afa441c163
+GIT binary patch
+literal 369
+zcmV-%0gnEOP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003vNkl<Zc-rmO
+zu}Z^G6vpu{ArDYGOJ|4Tkg;TN2zPW8aVSnsB2J<rP9owY#mNT{aqK7=I!LCHq2vjq
+zlN1qO;JTzCRXTbT+W&95+zdD8+;dJM0RR910I+sEmxo;*?b`V|HjyMLd3}>4T|c~d
+zbtE8g8GLLab;I7memCqX&r(UUbtECEGx%x}3eJ<@tOAw=Usbe)b=eYu8lY%_h1uY$
+z8UhzXFE)|#Ed5gj)xdwvgVkw)*hJbpywUUH#nRyBiK#w!)dJ22&TKlid6uewa8>U0
+z_l+d!<m^=Uw|BLE4*xy)*>r42!-4IzTh?xF*iO4;oA7SFtAoO=xLiMdd^hHDd{<LG
+zn<SE?Y?A0)zTQ8-ytVoj9t{U&$#3r*uU?-6000000000000000Kok7{_t<4wJku^G
+P00000NkvXXu0mjf7}1^E
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_right_1.png b/2DGame/src/Aset/RedSkullHead/head_jump_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e0ad955b1083f111b7fca82997e94fc690d60007
+GIT binary patch
+literal 320
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$**#qxLn>~)y{gF1m?(4n
+z<Nui&GZd;=CuOM33{MdE6<|HdBJ5*u(nrKcz(>f}!1$y}{sFa_Pk3!6Nk8`}w|Td3
+ze$n>ln&<z2|1<x&AR_}9Fde;+>)6}1@=fyFgI6|}wv}qzO+W8pG<BQ5=K3ase+w!E
+z1ufrf-xQM*!>_m`_~Un{xqG;ei8ETf-8MOE@3RW`A9@Y`ia$0n-)dgDF(#)@sLM>&
+zV9wh3bHB}ZIm}Mq5Ocy#G+xJa?aq%YRFxjx4?j@H^Uk`y$GxeL-R4#4u516F)NI{#
+zu>0=yOHa21cSeNR*6A;wTlD+q<*3C;tFG?J7u`SWdvmZ2#I0aZaF=)1%PeOV4$Ju<
+NzNf37%Q~loCIC4{gscDn
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_right_2.png b/2DGame/src/Aset/RedSkullHead/head_jump_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0653a5e0772b79ea459639e9124281bc9f853aa6
+GIT binary patch
+literal 372
+zcmV-)0gL{LP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003yNkl<Zc-rmO
+zF-yZh7{>7@B_E&^$I{s$I0UEA!69^X6hDEJh?A%|iHJB!adMIlMI1YZ3>`|QlA+`i
+zNGB;Get~mJh{e{a*V_JnOOCtYa&PW^hy(xt006+oahA35)$xImq_EYLB*oF7Si5<A
+zwf0`_vJM}%n)3Xhn9Ijmnn;qdRRnhx4qsN9w^9UmSyz4@&kugI#J?{<{?*H}G?{q|
+zY_i@0o*(3WUOcA@k)=s~Q_P}6(OTN}du=l#@P2i8bgP%AOU2P(Jqj?L1*hj{dbqon
+zBz3w`vEF&UmgfiBs_#156pdQdnC-f0)T*Z6Yn#b<XeQ&Kv9Wh$Rf^Dk|0>4*PH1i4
+zl_<d5$ES0liqcUmNlHiY+<aJzU*W%ka&P}+b20z`0000000000000007UdhTk7lxc
+SsGPk30000<MNUMnLSTXp?WbV?
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_up_1.png b/2DGame/src/Aset/RedSkullHead/head_jump_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b32b31abfa1b10377eee85d65099b1e241da03b7
+GIT binary patch
+literal 259
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PI<aGhE&{od)1KZkb%gt
+zkL!;*e-W5#B~~cpukeWR$Vp|3E_MNTe+9q3rOh5MZ>(&8q5EjcB*g~`CIbKW>qa{5
+z`yQvn$N&Zh<UO5as%&z4RCL3OJ%eIRCoQ@Bb)Jj-f!CFWm4SV)_hnBNU;1lZXsqev
+zb_4Fp%ITZ)m+>g_+BR?dwQxyr*!^?6PWLsu@9ofPc>C|q+OO{0k6WKJKM;23I_JCf
+z0#EfPq|ThU<Zji&y=!=nhSf{7xj<}%g1WDaY5dmbuWiZW0Eu|I`njxgN@xNA<Ys0#
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_jump_up_2.png b/2DGame/src/Aset/RedSkullHead/head_jump_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd7e397449483aec9f831d3593f19b561abe2fa1
+GIT binary patch
+literal 319
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$**skwLn>~)y=K^T$U)@T
+z$NVGCXB2}@h6x=}S~6*^*hhvW)p-YkzOhW3=U~$q(HWr|CU-E2>%D<lTF1phTFp2A
+zujg7nbI;80a{f#VAn?Dpv+zZY)t5<Ao~~5M+-~bJN$hm#+y9sQCe}<_?qwA_*WX=r
+zZr+b+PhRh9DO>Yowb#Zd{e_|Kmp;F|5S{&Z^^*7c@+Pa8)=jt9*Hqbg>y7h$@sC-i
+z5!ru#EMKnUfA#;onf>b;o@6ih{8FMVrt(4PsedOkKHcsS(^zBnyM6k4t>a>+w-%n8
+z*`Lq&e9p~We*eAk>zc|R_1<Fcl6^2$qS|4K>k5gIjg#5IZiNApySyLDqaS|>j<*E~
+NdAj<!taD0e0svdxjFA8U
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_down_1.png b/2DGame/src/Aset/RedSkullHead/head_run_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4236e7b7ae2a00d0e8e9ba206e2e6d24190480ef
+GIT binary patch
+literal 328
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$`8{16Ln>~)y>6Iy$Uvmw
+zq4<#-jD{ieEF9I3bqOvtcko#uEbP8QV$~}4jw*&LjSG|Aj!a-QR8-Ro=sehERM>cZ
+z={6;SY^9t3&G+t6{kVC)Y&QeQik3;+;$oi6+*Psr=FdOJulp~)e<e5jga6_5|8E{$
+zF4R|A<SVxD_O}PGvwj}yy3kq6pRtGGYhC|3hGP=4%ayOcHjk;B(|1H-vE%jwrGoE7
+zRZj#beB1Tq<M&s8^YniBe)#_J;QN1iVuCZz*&mK!yml*P_syU8;--sN{<Qyf?dj3;
+z?OV+zPS~rf7WHJNSmm<jI)C=R^TM7tU;EG396p!7?txz4E4>F{PSNEcw<3T8&p!t3
+V+@$a)FN~`}qMojPF6*2UngHUSk#qn6
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_down_2.png b/2DGame/src/Aset/RedSkullHead/head_run_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5ff5599a00cf742336570004471a2041fd7fdda
+GIT binary patch
+literal 323
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$xjbDQLn>~)y>6Jr<S26N
+zqj^%MqL|TC^$nXuxVble;g}@+ghTU)(;BA_3<nP>rFw1Lz_Id(mbgI#kE6?;1Dj7q
+zo3VM9CqDnbI&FF6v*c&9V+9#NVA11Ebq|02b-jFk_0#r_j-K><y?%yMk^1{?X8oU;
+zz3tYgt$#%XFWNY1Jm2}Fgk!%E|3Z;!_7t&(xnDJyKitb+e}CiVfBk2_|C0T9FMDDC
+zfl`j`PMS}24QeX9j(xs<@$Ak+(;uvh^PE*5zFuTMvlEA2Y*Y9A;-bGdZ*&>8JXrKY
+zXv^CC+xx65N`$)I)~;&*>&E}P*DNb^YJ}H?8hQVBl}4e`pS?k$00$4^^sLh(VphCZ
+Qycs0s>FVdQ&MBb@02uv>8~^|S
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_down_3.png b/2DGame/src/Aset/RedSkullHead/head_run_down_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b2b4e50f729ff02ca573b94b4135c5cf91ea312
+GIT binary patch
+literal 319
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$**skwLn>~)y>6Jr<S26N
+z<IIH2jX8?JZ#jdOig@2l?ojts6q}@_W9hJAgU8OL5jl!sleEMQB6yUPb{_CHJv<@d
+zrQVr8^;d6S*ZF*~dh==#1_lNO6_4$I4=r1F<m&9N*S<f`m*3URP?anH?_=hR`LTb$
+z?hN+Qe5uqD7v9d#`uCc1g-0#>7BL5l_a|8sdL|ZH7H$65|GNM5M5ALKSCl`Pw?r>=
+zspR%qc79*nzVmtC7R5KUJKoR#cX)yPf4&XZUKMbz^Rxf=t9WbllxtCIldfHvI;X!{
+z^OH}P&E#e4RQ_1`I8971vU^u6a8k$d`R}5u>$}AZP4}mOTnPsazkjeMn<UiAH1?eZ
+O33|HvxvX<aXaWE=`-tiQ
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_left_1.png b/2DGame/src/Aset/RedSkullHead/head_run_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..22da7df9f5cd01ef03477bcfae55b7f773077129
+GIT binary patch
+literal 331
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$g*;sxLn>~)y=Ito*g)ji
+zNBxD#n#Y_kJ`tY5C)ex#Q2B?5UDI*CrNQlevAd_tQ>f5V4E_*M)aZ2V&co8o9_LJV
+zO^g5cRrYke|M}8Wh=GBDA!dQ=iL<-58G3#yRrP!op6z+*@8{b}VT|jXSihGp-J{{Z
+z@44&ByBj8|bcc4NuK93TNyb{KEw#h<AD8{p*I717o3#(r*Y!1|*)pHgE&0GVgUxQ;
+z=S6=?O_F#HCddZd`B`XN^X(R|^i$WBbz7&cU;WW*&R3ovyY|{i_W1MnC;yoKy}xqb
+zmN~`KmUgCQCar(jo0^%_{`cChZHCY19G&s!Aoqo>y|UkK8~$<Kw{!Qlng8#D!U6#v
+a?5SaXyDf5y(8AeEK%$<melF{r5}E*)|C1O1
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_left_2.png b/2DGame/src/Aset/RedSkullHead/head_run_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..15ee4533e906b4e841b9fca1d0ecf09dafab9d22
+GIT binary patch
+literal 342
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Wj$RSLn>~)y|ysxu!GF;
+zkMW0|NT?=l@(&1&RC1P6-1LU=6G!5zB%j_uOY7iOYVJoRRJB}s_8d?!dS76Cx=?WH
+z*{RQdH+EPT|EVwkf7+7)1QN2EHi~I|I^z*E>DZ(tho1*d+H&(9(|pD|J%JUIjz#H&
+zH~&0Zv~-!C>d7BGN?!u^NITUl)o`BQdtl|GSWl_jVmo(<Sv>v!qgvc==Z`?9g6`Z`
+zMFwTJ4_{ZUxF&WZr`&PUv1Kd0*UHPit@&HL!ST!f!=76Xy#M<);d}hNd0)5v-*+!O
+zY+`zv+*zONVQF$_&s3MBA9tN68E^i71!GBWs=ay7y0vFi<{gTcU%zbsn_0W|%uxT3
+l!MNl2pP(*Kz`%jp6Mpr##r)S=T>gT@JYD@<);T3K0RRrXmihny
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_left_3.png b/2DGame/src/Aset/RedSkullHead/head_run_left_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7f9670568a27b68b7c48f6a2138a1ab474d517c
+GIT binary patch
+literal 373
+zcmV-*0gC>KP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003zNkl<Zc-rmO
+zp-#h46vpwd3zCqff=rbcXb_dnWV1)8Bs@R`iXa*kf}jw{Sq#||ELF=gMJkrQ0109t
+zNc_RH4GkdaUCRGwn%;``+@5ppkpKVy0N@|;`g~cQr6x(qY${1AmTO7U&BK%DY6A}X
+z3Ot!j6-IGqJ&a;i<wlas)kch51^;yunv5812K*NM56`XdEEw%WBdW__xEZi-LHC*g
+z^Tq00u+4oK#hvnS(FFfI19rQeC&{XEqqFntcD>vds>+SRC~l9#L6$&s_BVg}<@iu1
+zZy#+2+~3}5zE}-=+RC%k0)K3QKek8z$O3<C@2}66XQ@pl6La}(y*0sdTS$_k(?sRA
+zXs>nc4}TQSv(zrGE;~)ISgxIp!M%>cb)cPecO5(c000000000000000VCX&p6cK9D
+Tt1Tst00000NkvXXu0mjfFu$QE
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_right_1.png b/2DGame/src/Aset/RedSkullHead/head_run_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..aff5846eaaa12460a9ef3d29e6f16383b786a073
+GIT binary patch
+literal 336
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$#XVgdLn>~)y|&ToaDd3M
+zkLxc5s-#S?e#+_8-m@_Ig>s6Hor9dBg=NR&=EbYKf3PS{Zt+_h9KYbg#`gtt)*bPR
+zJra}iZ@=mUo|8Y%?R?_Fz`(#@;52!H{`%FIR8~fuQT5Ed>^bS(yg2oAS%>`}Oiu5&
+zy`LABH9K#D!m@?C>Q_~G{{8*!x?)Vri+%Dx=g;AKexJR-=G8)9=XwYGmW8|IN|^f2
+zm&|%PzxDfJi7cxo8OHy+KVN^Fw$$YG);&8z&9tYS?fN{I!LzEaI{bEtmRPavJ^LET
+zzjwbrt=P6<m)2R!^wQ8<iTk&y^u1Btw@IZ>r&GE3+|3o&g5(b+?l+S^_oD3cF0Hfq
+gT_9&8z=Lo*29d7F%*V4fnSew+UHx3vIVCg!00b$MM*si-
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_right_2.png b/2DGame/src/Aset/RedSkullHead/head_run_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c3f3dbcf1809eb0e7abcc2258eb4d487068f5dfd
+GIT binary patch
+literal 340
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9E97Ln>~)y}mH(u!GF;
+zkMUklB~%w}s%|tAj8s!Qm6AG7Y0AnVLDO#>lSNYlg1@mW&6=`8XsWn`&(xDYXYVRV
+zc^y*}{pqg*$4=psf8Wi&<I2PU0<pqB>KaTsdsTej=c#!9zUw&Y%a1L*QL+uz9|}!=
+zUW<P+^V@Fcw~k+G&;8qZ(7Wii?_9+%HD~wf{=7ej`}uwL0Nt-j=l9&bU(JvwFqiW{
+z?ee=u>%*Ld7gqe{xb^fLn?avi*Sh7Y|3Cj)IPvL)*IFB@DyOR4)fZ2_efxt``114b
+z-W<84VwNd1yZ`%Q$yVmgocd=qWTsp%+kYXeY{R>oa;5A7f0lZ!$m{E}x%@Uqu0*L}
+i{-KOd^T95MfsB><K8d+0VmkL?Kti6belF{r5}E+~la*)y
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_right_3.png b/2DGame/src/Aset/RedSkullHead/head_run_right_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc66df99e5aa10d058d2c0af28e14bb57a1cd9c6
+GIT binary patch
+literal 359
+zcmV-t0hs=YP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003lNkl<Zc-rmP
+zKWl?P9LDj-lCczVC{Dft>EI|GLtlcg!k6GwI)qFaIy#g>m*Oi3nIt%cOum6a28X<d
+z>vX}Sf3~Vzzn?|$hU53#@4Qn20001hf5;ni@*>ZSB+Vc0B}tq0R+9Ae{O&m&K)>)f
+zNxzJ@`$n7fc90-uW3B#A#Y^hHH-8<%)flV)Tk+q7Ag2Q8xA_#z#+<w#!cZ$ddI$9P
+zbeyE8!Y@0b-8U+$+RYBI$6cJHYWI!eBvo=ZKaIb>JW7(fuJfGy29#B;vZ}ROEYDj1
+z<M#S&JJ{pWSz#EOBG1h6urpEMo44S`M1gOjz&FkpZ&%nB-+vwtyTJnRrVxU?3ftCS
+zEtZ2_hrOwE!sSU(<e3@rp8x;=00000000000002sqEEFeag)e;61o5Y002ovPDHLk
+FV1i^JrPBZa
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_up_1.png b/2DGame/src/Aset/RedSkullHead/head_run_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..52e7d153c37f6235be9b24d1ade5d39abdf39de0
+GIT binary patch
+literal 260
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PJ6mIhE&{od(DvRkb%gt
+zkK!*Ci#q&dyPKOWtg5&^vh>Y!uxVYq*uui&xZhs?m{~#xFSy=o{_)>eRoCW|s{Tq2
+z1_lO(KZ?s^KU7+`|M;_G|FVylpT5#zTCqhv-u&(Hh`U>izRd0L*ub%H)0`TqLmsv*
+zt*QT2SLeIwHf*`Sc;S1M?b=;j2dd@Mw*7mv-F2J8F5#~H#yc)+&of-j{&3rJ!oJNr
+z*h0DGzVFVdkN(TCQoL7jjrr-!oUOJNj3Ap4;KxRDF%}E!KwtA^AVE)8KbLh*2~7a-
+C5NELf
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_up_2.png b/2DGame/src/Aset/RedSkullHead/head_run_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c9c6d74916fd0e323fb0b5c7667302ef725867f
+GIT binary patch
+literal 263
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&Uv~xhE&{odu=0cQ-Hv+
+zkNk%PcpP0lb$XQzSd{~;7z??)y^|9YHC9SA>CT(VGB0pf^|O!vO;z}Xc07JpB*Xv$
+zvnRJyeSCb&%5&HKdEK8c|4jPjo4Mk_=S5Rgp1Q7F_<q@HmGqe{CMh5G-P{=|RQCTu
+z`{w=m=WH13&U?>_QuxJ^68S95tN!avji?9FJKHmw6O0pH>~=jcdnV&QnGeDr_nG%4
+z3%ymka^>pzf7|XbH{~|@#_l{^_&-qc+H3`|{V<@Araw*A<NQt@?%g0EPgg&ebxsLQ
+E07-FcEC2ui
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_run_up_3.png b/2DGame/src/Aset/RedSkullHead/head_run_up_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..06e1370e0278de5d1ac47919457ca0fb2c2d5d61
+GIT binary patch
+literal 268
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$E_=E-hE&{od(Duq$w1`T
+z$M%N;wk*QRg(h+bgDY6v{S$0j7b_<gDD?QqEZV+;+w|&%4SOg3`tQ3Wlj(hS{7Mc6
+z1_p*d3ze>R$Dg15`F!l{`eW<Ax4$x<y0UBit7qA3R!Pr1=IC-Hvn?QR;SYnBnNb|O
+zb-yHT`1R@vGso|{vyV9@?N(aN&|{dF`g;Ajvx``hZri#_t5`GFb^DgGt@y{fW@~H5
+zj&*OJ7TnPndwag4GH;*w!qY#u+<1ITd|?XXk-X+xj35^vKts)5M)zpf`qNJ%^+BSZ
+Lu6{1-oD!M<*;H>O
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_down_1.png b/2DGame/src/Aset/RedSkullHead/head_walk_down_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b52460f7a3f0f6c1d0b56f3e3fb9bf1934b5ab58
+GIT binary patch
+literal 344
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$<vm>-Ln>~)y>94r#6jfP
+zNAa7NlvpNes;J+{+8DJh<{L+nYFL<@qmGNqwn+~dk0f!Qo{}`tX-(5q@qi#6Z-JZK
+zHqyo}k#Btxp8a1P*XA&zzcRmrg8>9Me6M_E@3y)8?epQki#s~z#NT(VWifb>{Q2<3
+z8*6#plPfFhgaj|zIZ1rk`Lm28-ikj_`HSR*NCw~a?2-+JZp$}!c6eNVpY5A2Y<O(N
+zcij)hE&H85z7n&ruqple_Uz5|*>Uq4{x0SY-=CMiZtdQ=jMr|Rh<d$l`_ZDO>-HTj
+z`kEWC?f&PWiRn?{OP6`B$rQ?-m>%_H<~*7AD_fL&lh&@j#2OgBl+BPuI{&@=#j8(a
+mW>;mWPv36@b~+S1sIOrX%ucPj*tY8zNXXOG&t;ucLK6VZdXRbm
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_down_2.png b/2DGame/src/Aset/RedSkullHead/head_walk_down_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5ff5599a00cf742336570004471a2041fd7fdda
+GIT binary patch
+literal 323
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$xjbDQLn>~)y>6Jr<S26N
+zqj^%MqL|TC^$nXuxVble;g}@+ghTU)(;BA_3<nP>rFw1Lz_Id(mbgI#kE6?;1Dj7q
+zo3VM9CqDnbI&FF6v*c&9V+9#NVA11Ebq|02b-jFk_0#r_j-K><y?%yMk^1{?X8oU;
+zz3tYgt$#%XFWNY1Jm2}Fgk!%E|3Z;!_7t&(xnDJyKitb+e}CiVfBk2_|C0T9FMDDC
+zfl`j`PMS}24QeX9j(xs<@$Ak+(;uvh^PE*5zFuTMvlEA2Y*Y9A;-bGdZ*&>8JXrKY
+zXv^CC+xx65N`$)I)~;&*>&E}P*DNb^YJ}H?8hQVBl}4e`pS?k$00$4^^sLh(VphCZ
+Qycs0s>FVdQ&MBb@02uv>8~^|S
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_down_3.png b/2DGame/src/Aset/RedSkullHead/head_walk_down_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..d158a86335cfe85cacd008f0d5c6e3b4da6d8270
+GIT binary patch
+literal 333
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$MLb;`Ln>~)y}mK)uz^6s
+z!{U=O4pwN)`ol8QYFdwCZL811VEM()97|KQmhlHzrM!4ynDRlus@12maT<?OOVB5#
+z>#9P_RFiWj{L8nxpY-~P^-U!P5O7h?e7r0)az*#_?y2Yf=iisApXVpt{XRDKceZ%G
+z`Fka$TP1>4xqAE7P0QcHA-?f^gBy3i`|mHf5_&Ek-0;5YFaLCTp5IA57Z*f7C>J~@
+zs(K<gp{Dx%<LlE;-i-O+{NeGY*UR^JySliQ^C#|Oyml*PXT;BY^WOIt6<hs!_IvSt
+z?(AHpg{x0Ft=@FO#@qCKknNjmQU9%anxcOsZog*ZZ8}TwMNM6;x_`fMsp0-qu!~{f
+Z-(mjUp$SXn{Q4|GLY}UEF6*2UngF^tj&A?}
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_down_4.png b/2DGame/src/Aset/RedSkullHead/head_walk_down_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..56cb693233753fc5ba753a5c1e3d411662883f94
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y}r@wu!GF;
+zkMTz?E-abAywE>D#%NlPVt>G#BPUn(2gtb8G(2GLaArT=v(%aGWr)>R))qeZmsi9s
+z#Pway&N=b)cVyA`{fa;T7nh&(WB`E$`HR-&#fa^kyyWVq$L@b#KHYmY-Riy8&qAAt
+zDnDQ6?f!On-C3nMr88^h_AiZG^fTvGlkS1~%T<hZ>wm_H9*}r^Nhecg^;<@-%`V3z
+z#NP<5P``bJ|ChEwpL*B&%d7r>`=#NzYj5=rVeUHNKYR9M<lMhw-)_mgX6wbg-RrJ>
+zdsJ}g>i0DfGJaQoZ@A{hb+g8-G<D+cO(*VVSQIRNctG~M^z;9G)em>v59$0}w*DMb
+homxpLC{Pff>Jc|*WBd`#;^$vLf}XB^F6*2UngHW3n^6D&
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_down_5.png b/2DGame/src/Aset/RedSkullHead/head_walk_down_5.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c62f1a56e60ae784eae6b8978e018c9097891f62
+GIT binary patch
+literal 338
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$B|TjnLn>~)y{_oT>?m^V
+zW4?##qLm7ZtC&P4g(%FrwlI*T^$ABun+c062fIQCS4wJdV@3dP7q^3!n(t+ky$4pm
+z%sHi2dNyy<=l?Tne}}y}cYCJ!ZXpH`I9Zr__eb%Mq)8@nzW<)e$Juk$E{lq6wzsvO
+zu5xs-%HNuL&q<<@Em1R@&)+^N9@et>O0~m7))VW0F5!BxcYE3Lt>1rbV_$JM^JI1Y
+z)L5p%1-qaBj9FUV_<Htlox1whZ_kGA<NP;ICjGAcu}LMRx7R=8;ZWT1F=Nu&w+Cz1
+zzAJkzedhYj-yDiNQueVtzS4jB-=k0GG)2$4-4)xsQa3F)+w9e{kXZ>|w#V#zeq6oV
+gaDN)u%`m{1%e<B?qUGOg4rY*$r>mdKI;Vst0BO>bJpcdz
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_down_6.png b/2DGame/src/Aset/RedSkullHead/head_walk_down_6.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf8151757305984502acbb65e2564ecc92a48628
+GIT binary patch
+literal 318
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$Sv_4GLn>~)y>8fb$U)@T
+z$IghT77?RRzYSBLCTUu>RZP-7;<PQQiG70Zwhca-Vwy+1w%y|15y7LRRNa_vdU!!Z
+z9+UC^_^+R4ovbm)7h1{y0v&#rjx8z;?OJR8dhP4;VylncUw-@8vv{`k?`~eRzi+*C
+z%A{q^FShNhoPRyvq{Z)z@q&vCe?H5_GDKxdiaJ+clfUtAg@o4Htt_=H@0=^dye4cv
+zQ1R*6tMgC4Wa|G=ta$PL&J+7D)ep}zB>Oz#Ke+z#{N4X@a@m&}ss$>pULADq_}(Xx
+zT9wnhVy8Z;mvvJ-A7m;2U9TgfZNb;-ooe!*%Qu?tPX#*@2L2u9l?_g)6}9|Z1`_gg
+L^>bP0l+XkKpZbVe
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_left_1.png b/2DGame/src/Aset/RedSkullHead/head_walk_left_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1aac7ae2d5297e9628bda6debf4664d13c5dfd4
+GIT binary patch
+literal 356
+zcmV-q0h|7bP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003iNkl<Zc-rmP
+zu}*_f6vpwdrlT<pgXvUXfQgYX5*~rk_y9Ztaq3{4jOpmwrEzjJ9gHzd4TIqYOqdL#
+z`*9J{8eK09{C^1pmjTY<oXbH100000V00#Z+%(TplcYF_BuU%nH%ZcRwQ>GDQ`dpV
+zNhCiA57zx4R8<y|WUdo&(s%ItNoXr#uoduM@PAx4S5+|8k@#tWVOPL01@3$g_#JFj
+z7TviYga_^6auak`0n6295+{*WWueQf>u$Y#->NDL`9auy4hP)=?VJ8MKh?$OSGRU|
+zbE}8P*WpfFd6wG3n^{xuY~jsp?VWY!d6wFIKDR-SoOza7Q}4QCKN(HEvr&w~FHiT@
+zwm?-Dy^g@WB%u8V=wr7B000000000000000FizjWoOV0<$2IBz0000<MNUMnLSTXw
+C!<mEt
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_left_2.png b/2DGame/src/Aset/RedSkullHead/head_walk_left_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..9dc84d6a69594adeee4db72d44a8d4d91ddf63d7
+GIT binary patch
+literal 334
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$MLk^{Ln>~)y=Lfj#6jfP
+z$9!?`i4&ZHp0Xr%Pf>h2L3xP?{{&?gZSIXi8@Fr~)IOccJ@IJP#!pO#rd7A6KW@=k
+zl<JoDe}CE`lgarrzNe`$fB@e)og<5Cug_B1xon!s+G*LIm!95z{N#VJNom3LD_W<r
+z^7m<I*Y4TxImvgg;O7eukI#PKe`LzDV7+hAKMb#5aqe{4&RG9bkJ0rm^FQww3F-+l
+zH|oVxzb-ael+$Dvva>)-+%NsP_~Uo>F|BnyyEyCS$-O^&HzxM9>DI8*Ti?x(dt6ia
+zH8#6)R>VBDZxiN4%v0NTJ8#YVsOrjnTXjzR7=CsvzkOEVUcchu^G<tMYS*?`{9*z-
+d8ww6M{$z4<N_%a{!nPkI<mu|?vd$@?2>^v*kXQf!
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_left_3.png b/2DGame/src/Aset/RedSkullHead/head_walk_left_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..6dfc1edf2b648a3974fae93795243bd0cb597b91
+GIT binary patch
+literal 339
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9536Ln>~)y|&Toh=I)U
+zkN0K!_#P?Dt!a8RVPi=Fhpa6B`~xpPaOQ~!stdZOvlkZGSaryld$R8o7m(?)_{mgg
+zxX`u4r~l6P%_b?H_5W4=hcPjL!0a@WBa1e_JmNWNt(RwzZM?^%b9wI;?>`^*=D{|t
+zsk0ZE&!6qII!)74uT1fnbNhR-gY!FP95WREtz9#H?WqFSN!kbM>((_)ddK)$sA_}o
+z1>QHucWTzf_RjD%_{C|!Zq_sVderK)m3Kr|J?Fl;if8_jC9@ygzE_t2?$slsmi@IA
+ze%sl9+};2C2iMl`5BvSkUETK9W92Mg^>;5n-m2ZVf5+dubMG0SHd^lcL-d=y^Q4lB
+il3DNan86N*f(YsRA7i6sEBjh)K_Z^6elF{r5}E+_1(U@9
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_left_4.png b/2DGame/src/Aset/RedSkullHead/head_walk_left_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..9dc84d6a69594adeee4db72d44a8d4d91ddf63d7
+GIT binary patch
+literal 334
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$MLk^{Ln>~)y=Lfj#6jfP
+z$9!?`i4&ZHp0Xr%Pf>h2L3xP?{{&?gZSIXi8@Fr~)IOccJ@IJP#!pO#rd7A6KW@=k
+zl<JoDe}CE`lgarrzNe`$fB@e)og<5Cug_B1xon!s+G*LIm!95z{N#VJNom3LD_W<r
+z^7m<I*Y4TxImvgg;O7eukI#PKe`LzDV7+hAKMb#5aqe{4&RG9bkJ0rm^FQww3F-+l
+zH|oVxzb-ael+$Dvva>)-+%NsP_~Uo>F|BnyyEyCS$-O^&HzxM9>DI8*Ti?x(dt6ia
+zH8#6)R>VBDZxiN4%v0NTJ8#YVsOrjnTXjzR7=CsvzkOEVUcchu^G<tMYS*?`{9*z-
+d8ww6M{$z4<N_%a{!nPkI<mu|?vd$@?2>^v*kXQf!
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_left_5.png b/2DGame/src/Aset/RedSkullHead/head_walk_left_5.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e1aac7ae2d5297e9628bda6debf4664d13c5dfd4
+GIT binary patch
+literal 356
+zcmV-q0h|7bP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003iNkl<Zc-rmP
+zu}*_f6vpwdrlT<pgXvUXfQgYX5*~rk_y9Ztaq3{4jOpmwrEzjJ9gHzd4TIqYOqdL#
+z`*9J{8eK09{C^1pmjTY<oXbH100000V00#Z+%(TplcYF_BuU%nH%ZcRwQ>GDQ`dpV
+zNhCiA57zx4R8<y|WUdo&(s%ItNoXr#uoduM@PAx4S5+|8k@#tWVOPL01@3$g_#JFj
+z7TviYga_^6auak`0n6295+{*WWueQf>u$Y#->NDL`9auy4hP)=?VJ8MKh?$OSGRU|
+zbE}8P*WpfFd6wG3n^{xuY~jsp?VWY!d6wFIKDR-SoOza7Q}4QCKN(HEvr&w~FHiT@
+zwm?-Dy^g@WB%u8V=wr7B000000000000000FizjWoOV0<$2IBz0000<MNUMnLSTXw
+C!<mEt
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_left_6.png b/2DGame/src/Aset/RedSkullHead/head_walk_left_6.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..12076d85099d00b30f1d0b80a383a9895eb3686d
+GIT binary patch
+literal 377
+zcmV-<0fzpGP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0003%Nkl<Zc-rmP
+zKTE?v7{~En>YqUr#KBP)$4pt2G-K)HT%5!gQ0N;dqTnD-4vw82q_03a1<4?iLE;M#
+z1w(KUadL@EFEps@r6k`Egd~^Y^4vYoT_OPh0001hrg5t1blC6ZlGN!2lBCJ)oh0e(
+z>c;x}EZPpd(+%W$eyQE{d?j%tNxAKTXjL8j>>!wosBH%P7yKX3b6Z)^(j1wVL47k|
+zUV^S914iTUSFq;Z_54zK*jxmyWk8yyj-)(^BOM+c7wz%mL`fXU_55NxtYrz9z2D6A
+z^X96yv#%lpF3&GC8i(~Q0ZFBqzs^33YZH8$rp`1|>Sx&R<?pW##j&-qUOHFxUJJH5
+z3h$pzm%l$w_JXz~slB_S?CnKsD@)ox7&wji7clF<tSY|$0RR910000000000fCl*i
+X<<xU4GB>?{00000NkvXXu0mjfO%SOz
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_right_1.png b/2DGame/src/Aset/RedSkullHead/head_walk_right_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1941a42b1c8c6f19be2f4ab784f6eccabf0c8292
+GIT binary patch
+literal 345
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$6+B%WLn>~)y|&Tou!GF;
+zkMUiLJx(gje8tVuF5TShTv+lZSfo&>-S3gIg;mFcpkFLYCr|O2q^Yl9(Yg4y<=w)J
+z*DC*~{P^o|Le*U6f4p9~IwJ!E1H*^+DX~0Ov;Fp{^q%)q@m&2hYEntH`S~hYhp38|
+ztK|RY24`=Lna#E_eeREKk5rew-y6!oe0u%==#SD)0qdDOmRH`sV!fGzZ<ka>c#{FQ
+z!r$fI;YU~gv*mal;3Ix;!`-Rtf^J{Yid8MQ>HFKyZ~pA|!c2zm-Oq3A+q19h?e)X8
+zvU}@~B~-1~;Ig0X_viTSZuzIq|EI|R2(;@t|8UQR?1eYJ$myMC*rextqr@m@cGU9c
+p;(u*9^KMGkL@0or4+9VMYZ*5tmF0ftTKpI!=IQF^vd$@?2>^7wlRW?c
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_right_2.png b/2DGame/src/Aset/RedSkullHead/head_walk_right_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f2f8bdb4449bfb79094548d575494a2153c5c69
+GIT binary patch
+literal 336
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$#XVgdLn>~)y|&ToaDd3M
+zkLxc5s-#TtscgESnEXQG7l-Uo_7}<`>g<I=g(Yv5{Q4A|Jzl8H{l(O@_<g~gburp+
+zD;9nHAFZcy_-W1en0FHyK;TEYTW!v+m@~eUUfm3tbj570%F9ph5=~w(JUZ09>DR~l
+z-I1$vt*$E^yVv<%J1*$Y-91hgpKShK_|*P}`}ukH4YyzIKe}Um?_+^I{(GnM-Pn8C
+zHL_MzuKnR%*>&LxHsy(T^R8)~@=AX$uBE>9l;_)jGP~Fc{{L9C?PbXMWxICn`giSD
+z{_^8{<Jrw4r``N~d9AK^@$ZWItv0?nQ|Cp@Q=7KDv$ZnugJR30$EGaCF9LsD=y_nv
+g$pm&d6dYJk%j9!9{Yko0)ohTEr>mdKI;Vst00Wwu$N&HU
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_right_3.png b/2DGame/src/Aset/RedSkullHead/head_walk_right_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..050afde0a4e3f4a806abd3964705835063d5003a
+GIT binary patch
+literal 340
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$r9E97Ln>~)y|&ToaDd3M
+zkLxc5s-$Sl{KT@*`Pc=+FM?KL@(cO{=ExlJ>{`6K+oF_5va7}K(n@^=i(h=lU!K|;
+zb-dd2U;XLUlpS;4&zl^>$p8X>%$p@<>xmmrUQ%T>QDv*Iy63JvwGv;f81{cyv}WI)
+z`|r19&DP5hIDDZ~UOR5m|2s~t1wx;`#Gd~DB*LQJuHkUlf8Dl?X5XASYF`CfJt$b#
+zz3G?69e(AKau!*}@4Jg%*KH3C44XASeud0+t>dNj)((^2$<4oFHuu#_7xVDz^P~Q!
+zmPpmgG@aaZ#_aV}U2)^;>e_8KzHjVoH{1B?_zM?*Z@t(4pzC|MxX=3ahwk586aH);
+hzu~$gV7J4-ua~mLm(vs#!+Lr_LY}UEF6*2Ung9@Rk@5fl
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_right_4.png b/2DGame/src/Aset/RedSkullHead/head_walk_right_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f2f8bdb4449bfb79094548d575494a2153c5c69
+GIT binary patch
+literal 336
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$#XVgdLn>~)y|&ToaDd3M
+zkLxc5s-#TtscgESnEXQG7l-Uo_7}<`>g<I=g(Yv5{Q4A|Jzl8H{l(O@_<g~gburp+
+zD;9nHAFZcy_-W1en0FHyK;TEYTW!v+m@~eUUfm3tbj570%F9ph5=~w(JUZ09>DR~l
+z-I1$vt*$E^yVv<%J1*$Y-91hgpKShK_|*P}`}ukH4YyzIKe}Um?_+^I{(GnM-Pn8C
+zHL_MzuKnR%*>&LxHsy(T^R8)~@=AX$uBE>9l;_)jGP~Fc{{L9C?PbXMWxICn`giSD
+z{_^8{<Jrw4r``N~d9AK^@$ZWItv0?nQ|Cp@Q=7KDv$ZnugJR30$EGaCF9LsD=y_nv
+g$pm&d6dYJk%j9!9{Yko0)ohTEr>mdKI;Vst00Wwu$N&HU
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_right_5.png b/2DGame/src/Aset/RedSkullHead/head_walk_right_5.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1941a42b1c8c6f19be2f4ab784f6eccabf0c8292
+GIT binary patch
+literal 345
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$6+B%WLn>~)y|&Tou!GF;
+zkMUiLJx(gje8tVuF5TShTv+lZSfo&>-S3gIg;mFcpkFLYCr|O2q^Yl9(Yg4y<=w)J
+z*DC*~{P^o|Le*U6f4p9~IwJ!E1H*^+DX~0Ov;Fp{^q%)q@m&2hYEntH`S~hYhp38|
+ztK|RY24`=Lna#E_eeREKk5rew-y6!oe0u%==#SD)0qdDOmRH`sV!fGzZ<ka>c#{FQ
+z!r$fI;YU~gv*mal;3Ix;!`-Rtf^J{Yid8MQ>HFKyZ~pA|!c2zm-Oq3A+q19h?e)X8
+zvU}@~B~-1~;Ig0X_viTSZuzIq|EI|R2(;@t|8UQR?1eYJ$myMC*rextqr@m@cGU9c
+p;(u*9^KMGkL@0or4+9VMYZ*5tmF0ftTKpI!=IQF^vd$@?2>^7wlRW?c
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_right_6.png b/2DGame/src/Aset/RedSkullHead/head_walk_right_6.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..cc486ec95cae90fac31ce7751a3fcee5a15b6d07
+GIT binary patch
+literal 352
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$)jeGtLn>~)y=L!y*g@vl
+z$LC8HH(OZz;%YkFdvN0qAsO%Z27O1FBMVDjJ(%GrW91R&_)^46?c@}51q+!+Poz68
+zx2_IT-+AKe@5Tuer2DGhmDj5<fWU_QGXitt;$zDune4NeuCg{<+Vj%gzmq+!8VVlF
+zJiCAEcHgyMvxH4M0^b~|m)f)BL%q0mOY@A)|8GAiZ&|Q}iR1Jidr97lnG#NKB<0sI
+z9WtGJbC3Lw>s=YMqg*4GMl$}}aXM$+wv|(F#(c}Uv)$hAj@P6)#cC&Q7iegUrY=32
+zvoG|QzIuD~>4WmqPqIFkV|>o?vGa#%`SO3ir&Mj055MsJ`tx^ReyrfW|F1KWG3|uF
+vpSub=|BvR(`{rA4{N#mJX^1DFpuzqt=iz|dk5d&S8bLyyu6{1-oD!M<D5IR4
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_up_1.png b/2DGame/src/Aset/RedSkullHead/head_walk_up_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..f8b8709aeb467433ddbaba1fae713683be0f272d
+GIT binary patch
+literal 263
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&Uv~xhE&{odu=0UbAZ6H
+zkLMo<@Fk{dYC5|WaJg?d!=f0x#79$1^T?%Bigz9@6`snm^4*a?^}QbizS!Nj^=D!L
+zf&Xfssy_TK<)3ur%G;#B-zsM93w{$>GwZ3><{0PuzTut+jaqJO{;~DutVoXKwqG8;
+zc|F^hKjH4@Nz246Y8X5xwXBu>@Op21CgXbD{i}@=UhH-ikXtx|&7d#&%UhWl>=&=B
+zeW~-nh$A$0<IVfmnkU>=iJ0oTBj$Yf{^rt;VEbX9ph7;u$V2OmyFOUN)78&qol`;+
+E0M_?yaR2}S
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_up_2.png b/2DGame/src/Aset/RedSkullHead/head_walk_up_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c9c6d74916fd0e323fb0b5c7667302ef725867f
+GIT binary patch
+literal 263
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$&Uv~xhE&{odu=0cQ-Hv+
+zkNk%PcpP0lb$XQzSd{~;7z??)y^|9YHC9SA>CT(VGB0pf^|O!vO;z}Xc07JpB*Xv$
+zvnRJyeSCb&%5&HKdEK8c|4jPjo4Mk_=S5Rgp1Q7F_<q@HmGqe{CMh5G-P{=|RQCTu
+z`{w=m=WH13&U?>_QuxJ^68S95tN!avji?9FJKHmw6O0pH>~=jcdnV&QnGeDr_nG%4
+z3%ymka^>pzf7|XbH{~|@#_l{^_&-qc+H3`|{V<@Araw*A<NQt@?%g0EPgg&ebxsLQ
+E07-FcEC2ui
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_up_3.png b/2DGame/src/Aset/RedSkullHead/head_walk_up_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..549859ecab14d58c6964981400a7892006709350
+GIT binary patch
+literal 252
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$4tu&dhE&{od(Duq$w8p?
+zVf#aYY7Q;0q)eNc>IU-;UAhzzA>pOPcTo45+X*ihDdWj&{!gDUp_S#?#?9R<3=9km
+z2kvXy$W`r^d0bJq+iuy%!!L9G*)4Vd7<zY4Z)oY_ec7s-QSAX$;`7@+BuO1QwwrzO
+z`uB%S8n)bbuf3j?8I~gIz@fO#=kL|(%{h%FYAN@byj!c*F+RKfV0o#+-f3^mEO?w1
+uHS4$!K6XE`h4mThyKlE&f^0>A2jAxv-?ZWEv7eL&67+QSb6Mw<&;$S<hGY@|
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_up_4.png b/2DGame/src/Aset/RedSkullHead/head_walk_up_4.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..dab1064ce982a924883b59a36f2288f9c720c68d
+GIT binary patch
+literal 268
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$E_=E-hE&{odu=0UvxCU7
+zkLf1__!6fE=^PcDb4XCfxN*rD7R9Nl9*T+)QI;*yF;e;~Vic~*+Wg=DZe_up<JHeQ
+z89<<6Z)c7Ejjg?r*Ulf0c5yj3J$i{<!@69bBCq{lExxQ)aB3;w*jjno?sT`$t5qgh
+z%mto)FIRCpeGqGy`*msIi=$UXUomw&zVYW(L;e0xOQze+0be<GnC)J>{`>Ur41IRu
+z#dDcYmtQt<)ncAup7!kjp5kNWg@T)2tum>c$hx0}5$pyiXsD83w%9p}{{?3PNW|0C
+K&t;ucLK6U0)N4He
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_up_5.png b/2DGame/src/Aset/RedSkullHead/head_walk_up_5.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..0ea37204e8720f98e2cc7d794928cb029619f14e
+GIT binary patch
+literal 257
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$PI$UFhE&{odu=0cvw=YC
+z!{Q?Xa!p-AOM8r*mYv|xG-f;{qNyp!%39=kR3PVJNS}{O)clnH@#zkmYWAfoGckb7
+zEA)BAxqRQ}j}<a$f`XO%?y3D|@~M6PdfDH;>qkBBZrP;gcPueX(`o6}9}!>fEY~~a
+zX<VQ9-E^gxf{Vg$rikoXi#Pwa{Cjsh$x7i}i;~iZ-4{v=U!^-tE!wnL;>i0=d)c<<
+y8ebGGpYc(tuBGYt-)H*QH~)Ia46+#xioP>G>~U?DDm?Q6B<AVr=d#Wzp$Py>FlWaA
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Aset/RedSkullHead/head_walk_up_6.png b/2DGame/src/Aset/RedSkullHead/head_walk_up_6.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..25f9f7dd58db9cf22fffe54abb92d94fe23c4e02
+GIT binary patch
+literal 268
+zcmeAS@N?(olHy`uVBq!ia0y~yU~m9o4mJh`hE<t`_ZS!$E_=E-hE&{odu=0cvw?ua
+zMdc(8en;0%4MF9UuAT`-!Y(tFQoURzG6e=1wrnqulCc!*I45rTKlFrCllA?%x=aiV
+z3=9YEpER-iRTDF}{@w0}d+T=IUHspFonTF1n0&Tt<Vl-eB_+Kwp`y1B4y))aQhT`I
+zZu7x+t2<^jY`DL-QYv+|)+Db6!((r!{Cl_CbIXCSo!MI(Px1WV3oB-Gv1j|8H(}Y@
+z@aAvEhoWYyPH#}vs6Vpy+m2(d9#7RO>||pvU;CuJ-4WylIB-}MXS~Oa{bgbW$iEDp
+Lu6{1-oD!M<nr&!_
+
+literal 0
+HcmV?d00001
+
+diff --git a/2DGame/src/Entitas/RedSkullHead.java b/2DGame/src/Entitas/RedSkullHead.java
+new file mode 100644
+index 0000000..40cf644
+--- /dev/null
++++ b/2DGame/src/Entitas/RedSkullHead.java
+@@ -0,0 +1,33 @@
++package Entitas;
++
++import java.awt.image.BufferedImage;
++import java.util.HashMap;
++import java.util.Map;
++import javax.imageio.ImageIO;
++
++/**
++ * Kepala player jadi tengkorak mata merah selama Red Skull Amulet dipakai.
++ * Layer 64x64 per frame, sejajar sama sprite body (sama kayak layer "head" armor).
++ * Sprite dibikin oleh tools/generate_kepala_tengkorak.py.
++ */
++final class RedSkullHead {
++    private static final Map<String, BufferedImage> CACHE = new HashMap<>();
++
++    private RedSkullHead() { }
++
++    /** state & arah sama kayak PlayerArmor; null kalau arahnya gak punya sprite (mis. "emote"). */
++    static BufferedImage get(String state, int frameIndex, String direction) {
++        String key = state + "_" + direction + "_" + (frameIndex + 1);
++        if (CACHE.containsKey(key)) return CACHE.get(key);
++        BufferedImage img = null;
++        try {
++            java.net.URL url = RedSkullHead.class.getResource("/Aset/RedSkullHead/head_" + key + ".png");
++            if (url != null) img = ImageIO.read(url);
++            else System.err.println("[RedSkullHead] sprite gak ketemu: " + key + " - Refresh project di Eclipse");
++        } catch (Exception e) {
++            System.err.println("[RedSkullHead] gagal baca: " + key);
++        }
++        CACHE.put(key, img);
++        return img;
++    }
++}
+diff --git a/2DGame/src/Entitas/Swimming.java b/2DGame/src/Entitas/Swimming.java
+index 745fad8..a5d3207 100644
+--- a/2DGame/src/Entitas/Swimming.java
++++ b/2DGame/src/Entitas/Swimming.java
+@@ -381,7 +381,7 @@ public final class Swimming {
+         if (!"up".equals(dir) && !"left".equals(dir) && !"right".equals(dir)) dir = "down";
+         int index = (int) (phase * FRAMES) % FRAMES;
+         String key = System.identityHashCode(p.currentArmor) + ":" + System.identityHashCode(p.currentCloth)
+-                + ":" + dir + (moving ? "s" : "t") + index;
++                + ":" + p.hasSkullHead() + ":" + dir + (moving ? "s" : "t") + index;
+         Frame f = cache.get(key);
+         if (f == null) {
+             if (cache.size() > 256) cache.clear();
+@@ -406,11 +406,11 @@ public final class Swimming {
+         String state = walk ? "walk" : "idle";
+         if (p.currentArmor != null) {
+             g.drawImage(p.currentArmor.getBody(state, walk ? walkIndex : 0, dir), 0, 0, CANVAS, CANVAS, null);
+-            g.drawImage(p.currentArmor.getHead(state, walk ? walkIndex : 0, dir), 0, 0, CANVAS, CANVAS, null);
+         } else if (p.currentCloth != null) {
+             BufferedImage cloth = walk ? p.currentCloth.getWalkFrame(walkIndex, dir) : p.currentCloth.getIdleFrame(dir);
+             g.drawImage(cloth, 0, 0, CANVAS, CANVAS, null);
+         }
++        g.drawImage(p.headLayer(state, walk ? walkIndex : 0, dir), 0, 0, CANVAS, CANVAS, null);
+         g.dispose();
+         return out;
+     }
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index 3e00c0e..0a55c2a 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -537,6 +537,14 @@ public class player extends Entity {
+         return currentArmor != null ? currentArmor.set : null;
+     }
+ 
++    /** Lapisan paling atas di kepala: tengkorak Red Skull Amulet (nutupin helm), kalau gak ya helm armor. */
++    BufferedImage headLayer(String state, int frameIndex, String dir) {
++        if (amuletOn) return RedSkullHead.get(state, frameIndex, dir);
++        return currentArmor != null ? currentArmor.getHead(state, frameIndex, dir) : null;
++    }
++
++    boolean hasSkullHead() { return amuletOn; }
++
+     /** Bonus defense flat dari armor yang dipakai (0 kalau gak pakai armor). */
+     public int getArmorDefense() {
+         return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0) + (amuletOn ? AMULET_DEF : 0);
+@@ -555,12 +563,12 @@ public class player extends Entity {
+         if (currentArmor != null) {
+             BufferedImage layer = currentArmor.getBody("idle", 0, "down");
+             if (layer != null) g2.drawImage(layer, x, y, size, size, null);
+-            layer = currentArmor.getHead("idle", 0, "down");
+-            if (layer != null) g2.drawImage(layer, x, y, size, size, null);
+         } else if (currentCloth != null) {
+             BufferedImage cloth = currentCloth.getIdleFrame("down");
+             if (cloth != null) g2.drawImage(cloth, x, y, size, size, null);
+         }
++        BufferedImage head = headLayer("idle", 0, "down");
++        if (head != null) g2.drawImage(head, x, y, size, size, null);
+         if (isWeaponEquipped) HeldWeapon.draw(g2, currentWeapon, false, "idle", "down", 0, body, x, y, size);
+     }
+ 
+@@ -1883,12 +1891,12 @@ public class player extends Entity {
+             // sprite armor disimpan per index frame jump BODY (beda sama baju dasar yang indexnya kebalik)
+             BufferedImage armorBody = currentArmor.getBody("jump", frameIndex, dir);
+             if (armorBody != null) g2.drawImage(armorBody, drawX, drawY, size, size, null);
+-            BufferedImage armorHead = currentArmor.getHead("jump", frameIndex, dir);
+-            if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, size, size, null);
+         } else if (currentCloth != null) {
+             BufferedImage clothJump = currentCloth.getJumpFrame((frameIndex == 0) ? 1 : 0, dir);
+             if (clothJump != null) g2.drawImage(clothJump, drawX, drawY, size, size, null);
+         }
++        BufferedImage jumpHead = headLayer("jump", frameIndex, dir);
++        if (jumpHead != null) g2.drawImage(jumpHead, drawX, drawY, size, size, null);
+         HeldWeapon.draw(g2, held, false, "jump", dir, frameIndex, image, drawX, drawY, size);
+     }
+ 
+@@ -1950,14 +1958,14 @@ public class player extends Entity {
+             if (currentArmor != null) {
+                 BufferedImage armorBody = currentArmor.getBody("dead", safeIdx, direction);
+                 if (armorBody != null) g2.drawImage(armorBody, drawX, drawY, drawSize, drawSize, null);
+-                BufferedImage armorHead = currentArmor.getHead("dead", safeIdx, direction);
+-                if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, drawSize, drawSize, null);
+             } else if (currentCloth != null) {
+                 BufferedImage clothImage = currentCloth.getDeadFrame(safeIdx, direction);
+                 if (clothImage != null) {
+                     g2.drawImage(clothImage, drawX, drawY, drawSize, drawSize, null);
+                 }
+             }
++            BufferedImage deadHead = headLayer("dead", safeIdx, direction);
++            if (deadHead != null) g2.drawImage(deadHead, drawX, drawY, drawSize, drawSize, null);
+             return;
+         }
+ 
+@@ -2076,11 +2084,9 @@ public class player extends Entity {
+                 }
+             }
+ 
+-            if (currentArmor != null) {
+-                BufferedImage armorHead = currentArmor.getHead(PlayerArmor.attackState(attackType), attackFrameIndex, direction);
+-                if (armorHead != null) {
+-                    g2.drawImage(armorHead, attackDrawX, attackDrawY, attackDrawSize, attackDrawSize, null);
+-                }
++            BufferedImage attackHead = headLayer(PlayerArmor.attackState(attackType), attackFrameIndex, direction);
++            if (attackHead != null) {
++                g2.drawImage(attackHead, attackDrawX, attackDrawY, attackDrawSize, attackDrawSize, null);
+             }
+             return;
+         }
+@@ -2175,12 +2181,8 @@ public class player extends Entity {
+                 g2.drawImage(clothImage, drawX, drawY, drawSize, drawSize, null);
+         }
+ 
+-        if (currentArmor != null) {
+-            String armorState = isSprinting ? "run" : (isMoving ? "walk" : "idle");
+-            int armorFrame = isSprinting ? runFrameIndex : (isMoving ? walkFrameIndex : 0);
+-            BufferedImage armorHead = currentArmor.getHead(armorState, armorFrame, direction);
+-            if (armorHead != null) g2.drawImage(armorHead, drawX, drawY, drawSize, drawSize, null);
+-        }
++        BufferedImage head = headLayer(heldState, heldFrame, direction);
++        if (head != null) g2.drawImage(head, drawX, drawY, drawSize, drawSize, null);
+ 
+         HeldWeapon.draw(g2, held, false, heldState, direction, heldFrame, image, drawX, drawY, drawSize);
+     }
+@@ -2638,18 +2640,18 @@ public class player extends Entity {
+         if (currentArmor != null) {
+             BufferedImage armorBody = currentArmor.getBody("atk1", idx, dir);
+             if (armorBody != null) g.drawImage(armorBody, px, py, size, size, null);
+-            BufferedImage armorHead = currentArmor.getHead("atk1", idx, dir);
+-            if (armorHead != null) g.drawImage(armorHead, px, py, size, size, null);
+         } else if (currentCloth != null) {
+             BufferedImage cloth = currentCloth.getFrame(1, idx, dir);
+             if (cloth != null) g.drawImage(cloth, px, py, size, size, null);
+         }
++        BufferedImage punchHead = headLayer("atk1", idx, dir);
++        if (punchHead != null) g.drawImage(punchHead, px, py, size, size, null);
+     }
+ 
+     // Siluet berwarna untuk afterimage. Di-cache per (arah, frame, baju, armor, warna) biar gak bikin gambar baru tiap frame.
+     private BufferedImage getTintedPunchFrame(BufferedImage[] frames, int idx, String dir, Color tint, int size) {
+         String key = dir + ":" + idx + ":" + System.identityHashCode(currentCloth) + ":"
+-                + System.identityHashCode(currentArmor) + ":" + tint.getRGB();
++                + System.identityHashCode(currentArmor) + ":" + amuletOn + ":" + tint.getRGB();
+         BufferedImage cached = punchTintCache.get(key);
+         if (cached != null) return cached;
+ 
+diff --git a/2DGame/tools/generate_kepala_tengkorak.py b/2DGame/tools/generate_kepala_tengkorak.py
+new file mode 100644
+index 0000000..409abdc
+--- /dev/null
++++ b/2DGame/tools/generate_kepala_tengkorak.py
+@@ -0,0 +1,193 @@
++#!/usr/bin/env python3
++"""
++Kepala tengkorak mata merah untuk player yang pakai Red Skull Amulet.
++
++Bentuk, ukuran, dan gerakannya = kepala player sendiri di tiap frame (bukan tempelan sprite lain):
++pixel kulit kepala diganti warna tulang dengan arsiran yang sama, lalu dikasih muka tengkorak.
++
++    python3 tools/generate_kepala_tengkorak.py
++Output: src/Aset/RedSkullHead/head_<state>_<arah>_<nomor>.png  (64x64, sejajar sama sprite body player)
++"""
++import os
++import sys
++from pathlib import Path
++
++import numpy as np
++from PIL import Image
++
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++import generate_dread_armor as A            # noqa: E402  daftar frame player + pendeteksi kepala
++
++OUT = Path(__file__).resolve().parent.parent / "src" / "Aset" / "RedSkullHead"
++
++TERANG, SEDANG, BAYANG = (236, 228, 204, 255), (192, 178, 146, 255), (124, 108, 86, 255)
++GARIS = (24, 24, 24, 255)                   # sama dengan garis tepi sprite player
++LUBANG = (30, 18, 16, 255)
++MERAH, MERAH_TUA = (255, 40, 28, 255), (165, 18, 14, 255)
++TULANG = {(0xf8, 0xd8, 0xb8): TERANG, (0xd8, 0x98, 0x78): SEDANG, (0x88, 0x58, 0x48): BAYANG}
++PUTIH_MATA = (0xf8, 0xf8, 0xf8)
++
++# frame rebah (mata merem, gak bisa dideteksi): posisi rongga mata relatif pojok kiri-atas kepala
++MATI = {1: [(2, 4), (7, 3)], 2: [(1, 4), (6, 4)]}
++
++
++def geser_cocok(mask, body, cloth, cetak):
++    """Cari posisi kepala di frame ini dengan cocokin pixel kepala diam (tahan frame yang ketutup lengan)."""
++    bentuk, warna = cetak
++    ys, xs = np.where(mask)
++    ch, cw = bentuk.shape
++    terbaik, hasil = -1, mask
++    for y in range(max(ys.min() - 3, 0), min(ys.min() + 5, 64 - ch)):
++        for x in range(max(xs.min() - 3, 0), min(xs.min() + 4, 64 - cw)):
++            sama = bentuk & (body[y:y + ch, x:x + cw, :3] == warna).all(-1) & (cloth[y:y + ch, x:x + cw, 3] == 0)
++            nilai = sama.sum() - 0.01 * (abs(y - ys.min()) + abs(x - xs.min()))
++            if nilai > terbaik:
++                m = np.zeros_like(mask)
++                m[y:y + ch, x:x + cw] = bentuk
++                terbaik, hasil = nilai, m & (body[..., 3] > 0) & (cloth[..., 3] == 0)
++    return hasil
++
++
++def lengkapi(mask, body, cloth, rebah):
++    """Tutup bolong (putih mata) dan ikutin dagu/leher di bawah kepala biar gak ada kulit yang nongol."""
++    out = mask.copy()
++    for y in range(64):
++        xs = np.where(mask[y])[0]
++        if len(xs):
++            out[y, xs.min():xs.max() + 1] = True
++    # sisa kulit kepala yang nempel di pinggir siluet (pose miring) ikut jadi tulang
++    kulit_body = np.zeros_like(mask)
++    for k in TULANG:
++        kulit_body |= (body[..., :3] == k).all(-1)
++    kulit_body &= (body[..., 3] > 0) & (cloth[..., 3] == 0)
++    batas = np.where(mask)[0].max()
++    for _ in range(2):
++        lebar = out | np.roll(out, 1, 0) | np.roll(out, -1, 0) | np.roll(out, 1, 1) | np.roll(out, -1, 1)
++        if not rebah:
++            lebar[batas + 1:] = False
++        out |= lebar & kulit_body
++    if rebah:
++        return out
++    ys, xs = np.where(mask)
++    x0, x1, bawah = xs.min(), xs.max(), ys.max()
++    for y in range(bawah + 1, min(bawah + 3, 64)):
++        for x in range(x0 + 1, x1):
++            kulit = tuple(int(v) for v in body[y, x, :3]) in TULANG
++            if kulit and body[y, x, 3] > 0 and cloth[y, x, 3] == 0 and out[y - 1, max(x - 1, 0):x + 2].any():
++                out[y, x] = True
++    return out
++
++
++def titik(out, mask, x, y, warna):
++    if 0 <= x < 64 and 0 <= y < 64 and mask[y, x]:
++        out[y, x] = warna
++
++
++def rongga(out, mask, x0, y0, mata_x, mata_y, hidup=True):
++    """Rongga mata 3x3 dengan bara merah 1x2 (ukuran sama dengan mata player)."""
++    for y in range(y0, y0 + 3):
++        for x in range(x0, x0 + 3):
++            titik(out, mask, x, y, LUBANG)
++    titik(out, mask, mata_x, mata_y, MERAH if hidup else MERAH_TUA)
++    titik(out, mask, mata_x, mata_y + 1, MERAH_TUA if hidup else LUBANG)
++
++
++def kepala(body, mask, state, arah, idx):
++    out = np.zeros((64, 64, 4), np.uint8)
++    for kulit, tulang in TULANG.items():
++        out[mask & (body[..., :3] == kulit).all(-1)] = tulang
++    out[mask & (out[..., 3] == 0)] = GARIS                      # garis dalam / sisa detail muka
++    ys, xs = np.where(mask)
++    x0, x1, y0 = xs.min(), xs.max(), ys.min()
++
++    if arah != "up":
++        # tengkorak gak punya telinga: ratain sisa bayangan telinga/alis di bagian dalam kepala
++        dalam = mask & np.roll(mask, 1, 0) & np.roll(mask, -1, 0) & np.roll(mask, 1, 1) & np.roll(mask, -1, 1)
++        for warna in (BAYANG, GARIS):
++            out[dalam & (out == warna).all(-1)] = SEDANG
++
++    rebah = state == "dead" and idx in MATI and arah != "up"
++    if rebah:
++        for ex, ey in MATI[idx]:
++            if arah == "right":
++                ex = (x1 - x0) - ex - 1
++            rongga(out, mask, x0 + ex - 1, y0 + ey - 1, x0 + ex, y0 + ey, hidup=False)
++        return out
++
++    putih = mask & (body[..., :3] == PUTIH_MATA).all(-1)
++    wy, wx = np.where(putih)
++
++    if arah in ("down", "up"):
++        # tengkorak gak punya daun telinga: kolom paling pinggir dijadiin garis tepi
++        for y in range(y0 + 5, ys.max() + 1):
++            for x in (x0, x1):
++                titik(out, mask, x, y, GARIS)
++
++    if arah == "up":
++        tengah = (x0 + x1) // 2
++        for dx, dy in ((1, 1), (1, 2), (2, 3), (1, 4)):          # retakan sambungan tempurung
++            titik(out, mask, tengah + dx, y0 + dy, SEDANG)
++        for x in range(tengah - 2, tengah + 4):                   # dasar tengkorak
++            titik(out, mask, x, ys.max() - 1, BAYANG)
++        return out
++
++    if len(wx) == 0:
++        return out
++    ey = wy.min()
++
++    if arah == "down":
++        kiri, kanan = wx.min(), wx.max()                          # putih mata kiri & kanan
++        rongga(out, mask, kiri - 1, ey - 1, kiri + 1, ey)
++        rongga(out, mask, kanan - 1, ey - 1, kanan - 1, ey)
++        for y in range(ey + 2, ys.max() + 1):                     # pipi masuk ke rahang yang lebih sempit
++            baris = np.where(mask[y])[0]
++            if len(baris) > 4:
++                for x in (baris.min() + 1, baris.max() - 1):
++                    if x < kiri or x > kanan:
++                        titik(out, mask, x, y, GARIS)
++        tengah = (kiri + kanan) // 2
++        for x in (tengah, tengah + 1):
++            titik(out, mask, x, ey + 2, LUBANG)                    # hidung
++        for i, x in enumerate(range(kiri, kanan + 1)):            # gigi
++            jarak = min(i, kanan - kiri - i)
++            titik(out, mask, x, ey + 3, TERANG if jarak % 2 == 0 else LUBANG)
++        return out
++
++    hadap = -1 if arah == "left" else 1                           # arah muka
++    ex = wx[0]
++    rongga(out, mask, ex - 1, ey - 1, ex, ey)
++    baris = xs[ys == min(ey + 1, ys.max())]
++    ujung = baris.min() if hadap < 0 else baris.max()
++    titik(out, mask, ujung - hadap, ey + 1, LUBANG)               # lubang hidung
++    for i in range(5):                                            # deretan gigi
++        titik(out, mask, ex + hadap * (1 - i), ey + 2, TERANG if i % 2 == 0 else LUBANG)
++    for i in range(3):                                            # garis rahang naik ke belakang
++        titik(out, mask, ex - hadap * (3 + i), ey + 1 - i, BAYANG)
++    return out
++
++
++def main():
++    OUT.mkdir(parents=True, exist_ok=True)
++    frames = []
++    for state, arah, idx, body, cloth in A.states():
++        mask, _ = A.head_mask(A.load(body), A.load(cloth))
++        b = np.array(A.load(body).convert("RGBA"))
++        c = np.array(A.load(cloth).convert("RGBA"))
++        frames.append((state, arah, idx, mask, b, c))
++    cetak = {}
++    for state, arah, idx, mask, b, c in frames:
++        if state == "idle":
++            ys, xs = np.where(mask)
++            kotak = np.s_[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
++            cetak[arah] = (mask[kotak], b[kotak][..., :3])
++    for state, arah, idx, mask, b, c in frames:
++        rebah = state == "dead" and idx > 0
++        if not rebah:
++            mask = geser_cocok(mask, b, c, cetak[arah])
++        out = kepala(b, lengkapi(mask, b, c, rebah), state, arah, idx)
++        Image.fromarray(out, "RGBA").save(OUT / f"head_{state}_{arah}_{idx + 1}.png", optimize=True)
++    print("ok", len(list(OUT.glob("*.png"))))
++
++
++if __name__ == "__main__":
++    main()

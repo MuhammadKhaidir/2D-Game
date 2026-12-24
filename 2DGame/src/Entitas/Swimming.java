@@ -381,7 +381,7 @@ public final class Swimming {
         if (!"up".equals(dir) && !"left".equals(dir) && !"right".equals(dir)) dir = "down";
         int index = (int) (phase * FRAMES) % FRAMES;
         String key = System.identityHashCode(p.currentArmor) + ":" + System.identityHashCode(p.currentCloth)
-                + ":" + dir + (moving ? "s" : "t") + index;
+                + ":" + p.hasSkullHead() + ":" + dir + (moving ? "s" : "t") + index;
         Frame f = cache.get(key);
         if (f == null) {
             if (cache.size() > 256) cache.clear();
@@ -406,11 +406,11 @@ public final class Swimming {
         String state = walk ? "walk" : "idle";
         if (p.currentArmor != null) {
             g.drawImage(p.currentArmor.getBody(state, walk ? walkIndex : 0, dir), 0, 0, CANVAS, CANVAS, null);
-            g.drawImage(p.currentArmor.getHead(state, walk ? walkIndex : 0, dir), 0, 0, CANVAS, CANVAS, null);
         } else if (p.currentCloth != null) {
             BufferedImage cloth = walk ? p.currentCloth.getWalkFrame(walkIndex, dir) : p.currentCloth.getIdleFrame(dir);
             g.drawImage(cloth, 0, 0, CANVAS, CANVAS, null);
         }
+        g.drawImage(p.headLayer(state, walk ? walkIndex : 0, dir), 0, 0, CANVAS, CANVAS, null);
         g.dispose();
         return out;
     }

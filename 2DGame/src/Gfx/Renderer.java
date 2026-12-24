@@ -109,7 +109,8 @@ public final class Renderer {
         if (!enabled()) return screen;
         screenG = screen;
         // dunia dirender di resolusi asli game; pembesaran layar (125% / 150%) dikerjakan GPU, jadi tetap ringan
-        if (scene == null) allocate(gp.screenWidth, gp.screenHeight);
+        int ss = gp.frameScale;
+        if (scene == null || bw != gp.screenWidth * ss) allocate(gp.screenWidth * ss, gp.screenHeight * ss);
 
         long now = System.nanoTime();
         dt = lastNanos == 0 ? 0.025f : Math.min(0.06f, (now - lastNanos) / 1e9f);
@@ -139,7 +140,8 @@ public final class Renderer {
         sceneG = scene.createGraphics();
         sceneG.setColor(Color.BLACK);
         sceneG.fillRect(0, 0, bw, bh);
-        worldTx.setToIdentity();
+        sceneG.scale(ss, ss);
+        worldTx.setToScale(ss, ss);
         Fx.active = this;
         return sceneG;
     }
@@ -538,7 +540,7 @@ public final class Renderer {
         buildGrade();
         composite();
 
-        screenG.drawImage(scene, 0, 0, null);
+        screenG.drawImage(scene, 0, 0, gp.screenWidth, gp.screenHeight, null);
 
         List<Caster> c = lastCasters; lastCasters = casters; casters = c;
         List<Light> l = lastLights; lastLights = lights; lights = l;
