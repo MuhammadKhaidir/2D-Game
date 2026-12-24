@@ -187,7 +187,7 @@ public class TombSkullJuggernaut extends Skeleton {
         g2.setComposite(old);
 
         impact.drawAir(g2, impact.worldX + ox, impact.worldY + oy, ts);
-        if (!alive) return;
+        if (!alive || life >= maxLife) return;
         int top = foot - 90;
         g2.setColor(new Color(15, 20, 15, 220));
         g2.fillRect(cx - 36, top - 1, 72, 8);

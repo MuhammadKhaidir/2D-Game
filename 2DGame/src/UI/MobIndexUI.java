@@ -113,8 +113,8 @@ public class MobIndexUI {
         mobList.add(new MobData("MUMMY", "COMMON", "A bandaged corpse scattered across the desert sands. Unlike other undead it roams both day and night.", 300, 18, 1.5, "Coin (100%)", sheetIcon("/Aset/mummy_sheet.png", 64)));
         mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
         mobList.add(new MobData("M. JUGGERNAUT", "EPIC", "A colossus wrapped head to toe in bandages that roams the desert day and night. It carries no weapon and crushes intruders with its fists.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/MummyJuggernaut/walk.png", 192)));
-        mobList.add(new MobData("S. JUGGERNAUT", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
-        mobList.add(new MobData("RED JUGGERNAUT", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
+        mobList.add(new MobData("GIANT SKELETON", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
+        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
     }
 
     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.
@@ -161,16 +161,18 @@ public class MobIndexUI {
             case "RARE":      return new Color(90, 160, 255);
             case "EPIC":      return new Color(190, 80, 255);
             case "LEGENDARY": return new Color(255, 190, 40);
+            case "MYTHIC":    return new Color(255, 70, 70);
             default:          return Color.WHITE;
         }
     }
 
-    // 0 = common, 1 = rare, 2 = epic, 3 = legendary (dipakai buat glow, pips, spark)
+    // 0 = common, 1 = rare, 2 = epic, 3 = legendary, 4 = mythic (dipakai buat glow, pips, spark)
     private int getRarityTier(String rarity) {
         switch (rarity.toUpperCase()) {
             case "RARE":      return 1;
             case "EPIC":      return 2;
             case "LEGENDARY": return 3;
+            case "MYTHIC":    return 4;
             default:          return 0;
         }
     }
@@ -210,6 +212,14 @@ public class MobIndexUI {
                 theme[3] = new Color(75, 50, 15);
                 theme[4] = new Color(25, 15, 3);
                 theme[5] = new Color(255, 210, 90);
+                break;
+            case "MYTHIC":
+                theme[0] = new Color(45, 8, 10);
+                theme[1] = new Color(95, 18, 22);
+                theme[2] = new Color(30, 4, 6);
+                theme[3] = new Color(75, 12, 16);
+                theme[4] = new Color(25, 3, 5);
+                theme[5] = new Color(255, 110, 100);
                 break;
             default:
                 theme[0] = colorBgOuterDefault;

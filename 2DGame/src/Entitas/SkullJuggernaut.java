@@ -30,6 +30,9 @@ public class SkullJuggernaut extends ZombieJuggernaut {
     @Override
     protected int bodyHeight() { return 80; }
 
+    @Override
+    protected boolean hideFullHpBar() { return true; }
+
     // Serangan = animasi skill 3 Juggernaut (Hantaman Bumi): 8 frame, frame 2 ancang-ancang ditahan, frame 5 kena tanah.
     static final int[] ATTACK_TICKS = { 6, 6, 16, 4, 4, 8, 18, 10 };   // sama dengan SMASH_FRAME_TICKS
     static final int SWING_FRAME = 3, HIT_FRAME = 5;

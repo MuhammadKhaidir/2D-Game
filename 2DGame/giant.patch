@@ -1,0 +1,112 @@
+diff --git a/2DGame/src/Entitas/SkullJuggernaut.java b/2DGame/src/Entitas/SkullJuggernaut.java
+index b4d0cc2..3a4e01f 100644
+--- a/2DGame/src/Entitas/SkullJuggernaut.java
++++ b/2DGame/src/Entitas/SkullJuggernaut.java
+@@ -30,6 +30,9 @@ public class SkullJuggernaut extends ZombieJuggernaut {
+     @Override
+     protected int bodyHeight() { return 80; }
+ 
++    @Override
++    protected boolean hideFullHpBar() { return true; }
++
+     // Serangan = animasi skill 3 Juggernaut (Hantaman Bumi): 8 frame, frame 2 ancang-ancang ditahan, frame 5 kena tanah.
+     static final int[] ATTACK_TICKS = { 6, 6, 16, 4, 4, 8, 18, 10 };   // sama dengan SMASH_FRAME_TICKS
+     static final int SWING_FRAME = 3, HIT_FRAME = 5;
+diff --git a/2DGame/src/Entitas/TombSkullJuggernaut.java b/2DGame/src/Entitas/TombSkullJuggernaut.java
+index ddb4189..7256068 100644
+--- a/2DGame/src/Entitas/TombSkullJuggernaut.java
++++ b/2DGame/src/Entitas/TombSkullJuggernaut.java
+@@ -187,7 +187,7 @@ public class TombSkullJuggernaut extends Skeleton {
+         g2.setComposite(old);
+ 
+         impact.drawAir(g2, impact.worldX + ox, impact.worldY + oy, ts);
+-        if (!alive) return;
++        if (!alive || life >= maxLife) return;
+         int top = foot - 90;
+         g2.setColor(new Color(15, 20, 15, 220));
+         g2.fillRect(cx - 36, top - 1, 72, 8);
+diff --git a/2DGame/src/Entitas/ZombieJuggernaut.java b/2DGame/src/Entitas/ZombieJuggernaut.java
+index eee4b1f..3d8b886 100644
+--- a/2DGame/src/Entitas/ZombieJuggernaut.java
++++ b/2DGame/src/Entitas/ZombieJuggernaut.java
+@@ -292,6 +292,9 @@ public class ZombieJuggernaut extends Entity {
+     /** Tinggi badan sprite (buat posisi bar HP). */
+     protected int bodyHeight() { return 78; }
+ 
++    /** true = bar HP disembunyikan selama HP masih penuh. */
++    protected boolean hideFullHpBar() { return false; }
++
+     /** Lama tiap frame mati. */
+     protected int deathTicks() { return DEATH_TICKS; }
+ 
+@@ -340,12 +343,14 @@ public class ZombieJuggernaut extends Entity {
+ 
+         int top = foot - bodyHeight() - 10;
+         int bw = 70, bx = sx + ts / 2 - bw / 2;
+-        g2.setColor(new Color(15, 20, 15, 220));
+-        g2.fillRect(bx - 1, top - 1, bw + 2, 8);
+-        g2.setColor(new Color(60, 10, 10));
+-        g2.fillRect(bx, top, bw, 6);
+-        g2.setColor(new Color(110, 190, 60));
+-        g2.fillRect(bx, top, bw * life / maxLife, 6);
++        if (life < maxLife || !hideFullHpBar()) {
++            g2.setColor(new Color(15, 20, 15, 220));
++            g2.fillRect(bx - 1, top - 1, bw + 2, 8);
++            g2.setColor(new Color(60, 10, 10));
++            g2.fillRect(bx, top, bw, 6);
++            g2.setColor(new Color(110, 190, 60));
++            g2.fillRect(bx, top, bw * life / maxLife, 6);
++        }
+ 
+         if (healFxTimer > 0) {                                 // "+150" hijau naik pelan waktu sembuh
+             g2.setFont(new Font("Monospaced", Font.BOLD, 14));
+diff --git a/2DGame/src/UI/MobIndexUI.java b/2DGame/src/UI/MobIndexUI.java
+index 16f7c70..d6b4434 100644
+--- a/2DGame/src/UI/MobIndexUI.java
++++ b/2DGame/src/UI/MobIndexUI.java
+@@ -113,8 +113,8 @@ public class MobIndexUI {
+         mobList.add(new MobData("MUMMY", "COMMON", "A bandaged corpse scattered across the desert sands. Unlike other undead it roams both day and night.", 300, 18, 1.5, "Coin (100%)", sheetIcon("/Aset/mummy_sheet.png", 64)));
+         mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
+         mobList.add(new MobData("M. JUGGERNAUT", "EPIC", "A colossus wrapped head to toe in bandages that roams the desert day and night. It carries no weapon and crushes intruders with its fists.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/MummyJuggernaut/walk.png", 192)));
+-        mobList.add(new MobData("S. JUGGERNAUT", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
+-        mobList.add(new MobData("RED JUGGERNAUT", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
++        mobList.add(new MobData("GIANT SKELETON", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
++        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
+     }
+ 
+     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.
+@@ -161,16 +161,18 @@ public class MobIndexUI {
+             case "RARE":      return new Color(90, 160, 255);
+             case "EPIC":      return new Color(190, 80, 255);
+             case "LEGENDARY": return new Color(255, 190, 40);
++            case "MYTHIC":    return new Color(255, 70, 70);
+             default:          return Color.WHITE;
+         }
+     }
+ 
+-    // 0 = common, 1 = rare, 2 = epic, 3 = legendary (dipakai buat glow, pips, spark)
++    // 0 = common, 1 = rare, 2 = epic, 3 = legendary, 4 = mythic (dipakai buat glow, pips, spark)
+     private int getRarityTier(String rarity) {
+         switch (rarity.toUpperCase()) {
+             case "RARE":      return 1;
+             case "EPIC":      return 2;
+             case "LEGENDARY": return 3;
++            case "MYTHIC":    return 4;
+             default:          return 0;
+         }
+     }
+@@ -211,6 +213,14 @@ public class MobIndexUI {
+                 theme[4] = new Color(25, 15, 3);
+                 theme[5] = new Color(255, 210, 90);
+                 break;
++            case "MYTHIC":
++                theme[0] = new Color(45, 8, 10);
++                theme[1] = new Color(95, 18, 22);
++                theme[2] = new Color(30, 4, 6);
++                theme[3] = new Color(75, 12, 16);
++                theme[4] = new Color(25, 3, 5);
++                theme[5] = new Color(255, 110, 100);
++                break;
+             default:
+                 theme[0] = colorBgOuterDefault;
+                 theme[1] = colorBgInnerDefault;

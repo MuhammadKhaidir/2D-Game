@@ -292,6 +292,9 @@ public class ZombieJuggernaut extends Entity {
     /** Tinggi badan sprite (buat posisi bar HP). */
     protected int bodyHeight() { return 78; }
 
+    /** true = bar HP disembunyikan selama HP masih penuh. */
+    protected boolean hideFullHpBar() { return false; }
+
     /** Lama tiap frame mati. */
     protected int deathTicks() { return DEATH_TICKS; }
 
@@ -340,12 +343,14 @@ public class ZombieJuggernaut extends Entity {
 
         int top = foot - bodyHeight() - 10;
         int bw = 70, bx = sx + ts / 2 - bw / 2;
-        g2.setColor(new Color(15, 20, 15, 220));
-        g2.fillRect(bx - 1, top - 1, bw + 2, 8);
-        g2.setColor(new Color(60, 10, 10));
-        g2.fillRect(bx, top, bw, 6);
-        g2.setColor(new Color(110, 190, 60));
-        g2.fillRect(bx, top, bw * life / maxLife, 6);
+        if (life < maxLife || !hideFullHpBar()) {
+            g2.setColor(new Color(15, 20, 15, 220));
+            g2.fillRect(bx - 1, top - 1, bw + 2, 8);
+            g2.setColor(new Color(60, 10, 10));
+            g2.fillRect(bx, top, bw, 6);
+            g2.setColor(new Color(110, 190, 60));
+            g2.fillRect(bx, top, bw * life / maxLife, 6);
+        }
 
         if (healFxTimer > 0) {                                 // "+150" hijau naik pelan waktu sembuh
             g2.setFont(new Font("Monospaced", Font.BOLD, 14));

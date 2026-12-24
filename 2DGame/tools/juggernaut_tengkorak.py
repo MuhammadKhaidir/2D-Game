@@ -1,5 +1,5 @@
 """
-Wujud TENGKORAK 3D (monster Skull Juggernaut): anatomi tulang lengkap + renderer 3D sendiri (bukan pixel art).
+Wujud TENGKORAK 3D (monster Skull Juggernaut): anatomi tulang lengkap, dirender 3D lalu dijadikan pixel art.
 Pose, frame, dan kapak tetap punya generate_juggernaut.py; yang diganti badan dan cara render-nya.
 Render: supersample 4x, pencahayaan halus, bayangan antar tulang (shadow map), ambient occlusion,
 tanpa garis tepi kartun. Khusus monster Skull Juggernaut; sprite hero Juggernaut tidak disentuh.
@@ -471,7 +471,50 @@ def render(cloud, yaw, eyes, trail=None):
                 if img[yy_, xx_, 3] > 200 and tuple(img[yy_, xx_, :3]) != G.EYE:
                     img[yy_, xx_, :3] = (img[yy_, xx_, :3] * 0.6 + np.array([40, 130, 170]) * 0.4).astype(np.uint8)
             img[y, x0e:x0e + lebar] = G.EYE + (255,)
-    return Image.fromarray(img, "RGBA")
+    return jadi_pixel(Image.fromarray(img, "RGBA"), G.EYE)
+
+
+# ------------------------------------------------------------------ jadikan pixel art
+# Hanya mengubah grafiknya: gradasi halus diratakan, warna dikunci ke
+# palet yang diambil dari sprite aslinya, tepi tegas. Bentuk, pose, dan anatomi tulang tidak diubah.
+PALET = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in (
+    "060404 171211 251f1c 312b28 3e3836 4c4847 6b4e30 635c57 7e7262 b67a30 9a8970 b5a183 ceba9b ead6b3 faf5dc 30364a 535b72 7e879d b0b9ca e8eef7").split()], dtype=float)
+GARIS = (24, 14, 14)
+
+
+def jadi_pixel(img, mata):
+    a = np.asarray(img.convert("RGBA")).astype(float)
+    al, rgb = a[..., 3], a[..., :3]
+    biru = rgb[..., 2] > rgb[..., 0] * 1.25
+    jejak = (al >= 45) & (al < 215) & biru                                  # jejak tebasan tetap tembus pandang
+    solid = (al >= 160) & ~jejak                                            # bayang lembut di tepi dibuang
+
+    # pertajam supaya rusuk, ruas, dan sendi terpisah tegas setelah warnanya diratakan
+    bobot = sum(_geser(solid * 1.0, dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+    rata = sum(_geser(rgb * solid[..., None], dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / np.maximum(bobot, 1)[..., None]
+    rgb = np.where(solid[..., None], np.clip(rgb + 0.45 * (rgb - rata), 0, 255), rgb)
+    jarak = (((rgb[..., None, :] - PALET) * (0.55, 0.77, 0.45)) ** 2).sum(-1)
+    baja = rgb[..., 2] > rgb[..., 0] * 1.04                                 # warna dingin (mata kapak) tetap baja
+    sisi_baja = (PALET[:, 2] > PALET[:, 0] * 1.1)
+    idx = np.where(baja[..., None] != sisi_baja, jarak + 1e7, jarak).argmin(-1)
+
+    # buang bintik: piksel yang warnanya sendirian ikut warna mayoritas tetangganya
+    tetangga = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+    nl = np.array([np.where(_geser(solid, dy, dx), _geser(idx, dy, dx), -1) for dy, dx in tetangga])
+    jumlah = np.array([(nl == t).sum(0) for t in range(len(PALET))])
+    idx = np.where(solid & ((nl == idx).sum(0) == 0) & (jumlah.max(0) >= 3), jumlah.argmax(0), idx)
+    warna = PALET[idx]
+
+    out = np.zeros(a.shape, np.uint8)
+    out[solid, :3] = warna[solid]
+    out[solid, 3] = 255
+    out[jejak, :3] = warna[jejak]
+    out[jejak, 3] = 150
+    tepi = ~solid & ~jejak & (al >= 40) & (_geser(solid, 1, 0) | _geser(solid, -1, 0) | _geser(solid, 0, 1) | _geser(solid, 0, -1))
+    out[tepi] = GARIS + (255,)
+    bara = (a[..., :3] == np.array(mata)).all(-1) & (al == 255)             # mata tidak boleh berubah
+    out[bara] = tuple(mata) + (255,)
+    return Image.fromarray(out, "RGBA")
 
 
 # ------------------------------------------------------------------ pose diam & jalan: kaki & tangan bebas lurus
