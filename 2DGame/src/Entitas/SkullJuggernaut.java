@@ -40,6 +40,10 @@ public class SkullJuggernaut extends ZombieJuggernaut {
     // mata kapak di tanah relatif titik kaki, per arah (sama dengan SMASH_POINT di Juggernaut)
     static final int[][] HIT_POINT = { { -39, 14 }, { 39, -14 }, { -55, -10 }, { 55, 10 } };
 
+    protected int[][] hitPoint() { return HIT_POINT; }
+    protected int swingFrame() { return SWING_FRAME; }
+    protected int hitFrame() { return HIT_FRAME; }
+
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
 
     // Jalan berat: frame 0 & 3 = kaki menghantam (ditahan). Badan cuma maju pas frame ganti, sejauh geseran kaki tumpu
@@ -60,15 +64,15 @@ public class SkullJuggernaut extends ZombieJuggernaut {
     protected int attackFrameTicks(int f) { return ATTACK_TICKS[f]; }
 
     @Override
-    protected boolean isHitFrame(int f) { return f == HIT_FRAME; }
+    protected boolean isHitFrame(int f) { return f == hitFrame(); }
 
     @Override
     protected void attackFrameStarted(int f) {
-        if (f == SWING_FRAME) gp.playSEAt(this, "AxeSlash.wav");
-        if (f != HIT_FRAME) return;
+        if (f == swingFrame()) gp.playSEAt(this, "AxeSlash.wav");
+        if (f != hitFrame()) return;
         int row = "up".equals(direction) ? 1 : "left".equals(direction) ? 2 : "right".equals(direction) ? 3 : 0;
         int footY = y - gp.tileSize / 3 + 45 * (gp.tileSize * 2) / 64;
-        impact.start(x + gp.tileSize / 2 + HIT_POINT[row][0], footY + HIT_POINT[row][1], 1.5);
+        impact.start(x + gp.tileSize / 2 + hitPoint()[row][0], footY + hitPoint()[row][1], 1.5);
         gp.playSEAt(this, "GolemSmash.wav");
     }
 
