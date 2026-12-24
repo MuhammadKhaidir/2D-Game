@@ -332,9 +332,15 @@ final class BackpackHeroPage {
         g2.drawString(hp, tx, y + 37);
         g2.setColor(statusColor(inf));
         g2.drawString(statusText(inf), tx + g2.getFontMetrics().stringWidth(hp) + 14, y + 37);
+        Item.HeroGear prog = gp.heroRoster.gear(hero);
+        if (inf.owned) {   // level & XP di bawah nama slot aksesori
+            g2.setColor(ACCENT);
+            String lv = "Lv " + prog.level() + (prog.level() >= Item.HeroGear.MAX_LEVEL ? " MAX" : "  XP " + prog.xp() + "/" + prog.xpNeeded());
+            g2.drawString(lv, dx + dw - pad - g2.getFontMetrics().stringWidth(lv), y + 52);
+        }
         g2.setFont(new Font("Monospaced", Font.PLAIN, 10));
         g2.setColor(new Color(200, 180, 150));
-        g2.drawString(fit(g2.getFontMetrics(), "Passive: " + passiveOf(hero), tw), tx, y + 52);
+        g2.drawString(fit(g2.getFontMetrics(), "Passive: " + passiveOf(hero), inf.owned ? tw - 130 : tw), tx, y + 52);
 
         HeroSkillInfo[] list = skills.computeIfAbsent(hero, BackpackHeroPage::skillsOf);
         if (selectedSkill >= list.length) selectedSkill = 0;
@@ -357,8 +363,12 @@ final class BackpackHeroPage {
             g2.drawRect(bx, by, bw, bh);
             g2.setFont(new Font("Monospaced", Font.BOLD, 11));
             g2.setColor(on ? Color.WHITE : BORDER);
-            int lines = g2.getFontMetrics().stringWidth(list[i].name) > bw - 12 ? 2 : 1;
-            wrap(g2, list[i].name, bx + 6, by + (lines == 1 ? 22 : 15), bw - 12, 13);
+            int lines = g2.getFontMetrics().stringWidth(list[i].name) > bw - 52 ? 2 : 1;
+            // Eldrin: skill 1 = Fireball. Pahlawan lain: baris pertama = serangan biasa (selalu kebuka).
+            int cmd = hero == Hero.ELDRIN ? i : i - 1;
+            boolean locked = cmd >= 0 && !prog.unlocked(cmd);
+            if (locked) g2.setColor(DIM);
+            wrap(g2, locked ? "Lv " + Item.HeroGear.skillLevel(cmd) + " - " + list[i].name : list[i].name, bx + 6, by + (lines == 1 ? 22 : 15), bw - 12, 13);
         }
 
         // keterangan skill

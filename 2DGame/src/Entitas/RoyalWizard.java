@@ -217,7 +217,7 @@ public class RoyalWizard extends Entity {
         updateHero();
         if (x != bx || y != by)
             gearDir = Math.abs(x - bx) > Math.abs(y - by) ? (x < bx ? 2 : 3) : (y < by ? 1 : 0);
-        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).update(this, isAlive(), gearDir);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).update(this, isAlive(), gearDir, "Eldrin", gp.heroRoster.has(Main.HeroRoster.Hero.ELDRIN));
     }
 
     private void updateHero() {
@@ -334,6 +334,11 @@ public class RoyalWizard extends Entity {
     public int commandSkillCount() { return 2; }
 
     public String commandSkillName(int index) {
+        String name = rawSkillName(index);
+        return gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
+    }
+
+    private String rawSkillName(int index) {
         if (index == 0) return "Fireball";
         if (index == 1) return "Meteor";
         return "Skill";
@@ -346,6 +351,7 @@ public class RoyalWizard extends Entity {
     }
 
     public boolean canCommandSkill(int index) {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).unlocked(index)) return false;
         if (!isAlive() || state == State.CAST || state == State.METEOR || attackCd > 0) return false;
         if (index == 0) return true;
         if (index == 1) return meteorCd <= 0;
@@ -458,7 +464,7 @@ public class RoyalWizard extends Entity {
         if (distTo(t) <= CAST_RANGE && clearShot(t)) {
             noShotTicks = 0;
             if (attackCd == 0) {
-                if (meteorCd == 0 && !meteor.active()) startMeteor(t);
+                if (gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).unlocked(1) && meteorCd == 0 && !meteor.active()) startMeteor(t);
                 else startCast(t);
             }
         } else if (++noShotTicks > NO_SHOT_GIVEUP) {

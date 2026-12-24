@@ -51,6 +51,9 @@ public class SaveData implements Serializable {
     // Aksesori tiap pahlawan (nama Hero -> 4 slot). Save lama: null = kosong.
     public java.util.Map<String, String[]> heroGear;
 
+    // Level & XP pahlawan (nama Hero -> {level, xp}). Save lama: null = Lv 1.
+    public java.util.Map<String, int[]> heroLevels;
+
     // Pahlawan hasil gacha (nama HeroRoster.Hero) + hitungan pity. Save lama: null / 0 = belum punya.
     public List<String> ownedHeroes;
     public int gachaMisses;

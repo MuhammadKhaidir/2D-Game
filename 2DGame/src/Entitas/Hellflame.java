@@ -194,7 +194,7 @@ public class Hellflame extends Entity {
 
     public void update() {
         updateHero();
-        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).update(this, isAlive(), facing);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).update(this, isAlive(), facing, "Hellflame", isFollowing());
     }
 
     private void updateHero() {
@@ -529,6 +529,7 @@ public class Hellflame extends Entity {
 
     /** Mulai skill tangan api ke musuh: false kalau lagi sibuk atau targetnya bukan musuh hidup. */
     public boolean castFireHand(Entity target) {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(1)) return false;
         if (handTick > 0 || tornadoTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive() || !isLiveEnemy(target)) return false;
         return startFireHand(target);
     }
@@ -549,6 +550,7 @@ public class Hellflame extends Entity {
 
     /** Berubah jadi tornado api. false kalau lagi sibuk. */
     public boolean castFireTornado() {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(2)) return false;
         if (tornadoTick > 0 || handTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive()) return false;
         return startFireTornado();
     }
@@ -1037,6 +1039,11 @@ public class Hellflame extends Entity {
     public int commandSkillCount() { return 3; }
 
     public String commandSkillName(int index) {
+        String name = rawSkillName(index);
+        return gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
+    }
+
+    private String rawSkillName(int index) {
         if (index == 0) return "Ashen Prison";
         if (index == 1) return "Fire Rope";
         if (index == 2) return "Fire Tornado";
@@ -1052,6 +1059,7 @@ public class Hellflame extends Entity {
 
     /** Bebas dipakai kapan saja: cuma ketahan kalau skillnya sendiri masih jalan atau cooldown manualnya belum habis. Ayunan biasa dan sangkar yang lagi jalan nggak menghalangi. */
     public boolean canCommandSkill(int index) {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(index)) return false;
         if (!isAlive()) return false;
         if (tornadoTick > 0 || handTick > 0 || castTick > 0) return false;
         if (index == 0) return cmdPrisonCd <= 0 && !prison.isBusy();

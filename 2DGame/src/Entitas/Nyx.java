@@ -231,7 +231,7 @@ public class Nyx extends Entity {
 
     public void update() {
         updateHero();
-        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).update(this, isAlive(), facing);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).update(this, isAlive(), facing, "Nyx", isFollowing());
     }
 
     private void updateHero() {
@@ -339,6 +339,11 @@ public class Nyx extends Entity {
     public int commandSkillCount() { return 2; }
 
     public String commandSkillName(int index) {
+        String name = rawSkillName(index);
+        return gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
+    }
+
+    private String rawSkillName(int index) {
         if (index == 0) return "Shadow Strike";
         if (index == 1) return "Frenzy";
         return "Skill";
@@ -349,6 +354,7 @@ public class Nyx extends Entity {
     }
 
     public boolean canCommandSkill(int index) {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(index)) return false;
         if (!isAlive() || sparPartner != null || skill != Skill.NONE || attack.active()) return false;
         if (index == 0) return skillCooldown <= 0;
         if (index == 1) return frenzyCooldown <= 0;
@@ -548,6 +554,7 @@ public class Nyx extends Entity {
     }
 
     private boolean startFrenzy(Entity firstTarget) {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(1)) return false;
         if (!validEnemy(firstTarget) || !(firstTarget instanceof CastMarker || canSee(firstTarget))) return false;
         attack.cancel();
         frenzyCooldown = FRENZY_COOLDOWN;

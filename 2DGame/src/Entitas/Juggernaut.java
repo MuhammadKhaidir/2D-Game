@@ -373,7 +373,7 @@ public class Juggernaut extends Entity {
 
     public void update() {
         updateHero();
-        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).update(this, isAlive(), facing);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).update(this, isAlive(), facing, "Juggernaut", isFollowing());
     }
 
     private void updateHero() {
@@ -472,11 +472,11 @@ public class Juggernaut extends Entity {
                 punchTick = 0;
             } else {
                 boolean inReach = inPunchReach(enemy);
-                if (punchTick == 0 && tauntCooldown == 0 && edgeDistanceTo(enemy) <= TAUNT_TILES * ts) {
+                if (gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(3) && punchTick == 0 && tauntCooldown == 0 && edgeDistanceTo(enemy) <= TAUNT_TILES * ts) {
                     startTaunt(enemy.x - x, enemy.y - y);    // tank: tantang dulu biar semua mengincar dia
                     return;
                 }
-                if (punchTick == 0 && smashCooldown == 0 && !axe.isActive()
+                if (gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(2) && punchTick == 0 && smashCooldown == 0 && !axe.isActive()
                         && edgeDistanceTo(enemy) <= SMASH_AI_TILES * ts) {
                     startSmash(enemy.x - x, enemy.y - y);
                     return;
@@ -900,6 +900,11 @@ public class Juggernaut extends Entity {
     public int commandSkillCount() { return 4; }
 
     public String commandSkillName(int index) {
+        String name = rawSkillName(index);
+        return gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
+    }
+
+    private String rawSkillName(int index) {
         if (index == 0) return "Ground Slam";
         if (index == 1) return "Spinning Axe";
         if (index == 2) return "Earth Smash";
@@ -916,6 +921,7 @@ public class Juggernaut extends Entity {
     }
 
     public boolean canCommandSkill(int index) {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(index)) return false;
         if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || punchTick > 0 || smashTick > 0 || tauntTick > 0) return false;
         if (index == 3) return tauntCooldown <= 0;         // boleh teriak walau kapaknya lagi terbang
         if (axe.isActive()) return false;
@@ -1079,6 +1085,7 @@ public class Juggernaut extends Entity {
      * True = ayunan lempar dimulai; kapaknya lepas dari tangan di THROW_RELEASE_TICK (lihat updateThrow).
      */
     private boolean tryStartThrow(boolean inReach) {
+        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(1)) return false;
         if (axeCooldown > 0 || axe.isActive() || !RoyalWizard.isLive(enemy)) return false;
         boolean surrounded = crowd > SURROUND_COUNT;
         boolean tooFar = !inReach && edgeDistanceTo(enemy) >= AXE_FAR_TILES * gp.tileSize;

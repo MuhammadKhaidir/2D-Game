@@ -87,6 +87,19 @@ public class HeroRoster {
         if (entity(h) != null) g.sync(entity(h));
     }
 
+    public java.util.Map<String, int[]> heroLevels() {
+        java.util.Map<String, int[]> out = new java.util.HashMap<>();
+        for (Hero h : Hero.values()) out.put(h.name(), new int[] { gear(h).level(), gear(h).xp() });
+        return out;
+    }
+
+    public void restoreLevels(java.util.Map<String, int[]> saved) {
+        for (Hero h : Hero.values()) {
+            int[] v = saved == null ? null : saved.get(h.name());
+            gear(h).setProgress(v == null ? 1 : v[0], v == null ? 0 : v[1]);
+        }
+    }
+
     public java.util.Map<String, String[]> gearNames() {
         java.util.Map<String, String[]> out = new java.util.HashMap<>();
         for (Hero h : Hero.values()) {

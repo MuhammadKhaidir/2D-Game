@@ -19,6 +19,44 @@ public class HeroGear {
     private final String[] slots = new String[4];
     private int bonusHp, shield, timer;
     private DeathSpirit spirit;
+
+    // ───────────────────────── level pahlawan ─────────────────────────
+    public static final int MAX_LEVEL = 10;
+    private static final int[] SKILL_LEVEL = { 1, 3, 5, 7 };   // level buat buka skill ke-1, 2, 3, 4
+    private static final int XP_RADIUS_TILES = 10;
+    private int level = 1, xp;
+    private final java.util.Set<Entity> watched = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    public int level() { return level; }
+    public int xp() { return xp; }
+    public int xpNeeded() { return level * 100; }
+    public static int skillLevel(int index) { return SKILL_LEVEL[Math.min(index, SKILL_LEVEL.length - 1)]; }
+    public boolean unlocked(int index) { return level >= skillLevel(index); }
+
+    public void setProgress(int level, int xp) {
+        this.level = Math.max(1, Math.min(MAX_LEVEL, level));
+        this.xp = xp;
+        watched.clear();
+    }
+
+    /** Musuh di sekitar pahlawan yang tadinya hidup lalu mati = XP (siapa pun yang membunuh). */
+    private void gainXp(Entity hero, String name) {
+        for (java.util.Iterator<Entity> it = watched.iterator(); it.hasNext(); ) {
+            Entity e = it.next();
+            if (DreadGuardian.isAlive(e) && e.life > 0) continue;
+            it.remove();
+            if (level >= MAX_LEVEL) continue;
+            xp += Math.max(10, e.getExpValue);
+            while (level < MAX_LEVEL && xp >= xpNeeded()) {
+                xp -= xpNeeded();
+                level++;
+                if (gp.speechBubble != null) gp.speechBubble.show(name + " LEVEL " + level + "!");
+            }
+        }
+        double range = XP_RADIUS_TILES * gp.tileSize;
+        for (Entity e : gp.dreadGuardian.enemies())
+            if (e != null && DreadGuardian.isAlive(e) && e.life > 0 && Math.hypot(e.x - hero.x, e.y - hero.y) <= range) watched.add(e);
+    }
     public Entity struck;   // musuh terakhir yang dipukul pahlawan ini
 
     public HeroGear(GamePanel gp, int damage, int sideGap, int waistY) {
@@ -63,8 +101,10 @@ public class HeroGear {
     }
 
     /** dir: 0 bawah, 1 atas, 2 kiri, 3 kanan. */
-    public void update(Entity hero, boolean alive, int dir) {
+    public void update(Entity hero, boolean alive, int dir, String name, boolean fighting) {
         sync(hero);
+        if (alive && fighting) gainXp(hero, name);
+        else watched.clear();
         if (!alive) {
             shield = 0;
             timer = 0;

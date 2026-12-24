@@ -1,0 +1,342 @@
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index f667d17..a242efe 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -194,7 +194,7 @@ public class Hellflame extends Entity {
+ 
+     public void update() {
+         updateHero();
+-        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).update(this, isAlive(), facing);
++        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).update(this, isAlive(), facing, "Hellflame", isFollowing());
+     }
+ 
+     private void updateHero() {
+@@ -529,6 +529,7 @@ public class Hellflame extends Entity {
+ 
+     /** Mulai skill tangan api ke musuh: false kalau lagi sibuk atau targetnya bukan musuh hidup. */
+     public boolean castFireHand(Entity target) {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(1)) return false;
+         if (handTick > 0 || tornadoTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive() || !isLiveEnemy(target)) return false;
+         return startFireHand(target);
+     }
+@@ -549,6 +550,7 @@ public class Hellflame extends Entity {
+ 
+     /** Berubah jadi tornado api. false kalau lagi sibuk. */
+     public boolean castFireTornado() {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(2)) return false;
+         if (tornadoTick > 0 || handTick > 0 || attackTick > 0 || castTick > 0 || prison.isBusy() || !isAlive()) return false;
+         return startFireTornado();
+     }
+@@ -1037,6 +1039,11 @@ public class Hellflame extends Entity {
+     public int commandSkillCount() { return 3; }
+ 
+     public String commandSkillName(int index) {
++        String name = rawSkillName(index);
++        return gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
++    }
++
++    private String rawSkillName(int index) {
+         if (index == 0) return "Ashen Prison";
+         if (index == 1) return "Fire Rope";
+         if (index == 2) return "Fire Tornado";
+@@ -1052,6 +1059,7 @@ public class Hellflame extends Entity {
+ 
+     /** Bebas dipakai kapan saja: cuma ketahan kalau skillnya sendiri masih jalan atau cooldown manualnya belum habis. Ayunan biasa dan sangkar yang lagi jalan nggak menghalangi. */
+     public boolean canCommandSkill(int index) {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).unlocked(index)) return false;
+         if (!isAlive()) return false;
+         if (tornadoTick > 0 || handTick > 0 || castTick > 0) return false;
+         if (index == 0) return cmdPrisonCd <= 0 && !prison.isBusy();
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index 89fca22..4972bce 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -373,7 +373,7 @@ public class Juggernaut extends Entity {
+ 
+     public void update() {
+         updateHero();
+-        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).update(this, isAlive(), facing);
++        gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).update(this, isAlive(), facing, "Juggernaut", isFollowing());
+     }
+ 
+     private void updateHero() {
+@@ -472,11 +472,11 @@ public class Juggernaut extends Entity {
+                 punchTick = 0;
+             } else {
+                 boolean inReach = inPunchReach(enemy);
+-                if (punchTick == 0 && tauntCooldown == 0 && edgeDistanceTo(enemy) <= TAUNT_TILES * ts) {
++                if (gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(3) && punchTick == 0 && tauntCooldown == 0 && edgeDistanceTo(enemy) <= TAUNT_TILES * ts) {
+                     startTaunt(enemy.x - x, enemy.y - y);    // tank: tantang dulu biar semua mengincar dia
+                     return;
+                 }
+-                if (punchTick == 0 && smashCooldown == 0 && !axe.isActive()
++                if (gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(2) && punchTick == 0 && smashCooldown == 0 && !axe.isActive()
+                         && edgeDistanceTo(enemy) <= SMASH_AI_TILES * ts) {
+                     startSmash(enemy.x - x, enemy.y - y);
+                     return;
+@@ -900,6 +900,11 @@ public class Juggernaut extends Entity {
+     public int commandSkillCount() { return 4; }
+ 
+     public String commandSkillName(int index) {
++        String name = rawSkillName(index);
++        return gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
++    }
++
++    private String rawSkillName(int index) {
+         if (index == 0) return "Ground Slam";
+         if (index == 1) return "Spinning Axe";
+         if (index == 2) return "Earth Smash";
+@@ -916,6 +921,7 @@ public class Juggernaut extends Entity {
+     }
+ 
+     public boolean canCommandSkill(int index) {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(index)) return false;
+         if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || punchTick > 0 || smashTick > 0 || tauntTick > 0) return false;
+         if (index == 3) return tauntCooldown <= 0;         // boleh teriak walau kapaknya lagi terbang
+         if (axe.isActive()) return false;
+@@ -1079,6 +1085,7 @@ public class Juggernaut extends Entity {
+      * True = ayunan lempar dimulai; kapaknya lepas dari tangan di THROW_RELEASE_TICK (lihat updateThrow).
+      */
+     private boolean tryStartThrow(boolean inReach) {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(1)) return false;
+         if (axeCooldown > 0 || axe.isActive() || !RoyalWizard.isLive(enemy)) return false;
+         boolean surrounded = crowd > SURROUND_COUNT;
+         boolean tooFar = !inReach && edgeDistanceTo(enemy) >= AXE_FAR_TILES * gp.tileSize;
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 7f8b111..6471d7f 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -231,7 +231,7 @@ public class Nyx extends Entity {
+ 
+     public void update() {
+         updateHero();
+-        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).update(this, isAlive(), facing);
++        gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).update(this, isAlive(), facing, "Nyx", isFollowing());
+     }
+ 
+     private void updateHero() {
+@@ -339,6 +339,11 @@ public class Nyx extends Entity {
+     public int commandSkillCount() { return 2; }
+ 
+     public String commandSkillName(int index) {
++        String name = rawSkillName(index);
++        return gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
++    }
++
++    private String rawSkillName(int index) {
+         if (index == 0) return "Shadow Strike";
+         if (index == 1) return "Frenzy";
+         return "Skill";
+@@ -349,6 +354,7 @@ public class Nyx extends Entity {
+     }
+ 
+     public boolean canCommandSkill(int index) {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(index)) return false;
+         if (!isAlive() || sparPartner != null || skill != Skill.NONE || attack.active()) return false;
+         if (index == 0) return skillCooldown <= 0;
+         if (index == 1) return frenzyCooldown <= 0;
+@@ -548,6 +554,7 @@ public class Nyx extends Entity {
+     }
+ 
+     private boolean startFrenzy(Entity firstTarget) {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(1)) return false;
+         if (!validEnemy(firstTarget) || !(firstTarget instanceof CastMarker || canSee(firstTarget))) return false;
+         attack.cancel();
+         frenzyCooldown = FRENZY_COOLDOWN;
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 1751188..0ebb425 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -217,7 +217,7 @@ public class RoyalWizard extends Entity {
+         updateHero();
+         if (x != bx || y != by)
+             gearDir = Math.abs(x - bx) > Math.abs(y - by) ? (x < bx ? 2 : 3) : (y < by ? 1 : 0);
+-        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).update(this, isAlive(), gearDir);
++        gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).update(this, isAlive(), gearDir, "Eldrin", gp.heroRoster.has(Main.HeroRoster.Hero.ELDRIN));
+     }
+ 
+     private void updateHero() {
+@@ -334,6 +334,11 @@ public class RoyalWizard extends Entity {
+     public int commandSkillCount() { return 2; }
+ 
+     public String commandSkillName(int index) {
++        String name = rawSkillName(index);
++        return gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
++    }
++
++    private String rawSkillName(int index) {
+         if (index == 0) return "Fireball";
+         if (index == 1) return "Meteor";
+         return "Skill";
+@@ -346,6 +351,7 @@ public class RoyalWizard extends Entity {
+     }
+ 
+     public boolean canCommandSkill(int index) {
++        if (!gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).unlocked(index)) return false;
+         if (!isAlive() || state == State.CAST || state == State.METEOR || attackCd > 0) return false;
+         if (index == 0) return true;
+         if (index == 1) return meteorCd <= 0;
+@@ -458,7 +464,7 @@ public class RoyalWizard extends Entity {
+         if (distTo(t) <= CAST_RANGE && clearShot(t)) {
+             noShotTicks = 0;
+             if (attackCd == 0) {
+-                if (meteorCd == 0 && !meteor.active()) startMeteor(t);
++                if (gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).unlocked(1) && meteorCd == 0 && !meteor.active()) startMeteor(t);
+                 else startCast(t);
+             }
+         } else if (++noShotTicks > NO_SHOT_GIVEUP) {
+diff --git a/2DGame/src/Item/HeroGear.java b/2DGame/src/Item/HeroGear.java
+index d9e9bd0..a3e248d 100644
+--- a/2DGame/src/Item/HeroGear.java
++++ b/2DGame/src/Item/HeroGear.java
+@@ -19,6 +19,44 @@ public class HeroGear {
+     private final String[] slots = new String[4];
+     private int bonusHp, shield, timer;
+     private DeathSpirit spirit;
++
++    // ───────────────────────── level pahlawan ─────────────────────────
++    public static final int MAX_LEVEL = 10;
++    private static final int[] SKILL_LEVEL = { 1, 3, 5, 7 };   // level buat buka skill ke-1, 2, 3, 4
++    private static final int XP_RADIUS_TILES = 10;
++    private int level = 1, xp;
++    private final java.util.Set<Entity> watched = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
++
++    public int level() { return level; }
++    public int xp() { return xp; }
++    public int xpNeeded() { return level * 100; }
++    public static int skillLevel(int index) { return SKILL_LEVEL[Math.min(index, SKILL_LEVEL.length - 1)]; }
++    public boolean unlocked(int index) { return level >= skillLevel(index); }
++
++    public void setProgress(int level, int xp) {
++        this.level = Math.max(1, Math.min(MAX_LEVEL, level));
++        this.xp = xp;
++        watched.clear();
++    }
++
++    /** Musuh di sekitar pahlawan yang tadinya hidup lalu mati = XP (siapa pun yang membunuh). */
++    private void gainXp(Entity hero, String name) {
++        for (java.util.Iterator<Entity> it = watched.iterator(); it.hasNext(); ) {
++            Entity e = it.next();
++            if (DreadGuardian.isAlive(e) && e.life > 0) continue;
++            it.remove();
++            if (level >= MAX_LEVEL) continue;
++            xp += Math.max(10, e.getExpValue);
++            while (level < MAX_LEVEL && xp >= xpNeeded()) {
++                xp -= xpNeeded();
++                level++;
++                if (gp.speechBubble != null) gp.speechBubble.show(name + " LEVEL " + level + "!");
++            }
++        }
++        double range = XP_RADIUS_TILES * gp.tileSize;
++        for (Entity e : gp.dreadGuardian.enemies())
++            if (e != null && DreadGuardian.isAlive(e) && e.life > 0 && Math.hypot(e.x - hero.x, e.y - hero.y) <= range) watched.add(e);
++    }
+     public Entity struck;   // musuh terakhir yang dipukul pahlawan ini
+ 
+     public HeroGear(GamePanel gp, int damage, int sideGap, int waistY) {
+@@ -63,8 +101,10 @@ public class HeroGear {
+     }
+ 
+     /** dir: 0 bawah, 1 atas, 2 kiri, 3 kanan. */
+-    public void update(Entity hero, boolean alive, int dir) {
++    public void update(Entity hero, boolean alive, int dir, String name, boolean fighting) {
+         sync(hero);
++        if (alive && fighting) gainXp(hero, name);
++        else watched.clear();
+         if (!alive) {
+             shield = 0;
+             timer = 0;
+diff --git a/2DGame/src/Main/HeroRoster.java b/2DGame/src/Main/HeroRoster.java
+index 7b49488..7d12044 100644
+--- a/2DGame/src/Main/HeroRoster.java
++++ b/2DGame/src/Main/HeroRoster.java
+@@ -87,6 +87,19 @@ public class HeroRoster {
+         if (entity(h) != null) g.sync(entity(h));
+     }
+ 
++    public java.util.Map<String, int[]> heroLevels() {
++        java.util.Map<String, int[]> out = new java.util.HashMap<>();
++        for (Hero h : Hero.values()) out.put(h.name(), new int[] { gear(h).level(), gear(h).xp() });
++        return out;
++    }
++
++    public void restoreLevels(java.util.Map<String, int[]> saved) {
++        for (Hero h : Hero.values()) {
++            int[] v = saved == null ? null : saved.get(h.name());
++            gear(h).setProgress(v == null ? 1 : v[0], v == null ? 0 : v[1]);
++        }
++    }
++
+     public java.util.Map<String, String[]> gearNames() {
+         java.util.Map<String, String[]> out = new java.util.HashMap<>();
+         for (Hero h : Hero.values()) {
+diff --git a/2DGame/src/Main/SaveData.java b/2DGame/src/Main/SaveData.java
+index cef493e..aa88018 100644
+--- a/2DGame/src/Main/SaveData.java
++++ b/2DGame/src/Main/SaveData.java
+@@ -51,6 +51,9 @@ public class SaveData implements Serializable {
+     // Aksesori tiap pahlawan (nama Hero -> 4 slot). Save lama: null = kosong.
+     public java.util.Map<String, String[]> heroGear;
+ 
++    // Level & XP pahlawan (nama Hero -> {level, xp}). Save lama: null = Lv 1.
++    public java.util.Map<String, int[]> heroLevels;
++
+     // Pahlawan hasil gacha (nama HeroRoster.Hero) + hitungan pity. Save lama: null / 0 = belum punya.
+     public List<String> ownedHeroes;
+     public int gachaMisses;
+diff --git a/2DGame/src/Main/SaveManager.java b/2DGame/src/Main/SaveManager.java
+index 5da249e..21726bd 100644
+--- a/2DGame/src/Main/SaveManager.java
++++ b/2DGame/src/Main/SaveManager.java
+@@ -43,6 +43,7 @@ public class SaveManager {
+         data.ownedHeroes = gp.heroRoster.ownedNames();
+         data.gachaMisses = gp.heroRoster.getMisses();
+         data.heroGear = gp.heroRoster.gearNames();
++        data.heroLevels = gp.heroRoster.heroLevels();
+         data.werewolfTransformed = gp.player.isWerewolfTransformed();
+         data.skeletonSecondLifeUsed = gp.player.isSkeletonSecondLifeUsed();
+         data.golemiteEvolved = gp.player.isGolemiteEvolved();
+@@ -234,6 +235,7 @@ public class SaveManager {
+             gp.backpack.restoreEquippedAccessories(data.equippedAccessories);
+             gp.player.syncAccessories();
+             gp.heroRoster.restoreGear(data.heroGear);
++            gp.heroRoster.restoreLevels(data.heroLevels);
+         }
+         // Restore peti penyimpanan (save lama yang belum punya peti → chestNames null → peti dikosongin)
+         if (gp.chest != null) {
+diff --git a/2DGame/src/UI/BackpackHeroPage.java b/2DGame/src/UI/BackpackHeroPage.java
+index 043fe46..c3d51f6 100644
+--- a/2DGame/src/UI/BackpackHeroPage.java
++++ b/2DGame/src/UI/BackpackHeroPage.java
+@@ -332,9 +332,15 @@ final class BackpackHeroPage {
+         g2.drawString(hp, tx, y + 37);
+         g2.setColor(statusColor(inf));
+         g2.drawString(statusText(inf), tx + g2.getFontMetrics().stringWidth(hp) + 14, y + 37);
++        Item.HeroGear prog = gp.heroRoster.gear(hero);
++        if (inf.owned) {   // level & XP di bawah nama slot aksesori
++            g2.setColor(ACCENT);
++            String lv = "Lv " + prog.level() + (prog.level() >= Item.HeroGear.MAX_LEVEL ? " MAX" : "  XP " + prog.xp() + "/" + prog.xpNeeded());
++            g2.drawString(lv, dx + dw - pad - g2.getFontMetrics().stringWidth(lv), y + 52);
++        }
+         g2.setFont(new Font("Monospaced", Font.PLAIN, 10));
+         g2.setColor(new Color(200, 180, 150));
+-        g2.drawString(fit(g2.getFontMetrics(), "Passive: " + passiveOf(hero), tw), tx, y + 52);
++        g2.drawString(fit(g2.getFontMetrics(), "Passive: " + passiveOf(hero), inf.owned ? tw - 130 : tw), tx, y + 52);
+ 
+         HeroSkillInfo[] list = skills.computeIfAbsent(hero, BackpackHeroPage::skillsOf);
+         if (selectedSkill >= list.length) selectedSkill = 0;
+@@ -357,8 +363,12 @@ final class BackpackHeroPage {
+             g2.drawRect(bx, by, bw, bh);
+             g2.setFont(new Font("Monospaced", Font.BOLD, 11));
+             g2.setColor(on ? Color.WHITE : BORDER);
+-            int lines = g2.getFontMetrics().stringWidth(list[i].name) > bw - 12 ? 2 : 1;
+-            wrap(g2, list[i].name, bx + 6, by + (lines == 1 ? 22 : 15), bw - 12, 13);
++            int lines = g2.getFontMetrics().stringWidth(list[i].name) > bw - 52 ? 2 : 1;
++            // Eldrin: skill 1 = Fireball. Pahlawan lain: baris pertama = serangan biasa (selalu kebuka).
++            int cmd = hero == Hero.ELDRIN ? i : i - 1;
++            boolean locked = cmd >= 0 && !prog.unlocked(cmd);
++            if (locked) g2.setColor(DIM);
++            wrap(g2, locked ? "Lv " + Item.HeroGear.skillLevel(cmd) + " - " + list[i].name : list[i].name, bx + 6, by + (lines == 1 ? 22 : 15), bw - 12, 13);
+         }
+ 
+         // keterangan skill
