@@ -625,6 +625,14 @@ public final class WorldGen {
     }
 
     /** Tile dasar sel (c, r): peta lama kalau di dalam core, selain itu hasil generator. */
+    /** Dataran biasa: daratan yang bukan salju, gurun, biome terkutuk, atau wilayah kastil. */
+    public boolean isPlains(int c, int r) {
+        if (c < 0 || r < 0 || !isLand(c, r) || isVoid(c, r)) return false;
+        float x = c + 0.5f, y = r + 0.5f;
+        return ice(x, y) < FROST_ICE && desert(x, y) < 0.1f && curse(x, y) < CURSE_WITHER
+                && RoyalCastle.land(x, y) < 0 && EnemyCastle.land(x, y) < 0;
+    }
+
     public int baseTile(int c, int r) {
         return inCore(c, r) ? core[c][r] : groundTile(c, r);
     }

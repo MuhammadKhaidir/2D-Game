@@ -4,10 +4,13 @@ import Entitas.Entity;
 import Entitas.Guardian;
 import Entitas.Skeleton;
 import Entitas.SkeletonKing;
+import Entitas.SkullJuggernaut;
+import Entitas.ZombieJuggernaut;
 import Entitas.monster;
 import Main.GamePanel;
+import java.awt.Rectangle;
 
-/** Serangan malam: Skeleton dan Slime masuk lewat pendekatan selatan kastil. */
+/** Serangan malam: Skeleton, Slime, Skeleton King, dan Giant Skeleton masuk lewat pendekatan selatan kastil. */
 public final class CastleNightRaid {
 
     private static final int WAVE_INTERVAL = 120; // 3 detik pada 40 FPS
@@ -20,6 +23,7 @@ public final class CastleNightRaid {
     private int waveTimer = 0;
     private int waveNumber = 0;
     private boolean bossSpawned = false;   // 1 boss per raid (per malam)
+    private boolean giantSpawned = false;  // 1 Giant Skeleton per malam
 
     public CastleNightRaid(GamePanel gp) {
         this.gp = gp;
@@ -51,8 +55,10 @@ public final class CastleNightRaid {
             waveTimer = 0;
             waveNumber = 0;
             bossSpawned = false;
+            giantSpawned = false;
         }
         if (!bossSpawned) bossSpawned = spawnBoss();
+        if (!giantSpawned) giantSpawned = spawnGiant();   // sebelum gelombang, biar kebagian slot
         if (waveTimer > 0) {
             waveTimer--;
             return;
@@ -96,6 +102,22 @@ public final class CastleNightRaid {
         return false;
     }
 
+    private boolean spawnGiant() {
+        int slot = findFreeSlot();
+        if (slot < 0) return false;
+        Rectangle body = new Rectangle(8, 16, 32, 32);   // dicek dulu, biar sprite-nya gak dimuat percuma
+        for (int i = SPAWN_TILES.length - 1; i >= 0; i--) {   // dari ujung lain, gak numpuk sama boss
+            int wx = SPAWN_TILES[i][0] * gp.tileSize;
+            int wy = SPAWN_TILES[i][1] * gp.tileSize;
+            if (gp.colision != null && gp.colision.isBlockedByWorld(body, wx, wy)) continue;
+            SkullJuggernaut giant = new SkullJuggernaut(gp);
+            giant.configureCastleRaid(wx, wy);
+            gp.monsters[slot] = giant;
+            return true;
+        }
+        return false;
+    }
+
     private void spawnWave() {
         for (int i = 0; i < SPAWN_TILES.length; i++) {
             int slot = findFreeSlot();
@@ -125,6 +147,7 @@ public final class CastleNightRaid {
             if (e instanceof Skeleton && ((Skeleton) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
             else if (e instanceof monster && ((monster) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
             else if (e instanceof SkeletonKing && ((SkeletonKing) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
+            else if (e instanceof ZombieJuggernaut && ((ZombieJuggernaut) e).isCastleRaidAnimationDone()) gp.monsters[i] = null;
         }
     }
 
@@ -134,6 +157,7 @@ public final class CastleNightRaid {
             if (e instanceof Skeleton && ((Skeleton) e).isCastleRaidRaider()) gp.monsters[i] = null;
             else if (e instanceof monster && ((monster) e).isCastleRaidRaider()) gp.monsters[i] = null;
             else if (e instanceof SkeletonKing && ((SkeletonKing) e).isCastleRaidRaider()) gp.monsters[i] = null;
+            else if (e instanceof ZombieJuggernaut && ((ZombieJuggernaut) e).isCastleRaidRaider()) gp.monsters[i] = null;
         }
     }
 }

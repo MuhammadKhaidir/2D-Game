@@ -19,11 +19,12 @@ import Tamed.MinionTargeting;
  * gerakan serangan player ke-3 dengan kapak (4 frame; damage masuk begitu ayunan mulai, frame ke-2).
  *
  * Sifat:
+ *  - Muncul di titik acak dataran (plains) mana pun di sekitar player, di luar layar; titik itu jadi rumahnya.
  *  - Berkeliaran santai di sekitar titik spawn-nya (kalau kejauhan dia balik ke sana).
  *  - Kalau ada target (player / pion / dll) masuk radius pandang dia ngejar dan menebas pakai kapak.
  *    Sebelum nebas dia berhenti sebentar dengan kapak terangkat, jadi ada waktu buat menghindar.
- *  - Mati -> animasi jatuh (frame mati player) -> menghilang -> muncul lagi di titik spawn setelah RESPAWN_TICKS,
- *    asal player lagi nggak dekat.
+ *  - Mati -> animasi jatuh (frame mati player) -> menghilang -> muncul lagi di titik acak baru setelah RESPAWN_TICKS.
+ *  - Ketinggalan jauh dari player -> menghilang, lalu muncul lagi di dataran dekat player.
  *
  * Catatan: pas ABSENT isDead = true supaya semua kode lain (serang player, skill, tabrakan, TileM) menganggapnya
  * nggak ada. Makanya GamePanel tetap harus manggil update() goblin walau isDead (sama kayak Wolf / Werewolf).
@@ -35,7 +36,7 @@ public class Goblin extends Entity {
 
     public enum GoblinState { IDLE, WANDER, CHASE, ATTACK, DYING, ABSENT }
 
-    private GoblinState state = GoblinState.IDLE;
+    private GoblinState state = GoblinState.ABSENT;
 
     // ── Stat ──
     private static final int    MAX_LIFE        = 90;
@@ -53,7 +54,9 @@ public class Goblin extends Entity {
 
     // ── Mati & muncul lagi ──
     private static final int RESPAWN_TICKS    = 40 * 45;  // 45 detik setelah mati
-    private static final int RESPAWN_MIN_DIST = 700;      // gak muncul lagi selama player lebih dekat dari ini
+    private static final int SPAWN_MIN_DIST   = 600;      // muncul minimal sejauh ini dari player (dan di luar layar)
+    private static final int SPAWN_SPREAD     = 600;      // rentang jarak muncul di atas jarak minimal
+    private static final int FIRST_SPAWN_MAX  = 40 * 10;  // muncul pertama acak dalam 10 detik
     private static final int FADE_IN_TICKS    = 30;
     private static final int DEAD_FRAME_TICKS = 8;        // tiap frame jatuh
     private static final int DEAD_LIE_TICKS   = 60;       // tergeletak sebelum mulai memudar
@@ -111,16 +114,10 @@ public class Goblin extends Entity {
         solidArea = new Rectangle(8, 16, 32, 32);
         solidAreaDefaultX = solidArea.x;
         solidAreaDefaultY = solidArea.y;
-    }
 
-    /** Taruh goblin di sini: titik ini juga jadi rumahnya (tempat berkeliaran & muncul lagi). */
-    public void spawnAt(int worldX, int worldY) {
-        x = worldX;
-        y = worldY;
-        spawnX = worldX;
-        spawnY = worldY;
-        setDir(rand.nextInt(4));
-        pauseTimer = rand.nextInt(60);
+        isDead = true;                                    // belum muncul
+        hideHitbox();
+        respawnTick = RESPAWN_TICKS - rand.nextInt(FIRST_SPAWN_MAX);
     }
 
     // ───────────────────────── Status publik ─────────────────────────
@@ -156,7 +153,7 @@ public class Goblin extends Entity {
         switch (state) {
             case ABSENT:
                 respawnTick++;
-                if (respawnTick >= RESPAWN_TICKS && canReviveAtSpawn()) reviveAtSpawn();
+                if (respawnTick >= RESPAWN_TICKS && placeInPlains()) reviveAtSpawn();
                 return;
 
             case DYING:
@@ -171,6 +168,12 @@ public class Goblin extends Entity {
         }
 
         // ── Hidup ──
+        if (state != GoblinState.ATTACK && provokedTimer == 0
+                && Math.hypot(gp.player.x - x, gp.player.y - y) > spawnRadius() + SPAWN_SPREAD + 400) {
+            becomeAbsent();                    // ketinggalan jauh: pindah ke dekat player
+            respawnTick = RESPAWN_TICKS;
+            return;
+        }
         moving = false;
         if (fadeIn < FADE_IN_TICKS) fadeIn++;
         if (attackCd > 0) attackCd--;
@@ -215,13 +218,29 @@ public class Goblin extends Entity {
 
     // ───────────────────────── Muncul lagi / hilang ─────────────────────────
 
-    private boolean canReviveAtSpawn() {
-        int pcx = gp.player.x + gp.player.solidArea.x + gp.player.solidArea.width  / 2;
-        int pcy = gp.player.y + gp.player.solidArea.y + gp.player.solidArea.height / 2;
-        int hx = spawnX + solidAreaDefaultX + solidArea.width  / 2;
-        int hy = spawnY + solidAreaDefaultY + solidArea.height / 2;
-        if (Math.hypot(pcx - hx, pcy - hy) < RESPAWN_MIN_DIST) return false;   // jangan muncul di depan muka player
-        return !blockedAt(spawnX, spawnY, solidAreaDefaultX, solidAreaDefaultY, 0);
+    /** Jarak muncul minimal; ikut membesar kalau kamera di-zoom out. */
+    private double spawnRadius() {
+        return Math.max(SPAWN_MIN_DIST, Math.hypot(gp.viewMaxX() - gp.viewMinX(), gp.viewMaxY() - gp.viewMinY()) / 2);
+    }
+
+    /** Coba satu titik acak di sekitar player; true kalau itu dataran kosong di luar layar (jadi titik spawn baru). */
+    private boolean placeInPlains() {
+        double a = rand.nextDouble() * Math.PI * 2;
+        double d = spawnRadius() + rand.nextInt(SPAWN_SPREAD);
+        int nx = gp.player.x + (int) (Math.cos(a) * d);
+        int ny = gp.player.y + (int) (Math.sin(a) * d);
+        int cx = nx + solidAreaDefaultX + solidArea.width / 2;
+        int cy = ny + solidAreaDefaultY + solidArea.height / 2;
+        if (cx < 0 || cy < 0 || cx >= gp.worldWidth || cy >= gp.worldHeight) return false;
+        if (!gp.tileM.gen.isPlains(cx / gp.tileSize, cy / gp.tileSize)) return false;
+
+        int sx = gp.worldToScreenX(cx), sy = gp.worldToScreenY(cy), m = gp.tileSize * 2;
+        if (sx > gp.viewMinX() - m && sx < gp.viewMaxX() + m && sy > gp.viewMinY() - m && sy < gp.viewMaxY() + m) return false;
+        if (blockedAt(nx, ny, solidAreaDefaultX, solidAreaDefaultY, gp.tileSize / 2)) return false;
+
+        spawnX = nx;
+        spawnY = ny;
+        return true;
     }
 
     /** Hidupkan lagi di titik spawn dengan HP penuh. */

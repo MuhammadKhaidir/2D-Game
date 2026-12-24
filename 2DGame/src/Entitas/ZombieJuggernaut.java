@@ -52,6 +52,18 @@ public class ZombieJuggernaut extends Entity {
     private int healFxTimer = 0, healFxAmount = 0;
     private boolean swingHit = false;
 
+    private RaiderPathing raidPath;                  // != null = penyerbu kastil (CastleNightRaid)
+
+    /** Mode penyerbu: langsung muncul di titik ini, gak nunggu player, gak muncul lagi sendiri setelah mati. */
+    public void configureCastleRaid(int worldX, int worldY) {
+        raidPath = new RaiderPathing(gp, this);
+        enterWorld(worldX, worldY);
+    }
+
+    public boolean isCastleRaidRaider() { return raidPath != null; }
+
+    public boolean isCastleRaidAnimationDone() { return raidPath != null && state == State.ABSENT; }
+
     public ZombieJuggernaut(GamePanel gp) {
         this(gp, "zombie juggernaut", "ZombieJuggernaut");
     }
@@ -110,6 +122,7 @@ public class ZombieJuggernaut extends Entity {
         }
         if (healFxTimer > 0) healFxTimer--;
         if (state == State.ABSENT) {
+            if (raidPath != null) return;              // penyerbu yang sudah mati: nunggu dibersihkan raid
             if (!isNight()) { spawnWait = -1; return; }
             if (spawnWait < 0) spawnWait = rand.nextInt(SPAWN_WAIT_MAX);
             if (spawnWait > 0) { spawnWait--; return; }
@@ -124,7 +137,7 @@ public class ZombieJuggernaut extends Entity {
         }
         if (fade < FADE_TICKS) fade++;
         if (pause > 0) pause--;
-        if (Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
+        if (raidPath == null && Math.hypot(gp.player.x - x, gp.player.y - y) > TOO_FAR) { vanish(); return; }
 
         int dx = gp.player.x - x, dy = gp.player.y - y;
         double dist = Math.hypot(dx, dy);
@@ -142,7 +155,7 @@ public class ZombieJuggernaut extends Entity {
             return;
         }
 
-        boolean chasing = target != null && dist < CHASE_RADIUS;
+        boolean chasing = target != null && (raidPath != null || dist < CHASE_RADIUS);
         if (chasing && dist <= reach()) {
             face(dx, dy);
             if (pause == 0) {
@@ -155,6 +168,15 @@ public class ZombieJuggernaut extends Entity {
         if (!chasing) { frame = 0; return; }              // player jauh / mati: diam menunggu
 
         double pace = walkPace(frame, tick);
+        if (raidPath != null) {                           // penyerbu: memutari halangan kayak raider lain
+            if (pace > 0) {
+                if (!raidPath.step(dx, dy, pace)) return;
+                face(raidPath.faceDX, raidPath.faceDY);
+            }
+            moving = true;
+            if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
+            return;
+        }
         double mx = dx / dist * pace, my = dy / dist * pace;
         accX += mx;
         accY += my;
@@ -228,6 +250,10 @@ public class ZombieJuggernaut extends Entity {
         int nx = gp.player.x + (int) (Math.cos(a) * d);
         int ny = gp.player.y + (int) (Math.sin(a) * d);
         if (nx < 0 || ny < 0 || blocked(nx, ny) || !spawnAllowed(nx, ny)) return;      // coba lagi tick berikutnya
+        enterWorld(nx, ny);
+    }
+
+    private void enterWorld(int nx, int ny) {
         x = nx;
         y = ny;
         life = maxLife;
