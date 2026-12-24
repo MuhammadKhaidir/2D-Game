@@ -1864,6 +1864,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    houseManager.update();
 	    domainManager.update(); 
 	    heroEscort.update();   // pahlawan yang dipanggil ikut pindah ke / dari rumah & domain
+	    Entitas.MonsterLevel.tick(this);
 	    
 	    if (deathTotemManager != null && !isWorldFrozen()) { // minion ikut berhenti pas SkillV nge-freeze dunia
             deathTotemManager.update();
@@ -2231,6 +2232,7 @@ private void renderGame(Graphics g) {
             e.draw(g2);
         }
         if (dreadGuardian != null) dreadGuardian.draw(g2); // bayangan Dread Guardian (domain)
+        Entitas.MonsterLevel.drawLabels(g2, this);
         if (!gfx.enabled()) drawDomainOverlays(g2);
         g2.setTransform(domainTx);
         domainManager.drawWaterScreenFx(g2);                    // cahaya dari atas + partikel pendar + vinyet (Water Domain)
@@ -2343,6 +2345,7 @@ private void renderGame(Graphics g) {
             int screenY = d.y - player.y + player.screenY;
             g2.drawImage(d.item.icon, screenX, screenY, 32, 32, null);
         }
+        if (!isMinimapHidden()) Entitas.MonsterLevel.drawLabels(g2, this);   // gak nimpa panel besar
         g2.setTransform(dropsTx);
 
         // Minimap di kanan atas. Digambar SETELAH drop item supaya tidak tertimpa,

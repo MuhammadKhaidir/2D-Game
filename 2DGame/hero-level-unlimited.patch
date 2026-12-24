@@ -1,0 +1,45 @@
+diff --git a/2DGame/src/Item/HeroGear.java b/2DGame/src/Item/HeroGear.java
+index a334a60..4b13ed5 100644
+--- a/2DGame/src/Item/HeroGear.java
++++ b/2DGame/src/Item/HeroGear.java
+@@ -21,7 +21,6 @@ public class HeroGear {
+     private DeathSpirit spirit;
+ 
+     // ───────────────────────── level pahlawan ─────────────────────────
+-    public static final int MAX_LEVEL = 10;
+     private static final int[] SKILL_LEVEL = { 1, 3, 5, 7 };   // level buat buka skill ke-1, 2, 3, 4
+     private static final int XP_RADIUS_TILES = 10;
+     private int level = 1, xp;
+@@ -34,7 +33,7 @@ public class HeroGear {
+     public boolean unlocked(int index) { return level >= skillLevel(index); }
+ 
+     public void setProgress(int level, int xp) {
+-        this.level = Math.max(1, Math.min(MAX_LEVEL, level));
++        this.level = Math.max(1, level);
+         this.xp = xp;
+         watched.clear();
+     }
+@@ -45,9 +44,8 @@ public class HeroGear {
+             Entity e = it.next();
+             if (DreadGuardian.isAlive(e) && e.life > 0) continue;
+             it.remove();
+-            if (level >= MAX_LEVEL) continue;
+             xp += Math.max(10, e.getExpValue);
+-            while (level < MAX_LEVEL && xp >= xpNeeded()) {
++            while (xp >= xpNeeded()) {
+                 xp -= xpNeeded();
+                 level++;
+                 sync(hero);   // stat baru langsung nempel
+diff --git a/2DGame/src/UI/BackpackHeroPage.java b/2DGame/src/UI/BackpackHeroPage.java
+index c62919a..0939346 100644
+--- a/2DGame/src/UI/BackpackHeroPage.java
++++ b/2DGame/src/UI/BackpackHeroPage.java
+@@ -335,7 +335,7 @@ final class BackpackHeroPage {
+         Item.HeroGear prog = gp.heroRoster.gear(hero);
+         if (inf.owned) {   // level & XP di bawah nama slot aksesori
+             g2.setColor(ACCENT);
+-            String lv = "Lv " + prog.level() + (prog.level() >= Item.HeroGear.MAX_LEVEL ? " MAX" : "  XP " + prog.xp() + "/" + prog.xpNeeded());
++            String lv = "Lv " + prog.level() + "  XP " + prog.xp() + "/" + prog.xpNeeded();
+             g2.drawString(lv, dx + dw - pad - g2.getFontMetrics().stringWidth(lv), y + 52);
+         }
+         g2.setFont(new Font("Monospaced", Font.PLAIN, 10));

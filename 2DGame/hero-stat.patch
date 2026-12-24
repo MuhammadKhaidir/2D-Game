@@ -1,0 +1,288 @@
+diff --git a/2DGame/src/Entitas/AshenPrison.java b/2DGame/src/Entitas/AshenPrison.java
+index f4b312a..0720e80 100644
+--- a/2DGame/src/Entitas/AshenPrison.java
++++ b/2DGame/src/Entitas/AshenPrison.java
+@@ -218,8 +218,9 @@ public class AshenPrison {
+         double mx = Math.max(Math.max(bx - cx, 0), cx - (bx + m.solidArea.width));
+         double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
+         if (Math.hypot(mx, my) > blastR) return;
+-        if (m.life <= BLAST_DAMAGE) m.noRewardKill = true;
+-        m.takeDamageFromGuardian(BLAST_DAMAGE, null);
++        int blast = BLAST_DAMAGE + gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).damageBonus();
++        if (m.life <= blast) m.noRewardKill = true;
++        m.takeDamageFromGuardian(blast, null);
+         if (m.life > 0 && !m.isDead) m.noRewardKill = false;
+     }
+ 
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index a242efe..3f64d09 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -500,8 +500,9 @@ public class Hellflame extends Entity {
+         Rectangle box = new Rectangle(target.x + target.solidArea.x, target.y + target.solidArea.y,
+                 target.solidArea.width, target.solidArea.height);
+         if (!attackBox().intersects(box)) return;
+-        if (target.life <= HIT_DAMAGE) target.noRewardKill = true;
+-        target.takeDamageFromGuardian(HIT_DAMAGE, null);
++        int hit = HIT_DAMAGE + gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).damageBonus();
++        if (target.life <= hit) target.noRewardKill = true;
++        target.takeDamageFromGuardian(hit, null);
+         gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).struck = target;
+         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+     }
+@@ -897,7 +898,8 @@ public class Hellflame extends Entity {
+     @Override
+     public void takeDamage(int damage, player attacker) {
+         if (isDead || damage <= 0) return;
+-        super.takeDamage(gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).reduce(damage), attacker);
++        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).reduce(damage);
++        if (damage > 0) super.takeDamage(damage, attacker);
+     }
+ 
+     public void takeDamageFromMonster(int damage, Entity attacker) {
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index 4972bce..bed0e47 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -204,6 +204,7 @@ public class Juggernaut extends Entity {
+         if (life * 5 < maxLife) multiplier = DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER;
+         int reducedDamage = Math.max(1, (int) Math.round(dmg * multiplier));
+         reducedDamage = gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).reduce(reducedDamage);
++        if (reducedDamage <= 0) return;
+         super.takeDamage(reducedDamage, attacker);
+     }
+ 
+@@ -846,6 +847,7 @@ public class Juggernaut extends Entity {
+     }
+ 
+     private void hurt(Entity e, int damage) {
++        damage += gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).damageBonus();
+         if (e == sparPartner && e != null) return;           // latihan: nggak ada damage
+         if (e.life <= damage) e.noRewardKill = true;
+         e.takeDamageFromGuardian(damage, null);
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 6471d7f..6f5a6a9 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -887,6 +887,7 @@ public class Nyx extends Entity {
+     }
+ 
+     private void hurt(Entity target, int damage) {
++        damage += gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).damageBonus();
+         if (target == null || !RoyalWizard.isLive(target)) return;
+         if (target == sparPartner) return;                   // latihan: nggak ada damage
+         if (target.life <= damage) target.noRewardKill = true;
+@@ -904,6 +905,7 @@ public class Nyx extends Entity {
+             return;
+         }
+         damage = gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).reduce(damage);
++        if (damage <= 0) return;
+         super.takeDamage(damage, attacker);
+     }
+ 
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 0ebb425..d50b26f 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -482,6 +482,7 @@ public class RoyalWizard extends Entity {
+     public void takeDamageFromMonster(int dmg, Entity attacker) {
+         if (!isAlive() || dmg <= 0) return;
+         dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
++        if (dmg <= 0) return;
+         life -= dmg;
+         whiteFlashTimer = HIT_FLASH_FRAMES;
+         regenTimer = 0;
+@@ -502,6 +503,7 @@ public class RoyalWizard extends Entity {
+     public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+         if (!isAlive() || dmg <= 0) return;
+         dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
++        if (dmg <= 0) return;
+         life -= dmg;
+         whiteFlashTimer = HIT_FLASH_FRAMES;
+         regenTimer = 0;
+@@ -816,6 +818,7 @@ public class RoyalWizard extends Entity {
+      * mematikan, kill-nya nggak ngasih koin / bounty ke player (lihat Entity.noRewardKill), sama kayak Guardian yang belum disewa.
+      */
+     private void hurt(Entity m, int dmg) {
++        dmg += gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).damageBonus();
+         boolean lethal = m.life <= dmg;
+         if (lethal) m.noRewardKill = true;
+         m.takeDamageFromGuardian(dmg, null);
+diff --git a/2DGame/src/Item/HeroGear.java b/2DGame/src/Item/HeroGear.java
+index a3e248d..d312adc 100644
+--- a/2DGame/src/Item/HeroGear.java
++++ b/2DGame/src/Item/HeroGear.java
+@@ -71,11 +71,36 @@ public class HeroGear {
+ 
+     private boolean ring()   { return "Rib Ring".equals(slots[0]); }
+     private boolean amulet() { return "Red Skull Amulet".equals(slots[2]); }
+-    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0); }
++    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + statBonus(3); }
++
++    // ───────────────────────── poin stat (sama kayak player, tanpa speed) ─────────────────────────
++    public static final String[] STAT_NAMES = { "Max HP", "Damage", "Dodge", "DEF" };
++    private static final int[] STAT_STEP = { 10, 5, 1, 1 };
++    private static final int POINTS_PER_LEVEL = 3, MAX_DODGE = 50;
++    private final int[] points = new int[4];
++
++    public int freePoints() { return (level - 1) * POINTS_PER_LEVEL - points[0] - points[1] - points[2] - points[3]; }
++    public int statBonus(int i) { return points[i] * STAT_STEP[i]; }
++    public int point(int i) { return points[i]; }
++    public void setPoint(int i, int value) { points[i] = Math.max(0, value); }
++    public int damageBonus() { return statBonus(1); }
++
++    public void spend(int i, Entity hero) {
++        if (freePoints() <= 0 || (i == 2 && statBonus(2) >= MAX_DODGE)) return;
++        points[i]++;
++        if (hero == null) return;
++        sync(hero);
++        if (i == 0 && hero.life > 0) hero.life = Math.min(hero.maxLife, hero.life + STAT_STEP[0]);
++    }
++
++    public void resetStats(Entity hero) {
++        java.util.Arrays.fill(points, 0);
++        if (hero != null) sync(hero);
++    }
+ 
+     /** Samain Max HP dengan isi slot. Gak nambah darah (biar gak bisa dipakai buat heal gratis). */
+     public void sync(Entity hero) {
+-        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0);
++        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + statBonus(0);
+         hero.maxLife += hp - bonusHp;
+         bonusHp = hp;
+         if (hero.life > hero.maxLife) hero.life = hero.maxLife;
+@@ -91,6 +116,7 @@ public class HeroGear {
+ 
+     /** Damage masuk: dikurangi DEF, lalu perlindungan tulang (Grave Shelter). */
+     public int reduce(int dmg) {
++        if (Math.random() * 100 < statBonus(2)) return 0;   // dodge
+         if (defense() > 0) dmg = Math.max(1, dmg - defense());
+         timer = 0;
+         if (shield > 0) {
+@@ -117,7 +143,7 @@ public class HeroGear {
+         }
+         if (amulet()) {
+             if (spirit == null) spirit = new DeathSpirit(gp);
+-            spirit.update(hero.x, hero.y, dir, damage, sideGap, waistY, false, struck);
++            spirit.update(hero.x, hero.y, dir, damage + damageBonus(), sideGap, waistY, false, struck);
+         }
+     }
+ 
+diff --git a/2DGame/src/Main/HeroRoster.java b/2DGame/src/Main/HeroRoster.java
+index 7d12044..d04c4db 100644
+--- a/2DGame/src/Main/HeroRoster.java
++++ b/2DGame/src/Main/HeroRoster.java
+@@ -89,7 +89,10 @@ public class HeroRoster {
+ 
+     public java.util.Map<String, int[]> heroLevels() {
+         java.util.Map<String, int[]> out = new java.util.HashMap<>();
+-        for (Hero h : Hero.values()) out.put(h.name(), new int[] { gear(h).level(), gear(h).xp() });
++        for (Hero h : Hero.values()) {
++            Item.HeroGear g = gear(h);
++            out.put(h.name(), new int[] { g.level(), g.xp(), g.point(0), g.point(1), g.point(2), g.point(3) });
++        }
+         return out;
+     }
+ 
+@@ -97,6 +100,8 @@ public class HeroRoster {
+         for (Hero h : Hero.values()) {
+             int[] v = saved == null ? null : saved.get(h.name());
+             gear(h).setProgress(v == null ? 1 : v[0], v == null ? 0 : v[1]);
++            for (int i = 0; i < 4; i++) gear(h).setPoint(i, v != null && v.length > i + 2 ? v[i + 2] : 0);
++            if (entity(h) != null) gear(h).sync(entity(h));
+         }
+     }
+ 
+diff --git a/2DGame/src/UI/BackpackHeroPage.java b/2DGame/src/UI/BackpackHeroPage.java
+index c3d51f6..3c3d6f1 100644
+--- a/2DGame/src/UI/BackpackHeroPage.java
++++ b/2DGame/src/UI/BackpackHeroPage.java
+@@ -46,6 +46,9 @@ final class BackpackHeroPage {
+     private final Map<Hero, BufferedImage> shadows = new EnumMap<>(Hero.class);
+     private int selected = 0;
+     private final Rectangle[] gearRects = new Rectangle[4];
++    private final Rectangle[] plusRects = new Rectangle[4];
++    private Rectangle statsButton, resetButton;
++    private boolean statsOpen;
+ 
+     /** Klik kanan slot aksesori = lepas, balik ke tas. */
+     void rightClick(int mx, int my, GamePanel gp) {
+@@ -68,6 +71,17 @@ final class BackpackHeroPage {
+     /** Klik skill = putar animasinya. Klik baris = pilih pahlawan; double-click = panggil / pulangkan (Juggernaut, Nyx, Hellflame). */
+     boolean click(int mx, int my, int clickCount, GamePanel gp) {
+         Hero[] heroes = Hero.values();
++        if (statsButton != null && statsButton.contains(mx, my)) {
++            statsOpen = !statsOpen;
++            return true;
++        }
++        if (statsOpen) {
++            Item.HeroGear g = gp.heroRoster.gear(heroes[selected]);
++            Entitas.Entity e = gp.heroRoster.entity(heroes[selected]);
++            if (resetButton != null && resetButton.contains(mx, my)) { g.resetStats(e); return true; }
++            for (int i = 0; i < plusRects.length; i++)
++                if (plusRects[i] != null && plusRects[i].contains(mx, my)) { g.spend(i, e); return true; }
++        }
+         for (int i = 0; i < gearRects.length; i++) {
+             if (gearRects[i] != null && gearRects[i].contains(mx, my)) {
+                 gp.heroRoster.cycleGear(heroes[selected], i);
+@@ -346,6 +360,20 @@ final class BackpackHeroPage {
+         if (selectedSkill >= list.length) selectedSkill = 0;
+         HeroSkillInfo skill = list[selectedSkill];
+ 
++        // tombol buka / tutup panel stat (pojok kanan bawah)
++        statsButton = null;
++        resetButton = null;
++        java.util.Arrays.fill(plusRects, null);
++        if (inf.owned) {
++            statsButton = new Rectangle(dx + dw - pad - 84, y + h - 20, 84, 16);
++            button(g2, statsButton, statsOpen ? "Skills" : prog.freePoints() > 0 ? "Stats +" + prog.freePoints() : "Stats", prog.freePoints() > 0);
++        }
++        if (statsOpen && inf.owned) {
++            java.util.Arrays.fill(skillRects, null);
++            drawStats(g2, prog, dx + pad, y + 62, dw - pad * 2);
++            return;
++        }
++
+         // animasi skill
+         int py = y + 62, px = dx + pad;
+         drawPreview(g2, skill, px, py, gp);
+@@ -386,7 +414,38 @@ final class BackpackHeroPage {
+         else foot = "Double-click a name = call / send home   Called " + gp.heroRoster.calledCount()
+                 + "/" + Main.HeroRoster.MAX_CALLED_HEROES;
+         g2.setColor(inf.owned ? ACCENT : DIM);
+-        g2.drawString(fit(g2.getFontMetrics(), foot, lw), px, y + h - 7);
++        g2.drawString(fit(g2.getFontMetrics(), foot, lw - 92), px, y + h - 7);
++    }
++
++    private void button(Graphics2D g2, Rectangle r, String text, boolean bright) {
++        g2.setColor(SLOT);
++        g2.fillRect(r.x, r.y, r.width, r.height);
++        g2.setColor(bright ? ACCENT : BORDER);
++        g2.drawRect(r.x, r.y, r.width, r.height);
++        g2.setFont(new Font("Monospaced", Font.BOLD, 11));
++        g2.drawString(text, r.x + (r.width - g2.getFontMetrics().stringWidth(text)) / 2, r.y + r.height - 4);
++    }
++
++    private void drawStats(Graphics2D g2, Item.HeroGear g, int x, int y, int w) {
++        g2.setFont(new Font("Monospaced", Font.BOLD, 13));
++        g2.setColor(ACCENT);
++        g2.drawString("Stat points: " + g.freePoints(), x, y + 16);
++        for (int i = 0; i < plusRects.length; i++) {
++            int ry = y + 28 + i * 34;
++            g2.setColor(DARK);
++            g2.fillRect(x, ry, w, 28);
++            g2.setColor(OUTER);
++            g2.drawRect(x, ry, w, 28);
++            g2.setFont(new Font("Monospaced", Font.BOLD, 12));
++            g2.setColor(Color.WHITE);
++            g2.drawString(Item.HeroGear.STAT_NAMES[i], x + 8, ry + 19);
++            g2.setColor(GOOD);
++            g2.drawString("+" + g.statBonus(i) + (i == 2 ? "%" : ""), x + 150, ry + 19);
++            plusRects[i] = new Rectangle(x + w - 30, ry + 4, 22, 20);
++            button(g2, plusRects[i], "+", g.freePoints() > 0);
++        }
++        resetButton = new Rectangle(x, y + 28 + 4 * 34 + 6, 100, 20);
++        button(g2, resetButton, "Reset", false);
+     }
+ 
+     /** "Label  nilai", nilainya turun baris kalau kepanjangan. */

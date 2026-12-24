@@ -174,6 +174,7 @@ public final class MinionTargeting {
     }
 
     public static void applyDamage(GamePanel gp, Entity target, int damage, Entity attacker) {
+        if (!(target instanceof player)) damage = Entitas.MonsterLevel.scale(attacker, damage); // player di-scale di takeDamageFrom
         if (target instanceof Guardian) {
             ((Guardian) target).takeDamageFromMonster(damage, attacker);
         } else if (target instanceof RoyalWizard) {

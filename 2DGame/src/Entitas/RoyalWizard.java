@@ -482,6 +482,7 @@ public class RoyalWizard extends Entity {
     public void takeDamageFromMonster(int dmg, Entity attacker) {
         if (!isAlive() || dmg <= 0) return;
         dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
+        if (dmg <= 0) return;
         life -= dmg;
         whiteFlashTimer = HIT_FLASH_FRAMES;
         regenTimer = 0;
@@ -502,6 +503,7 @@ public class RoyalWizard extends Entity {
     public void takeDamageFromGuardian(int dmg, Guardian attacker) {
         if (!isAlive() || dmg <= 0) return;
         dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).reduce(dmg);
+        if (dmg <= 0) return;
         life -= dmg;
         whiteFlashTimer = HIT_FLASH_FRAMES;
         regenTimer = 0;
@@ -816,6 +818,7 @@ public class RoyalWizard extends Entity {
      * mematikan, kill-nya nggak ngasih koin / bounty ke player (lihat Entity.noRewardKill), sama kayak Guardian yang belum disewa.
      */
     private void hurt(Entity m, int dmg) {
+        dmg += gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).damageBonus();
         boolean lethal = m.life <= dmg;
         if (lethal) m.noRewardKill = true;
         m.takeDamageFromGuardian(dmg, null);

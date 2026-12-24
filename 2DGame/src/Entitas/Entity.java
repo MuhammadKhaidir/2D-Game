@@ -22,6 +22,9 @@ public class Entity {
 	public int nextLevelExp = 50;
 	public int attributePoints = 0;
 	public int getExpValue = 0;
+	// level monster (lihat MonsterLevel). 0 = belum / bukan monster
+	public int monsterLevel, levelBaseLife, levelMaxLife;
+	public boolean levelDead;
 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
 	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan
 	public int jailTicks = 0;                  // > 0 = lagi dijepit Ashen Prison (Hellflame): update() dilewati, turun 1 per frame

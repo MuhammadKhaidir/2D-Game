@@ -500,8 +500,9 @@ public class Hellflame extends Entity {
         Rectangle box = new Rectangle(target.x + target.solidArea.x, target.y + target.solidArea.y,
                 target.solidArea.width, target.solidArea.height);
         if (!attackBox().intersects(box)) return;
-        if (target.life <= HIT_DAMAGE) target.noRewardKill = true;
-        target.takeDamageFromGuardian(HIT_DAMAGE, null);
+        int hit = HIT_DAMAGE + gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).damageBonus();
+        if (target.life <= hit) target.noRewardKill = true;
+        target.takeDamageFromGuardian(hit, null);
         gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).struck = target;
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }
@@ -897,7 +898,8 @@ public class Hellflame extends Entity {
     @Override
     public void takeDamage(int damage, player attacker) {
         if (isDead || damage <= 0) return;
-        super.takeDamage(gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).reduce(damage), attacker);
+        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).reduce(damage);
+        if (damage > 0) super.takeDamage(damage, attacker);
     }
 
     public void takeDamageFromMonster(int damage, Entity attacker) {

@@ -1,0 +1,186 @@
+diff --git a/2DGame/src/Item/HeroGear.java b/2DGame/src/Item/HeroGear.java
+index d312adc..a334a60 100644
+--- a/2DGame/src/Item/HeroGear.java
++++ b/2DGame/src/Item/HeroGear.java
+@@ -50,6 +50,8 @@ public class HeroGear {
+             while (level < MAX_LEVEL && xp >= xpNeeded()) {
+                 xp -= xpNeeded();
+                 level++;
++                sync(hero);   // stat baru langsung nempel
++                if (hero.life > 0) hero.life = Math.min(hero.maxLife, hero.life + HP_PER_LEVEL);
+                 if (gp.speechBubble != null) gp.speechBubble.show(name + " LEVEL " + level + "!");
+             }
+         }
+@@ -71,36 +73,18 @@ public class HeroGear {
+ 
+     private boolean ring()   { return "Rib Ring".equals(slots[0]); }
+     private boolean amulet() { return "Red Skull Amulet".equals(slots[2]); }
+-    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + statBonus(3); }
+-
+-    // ───────────────────────── poin stat (sama kayak player, tanpa speed) ─────────────────────────
+-    public static final String[] STAT_NAMES = { "Max HP", "Damage", "Dodge", "DEF" };
+-    private static final int[] STAT_STEP = { 10, 5, 1, 1 };
+-    private static final int POINTS_PER_LEVEL = 3, MAX_DODGE = 50;
+-    private final int[] points = new int[4];
+-
+-    public int freePoints() { return (level - 1) * POINTS_PER_LEVEL - points[0] - points[1] - points[2] - points[3]; }
+-    public int statBonus(int i) { return points[i] * STAT_STEP[i]; }
+-    public int point(int i) { return points[i]; }
+-    public void setPoint(int i, int value) { points[i] = Math.max(0, value); }
+-    public int damageBonus() { return statBonus(1); }
+-
+-    public void spend(int i, Entity hero) {
+-        if (freePoints() <= 0 || (i == 2 && statBonus(2) >= MAX_DODGE)) return;
+-        points[i]++;
+-        if (hero == null) return;
+-        sync(hero);
+-        if (i == 0 && hero.life > 0) hero.life = Math.min(hero.maxLife, hero.life + STAT_STEP[0]);
+-    }
++    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + defenseBonus(); }
+ 
+-    public void resetStats(Entity hero) {
+-        java.util.Arrays.fill(points, 0);
+-        if (hero != null) sync(hero);
+-    }
++    // ───────────────────────── stat naik otomatis tiap level ─────────────────────────
++    private static final int HP_PER_LEVEL = 10, DAMAGE_PER_LEVEL = 5, DEF_PER_LEVEL = 1;
++
++    public int hpBonus()      { return (level - 1) * HP_PER_LEVEL; }
++    public int damageBonus()  { return (level - 1) * DAMAGE_PER_LEVEL; }
++    public int defenseBonus() { return (level - 1) * DEF_PER_LEVEL; }
+ 
+     /** Samain Max HP dengan isi slot. Gak nambah darah (biar gak bisa dipakai buat heal gratis). */
+     public void sync(Entity hero) {
+-        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + statBonus(0);
++        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + hpBonus();
+         hero.maxLife += hp - bonusHp;
+         bonusHp = hp;
+         if (hero.life > hero.maxLife) hero.life = hero.maxLife;
+@@ -116,7 +100,6 @@ public class HeroGear {
+ 
+     /** Damage masuk: dikurangi DEF, lalu perlindungan tulang (Grave Shelter). */
+     public int reduce(int dmg) {
+-        if (Math.random() * 100 < statBonus(2)) return 0;   // dodge
+         if (defense() > 0) dmg = Math.max(1, dmg - defense());
+         timer = 0;
+         if (shield > 0) {
+diff --git a/2DGame/src/Main/HeroRoster.java b/2DGame/src/Main/HeroRoster.java
+index d04c4db..17f4442 100644
+--- a/2DGame/src/Main/HeroRoster.java
++++ b/2DGame/src/Main/HeroRoster.java
+@@ -89,10 +89,7 @@ public class HeroRoster {
+ 
+     public java.util.Map<String, int[]> heroLevels() {
+         java.util.Map<String, int[]> out = new java.util.HashMap<>();
+-        for (Hero h : Hero.values()) {
+-            Item.HeroGear g = gear(h);
+-            out.put(h.name(), new int[] { g.level(), g.xp(), g.point(0), g.point(1), g.point(2), g.point(3) });
+-        }
++        for (Hero h : Hero.values()) out.put(h.name(), new int[] { gear(h).level(), gear(h).xp() });
+         return out;
+     }
+ 
+@@ -100,7 +97,6 @@ public class HeroRoster {
+         for (Hero h : Hero.values()) {
+             int[] v = saved == null ? null : saved.get(h.name());
+             gear(h).setProgress(v == null ? 1 : v[0], v == null ? 0 : v[1]);
+-            for (int i = 0; i < 4; i++) gear(h).setPoint(i, v != null && v.length > i + 2 ? v[i + 2] : 0);
+             if (entity(h) != null) gear(h).sync(entity(h));
+         }
+     }
+diff --git a/2DGame/src/UI/BackpackHeroPage.java b/2DGame/src/UI/BackpackHeroPage.java
+index 3c3d6f1..c62919a 100644
+--- a/2DGame/src/UI/BackpackHeroPage.java
++++ b/2DGame/src/UI/BackpackHeroPage.java
+@@ -46,9 +46,6 @@ final class BackpackHeroPage {
+     private final Map<Hero, BufferedImage> shadows = new EnumMap<>(Hero.class);
+     private int selected = 0;
+     private final Rectangle[] gearRects = new Rectangle[4];
+-    private final Rectangle[] plusRects = new Rectangle[4];
+-    private Rectangle statsButton, resetButton;
+-    private boolean statsOpen;
+ 
+     /** Klik kanan slot aksesori = lepas, balik ke tas. */
+     void rightClick(int mx, int my, GamePanel gp) {
+@@ -71,17 +68,6 @@ final class BackpackHeroPage {
+     /** Klik skill = putar animasinya. Klik baris = pilih pahlawan; double-click = panggil / pulangkan (Juggernaut, Nyx, Hellflame). */
+     boolean click(int mx, int my, int clickCount, GamePanel gp) {
+         Hero[] heroes = Hero.values();
+-        if (statsButton != null && statsButton.contains(mx, my)) {
+-            statsOpen = !statsOpen;
+-            return true;
+-        }
+-        if (statsOpen) {
+-            Item.HeroGear g = gp.heroRoster.gear(heroes[selected]);
+-            Entitas.Entity e = gp.heroRoster.entity(heroes[selected]);
+-            if (resetButton != null && resetButton.contains(mx, my)) { g.resetStats(e); return true; }
+-            for (int i = 0; i < plusRects.length; i++)
+-                if (plusRects[i] != null && plusRects[i].contains(mx, my)) { g.spend(i, e); return true; }
+-        }
+         for (int i = 0; i < gearRects.length; i++) {
+             if (gearRects[i] != null && gearRects[i].contains(mx, my)) {
+                 gp.heroRoster.cycleGear(heroes[selected], i);
+@@ -360,20 +346,6 @@ final class BackpackHeroPage {
+         if (selectedSkill >= list.length) selectedSkill = 0;
+         HeroSkillInfo skill = list[selectedSkill];
+ 
+-        // tombol buka / tutup panel stat (pojok kanan bawah)
+-        statsButton = null;
+-        resetButton = null;
+-        java.util.Arrays.fill(plusRects, null);
+-        if (inf.owned) {
+-            statsButton = new Rectangle(dx + dw - pad - 84, y + h - 20, 84, 16);
+-            button(g2, statsButton, statsOpen ? "Skills" : prog.freePoints() > 0 ? "Stats +" + prog.freePoints() : "Stats", prog.freePoints() > 0);
+-        }
+-        if (statsOpen && inf.owned) {
+-            java.util.Arrays.fill(skillRects, null);
+-            drawStats(g2, prog, dx + pad, y + 62, dw - pad * 2);
+-            return;
+-        }
+-
+         // animasi skill
+         int py = y + 62, px = dx + pad;
+         drawPreview(g2, skill, px, py, gp);
+@@ -414,38 +386,12 @@ final class BackpackHeroPage {
+         else foot = "Double-click a name = call / send home   Called " + gp.heroRoster.calledCount()
+                 + "/" + Main.HeroRoster.MAX_CALLED_HEROES;
+         g2.setColor(inf.owned ? ACCENT : DIM);
+-        g2.drawString(fit(g2.getFontMetrics(), foot, lw - 92), px, y + h - 7);
+-    }
+-
+-    private void button(Graphics2D g2, Rectangle r, String text, boolean bright) {
+-        g2.setColor(SLOT);
+-        g2.fillRect(r.x, r.y, r.width, r.height);
+-        g2.setColor(bright ? ACCENT : BORDER);
+-        g2.drawRect(r.x, r.y, r.width, r.height);
+-        g2.setFont(new Font("Monospaced", Font.BOLD, 11));
+-        g2.drawString(text, r.x + (r.width - g2.getFontMetrics().stringWidth(text)) / 2, r.y + r.height - 4);
+-    }
+-
+-    private void drawStats(Graphics2D g2, Item.HeroGear g, int x, int y, int w) {
+-        g2.setFont(new Font("Monospaced", Font.BOLD, 13));
+-        g2.setColor(ACCENT);
+-        g2.drawString("Stat points: " + g.freePoints(), x, y + 16);
+-        for (int i = 0; i < plusRects.length; i++) {
+-            int ry = y + 28 + i * 34;
+-            g2.setColor(DARK);
+-            g2.fillRect(x, ry, w, 28);
+-            g2.setColor(OUTER);
+-            g2.drawRect(x, ry, w, 28);
+-            g2.setFont(new Font("Monospaced", Font.BOLD, 12));
+-            g2.setColor(Color.WHITE);
+-            g2.drawString(Item.HeroGear.STAT_NAMES[i], x + 8, ry + 19);
++        g2.drawString(fit(g2.getFontMetrics(), foot, lw - 110), px, y + h - 7);
++        if (inf.owned) {   // bonus dari level
++            String bonus = "DMG +" + prog.damageBonus() + "  DEF +" + prog.defenseBonus();
+             g2.setColor(GOOD);
+-            g2.drawString("+" + g.statBonus(i) + (i == 2 ? "%" : ""), x + 150, ry + 19);
+-            plusRects[i] = new Rectangle(x + w - 30, ry + 4, 22, 20);
+-            button(g2, plusRects[i], "+", g.freePoints() > 0);
++            g2.drawString(bonus, dx + dw - pad - g2.getFontMetrics().stringWidth(bonus), y + h - 7);
+         }
+-        resetButton = new Rectangle(x, y + 28 + 4 * 34 + 6, 100, 20);
+-        button(g2, resetButton, "Reset", false);
+     }
+ 
+     /** "Label  nilai", nilainya turun baris kalau kepanjangan. */

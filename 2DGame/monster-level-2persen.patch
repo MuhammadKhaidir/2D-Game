@@ -1,0 +1,15 @@
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+index 50d4f0b..70602b0 100644
+--- a/2DGame/src/Entitas/MonsterLevel.java
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -10,8 +10,8 @@ import Main.GamePanel;
+ public final class MonsterLevel {
+     // ---- angka gampang diubah di sini
+     public static final int MAX = 5;
+-    private static final double HP_PER_LEVEL = 0.50;       // Lv5 = HP 3x
+-    private static final double DAMAGE_PER_LEVEL = 0.25;   // Lv5 = damage 2x
++    private static final double HP_PER_LEVEL = 0.02;       // Lv5 = HP +8%
++    private static final double DAMAGE_PER_LEVEL = 0.02;   // Lv5 = damage +8%
+ 
+     private static final java.util.Random RNG = new java.util.Random();
+     private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),

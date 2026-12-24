@@ -750,6 +750,7 @@ public class player extends Entity {
     /** Sama kayak takeDamage(int), tapi tau siapa yang mukul (dipakai set effect Dread Guardian). attacker boleh null. */
     public void takeDamageFrom(int dmg, Entity attacker) {
         if (isDead) return;
+        dmg = MonsterLevel.scale(attacker, dmg);
         if (gp.devMode != null && gp.devMode.enabled && gp.devMode.god) return; // Dev Mode: god mode
         if (scripted) return; // lagi lompat masuk / keluar portal air: kebal sebentar
         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: player kebal selama skill

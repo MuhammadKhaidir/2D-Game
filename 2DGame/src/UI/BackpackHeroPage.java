@@ -335,7 +335,7 @@ final class BackpackHeroPage {
         Item.HeroGear prog = gp.heroRoster.gear(hero);
         if (inf.owned) {   // level & XP di bawah nama slot aksesori
             g2.setColor(ACCENT);
-            String lv = "Lv " + prog.level() + (prog.level() >= Item.HeroGear.MAX_LEVEL ? " MAX" : "  XP " + prog.xp() + "/" + prog.xpNeeded());
+            String lv = "Lv " + prog.level() + "  XP " + prog.xp() + "/" + prog.xpNeeded();
             g2.drawString(lv, dx + dw - pad - g2.getFontMetrics().stringWidth(lv), y + 52);
         }
         g2.setFont(new Font("Monospaced", Font.PLAIN, 10));
@@ -386,7 +386,12 @@ final class BackpackHeroPage {
         else foot = "Double-click a name = call / send home   Called " + gp.heroRoster.calledCount()
                 + "/" + Main.HeroRoster.MAX_CALLED_HEROES;
         g2.setColor(inf.owned ? ACCENT : DIM);
-        g2.drawString(fit(g2.getFontMetrics(), foot, lw), px, y + h - 7);
+        g2.drawString(fit(g2.getFontMetrics(), foot, lw - 110), px, y + h - 7);
+        if (inf.owned) {   // bonus dari level
+            String bonus = "DMG +" + prog.damageBonus() + "  DEF +" + prog.defenseBonus();
+            g2.setColor(GOOD);
+            g2.drawString(bonus, dx + dw - pad - g2.getFontMetrics().stringWidth(bonus), y + h - 7);
+        }
     }
 
     /** "Label  nilai", nilainya turun baris kalau kepanjangan. */

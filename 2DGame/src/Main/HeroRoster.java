@@ -97,6 +97,7 @@ public class HeroRoster {
         for (Hero h : Hero.values()) {
             int[] v = saved == null ? null : saved.get(h.name());
             gear(h).setProgress(v == null ? 1 : v[0], v == null ? 0 : v[1]);
+            if (entity(h) != null) gear(h).sync(entity(h));
         }
     }
 

@@ -514,7 +514,7 @@ public class DrownedSoldier extends Entity {
         else if (target instanceof Juggernaut) ((Juggernaut) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
         else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
         else if (target instanceof Hellflame) ((Hellflame) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
-        else target.takeDamage(ATTACK_DAMAGE);
+        else target.takeDamage(MonsterLevel.scale(this, ATTACK_DAMAGE));
     }
 
     private void updateRegen() {

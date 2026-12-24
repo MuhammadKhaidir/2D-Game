@@ -608,7 +608,7 @@ public class Skeleton extends Entity {
                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Guardian || target instanceof RoyalWizard)
                 Tamed.MinionTargeting.applyDamage(gp, target, this.attackDamage, this);
-            else target.takeDamage(this.attackDamage);
+            else target.takeDamage(MonsterLevel.scale(this, this.attackDamage));
         }
     }
 

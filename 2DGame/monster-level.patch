@@ -1,0 +1,184 @@
+diff --git a/2DGame/src/Entitas/DrownedSoldier.java b/2DGame/src/Entitas/DrownedSoldier.java
+index d6c65f3..ccc4967 100644
+--- a/2DGame/src/Entitas/DrownedSoldier.java
++++ b/2DGame/src/Entitas/DrownedSoldier.java
+@@ -514,7 +514,7 @@ public class DrownedSoldier extends Entity {
+         else if (target instanceof Juggernaut) ((Juggernaut) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else if (target instanceof Hellflame) ((Hellflame) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+-        else target.takeDamage(ATTACK_DAMAGE);
++        else target.takeDamage(MonsterLevel.scale(this, ATTACK_DAMAGE));
+     }
+ 
+     private void updateRegen() {
+diff --git a/2DGame/src/Entitas/Entity.java b/2DGame/src/Entitas/Entity.java
+index d82f691..3548cc9 100644
+--- a/2DGame/src/Entitas/Entity.java
++++ b/2DGame/src/Entitas/Entity.java
+@@ -22,6 +22,9 @@ public class Entity {
+ 	public int nextLevelExp = 50;
+ 	public int attributePoints = 0;
+ 	public int getExpValue = 0;
++	// level monster (lihat MonsterLevel). 0 = belum / bukan monster
++	public int monsterLevel, levelBaseLife, levelMaxLife;
++	public boolean levelDead;
+ 	public int coinDrop = 9999; // jumlah koin yang pasti didapat player tiap monster ini mati
+ 	public Guardian guardianKillCredit = null; // Guardian pemberi pukulan terakhir yang mematikan
+ 	public int jailTicks = 0;                  // > 0 = lagi dijepit Ashen Prison (Hellflame): update() dilewati, turun 1 per frame
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+new file mode 100644
+index 0000000..50d4f0b
+--- /dev/null
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -0,0 +1,73 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.Graphics2D;
++
++import Main.GamePanel;
++
++/** Level monster 1-5, acak. Lv 1 = stat asli, makin tinggi makin tebal & sakit. */
++public final class MonsterLevel {
++    // ---- angka gampang diubah di sini
++    public static final int MAX = 5;
++    private static final double HP_PER_LEVEL = 0.50;       // Lv5 = HP 3x
++    private static final double DAMAGE_PER_LEVEL = 0.25;   // Lv5 = damage 2x
++
++    private static final java.util.Random RNG = new java.util.Random();
++    private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),
++            new Color(110, 180, 255), new Color(200, 130, 255), new Color(255, 90, 80) };
++    private static final Font FONT = new Font("Monospaced", Font.BOLD, 11);
++
++    private MonsterLevel() { }
++
++    /** Dipanggil tiap frame: kasih level ke monster baru / yang baru hidup lagi. */
++    public static void tick(GamePanel gp) {
++        if (gp.dreadGuardian == null) return;
++        for (Entity e : gp.dreadGuardian.enemies()) {
++            if (e == null) continue;
++            if (!Item.DreadGuardian.isAlive(e) || e.life <= 0) {
++                e.levelDead = true;                              // nanti respawn = level diacak lagi
++                continue;
++            }
++            if (e.monsterLevel == 0 || e.levelDead) {
++                if (e.monsterLevel > 0 && e.maxLife == e.levelMaxLife) e.maxLife = e.levelBaseLife;
++                e.monsterLevel = 1 + RNG.nextInt(MAX);
++                e.levelDead = false;
++                e.levelMaxLife = -1;
++            }
++            if (e.maxLife != e.levelMaxLife) {                   // baru diacak, atau class-nya nge-set ulang HP
++                double ratio = e.maxLife > 0 ? Math.min(1.0, e.life / (double) e.maxLife) : 1.0;
++                e.levelBaseLife = e.maxLife;
++                e.levelMaxLife = (int) Math.round(e.maxLife * (1 + HP_PER_LEVEL * (e.monsterLevel - 1)));
++                e.maxLife = e.levelMaxLife;
++                e.life = Math.max(1, (int) Math.round(e.maxLife * ratio));
++            }
++        }
++    }
++
++    /** Damage pukulan monster sesuai levelnya. attacker tanpa level (null / bukan monster) = apa adanya. */
++    public static int scale(Entity attacker, int damage) {
++        if (attacker == null || attacker.monsterLevel <= 1) return damage;
++        return (int) Math.round(damage * (1 + DAMAGE_PER_LEVEL * (attacker.monsterLevel - 1)));
++    }
++
++    /** Tulisan "Lv n" di bawah kaki monster. */
++    public static void drawLabels(Graphics2D g2, GamePanel gp) {
++        if (gp.dreadGuardian == null) return;
++        Font old = g2.getFont();
++        g2.setFont(FONT);
++        for (Entity e : gp.dreadGuardian.enemies()) {
++            if (e == null || e.monsterLevel == 0 || e.solidArea == null || !Item.DreadGuardian.isAlive(e) || e.life <= 0) continue;
++            int sx = e.x - gp.player.x + gp.player.screenX + e.solidArea.x + e.solidArea.width / 2;
++            int sy = e.y - gp.player.y + gp.player.screenY + e.solidArea.y + e.solidArea.height + 12;
++            if (sx < -40 || sy < -20 || sx > gp.screenWidth + 40 || sy > gp.screenHeight + 20) continue;
++            String text = "Lv " + e.monsterLevel;
++            int tx = sx - g2.getFontMetrics().stringWidth(text) / 2;
++            g2.setColor(new Color(0, 0, 0, 180));
++            g2.drawString(text, tx + 1, sy + 1);
++            g2.setColor(COLORS[e.monsterLevel - 1]);
++            g2.drawString(text, tx, sy);
++        }
++        g2.setFont(old);
++    }
++}
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+index 5d0a1de..3d6b6c6 100644
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -608,7 +608,7 @@ public class Skeleton extends Entity {
+                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
+             else if (target instanceof Guardian || target instanceof RoyalWizard)
+                 Tamed.MinionTargeting.applyDamage(gp, target, this.attackDamage, this);
+-            else target.takeDamage(this.attackDamage);
++            else target.takeDamage(MonsterLevel.scale(this, this.attackDamage));
+         }
+     }
+ 
+diff --git a/2DGame/src/Entitas/Wizard.java b/2DGame/src/Entitas/Wizard.java
+index 05a97f4..eb12ce9 100644
+--- a/2DGame/src/Entitas/Wizard.java
++++ b/2DGame/src/Entitas/Wizard.java
+@@ -803,7 +803,7 @@ public class Wizard extends Entity {
+             for (Entity e : victims()) {
+                 Rectangle b = boxOf(e);
+                 if (!p.contains((float) b.getCenterX(), (float) b.getCenterY(), 0f)) continue;
+-                if (e == gp.player) gp.player.ignite(GROUND_BURN_FRAMES, burnDmg);
++                if (e == gp.player) gp.player.ignite(GROUND_BURN_FRAMES, MonsterLevel.scale(this, burnDmg));
+                 else MinionTargeting.applyDamage(gp, e, tick, this);
+             }
+         });
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index 86381ed..064cf13 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -750,6 +750,7 @@ public class player extends Entity {
+     /** Sama kayak takeDamage(int), tapi tau siapa yang mukul (dipakai set effect Dread Guardian). attacker boleh null. */
+     public void takeDamageFrom(int dmg, Entity attacker) {
+         if (isDead) return;
++        dmg = MonsterLevel.scale(attacker, dmg);
+         if (gp.devMode != null && gp.devMode.enabled && gp.devMode.god) return; // Dev Mode: god mode
+         if (scripted) return; // lagi lompat masuk / keluar portal air: kebal sebentar
+         if (skillManager != null && skillManager.skillV.isActive) return; // SkillV: player kebal selama skill
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index f97ecb7..edaa850 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1864,6 +1864,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    houseManager.update();
+ 	    domainManager.update(); 
+ 	    heroEscort.update();   // pahlawan yang dipanggil ikut pindah ke / dari rumah & domain
++	    Entitas.MonsterLevel.tick(this);
+ 	    
+ 	    if (deathTotemManager != null && !isWorldFrozen()) { // minion ikut berhenti pas SkillV nge-freeze dunia
+             deathTotemManager.update();
+@@ -2231,6 +2232,7 @@ private void renderGame(Graphics g) {
+             e.draw(g2);
+         }
+         if (dreadGuardian != null) dreadGuardian.draw(g2); // bayangan Dread Guardian (domain)
++        Entitas.MonsterLevel.drawLabels(g2, this);
+         if (!gfx.enabled()) drawDomainOverlays(g2);
+         g2.setTransform(domainTx);
+         domainManager.drawWaterScreenFx(g2);                    // cahaya dari atas + partikel pendar + vinyet (Water Domain)
+@@ -2343,6 +2345,7 @@ private void renderGame(Graphics g) {
+             int screenY = d.y - player.y + player.screenY;
+             g2.drawImage(d.item.icon, screenX, screenY, 32, 32, null);
+         }
++        if (!isMinimapHidden()) Entitas.MonsterLevel.drawLabels(g2, this);   // gak nimpa panel besar
+         g2.setTransform(dropsTx);
+ 
+         // Minimap di kanan atas. Digambar SETELAH drop item supaya tidak tertimpa,
+diff --git a/2DGame/src/Tamed/MinionTargeting.java b/2DGame/src/Tamed/MinionTargeting.java
+index 0f1d911..fd63ae4 100644
+--- a/2DGame/src/Tamed/MinionTargeting.java
++++ b/2DGame/src/Tamed/MinionTargeting.java
+@@ -174,6 +174,7 @@ public final class MinionTargeting {
+     }
+ 
+     public static void applyDamage(GamePanel gp, Entity target, int damage, Entity attacker) {
++        if (!(target instanceof player)) damage = Entitas.MonsterLevel.scale(attacker, damage); // player di-scale di takeDamageFrom
+         if (target instanceof Guardian) {
+             ((Guardian) target).takeDamageFromMonster(damage, attacker);
+         } else if (target instanceof RoyalWizard) {

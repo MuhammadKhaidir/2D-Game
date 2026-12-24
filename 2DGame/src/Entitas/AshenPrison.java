@@ -218,8 +218,9 @@ public class AshenPrison {
         double mx = Math.max(Math.max(bx - cx, 0), cx - (bx + m.solidArea.width));
         double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
         if (Math.hypot(mx, my) > blastR) return;
-        if (m.life <= BLAST_DAMAGE) m.noRewardKill = true;
-        m.takeDamageFromGuardian(BLAST_DAMAGE, null);
+        int blast = BLAST_DAMAGE + gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).damageBonus();
+        if (m.life <= blast) m.noRewardKill = true;
+        m.takeDamageFromGuardian(blast, null);
         if (m.life > 0 && !m.isDead) m.noRewardKill = false;
     }
 

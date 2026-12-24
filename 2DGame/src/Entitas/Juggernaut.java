@@ -204,6 +204,7 @@ public class Juggernaut extends Entity {
         if (life * 5 < maxLife) multiplier = DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER;
         int reducedDamage = Math.max(1, (int) Math.round(dmg * multiplier));
         reducedDamage = gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).reduce(reducedDamage);
+        if (reducedDamage <= 0) return;
         super.takeDamage(reducedDamage, attacker);
     }
 
@@ -846,6 +847,7 @@ public class Juggernaut extends Entity {
     }
 
     private void hurt(Entity e, int damage) {
+        damage += gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).damageBonus();
         if (e == sparPartner && e != null) return;           // latihan: nggak ada damage
         if (e.life <= damage) e.noRewardKill = true;
         e.takeDamageFromGuardian(damage, null);

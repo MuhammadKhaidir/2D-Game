@@ -21,7 +21,6 @@ public class HeroGear {
     private DeathSpirit spirit;
 
     // ───────────────────────── level pahlawan ─────────────────────────
-    public static final int MAX_LEVEL = 10;
     private static final int[] SKILL_LEVEL = { 1, 3, 5, 7 };   // level buat buka skill ke-1, 2, 3, 4
     private static final int XP_RADIUS_TILES = 10;
     private int level = 1, xp;
@@ -34,7 +33,7 @@ public class HeroGear {
     public boolean unlocked(int index) { return level >= skillLevel(index); }
 
     public void setProgress(int level, int xp) {
-        this.level = Math.max(1, Math.min(MAX_LEVEL, level));
+        this.level = Math.max(1, level);
         this.xp = xp;
         watched.clear();
     }
@@ -45,11 +44,12 @@ public class HeroGear {
             Entity e = it.next();
             if (DreadGuardian.isAlive(e) && e.life > 0) continue;
             it.remove();
-            if (level >= MAX_LEVEL) continue;
             xp += Math.max(10, e.getExpValue);
-            while (level < MAX_LEVEL && xp >= xpNeeded()) {
+            while (xp >= xpNeeded()) {
                 xp -= xpNeeded();
                 level++;
+                sync(hero);   // stat baru langsung nempel
+                if (hero.life > 0) hero.life = Math.min(hero.maxLife, hero.life + HP_PER_LEVEL);
                 if (gp.speechBubble != null) gp.speechBubble.show(name + " LEVEL " + level + "!");
             }
         }
@@ -71,11 +71,18 @@ public class HeroGear {
 
     private boolean ring()   { return "Rib Ring".equals(slots[0]); }
     private boolean amulet() { return "Red Skull Amulet".equals(slots[2]); }
-    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0); }
+    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + defenseBonus(); }
+
+    // ───────────────────────── stat naik otomatis tiap level ─────────────────────────
+    private static final int HP_PER_LEVEL = 10, DAMAGE_PER_LEVEL = 5, DEF_PER_LEVEL = 1;
+
+    public int hpBonus()      { return (level - 1) * HP_PER_LEVEL; }
+    public int damageBonus()  { return (level - 1) * DAMAGE_PER_LEVEL; }
+    public int defenseBonus() { return (level - 1) * DEF_PER_LEVEL; }
 
     /** Samain Max HP dengan isi slot. Gak nambah darah (biar gak bisa dipakai buat heal gratis). */
     public void sync(Entity hero) {
-        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0);
+        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + hpBonus();
         hero.maxLife += hp - bonusHp;
         bonusHp = hp;
         if (hero.life > hero.maxLife) hero.life = hero.maxLife;
@@ -117,7 +124,7 @@ public class HeroGear {
         }
         if (amulet()) {
             if (spirit == null) spirit = new DeathSpirit(gp);
-            spirit.update(hero.x, hero.y, dir, damage, sideGap, waistY, false, struck);
+            spirit.update(hero.x, hero.y, dir, damage + damageBonus(), sideGap, waistY, false, struck);
         }
     }
 

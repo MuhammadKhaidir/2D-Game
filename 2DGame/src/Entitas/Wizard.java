@@ -803,7 +803,7 @@ public class Wizard extends Entity {
             for (Entity e : victims()) {
                 Rectangle b = boxOf(e);
                 if (!p.contains((float) b.getCenterX(), (float) b.getCenterY(), 0f)) continue;
-                if (e == gp.player) gp.player.ignite(GROUND_BURN_FRAMES, burnDmg);
+                if (e == gp.player) gp.player.ignite(GROUND_BURN_FRAMES, MonsterLevel.scale(this, burnDmg));
                 else MinionTargeting.applyDamage(gp, e, tick, this);
             }
         });
