@@ -388,7 +388,7 @@ final class BackpackHeroPage {
         g2.setColor(inf.owned ? ACCENT : DIM);
         g2.drawString(fit(g2.getFontMetrics(), foot, lw - 110), px, y + h - 7);
         if (inf.owned) {   // bonus dari level
-            String bonus = "DMG +" + prog.damageBonus() + "  DEF +" + prog.defenseBonus();
+            String bonus = "DMG/HP +" + (prog.level() - 1) + "%  DEF +" + prog.defenseBonus();
             g2.setColor(GOOD);
             g2.drawString(bonus, dx + dw - pad - g2.getFontMetrics().stringWidth(bonus), y + h - 7);
         }

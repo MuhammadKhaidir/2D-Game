@@ -49,7 +49,7 @@ public class HeroGear {
                 xp -= xpNeeded();
                 level++;
                 sync(hero);   // stat baru langsung nempel
-                if (hero.life > 0) hero.life = Math.min(hero.maxLife, hero.life + HP_PER_LEVEL);
+                if (hero.life > 0) hero.life = Math.min(hero.maxLife, hero.life + (int) Math.round((hero.maxLife - bonusHp) * STAT_PER_LEVEL));
                 if (gp.speechBubble != null) gp.speechBubble.show(name + " LEVEL " + level + "!");
             }
         }
@@ -74,15 +74,16 @@ public class HeroGear {
     private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + defenseBonus(); }
 
     // ───────────────────────── stat naik otomatis tiap level ─────────────────────────
-    private static final int HP_PER_LEVEL = 10, DAMAGE_PER_LEVEL = 5, DEF_PER_LEVEL = 1;
+    private static final double STAT_PER_LEVEL = 0.01;   // HP & damage +1% dari stat dasar per level
+    private static final int DEF_PER_LEVEL = 1;
 
-    public int hpBonus()      { return (level - 1) * HP_PER_LEVEL; }
-    public int damageBonus()  { return (level - 1) * DAMAGE_PER_LEVEL; }
+    public int hpBonus(int baseHp) { return (int) Math.round(baseHp * STAT_PER_LEVEL * (level - 1)); }
+    public int scaleDamage(int base) { return (int) Math.round(base * (1 + STAT_PER_LEVEL * (level - 1))); }
     public int defenseBonus() { return (level - 1) * DEF_PER_LEVEL; }
 
     /** Samain Max HP dengan isi slot. Gak nambah darah (biar gak bisa dipakai buat heal gratis). */
     public void sync(Entity hero) {
-        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + hpBonus();
+        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + hpBonus(hero.maxLife - bonusHp);
         hero.maxLife += hp - bonusHp;
         bonusHp = hp;
         if (hero.life > hero.maxLife) hero.life = hero.maxLife;
@@ -124,7 +125,7 @@ public class HeroGear {
         }
         if (amulet()) {
             if (spirit == null) spirit = new DeathSpirit(gp);
-            spirit.update(hero.x, hero.y, dir, damage + damageBonus(), sideGap, waistY, false, struck);
+            spirit.update(hero.x, hero.y, dir, scaleDamage(damage), sideGap, waistY, false, struck);
         }
     }
 

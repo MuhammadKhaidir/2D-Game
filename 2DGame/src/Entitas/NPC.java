@@ -69,6 +69,35 @@ public class NPC extends Entity{
 
 
 
+private int lastX, lastY, walked, still = 99;
+
+/** Gambar pakai sprite player; baju dipilih dari dialogId. */
+@Override
+public void draw(java.awt.Graphics2D g2) {
+    if (isDead) return;
+    int screenX = x - gp.player.x + gp.player.screenX;
+    int screenY = y - gp.player.y + gp.player.screenY;
+    int step = Math.abs(x - lastX) + Math.abs(y - lastY);
+    lastX = x;
+    lastY = y;
+    if (step > 0) { walked += Math.min(step, 8); still = 0; } else still++;
+
+    PlayerLook look = "guard".equals(dialogId) ? PlayerLook.GUARD
+            : "mystic".equals(dialogId) ? PlayerLook.MYSTIC : PlayerLook.KID;
+    String dir = direction.replace("2", "");
+    drawShadow(g2);
+    if (npcState == NPCState.ATTACK) look.draw(g2, gp, screenX, screenY, "punch", dir, Math.min(3, attackCooldown / 5));
+    else if (still < 6)              look.draw(g2, gp, screenX, screenY, "walk", dir, (walked / 8) % 6);
+    else                             look.draw(g2, gp, screenX, screenY, "idle", dir, 0);
+
+    if (maxLife > 0 && Main.GameSettings.showEnemyHealthBars()) {
+        g2.setColor(java.awt.Color.RED);
+        g2.fillRect(screenX, screenY - 6, gp.tileSize, 4);
+        g2.setColor(java.awt.Color.GREEN);
+        g2.fillRect(screenX, screenY - 6, (int) ((double) life / maxLife * gp.tileSize), 4);
+    }
+}
+
 public void setAction() {
 
     actionLockCounter++;

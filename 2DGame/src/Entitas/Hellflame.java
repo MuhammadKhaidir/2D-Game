@@ -500,7 +500,7 @@ public class Hellflame extends Entity {
         Rectangle box = new Rectangle(target.x + target.solidArea.x, target.y + target.solidArea.y,
                 target.solidArea.width, target.solidArea.height);
         if (!attackBox().intersects(box)) return;
-        int hit = HIT_DAMAGE + gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).damageBonus();
+        int hit = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).scaleDamage(HIT_DAMAGE);
         if (target.life <= hit) target.noRewardKill = true;
         target.takeDamageFromGuardian(hit, null);
         gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).struck = target;

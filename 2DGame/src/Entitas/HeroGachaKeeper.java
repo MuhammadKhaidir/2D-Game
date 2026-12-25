@@ -142,8 +142,8 @@ public class HeroGachaKeeper extends Entity {
             g2.fillRect(cx + (int) (Math.cos(a) * 41) - 2, feet + (int) (Math.sin(a) * 16) - 2, 4, 4);
         }
 
-        int bw = BODY.getWidth() * px, bh = BODY.getHeight() * px;
-        Gfx.Fx.sprite(g2, BODY, cx - bw / 2, feet - bh, bw, bh);
+        PlayerLook.KEEPER.draw(g2, gp, sx, sy, "idle", "down", 0);
+        int bh = BODY.getHeight() * px;   // tinggi lama, dipakai buat posisi bola kristal
 
         // bola kristal melayang di depan dada
         int bob = (int) Math.round(Math.sin(tick * 0.08) * 3);

@@ -1,0 +1,296 @@
+diff --git a/2DGame/src/Entitas/ArmorMerchant.java b/2DGame/src/Entitas/ArmorMerchant.java
+index daae1f8..c95adca 100644
+--- a/2DGame/src/Entitas/ArmorMerchant.java
++++ b/2DGame/src/Entitas/ArmorMerchant.java
+@@ -144,18 +144,7 @@ public class ArmorMerchant extends Entity {
+ 
+         drawShadow(g2);
+ 
+-        BufferedImage frame = idleFrames[frameIndex];
+-        if (frame != null) {
+-            Gfx.Fx.sprite(g2, frame, b.x, b.y, b.width, b.height);
+-        } else {
+-            // fallback kalau sprite gak ketemu: kotak abu
+-            g2.setColor(new Color(170, 180, 190, 200));
+-            g2.fillRect(b.x, b.y, b.width, b.height);
+-            g2.setColor(Color.BLACK);
+-            g2.drawRect(b.x, b.y, b.width, b.height);
+-            g2.setFont(new Font("Dialog", Font.BOLD, 10));
+-            g2.drawString("AM", b.x + 10, b.y + b.height / 2);
+-        }
++        PlayerLook.ARMOR.draw(g2, gp, b.x + (b.width - gp.tileSize) / 2, b.y + b.height - gp.tileSize, "idle", "down", 0);
+     }
+ 
+     /** Nama di atas kepala + hint "[E] Talk" kalau player cukup dekat. */
+@@ -163,7 +152,7 @@ public class ArmorMerchant extends Entity {
+     public void drawOverhead(Graphics2D g2) {
+         Rectangle b = spriteBounds();
+         int centerX = b.x + b.width / 2;
+-        int nameY = b.y - 6;
++        int nameY = b.y + b.height - gp.tileSize - 4;
+ 
+         g2.setFont(new Font("Dialog", Font.BOLD, 12));
+         FontMetrics fm = g2.getFontMetrics();
+diff --git a/2DGame/src/Entitas/HeroGachaKeeper.java b/2DGame/src/Entitas/HeroGachaKeeper.java
+index 614f5cc..0495b3f 100644
+--- a/2DGame/src/Entitas/HeroGachaKeeper.java
++++ b/2DGame/src/Entitas/HeroGachaKeeper.java
+@@ -142,8 +142,8 @@ public class HeroGachaKeeper extends Entity {
+             g2.fillRect(cx + (int) (Math.cos(a) * 41) - 2, feet + (int) (Math.sin(a) * 16) - 2, 4, 4);
+         }
+ 
+-        int bw = BODY.getWidth() * px, bh = BODY.getHeight() * px;
+-        Gfx.Fx.sprite(g2, BODY, cx - bw / 2, feet - bh, bw, bh);
++        PlayerLook.KEEPER.draw(g2, gp, sx, sy, "idle", "down", 0);
++        int bh = BODY.getHeight() * px;   // tinggi lama, dipakai buat posisi bola kristal
+ 
+         // bola kristal melayang di depan dada
+         int bob = (int) Math.round(Math.sin(tick * 0.08) * 3);
+diff --git a/2DGame/src/Entitas/NPC.java b/2DGame/src/Entitas/NPC.java
+index 0c62181..9d8db16 100644
+--- a/2DGame/src/Entitas/NPC.java
++++ b/2DGame/src/Entitas/NPC.java
+@@ -69,6 +69,35 @@ public class NPC extends Entity{
+ 
+ 
+ 
++private int lastX, lastY, walked, still = 99;
++
++/** Gambar pakai sprite player; baju dipilih dari dialogId. */
++@Override
++public void draw(java.awt.Graphics2D g2) {
++    if (isDead) return;
++    int screenX = x - gp.player.x + gp.player.screenX;
++    int screenY = y - gp.player.y + gp.player.screenY;
++    int step = Math.abs(x - lastX) + Math.abs(y - lastY);
++    lastX = x;
++    lastY = y;
++    if (step > 0) { walked += Math.min(step, 8); still = 0; } else still++;
++
++    PlayerLook look = "guard".equals(dialogId) ? PlayerLook.GUARD
++            : "mystic".equals(dialogId) ? PlayerLook.MYSTIC : PlayerLook.KID;
++    String dir = direction.replace("2", "");
++    drawShadow(g2);
++    if (npcState == NPCState.ATTACK) look.draw(g2, gp, screenX, screenY, "punch", dir, Math.min(3, attackCooldown / 5));
++    else if (still < 6)              look.draw(g2, gp, screenX, screenY, "walk", dir, (walked / 8) % 6);
++    else                             look.draw(g2, gp, screenX, screenY, "idle", dir, 0);
++
++    if (maxLife > 0 && Main.GameSettings.showEnemyHealthBars()) {
++        g2.setColor(java.awt.Color.RED);
++        g2.fillRect(screenX, screenY - 6, gp.tileSize, 4);
++        g2.setColor(java.awt.Color.GREEN);
++        g2.fillRect(screenX, screenY - 6, (int) ((double) life / maxLife * gp.tileSize), 4);
++    }
++}
++
+ public void setAction() {
+ 
+     actionLockCounter++;
+diff --git a/2DGame/src/Entitas/PlayerLook.java b/2DGame/src/Entitas/PlayerLook.java
+new file mode 100644
+index 0000000..aa29c97
+--- /dev/null
++++ b/2DGame/src/Entitas/PlayerLook.java
+@@ -0,0 +1,169 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.Graphics2D;
++import java.awt.image.BufferedImage;
++import java.util.HashMap;
++import java.util.Map;
++import javax.imageio.ImageIO;
++
++import Main.GamePanel;
++
++/** NPC pakai sprite badan player + baju player yang diwarnai ulang. */
++public enum PlayerLook {
++    // warna: baju (lengan/kerah), rompi & sepatu, celana
++    GUARD(0x2F5FB3, 0x8A93A3, 0x2B2F3A, Hair.NONE, 0, 0x1E1A20),               // botak, brewok hitam
++    MYSTIC(0x6B3FA0, 0x4A3B66, 0x2E2547, Hair.SHORT, 0x2A2228, 0),
++    KID(0xE0A526, 0x5F9E4A, 0x6B4A2E, Hair.SHORT, 0x8A5A2B, 0),
++    POTION(0x2E8B57, 0xD8CBA0, 0x3E5C48, Hair.SHORT, 0x8E3B24, 0),
++    ARMOR(0xB5561D, 0x6B4A33, 0x3A3A3A, Hair.SHORT, 0x1E1A20, 0x1E1A20),       // rambut + brewok hitam
++    KEEPER(0x2FB7C4, 0xE6E2F0, 0x54408A, Hair.SHORT, 0xA8A8B8, 0);
++
++    private enum Hair { NONE, SHORT }
++    private final Hair hair;
++    private final int hairColor, beardColor;   // beardColor 0 = gak brewokan
++
++    private final int shirt, vest, pants;
++    private final Map<String, BufferedImage> cache = new HashMap<>();
++
++    PlayerLook(int shirt, int vest, int pants, Hair hair, int hairColor, int beardColor) {
++        this.hair = hair;
++        this.hairColor = hairColor;
++        this.beardColor = beardColor;
++        this.shirt = shirt;
++        this.vest = vest;
++        this.pants = pants;
++    }
++
++    /** dir: down/up/left/right. state: "idle", "walk" (6 frame), "punch" (4 frame). */
++    public BufferedImage frame(String state, String dir, int i) {
++        return cache.computeIfAbsent(state + dir + i, k -> build(state, dir, i));
++    }
++
++    private BufferedImage build(String state, String dir, int i) {
++        String d = "up".equals(dir) ? "Back" : "left".equals(dir) ? "Left" : "right".equals(dir) ? "Right" : "Front";
++        String body, cloth;
++        if ("walk".equals(state)) {
++            body = d + "Walk" + (i + 1);
++            cloth = "Cloth" + d + "Walk (" + (i + 1) + ")";
++        } else if ("punch".equals(state)) {
++            body = d + " (" + (i + 1) + ")";
++            cloth = "BaseCloth" + d + " (" + (i + 1) + ")";
++        } else {
++            body = d + "Idle1";
++            cloth = "Cloth" + d + "Idle";
++        }
++        BufferedImage out = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++        Graphics2D g = out.createGraphics();
++        BufferedImage skin = read(body);
++        g.drawImage(skin, 0, 0, null);
++        BufferedImage c = read(cloth);
++        if (c != null) g.drawImage(recolor(c), 0, 0, null);
++        g.dispose();
++        decorate(out, skin, read(d + "Idle1"), d);
++        return out;
++    }
++
++    /** Rambut & brewok digambar per piksel, nempel ke kepala di tiap frame. */
++    private void decorate(BufferedImage out, BufferedImage skin, BufferedImage idle, String d) {
++        if (hair == Hair.NONE && beardColor == 0) return;
++        // cari geseran kepala frame ini dibanding pose idle (cocokin bagian atas tengkorak)
++        int bx = 0, by = 0;
++        long best = Long.MAX_VALUE;
++        for (int dy = -6; dy <= 12; dy++) {
++            for (int dx = -10; dx <= 10; dx++) {
++                long diff = Math.abs(dx) + Math.abs(dy);        // kalau seri, pilih yang paling dekat
++                for (int y = 15; y <= 21; y++)
++                    for (int x = 26; x <= 38; x++) diff += 4L * colorDiff(idle.getRGB(x, y), skin.getRGB(x + dx, y + dy));
++                if (diff < best) { best = diff; bx = dx; by = dy; }
++            }
++        }
++        // cuma ganti warna piksel kulit yang sudah ada: bentuk, outline, dan bayangan sprite gak berubah
++        boolean mirror = "Right".equals(d);                     // kanan = cermin dari koordinat kiri
++        boolean front = "Front".equals(d), back = "Back".equals(d);
++        for (int y = 15; y <= 27; y++) {
++            for (int x = 25; x <= 38; x++) {
++                int ix = mirror ? 63 - x : x;                   // koordinat pose idle menghadap depan/belakang/kiri
++                boolean onHair = false, onBeard = false;
++                if (front) {
++                    onHair = y <= 18 || (y == 19 && (x <= 29 || x >= 34)) || (y <= 21 && (x <= 27 || x >= 36));
++                    onBeard = ((y == 23 || y == 24) && (x <= 28 || x >= 35)) || (y >= 25 && y <= 26 && x >= 28 && x <= 35);
++                } else if (back) {
++                    onHair = y <= 22 || (y == 23 && x >= 29 && x <= 34);
++                } else {
++                    onHair = y <= 17 || (y == 18 && ix >= 30) || (y == 19 && ix >= 32) || (y == 20 && ix >= 35)
++                            || (y >= 21 && y <= 22 && ix >= 36);
++                    onBeard = (y == 24 && ix >= 31 && ix <= 32) || (y == 25 && ix >= 27 && ix <= 31)
++                            || (y == 26 && ix >= 27 && ix <= 29);
++                }
++                if (hair != Hair.NONE && onHair) tint(out, skin, x + bx, y + by, hairColor);
++                if (beardColor != 0 && onBeard) tint(out, skin, x + bx, y + by, beardColor);
++            }
++        }
++    }
++
++    /** Kalau piksel itu kulit (dan gak ketutup baju), ganti ke warna rambut dengan terang-gelap yang sama. */
++    private static void tint(BufferedImage out, BufferedImage skin, int x, int y, int color) {
++        if (x < 0 || y < 0 || x >= 64 || y >= 64 || out.getRGB(x, y) != skin.getRGB(x, y)) return;
++        double f;
++        switch (skin.getRGB(x, y)) {
++            case 0xFFF8D8B8: f = 1.3; break;   // kulit terang
++            case 0xFFD89878: f = 1.0; break;   // kulit bayangan
++            case 0xFF885848: f = 0.65; break;  // garis kulit
++            default: return;                   // mata & outline hitam dibiarin
++        }
++        int r = (int) Math.min(255, ((color >> 16) & 255) * f);
++        int g = (int) Math.min(255, ((color >> 8) & 255) * f);
++        int b = (int) Math.min(255, (color & 255) * f);
++        out.setRGB(x, y, 0xFF000000 | (r << 16) | (g << 8) | b);
++    }
++
++    private static int colorDiff(int a, int b) {
++        boolean ta = (a >>> 24) == 0, tb = (b >>> 24) == 0;
++        if (ta || tb) return ta == tb ? 0 : 400;
++        return Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255))
++                + Math.abs((a & 255) - (b & 255));
++    }
++
++    private static BufferedImage read(String name) {
++        try (java.io.InputStream in = PlayerLook.class.getResourceAsStream("/Aset/" + name + ".png")) {
++            if (in != null) return ImageIO.read(in);
++        } catch (java.io.IOException e) {
++            e.printStackTrace();
++        }
++        System.err.println("[PlayerLook] Asset tidak ditemukan: " + name);
++        return null;
++    }
++
++    private BufferedImage recolor(BufferedImage src) {
++        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        float[] hsb = new float[3];
++        for (int y = 0; y < src.getHeight(); y++) {
++            for (int x = 0; x < src.getWidth(); x++) {
++                int p = src.getRGB(x, y);
++                Color.RGBtoHSB((p >> 16) & 255, (p >> 8) & 255, p & 255, hsb);
++                float h = hsb[0], s = hsb[1], b = hsb[2];
++                int target = -1;
++                float base = 1;                          // terang rata-rata warna asli, biar bayangannya tetap
++                if (b > 0.18f) {                         // outline gelap dibiarin
++                    if ((h > 0.85f || h < 0.035f) && s > 0.4f)     { target = shirt; base = 0.60f; }
++                    else if (h > 0.52f && h < 0.72f && s > 0.25f)  { target = pants; base = 0.45f; }
++                    else if (h > 0.09f && h < 0.20f)               { target = vest;  base = 0.70f; }
++                }
++                if (target >= 0) {
++                    float[] t = Color.RGBtoHSB((target >> 16) & 255, (target >> 8) & 255, target & 255, null);
++                    int rgb = Color.HSBtoRGB(t[0], t[1], Math.min(1f, t[2] * b / base));
++                    p = (p & 0xFF000000) | (rgb & 0xFFFFFF);
++                }
++                out.setRGB(x, y, p);
++            }
++        }
++        return out;
++    }
++
++    /** screenX/Y = pojok kiri atas tile, ukuran & posisinya sama persis kayak gambar player. */
++    public void draw(Graphics2D g2, GamePanel gp, int screenX, int screenY, String state, String dir, int i) {
++        int size = gp.tileSize * 2;
++        Gfx.Fx.sprite(g2, frame(state, dir, i), screenX - gp.tileSize / 2, screenY - gp.tileSize / 3, size, size);
++    }
++}
+diff --git a/2DGame/src/Entitas/PotionMerchant.java b/2DGame/src/Entitas/PotionMerchant.java
+index 46e64a1..5613f4f 100644
+--- a/2DGame/src/Entitas/PotionMerchant.java
++++ b/2DGame/src/Entitas/PotionMerchant.java
+@@ -141,18 +141,7 @@ public class PotionMerchant extends Entity {
+ 
+         drawShadow(g2);
+ 
+-        BufferedImage frame = idleFrames[frameIndex];
+-        if (frame != null) {
+-            Gfx.Fx.sprite(g2, frame, b.x, b.y, b.width, b.height);
+-        } else {
+-            // fallback kalau sprite gak ketemu: kotak kuning
+-            g2.setColor(new Color(255, 200, 50, 200));
+-            g2.fillRect(b.x, b.y, b.width, b.height);
+-            g2.setColor(Color.BLACK);
+-            g2.drawRect(b.x, b.y, b.width, b.height);
+-            g2.setFont(new Font("Dialog", Font.BOLD, 10));
+-            g2.drawString("PM", b.x + 10, b.y + b.height / 2);
+-        }
++        PlayerLook.POTION.draw(g2, gp, b.x + (b.width - gp.tileSize) / 2, b.y + b.height - gp.tileSize, "idle", "down", 0);
+     }
+ 
+     /** Nama di atas kepala + hint "[E] Talk" kalau player cukup dekat. */
+@@ -160,7 +149,7 @@ public class PotionMerchant extends Entity {
+     public void drawOverhead(Graphics2D g2) {
+         Rectangle b = spriteBounds();
+         int centerX = b.x + b.width / 2;
+-        int nameY = b.y - 6;
++        int nameY = b.y + b.height - gp.tileSize - 4;
+ 
+         g2.setFont(new Font("Dialog", Font.BOLD, 12));
+         FontMetrics fm = g2.getFontMetrics();

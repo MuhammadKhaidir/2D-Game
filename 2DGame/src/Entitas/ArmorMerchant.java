@@ -144,18 +144,7 @@ public class ArmorMerchant extends Entity {
 
         drawShadow(g2);
 
-        BufferedImage frame = idleFrames[frameIndex];
-        if (frame != null) {
-            Gfx.Fx.sprite(g2, frame, b.x, b.y, b.width, b.height);
-        } else {
-            // fallback kalau sprite gak ketemu: kotak abu
-            g2.setColor(new Color(170, 180, 190, 200));
-            g2.fillRect(b.x, b.y, b.width, b.height);
-            g2.setColor(Color.BLACK);
-            g2.drawRect(b.x, b.y, b.width, b.height);
-            g2.setFont(new Font("Dialog", Font.BOLD, 10));
-            g2.drawString("AM", b.x + 10, b.y + b.height / 2);
-        }
+        PlayerLook.ARMOR.draw(g2, gp, b.x + (b.width - gp.tileSize) / 2, b.y + b.height - gp.tileSize, "idle", "down", 0);
     }
 
     /** Nama di atas kepala + hint "[E] Talk" kalau player cukup dekat. */
@@ -163,7 +152,7 @@ public class ArmorMerchant extends Entity {
     public void drawOverhead(Graphics2D g2) {
         Rectangle b = spriteBounds();
         int centerX = b.x + b.width / 2;
-        int nameY = b.y - 6;
+        int nameY = b.y + b.height - gp.tileSize - 4;
 
         g2.setFont(new Font("Dialog", Font.BOLD, 12));
         FontMetrics fm = g2.getFontMetrics();

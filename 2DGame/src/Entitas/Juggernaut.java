@@ -857,7 +857,7 @@ public class Juggernaut extends Entity {
     }
 
     private void hurt(Entity e, int damage) {
-        damage += gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).damageBonus();
+        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).scaleDamage(damage);
         if (e == sparPartner && e != null) return;           // latihan: nggak ada damage
         if (e.life <= damage) e.noRewardKill = true;
         e.takeDamageFromGuardian(damage, null);

@@ -12,10 +12,10 @@ public final class MonsterLevel {
     public static final int DOMAIN_MAX = 5;                // level acak di domain (bukan berdasar jarak)
     public static final int PIXELS_PER_LEVEL = 100;         // tiap 100 px (jarak X + jarak Y) dari rumah, naik 1 level
     public static final int HOME_X = 1100, HOME_Y = 900;    // depan pintu rumah utama
-    private static final double HP_PER_LEVEL = 0.02;       // +2% per level
-    private static final double DAMAGE_PER_LEVEL = 0.02;   // +2% per level
+    private static final double HP_PER_LEVEL = 0.01;       // +1% per level
+    private static final double DAMAGE_PER_LEVEL = 0.01;   // +1% per level
 
-    private static final double EXP_PER_LEVEL = 0.20;      // +20% per level
+    private static final double EXP_PER_LEVEL = 0.01;      // +1% per level
 
     private static final java.util.Random RNG = new java.util.Random();
     private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),

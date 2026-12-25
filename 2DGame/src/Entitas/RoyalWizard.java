@@ -818,7 +818,7 @@ public class RoyalWizard extends Entity {
      * mematikan, kill-nya nggak ngasih koin / bounty ke player (lihat Entity.noRewardKill), sama kayak Guardian yang belum disewa.
      */
     private void hurt(Entity m, int dmg) {
-        dmg += gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).damageBonus();
+        dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).scaleDamage(dmg);
         boolean lethal = m.life <= dmg;
         if (lethal) m.noRewardKill = true;
         m.takeDamageFromGuardian(dmg, null);

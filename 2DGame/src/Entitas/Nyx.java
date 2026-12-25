@@ -887,7 +887,7 @@ public class Nyx extends Entity {
     }
 
     private void hurt(Entity target, int damage) {
-        damage += gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).damageBonus();
+        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).scaleDamage(damage);
         if (target == null || !RoyalWizard.isLive(target)) return;
         if (target == sparPartner) return;                   // latihan: nggak ada damage
         if (target.life <= damage) target.noRewardKill = true;
