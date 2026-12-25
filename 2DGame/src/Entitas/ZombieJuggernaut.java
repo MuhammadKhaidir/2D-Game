@@ -87,7 +87,12 @@ public class ZombieJuggernaut extends Entity {
         isDead = true;                               // belum muncul: gak bisa dipukul / ditarget
     }
 
+    // sheet cukup dibaca sekali, dipakai bareng semua yang sejenis (biar troll banyak gak boros memori)
+    private static final java.util.Map<String, BufferedImage[][]> SHEETS = new java.util.HashMap<>();
+
     static BufferedImage[][] load(String folder, String name, int frames) {
+        BufferedImage[][] cached = SHEETS.get(folder + "/" + name);
+        if (cached != null) return cached;
         BufferedImage[][] out = new BufferedImage[4][frames];
         String path = "/Aset/" + folder + "/" + name + ".png";
         try (InputStream is = ZombieJuggernaut.class.getResourceAsStream(path)) {
@@ -95,6 +100,7 @@ public class ZombieJuggernaut extends Entity {
             BufferedImage sheet = ImageIO.read(is);
             for (int d = 0; d < 4; d++)
                 for (int f = 0; f < frames; f++) out[d][f] = sheet.getSubimage(f * SIZE, d * SIZE, SIZE, SIZE);
+            SHEETS.put(folder + "/" + name, out);
         } catch (Exception e) {
             System.err.println("[ZombieJuggernaut] sprite gagal dimuat: " + path + " (" + e.getMessage() + ") - Refresh project di Eclipse");
         }

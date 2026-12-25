@@ -1,0 +1,110 @@
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+index 0ee94c2..9b72f3b 100644
+--- a/2DGame/src/Entitas/MonsterLevel.java
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -10,12 +10,12 @@ import Main.GamePanel;
+ public final class MonsterLevel {
+     // ---- angka gampang diubah di sini
+     public static final int DOMAIN_MAX = 5;                // level acak di domain (bukan berdasar jarak)
+-    public static final int TILES_PER_LEVEL = 250;          // tiap sejauh ini dari rumah, naik 1 level
++    public static final int PIXELS_PER_LEVEL = 100;         // tiap 100 px (jarak X + jarak Y) dari rumah, naik 1 level
+     public static final int HOME_X = 1100, HOME_Y = 900;    // depan pintu rumah utama
+     private static final double HP_PER_LEVEL = 0.02;       // +2% per level
+     private static final double DAMAGE_PER_LEVEL = 0.02;   // +2% per level
+ 
+-    private static final double EXP_PER_LEVEL = 0.01;      // +1% per level
++    private static final double EXP_PER_LEVEL = 0.20;      // +20% per level
+ 
+     private static final java.util.Random RNG = new java.util.Random();
+     private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),
+@@ -59,8 +59,8 @@ public final class MonsterLevel {
+     /** Dunia luar: makin jauh dari rumah makin tinggi. Domain / dungeon (koordinat sendiri): acak. */
+     private static int levelFor(GamePanel gp, Entity e) {
+         if (gp.gameState == GamePanel.GameState.DOMAIN) return 1 + RNG.nextInt(DOMAIN_MAX);
+-        double tiles = Math.hypot(e.x - HOME_X, e.y - HOME_Y) / gp.tileSize;
+-        return 1 + (int) (tiles / TILES_PER_LEVEL);
++        int pixels = Math.abs(e.x - HOME_X) + Math.abs(e.y - HOME_Y);
++        return 1 + pixels / PIXELS_PER_LEVEL;
+     }
+ 
+     /** Damage pukulan monster sesuai levelnya. attacker tanpa level (null / bukan monster) = apa adanya. */
+diff --git a/2DGame/src/Entitas/WildSpawns.java b/2DGame/src/Entitas/WildSpawns.java
+index 4b8df45..3ad4c3b 100644
+--- a/2DGame/src/Entitas/WildSpawns.java
++++ b/2DGame/src/Entitas/WildSpawns.java
+@@ -34,8 +34,8 @@ public class WildSpawns {
+         this.gp = gp;
+         // ---- kepadatan diatur di sini: petak 40 tile, 80% ada kelompok isi 3-5 goblin
+         goblins = new Kind(1, 40, 2, 0.8, 3, 5, 3 * 60 * 40, goblinPool);
+-        // satu troll per area 150 tile
+-        trolls = new Kind(2, 150, 1, 1.0, 1, 1, 5 * 60 * 40, trollPool);
++        // satu troll per area 60 tile
++        trolls = new Kind(2, 60, 1, 1.0, 1, 1, 5 * 60 * 40, trollPool);
+     }
+ 
+     public void tick() {
+diff --git a/2DGame/src/Entitas/ZombieJuggernaut.java b/2DGame/src/Entitas/ZombieJuggernaut.java
+index 8d3fe7a..c66e2e3 100644
+--- a/2DGame/src/Entitas/ZombieJuggernaut.java
++++ b/2DGame/src/Entitas/ZombieJuggernaut.java
+@@ -87,7 +87,12 @@ public class ZombieJuggernaut extends Entity {
+         isDead = true;                               // belum muncul: gak bisa dipukul / ditarget
+     }
+ 
++    // sheet cukup dibaca sekali, dipakai bareng semua yang sejenis (biar troll banyak gak boros memori)
++    private static final java.util.Map<String, BufferedImage[][]> SHEETS = new java.util.HashMap<>();
++
+     static BufferedImage[][] load(String folder, String name, int frames) {
++        BufferedImage[][] cached = SHEETS.get(folder + "/" + name);
++        if (cached != null) return cached;
+         BufferedImage[][] out = new BufferedImage[4][frames];
+         String path = "/Aset/" + folder + "/" + name + ".png";
+         try (InputStream is = ZombieJuggernaut.class.getResourceAsStream(path)) {
+@@ -95,6 +100,7 @@ public class ZombieJuggernaut extends Entity {
+             BufferedImage sheet = ImageIO.read(is);
+             for (int d = 0; d < 4; d++)
+                 for (int f = 0; f < frames; f++) out[d][f] = sheet.getSubimage(f * SIZE, d * SIZE, SIZE, SIZE);
++            SHEETS.put(folder + "/" + name, out);
+         } catch (Exception e) {
+             System.err.println("[ZombieJuggernaut] sprite gagal dimuat: " + path + " (" + e.getMessage() + ") - Refresh project di Eclipse");
+         }
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index 064cf13..b9abbdd 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -947,7 +947,7 @@ public class player extends Entity {
+     }
+ 
+     public void checkLevelUp() {
+-        if (exp >= nextLevelExp) {
++        while (exp >= nextLevelExp) {
+             level++;
+             exp = exp - nextLevelExp;
+             nextLevelExp = nextLevelExp + 100;
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index e5babe6..e2daab9 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -227,7 +227,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 
+ 	public Barang obj[]= new Barang[10];
+ 	public Entity npc [] = new Entity[10];
+-	public Entity monsters [] = new Entity[224 + 96 + 8];   // +96 goblin, +8 troll (WildSpawns)
++	public Entity monsters [] = new Entity[224 + 96 + 24];   // +96 goblin, +24 troll (WildSpawns)
+ 	private Entitas.WildSpawns wildSpawns;
+ 	
+ 	//UI Field Death totem aka sung jin woo
+@@ -390,11 +390,11 @@ public class GamePanel extends JPanel implements Runnable{
+         monsters[223] = new Entitas.Troll(this);
+ 
+         // goblin & troll stand by di seluruh dunia (lihat Entitas/WildSpawns.java)
+-        Entity[] goblinPool = new Entity[100], trollPool = new Entity[9];
++        Entity[] goblinPool = new Entity[100], trollPool = new Entity[25];
+         for (int i = 0; i < 4; i++) goblinPool[i] = monsters[48 + i];
+         for (int i = 4; i < 100; i++) goblinPool[i] = monsters[220 + i] = new Entitas.Goblin(this);   // slot 224-319
+         trollPool[0] = monsters[223];
+-        for (int i = 1; i < 9; i++) trollPool[i] = monsters[319 + i] = new Entitas.Troll(this);      // slot 320-327
++        for (int i = 1; i < 25; i++) trollPool[i] = monsters[319 + i] = new Entitas.Troll(this);      // slot 320-343
+         wildSpawns = new Entitas.WildSpawns(this, goblinPool, trollPool);
+ 
+         addMouseListener(new MouseAdapter() {

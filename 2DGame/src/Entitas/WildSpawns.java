@@ -34,8 +34,8 @@ public class WildSpawns {
         this.gp = gp;
         // ---- kepadatan diatur di sini: petak 40 tile, 80% ada kelompok isi 3-5 goblin
         goblins = new Kind(1, 40, 2, 0.8, 3, 5, 3 * 60 * 40, goblinPool);
-        // satu troll per area 150 tile
-        trolls = new Kind(2, 150, 1, 1.0, 1, 1, 5 * 60 * 40, trollPool);
+        // satu troll per area 60 tile
+        trolls = new Kind(2, 60, 1, 1.0, 1, 1, 5 * 60 * 40, trollPool);
     }
 
     public void tick() {

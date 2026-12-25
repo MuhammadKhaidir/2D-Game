@@ -10,12 +10,12 @@ import Main.GamePanel;
 public final class MonsterLevel {
     // ---- angka gampang diubah di sini
     public static final int DOMAIN_MAX = 5;                // level acak di domain (bukan berdasar jarak)
-    public static final int TILES_PER_LEVEL = 250;          // tiap sejauh ini dari rumah, naik 1 level
+    public static final int PIXELS_PER_LEVEL = 100;         // tiap 100 px (jarak X + jarak Y) dari rumah, naik 1 level
     public static final int HOME_X = 1100, HOME_Y = 900;    // depan pintu rumah utama
     private static final double HP_PER_LEVEL = 0.02;       // +2% per level
     private static final double DAMAGE_PER_LEVEL = 0.02;   // +2% per level
 
-    private static final double EXP_PER_LEVEL = 0.01;      // +1% per level
+    private static final double EXP_PER_LEVEL = 0.20;      // +20% per level
 
     private static final java.util.Random RNG = new java.util.Random();
     private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),
@@ -59,8 +59,8 @@ public final class MonsterLevel {
     /** Dunia luar: makin jauh dari rumah makin tinggi. Domain / dungeon (koordinat sendiri): acak. */
     private static int levelFor(GamePanel gp, Entity e) {
         if (gp.gameState == GamePanel.GameState.DOMAIN) return 1 + RNG.nextInt(DOMAIN_MAX);
-        double tiles = Math.hypot(e.x - HOME_X, e.y - HOME_Y) / gp.tileSize;
-        return 1 + (int) (tiles / TILES_PER_LEVEL);
+        int pixels = Math.abs(e.x - HOME_X) + Math.abs(e.y - HOME_Y);
+        return 1 + pixels / PIXELS_PER_LEVEL;
     }
 
     /** Damage pukulan monster sesuai levelnya. attacker tanpa level (null / bukan monster) = apa adanya. */

@@ -947,7 +947,7 @@ public class player extends Entity {
     }
 
     public void checkLevelUp() {
-        if (exp >= nextLevelExp) {
+        while (exp >= nextLevelExp) {
             level++;
             exp = exp - nextLevelExp;
             nextLevelExp = nextLevelExp + 100;
