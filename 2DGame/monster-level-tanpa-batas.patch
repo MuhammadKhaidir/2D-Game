@@ -1,0 +1,47 @@
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+index 865e8f5..0ee94c2 100644
+--- a/2DGame/src/Entitas/MonsterLevel.java
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -6,16 +6,16 @@ import java.awt.Graphics2D;
+ 
+ import Main.GamePanel;
+ 
+-/** Level monster 1-5, acak. Lv 1 = stat asli, makin tinggi makin tebal & sakit. */
++/** Level monster tanpa batas, makin jauh dari rumah makin tinggi. Lv 1 = stat asli. */
+ public final class MonsterLevel {
+     // ---- angka gampang diubah di sini
+-    public static final int MAX = 5;
++    public static final int DOMAIN_MAX = 5;                // level acak di domain (bukan berdasar jarak)
+     public static final int TILES_PER_LEVEL = 250;          // tiap sejauh ini dari rumah, naik 1 level
+     public static final int HOME_X = 1100, HOME_Y = 900;    // depan pintu rumah utama
+-    private static final double HP_PER_LEVEL = 0.02;       // Lv5 = HP +8%
+-    private static final double DAMAGE_PER_LEVEL = 0.02;   // Lv5 = damage +8%
++    private static final double HP_PER_LEVEL = 0.02;       // +2% per level
++    private static final double DAMAGE_PER_LEVEL = 0.02;   // +2% per level
+ 
+-    private static final double EXP_PER_LEVEL = 0.10;      // Lv5 = XP +40%
++    private static final double EXP_PER_LEVEL = 0.01;      // +1% per level
+ 
+     private static final java.util.Random RNG = new java.util.Random();
+     private static final Color[] COLORS = { new Color(220, 220, 220), new Color(130, 230, 130),
+@@ -58,9 +58,9 @@ public final class MonsterLevel {
+ 
+     /** Dunia luar: makin jauh dari rumah makin tinggi. Domain / dungeon (koordinat sendiri): acak. */
+     private static int levelFor(GamePanel gp, Entity e) {
+-        if (gp.gameState == GamePanel.GameState.DOMAIN) return 1 + RNG.nextInt(MAX);
++        if (gp.gameState == GamePanel.GameState.DOMAIN) return 1 + RNG.nextInt(DOMAIN_MAX);
+         double tiles = Math.hypot(e.x - HOME_X, e.y - HOME_Y) / gp.tileSize;
+-        return Math.min(MAX, 1 + (int) (tiles / TILES_PER_LEVEL));
++        return 1 + (int) (tiles / TILES_PER_LEVEL);
+     }
+ 
+     /** Damage pukulan monster sesuai levelnya. attacker tanpa level (null / bukan monster) = apa adanya. */
+@@ -83,7 +83,7 @@ public final class MonsterLevel {
+             int tx = sx - g2.getFontMetrics().stringWidth(text) / 2;
+             g2.setColor(new Color(0, 0, 0, 180));
+             g2.drawString(text, tx + 1, sy + 1);
+-            g2.setColor(COLORS[e.monsterLevel - 1]);
++            g2.setColor(COLORS[Math.min(e.monsterLevel, COLORS.length) - 1]);
+             g2.drawString(text, tx, sy);
+         }
+         g2.setFont(old);
