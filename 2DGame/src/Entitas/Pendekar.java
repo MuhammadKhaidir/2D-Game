@@ -310,7 +310,7 @@ public class Pendekar extends Entity {
         drawShadow(g2);
         BufferedImage img;
         if (step >= 0) img = combo[step][dir][comboFrame()];
-        else if (moving && running) img = run[dir][(anim * TICK_MS / 80) % run[dir].length];
+        else if (moving && running) img = run[dir][(anim * TICK_MS / 70) % run[dir].length];
         else if (moving) img = walk[dir][(anim * TICK_MS / 110) % walk[dir].length];
         else img = idle[dir][(anim * TICK_MS / 160) % idle[dir].length];
         if (flash > 0) img = HitFlash.whiteVersion(img);

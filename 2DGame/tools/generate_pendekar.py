@@ -102,7 +102,7 @@ def build(pose):
 
     # kepala
     neck0 = C(0,29,-0.5); Rh = rot_y(P["twist"]*0.35 + P.get("head_yaw",0)) @ rot_x(P["lean"]*0.35 + P.get("head_pitch",0))
-    head = C(0,29,0.5) + Rh @ v(0,10.6,1.2)
+    head = C(0,29 - P.get("head_drop",0.0),0.5) + Rh @ v(0,10.6,1.2)
     def Hd(x,y,z): return head + Rh @ v(x,y,z)
     hd = [
         cone(neck0, Hd(0,-5,-0.6), 5.4, 4.4, "skin", 20, 2.0),
@@ -156,6 +156,7 @@ def build(pose):
         hip = pelvis + Rp @ v(side*6.6, -1.5, 0)
         foot = v(*P["foot_"+key]); fyaw = rot_y(P.get("fyaw_"+key, side*0.18))
         knee, ankle = ik(hip, foot + v(0,7.0,0), 27.0, 26.0, fyaw @ v(side*0.15, 0, 1))
+        if P.get("straight_"+key): knee = hip + (ankle - hip)*(27.0/53.0)
         sd = norm(ankle - knee)
         leg = [
             cone(hip, knee, 8.0, 5.4, "pants", base, 2.2),
@@ -164,7 +165,7 @@ def build(pose):
             cone(knee + sd*9, ankle - sd*5, 6.0, 4.2, "pants", base+1, 1.6),
             cone(knee + sd*11, ankle, 6.0, 4.4, "boots", base+2, 0.4),
             ell(knee + sd*11.5, (6.8,2.0,6.8), "leather", base+3, basis_along(sd), 0.1),
-            cone(ankle + v(0,-2.0,0) + fyaw @ v(0,0,-1), ankle + v(0,-3.6,0) + fyaw @ v(0,0,7.6), 4.8, 3.5, "boots", base+4, 1.2),
+            cone(ankle + fyaw @ rot_x(P.get("fpitch_"+key, 0.0)) @ v(0,-2.0,-1), ankle + fyaw @ rot_x(P.get("fpitch_"+key, 0.0)) @ v(0,-3.6,7.6), 4.8, 3.5, "boots", base+4, 1.2),
         ]
         grp(leg)
 
@@ -414,29 +415,50 @@ def walk(n=8):
         out.append(p)
     return out
 
-def run(n=8):
+def run(n=10):
+    # sprint 10 frame. Kanan = i+5. (z kaki, tinggi kaki, ujung nunduk). Per langkah: mendarat, menekan, dorong, TERBANG, siap mendarat.
+    # kaki depan: lutut naik waktu terbang, lalu menjulur (ujung sepatu naik) siap mendarat
+    LEG = [(12,0,-0.1), (-3,0,0), (-25,2,0.6), (-28,13,0.7), (-20,18,0.6), (-11,19,0.4), (7,25,0.1), (18,24,0), (21,24,0), (25,8,-0.35)]
+    HIP_Y = [55.0, 55.5, 57.5, 64.0, 61.0]     # terlontar naik lalu turun buat mendarat
+    LEAN  = [0.48, 0.48, 0.50, 0.50, 0.48]
+    HEAD  = [-0.13, -0.11, -0.13, -0.13, -0.12]
+    SHO   = [-1.3, 0.5, 0.0, 0.0, 0.0]         # sentakan pas napak
+    CHEST = [1.3, 0.1, 0.6, 0.8, 0.5]
+    SASH  = [-2.5, 2.5, 1.5, 0.0, -1.0]
+    UPPER, FORE = 19.5, 18.0
     out = []
     for i in range(n):
-        u = i/n
-        def foot(ph, side):
-            ph %= 1.0
-            if ph <= 0.3:                     # menapak: mundur konstan 13 px per frame
-                return (side*6.5, 0.0, 13 - 104*ph)
-            s = (ph-0.3)/0.7                  # ayun: tumit ketarik ke belakang lalu lutut maju
-            return (side*7.0, 30*math.sin(math.pi*s**0.8), -18 + 31*s*s*(3-2*s) + 14*s*s*math.sin(math.pi*s))
-        c = math.cos(2*math.pi*u); fr = (1+c)/2; fl = 1-fr
-        bob = -math.cos(4*math.pi*(u-0.19))
+        c = math.cos(2*math.pi*(i-2.5)/n); fl = (1+c)/2      # tangan kiri paling depan waktu lutut kanan naik
         p = base_pose()
-        p["foot_l"] = foot(u, 1); p["foot_r"] = foot(u+0.5, -1)
-        p["pelvis"] = (math.sin(2*math.pi*u)*0.8, 56.5 + 3.3*bob, 0)
-        p["lean"] = 0.38; p["hip_twist"] = -0.20*c; p["twist"] = 0.28*c
-        def hand(side, f):                    # f: 0 = di belakang, 1 = di depan
-            return (side*(21 - 10*f), 66 + 21*f + 2*bob, -20 + 52*f)
-        p["hand_r"] = hand(-1, fr); p["hand_l"] = hand(1, fl)
-        p["elbow_l"] = (0.6, -0.5, -1); p["elbow_r"] = (-0.6, -0.5, -1)
-        p["sh_r"] = fr*1.4; p["sh_l"] = fl*1.4
-        p["head_pitch"] = -0.22; p["breath"] = 0.6
-        p["sash"] = math.sin(2*math.pi*u - 1.0)*4.0
+        for key, side, k in (("l",1,i), ("r",-1,(i+5) % n)):
+            z, y, fp = LEG[k]; p["fpitch_"+key] = fp
+            p["foot_"+key] = (side*6.5, y, z); p["fyaw_"+key] = side*0.05
+        h = i % 5; st = 1 if i < 5 else -1          # st = sisi kaki tumpu
+        p["pelvis"] = (0, HIP_Y[h], 0); p["head_drop"] = (0.4, 1.5, 0.0, 0.0, 0.0)[h]   # kepala telat 1 frame
+        p["lean"] = LEAN[h]; p["hip_twist"] = -0.08*c; p["twist"] = 0.08*c
+        p["head_yaw"] = -p["twist"]*0.35; p["head_pitch"] = HEAD[h]
+        p["breath"] = CHEST[h]; p["thumb_up"] = True
+        p["sash"] = SASH[h]*st
+        Rc = rot_y(p["twist"]) @ rot_x(p["lean"])
+        waist = v(*p["pelvis"]) + Rc @ v(0,10,0)
+        for key, side, f in (("l",1,fl), ("r",-1,1-fl)):
+            p["sh_"+key] = f*0.6 + SHO[h]
+            sh = waist + Rc @ v(side*15.0, 23.5 + p["sh_"+key] + 0.25, -1.0)
+            a = math.radians(-102 + 146*f); b = a + math.radians(48 + 42*f)   # belakang: siku agak buka biar tangan jauh ke belakang
+            elbow = sh + norm(v(side*0.08, -math.cos(a), math.sin(a)))*UPPER
+            wrist = elbow + norm(v(-side*0.05, -math.cos(b), math.sin(b)))*FORE
+            p["hand_"+key] = tuple(float(q) for q in wrist)
+            p["elbow_"+key] = tuple(float(q) for q in (elbow - sh))
+            p["thumb_"+key] = (-side*0.2, math.sin(b), math.cos(b))   # pergelangan netral
+        if h in (2, 3):      # dorong & lepas: kaki belakang LURUS, satu garis sama badan (tumit - pantat - kepala)
+            key, side = ("l",1) if i < 5 else ("r",-1)
+            Rh = rot_x(p["lean"]*0.35 + p["head_pitch"])
+            kepala = waist + Rc @ v(0,29,0.5) + Rh @ v(0,10.6,1.2)
+            u = kepala - v(*p["pelvis"]); u[0] = 0; u = norm(u)
+            hip = v(*p["pelvis"]) + rot_y(p["hip_twist"]) @ v(side*6.6, -1.5, 0)
+            foot = hip - u*52.9 - v(0,7.0,0)
+            p["foot_"+key] = tuple(float(q) for q in foot)
+            p["straight_"+key] = True; p["fpitch_"+key] = 0.8 if h == 2 else 0.5
         out.append(p)
     return out
 
@@ -530,7 +552,7 @@ def uppercut():
 def punch(direction="down"):          # straight kiri = straight kanan yang dicerminkan
     return [mirror(p) for p in punch_kanan(direction)]
 
-ANIMS = {"idle": (idle, [160]*8), "jalan": (walk, [110]*8), "lari": (run, [80]*8),
+ANIMS = {"idle": (idle, [160]*8), "jalan": (walk, [110]*8), "lari": (run, [70]*10),
          "uppercut": (uppercut, [45,80,30,30,70,90]),
          "pukul": (punch, [40,30,30,60,20,40,60]),
          "pukul_kanan": (punch_kanan, [40,30,30,60,20,40,60])}
