@@ -333,7 +333,7 @@ def render(pose, direction):
         else:                     # lengkung (uppercut): awal, titik kendali, sampai t kepalan sekarang
             start, ctrl, t_now, power = pose["swing"]
             arc_fx(img, [proj(v(*bezier(start, ctrl, UP_END, t)))[:2]
-                         for t in np.linspace(max(t_now - 0.75*power, 0), t_now - 0.10, 40)], power)
+                         for t in np.linspace(max(t_now - 0.85*power, 0), t_now - 0.10, 40)], power)
     if "swing" in pose and direction == "up":   # dari belakang jejaknya ada di depan badan, jadi ketutup punggung
         behind = body[...,3] > 0; img[behind] = body[behind]
     return Image.fromarray(img, "RGBA")
@@ -345,35 +345,48 @@ def swing_fx(img, tail, head, power):
     length = max(n, 34.0)                      # tampak depan/belakang lintasannya pendek: ekornya dipanjangin
     side = np.array((-u[1], u[0]))
     #        geser, mulai, selesai (jarak di belakang kepalan), tebal
-    for off, far, near, wid in ((-10, 0.85, 0.08, 4), (-6, 1.05, 0.18, 4), (-2, 0.90, 0.45, 2), (7, 1.00, 0.12, 4), (11, 0.70, 0.18, 3)):
+    for off, far, near, wid in ((-17, 0.70, 0.22, 2), (-13, 1.10, 0.05, 4), (-9, 1.35, 0.10, 5), (-5, 1.20, 0.28, 3),
+                                (-1, 0.95, 0.45, 2), (4, 1.25, 0.20, 3), (8, 1.40, 0.08, 5), (13, 1.05, 0.14, 4),
+                                (17, 0.65, 0.20, 2)):
         a, b = length*far*(0.45 + 0.55*power), length*near
         steps = int(max(a - b, 0)*2)
         for i in range(steps):
             t = i/max(steps-1, 1)             # 0 = ekor, 1 = ujung dekat kepalan
             c = head - u*(a + (b - a)*t) + side*off
             w = max(1, round(wid*t*power))
-            col = "fff8ee" if t > 0.6 else ("f8d8b8" if t > 0.3 else "c4cad6")
+            col = "ffffff" if t > 0.35 else "dfe6f2"
             for k in range(w):
-                x, y = (c + side*(k - (w-1)/2)).astype(int)
-                if 1 <= x < W-1 and 1 <= y < H-1: img[y, x] = (*hx(col), 255)
+                px_dot(img, c + side*(k - (w-1)/2), col)
+    # dua sabit "hentakan angin" melengkung di depan kepalan
+    for radius, half, thick in ((13, 75, 5), (21, 55, 3)):
+        for ang in np.linspace(-half, half, 160):
+            r = math.radians(ang); fade = 1 - abs(ang)/half
+            ray = u*math.cos(r) + side*math.sin(r)
+            for k in range(max(1, round(thick*fade*power))):
+                px_dot(img, head - u*3 + ray*(radius - k), "ffffff")
+
+def px_dot(img, c, col):
+    x, y = int(c[0]), int(c[1])
+    if 1 <= x < W-1 and 1 <= y < H-1: img[y, x] = (*hx(col), 255)
 
 def bezier(a, c, b, t):
     return tuple((1-t)*(1-t)*x + 2*(1-t)*t*y + t*t*z for x, y, z in zip(a, c, b))
 
 def arc_fx(img, pts, power):
     pts = np.array(pts, float)
-    for off, first, wid in ((-9, 0.35, 3), (-5, 0.10, 2), (7, 0.30, 3), (11, 0.55, 2)):
+    ext = pts[0] - (pts[min(6, len(pts)-1)] - pts[0])*1.3          # ekor dipanjangin dikit
+    pts = np.vstack([np.linspace(ext, pts[0], 9)[:-1], pts])
+    for off, first, wid in ((-13, 0.40, 2), (-9, 0.30, 3), (-5, 0.05, 2), (7, 0.25, 3), (11, 0.45, 2), (15, 0.55, 2)):
         for i in range(int(first*len(pts)), len(pts)-1):
             d = pts[i+1] - pts[i]; n = float(np.linalg.norm(d))
             if n < 1e-6: continue
             side = np.array((-d[1], d[0]))/n; t = i/(len(pts)-1)
             w = max(1, round(wid*t*power))
-            col = "fff8ee" if t > 0.6 else ("f8d8b8" if t > 0.3 else "c4cad6")
+            col = "ffffff" if t > 0.35 else "dfe6f2"
             for j in range(int(n*2)+1):
                 c = pts[i] + d*(j/(int(n*2)+1)) + side*off
                 for k in range(w):
-                    x, y = (c + side*(k - (w-1)/2)).astype(int)
-                    if 1 <= x < W-1 and 1 <= y < H-1: img[y, x] = (*hx(col), 255)
+                    px_dot(img, c + side*(k - (w-1)/2), col)
 
 # ---------------- animasi ----------------
 def base_pose():
@@ -512,12 +525,12 @@ def punch_kanan(direction="down"):
     mix = lambda p, q: tuple(x + (y - x)*0.7 for x, y in zip(p, q)) if isinstance(p, tuple) else p + (q - p)*0.7
     smear = {k: (v0 if k.startswith(("foot", "fyaw_l", "elbow", "thumb")) else mix(v0, b[k])) for k, v0 in a.items()}
     frames.insert(4, smear)
-    for i, power in ((4, 1.0), (5, 0.6)):    # ayunan, lalu memudar pas kena
+    for i, power in ((4, 1.0), (5, 0.85), (6, 0.5)):    # ayunan, lalu memudar pas kena
         frames[i]["swing"] = (a["fist_r"], power)
     return frames[:7]                        # tanpa recovery: habis frame 6 langsung idle
 
 # uppercut berat tangan kanan: 6 frame cepat; frame 4 = frame kena (hit), habis itu langsung idle
-UP_LOW, UP_CTRL, UP_END = (-13.0, 61.0, 2.0), (-12.0, 60.0, 38.0), (-6.0, 94.0, 40.0)
+UP_LOW, UP_CTRL, UP_END = (-13.0, 61.0, 2.0), (-12.0, 60.0, 38.0), (-6.0, 102.0, 35.0)
 
 def uppercut():
     base = dict(foot_l=(11,0,11), foot_r=(-11,0,-11), fyaw_l=0.10, thumb_up=True,
@@ -536,21 +549,26 @@ def uppercut():
         K(-2.0, 43.0, -0.42, -0.58, 0.25, (-13,59,1),  (10,77,31), -2.0, 2.5, -0.74, -2.0, supine, 1.7),
         K( 3.0, 49.0,  0.12,  0.08, 0.12, bezier(UP_LOW, UP_CTRL, UP_END, 0.62), (18,71,14), 1.5, 0.0, -0.25, 3.5, supine),
         K( 6.0, 52.5,  0.36,  0.48, 0.00, UP_END,      (19,68,5),   3.5,-1.5,  0.05,  4.0, supine, 0.0, 1.8),
-        K( 6.5, 53.5,  0.42,  0.58,-0.04, (-8,103,37), (19,67,4),   4.0,-2.0,  0.08, -1.0, supine, 0.0, 2.4),
+        K( 6.5, 53.5,  0.42,  0.58,-0.04, (-8,110,32), (19,67,4),   4.0,-2.0,  0.08, -1.0, supine, 0.0, 2.4),
     ]
     dip, chamber, drive, hit = frames[1], frames[3], frames[4], frames[5]
     def mix(a, b, t):        # pose antara; kaki & arah siku tetap
         f = lambda p, q: tuple(x + (y - x)*t for x, y in zip(p, q)) if isinstance(p, tuple) else p + (q - p)*t
         return {k: (v0 if k.startswith(("foot", "fyaw_l", "elbow", "thumb_up")) else f(v0, b[k])) for k, v0 in a.items()}
     rise = mix(chamber, drive, 0.5); rise["fist_r"] = bezier(UP_LOW, UP_CTRL, UP_END, 0.32)
-    settle = mix(hit, frames[6], 0.35); settle["fist_r"] = (-6.0, 95.5, 40.0)    # nahan benturan, lengan gak naik lagi
+    settle = mix(hit, frames[6], 0.35); settle["fist_r"] = (-6.0, 103.5, 35.0)    # nahan benturan, lengan gak naik lagi
     out = [dip, chamber, rise, drive, hit, settle]
+    for p in (hit, settle):                  # kepalan lebih tinggi: siku tetap di bawah, gak melebar ke samping
+        p["elbow_r"] = (-0.15, -1.0, -0.5)
     for k, t, power in ((2, 0.32, 0.8), (3, 0.62, 1.0), (4, 1.0, 1.0), (5, 1.0, 0.4)):
         out[k]["swing"] = (UP_LOW, UP_CTRL, t, power)
     return out
 
 def punch(direction="down"):          # straight kiri = straight kanan yang dicerminkan
-    return [mirror(p) for p in punch_kanan(direction)]
+    out = [mirror(p) for p in punch_kanan(direction)]
+    for p in out:     # kuda-kuda gak ikut dicermin: kaki kiri tetap di depan, sama kayak straight kanan & uppercut
+        p.update(foot_l=(11,0,11), foot_r=(-11,0,-11), fyaw_l=0.10, fyaw_r=-0.55)
+    return out
 
 ANIMS = {"idle": (idle, [160]*8), "jalan": (walk, [110]*8), "lari": (run, [70]*10),
          "uppercut": (uppercut, [45,80,30,30,70,90]),

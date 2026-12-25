@@ -219,6 +219,7 @@ public class DevMenu {
         List<Node> r = new ArrayList<>();
         r.add(Node.menu("Teleport", this::teleportMenu).hint("Ctrl+Click anywhere (screen or map [M]) = teleport. F7 = back."));
         r.add(Node.menu("Player", this::playerMenu).hint("God mode, speed, damage, heal, level, race."));
+        r.add(Node.menu("Morph (play as mob)", this::morphMenu).hint("Look like any hero or monster. Bosses excluded."));
         r.add(Node.menu("Items", this::itemsMenu).hint("Coins, potions, gear, materials."));
         r.add(Node.menu("World", this::worldMenu).hint("Time of day, weather, enemies, boss."));
         r.add(Node.menu("Debug overlays", this::overlayMenu).hint("Hitboxes, tile grid, [E] trigger zones, info panel."));
@@ -226,6 +227,25 @@ public class DevMenu {
         r.add(Node.act("Turn Dev Mode OFF (reset all)", () -> { dev.disableAll(); return "Dev Mode OFF"; }, true)
                 .hint("Resets god / noclip / speed / frozen time and hides the HUD."));
         return r;
+    }
+
+    // ── Morph ──
+
+    private List<Node> morphMenu() {
+        List<Node> l = new ArrayList<>();
+        l.add(Node.act("Back to normal", () -> { gp.player.mobForm = null; return "Normal form"; }, true));
+        l.add(Node.header("HEROES"));
+        for (String n : Entitas.MobForm.HEROES) l.add(morphNode(n));
+        l.add(Node.header("MONSTERS"));
+        for (String n : Entitas.MobForm.MONSTERS) l.add(morphNode(n));
+        return l;
+    }
+
+    private Node morphNode(String name) {
+        return Node.act(name, () -> {
+            gp.player.mobForm = new Entitas.MobForm(gp, name);
+            return "Morph: " + name;
+        }, true);
     }
 
     // ── Teleport ──

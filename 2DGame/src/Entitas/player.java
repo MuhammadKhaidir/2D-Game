@@ -83,6 +83,7 @@ public class player extends Entity {
     int comboWindowTimer = 0;
     boolean hasComboInput = false;
     boolean attackHit = false;
+    public MobForm mobForm;   // Dev Mode: wujud pinjaman (null = wujud asli)
     
     // --- ANIMASI KARAKTER ---
     BufferedImage[] attackUpFrames = new BufferedImage[4];
@@ -1851,6 +1852,7 @@ public class player extends Entity {
 
     private void drawCore(Graphics2D g2) {
         drawHPBar(g2);
+        if (mobForm != null && !isDead) { mobForm.draw(g2, this); return; }   // Dev Mode: Morph
         if (transformFx.isGolemEffect()) {   // Golem+: efek di tanah -> badan -> batu & debu di depan badan
             transformFx.drawBack(g2);
             if (isGolemRaceTransformPlaying()) drawGolemRaceTransform(g2);

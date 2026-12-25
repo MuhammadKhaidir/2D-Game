@@ -118,6 +118,7 @@ public class DevMode {
         showTriggers = false;
         showInfo = true;
         if (gp.player != null) gp.player.debugNoClip = false;
+        if (gp.player != null) gp.player.mobForm = null;
         if (gp.world != null) {
             gp.world.timeFrozen = false;
             gp.world.weatherFrozen = false;
