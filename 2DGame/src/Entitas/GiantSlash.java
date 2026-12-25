@@ -37,6 +37,7 @@ public final class GiantSlash {
     private double px, py;                       // titik tengah di dunia
     private int age = 0;
     private boolean hitPlayer, hitJuggernaut, hitNyx, hitHellflame;
+    private boolean hitPendekar;
     private final Set<Guardian> hitGuardians = new HashSet<>();
 
     private GiantSlash(GamePanel gp, Guardian owner, int dir, double px, double py) {
@@ -122,6 +123,11 @@ public final class GiantSlash {
         if (!hitHellflame && hf != null && hf.isAlive() && hf.solidArea != null && hb.intersects(box(hf))) {
             hitHellflame = true;
             owner.hurt(hf, DAMAGE);
+        }
+        Pendekar pd = gp.pendekar;
+        if (!hitPendekar && pd.isAlive() && hb.intersects(box(pd))) {
+            hitPendekar = true;
+            owner.hurt(pd, DAMAGE);
         }
         // Panglima juga harus bisa membelah barisan Guardian biru saat perang; di luar perang perilaku lama tetap sama.
         if (gp.kingdomWar != null && gp.kingdomWar.isBattleActive() && gp.guardians != null) {

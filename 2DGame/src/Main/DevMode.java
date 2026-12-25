@@ -618,7 +618,7 @@ public class DevMode {
 
     /** Tiap kelas musuh menandai "sudah mati" dengan caranya sendiri (isDead tidak selalu dipakai), jadi dicek per tipe. */
     private static boolean isLiveEnemy(Entity m) {
-        if (m == null || m.isDead) return false;
+        if (m == null || m.isDead || m instanceof Entitas.Dummy) return false;
         if (m instanceof Entitas.Golem)          return ((Entitas.Golem) m).isAlive();
         if (m instanceof Entitas.Golemite)       return ((Entitas.Golemite) m).isAlive();
         if (m instanceof Entitas.Wolf)           return ((Entitas.Wolf) m).isAlive();
@@ -638,6 +638,38 @@ public class DevMode {
     }
 
     /** Kumpulkan semua musuh hidup di sekitar player (cincin radius ~4 tile), buat ngetes kerumunan. */
+    /** Taruh boneka latihan 2 tile di depan player (atau sisi lain kalau kehalang). */
+    public String summonDummy() {
+        if (gp.gameState != GamePanel.GameState.OUTSIDE) return "Dummy only works outside";
+        int slot = 0;
+        while (slot < gp.monsters.length && gp.monsters[slot] != null) slot++;
+        if (slot == gp.monsters.length) return "No free slot";
+        Entitas.player p = gp.player;
+        String f = p.direction == null ? "down" : p.direction.replace("2", "");
+        int first = f.startsWith("up") ? 0 : f.startsWith("down") ? 1 : f.startsWith("left") ? 2 : 3;
+        int[][] around = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
+        java.awt.Rectangle box = new java.awt.Rectangle(8, 16, 32, 32);
+        for (int i = 0; i < 4; i++) {
+            int[] a = around[(first + i) % 4];
+            int x = p.x + a[0] * gp.tileSize * 2, y = p.y + a[1] * gp.tileSize * 2;
+            if (gp.colision.isBlockedByWorld(box, x, y)) continue;
+            gp.monsters[slot] = new Entitas.Dummy(gp, x, y);
+            return "Dummy summoned";
+        }
+        return "No room around you";
+    }
+
+    public String removeDummies() {
+        int n = 0;
+        for (int i = 0; i < gp.monsters.length; i++) {
+            if (!(gp.monsters[i] instanceof Entitas.Dummy)) continue;
+            gp.monsters[i].isDead = true;      // hero yang lagi mengincar langsung lepas
+            gp.monsters[i] = null;
+            n++;
+        }
+        return "Removed " + n + " dummy";
+    }
+
     public String gatherEnemies() {
         List<Entity> list = liveEnemies();
         if (list.isEmpty()) return "No enemies here";

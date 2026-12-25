@@ -607,6 +607,8 @@ public class Golem extends Entity {
             ((Nyx) target).takeDamageFromMonster(dmg, this);
         } else if (target instanceof Hellflame) {
             ((Hellflame) target).takeDamageFromMonster(dmg, this);
+        } else if (target instanceof Pendekar) {
+            ((Pendekar) target).takeDamageFromMonster(dmg, this);
         }
     }
 

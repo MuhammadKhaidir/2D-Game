@@ -158,6 +158,7 @@ public class Collision {
         if (blockedByJuggernaut(e, nx, ny)) return true;
         if (blockedByNyx(e, nx, ny)) return true;
         if (blockedByHellflame(e, nx, ny)) return true;
+        if (blockedByPendekar(e, nx, ny)) return true;
         if (e == null || e instanceof Guardian || e.solidArea == null) return false;
         if (gp.guardians == null || gp.guardians.isEmpty() || !gp.inOutsideWorld()) return false;
         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
@@ -217,6 +218,18 @@ public class Collision {
         if (e == null || e instanceof Entitas.Hellflame || e.solidArea == null) return false;
         if (gp.hellflame == null || !gp.hellflame.isAlive() || !gp.inOutsideWorld()) return false;
         Rectangle body = gp.hellflame.getBodyBox();
+        Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+        if (!next.intersects(body)) return false;
+        if (!cur.intersects(body)) return true;
+        return centerDistance(next, body) < centerDistance(cur, body);
+    }
+
+    /** Badan Pendekar (penjaga Rumah Penyihir) juga padat. */
+    public boolean blockedByPendekar(Entity e, int nx, int ny) {
+        if (e == null || e instanceof Entitas.Pendekar || e.solidArea == null) return false;
+        if (gp.pendekar == null || !gp.pendekar.isAlive() || !gp.inOutsideWorld()) return false;
+        Rectangle body = gp.pendekar.getBodyBox();
         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
         Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
         if (!next.intersects(body)) return false;

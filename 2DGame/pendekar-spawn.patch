@@ -1,0 +1,651 @@
+diff --git a/2DGame/src/Entitas/DrownedSoldier.java b/2DGame/src/Entitas/DrownedSoldier.java
+index ccc4967..be61292 100644
+--- a/2DGame/src/Entitas/DrownedSoldier.java
++++ b/2DGame/src/Entitas/DrownedSoldier.java
+@@ -513,7 +513,8 @@ public class DrownedSoldier extends Entity {
+         if (target instanceof player) ((player) target).takeDamageFrom(ATTACK_DAMAGE, this);
+         else if (target instanceof Juggernaut) ((Juggernaut) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+-        else if (target instanceof Hellflame) ((Hellflame) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
++        else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
++            else if (target instanceof Hellflame) ((Hellflame) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else target.takeDamage(MonsterLevel.scale(this, ATTACK_DAMAGE));
+     }
+ 
+diff --git a/2DGame/src/Entitas/GiantSlash.java b/2DGame/src/Entitas/GiantSlash.java
+index 53d1950..b4e93cc 100644
+--- a/2DGame/src/Entitas/GiantSlash.java
++++ b/2DGame/src/Entitas/GiantSlash.java
+@@ -37,6 +37,7 @@ public final class GiantSlash {
+     private double px, py;                       // titik tengah di dunia
+     private int age = 0;
+     private boolean hitPlayer, hitJuggernaut, hitNyx, hitHellflame;
++    private boolean hitPendekar;
+     private final Set<Guardian> hitGuardians = new HashSet<>();
+ 
+     private GiantSlash(GamePanel gp, Guardian owner, int dir, double px, double py) {
+@@ -123,6 +124,11 @@ public final class GiantSlash {
+             hitHellflame = true;
+             owner.hurt(hf, DAMAGE);
+         }
++        Pendekar pd = gp.pendekar;
++        if (!hitPendekar && pd.isAlive() && hb.intersects(box(pd))) {
++            hitPendekar = true;
++            owner.hurt(pd, DAMAGE);
++        }
+         // Panglima juga harus bisa membelah barisan Guardian biru saat perang; di luar perang perilaku lama tetap sama.
+         if (gp.kingdomWar != null && gp.kingdomWar.isBattleActive() && gp.guardians != null) {
+             for (Guardian g : gp.guardians) {
+diff --git a/2DGame/src/Entitas/Golem.java b/2DGame/src/Entitas/Golem.java
+index 45e1308..72a84b6 100644
+--- a/2DGame/src/Entitas/Golem.java
++++ b/2DGame/src/Entitas/Golem.java
+@@ -607,6 +607,8 @@ public class Golem extends Entity {
+             ((Nyx) target).takeDamageFromMonster(dmg, this);
+         } else if (target instanceof Hellflame) {
+             ((Hellflame) target).takeDamageFromMonster(dmg, this);
++        } else if (target instanceof Pendekar) {
++            ((Pendekar) target).takeDamageFromMonster(dmg, this);
+         }
+     }
+ 
+diff --git a/2DGame/src/Entitas/Golemite.java b/2DGame/src/Entitas/Golemite.java
+index a3b7088..f5417b7 100644
+--- a/2DGame/src/Entitas/Golemite.java
++++ b/2DGame/src/Entitas/Golemite.java
+@@ -431,7 +431,9 @@ public class Golemite extends Entity {
+             ((Juggernaut) target).takeDamageFromMonster(dmg, this);
+         } else if (target instanceof Nyx) {
+             ((Nyx) target).takeDamageFromMonster(dmg, this);
+-        } else if (target instanceof Hellflame) {
++        } else if (target instanceof Pendekar) {
++                ((Pendekar) target).takeDamageFromMonster(dmg, this);
++            } else if (target instanceof Hellflame) {
+             ((Hellflame) target).takeDamageFromMonster(dmg, this);
+         }
+     }
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index a8a3009..a058280 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -953,7 +953,7 @@ public class Guardian extends Entity {
+                 }
+             }
+             if (hostile) {
+-                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame };
++                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame, gp.pendekar };
+                 for (Entity candidate : heroes) {
+                     if (candidate == null || candidate == ignoreTarget || candidate.isDead
+                             || candidate.life <= 0 || candidate.solidArea == null) continue;
+@@ -1138,7 +1138,7 @@ public class Guardian extends Entity {
+                 Guardian other = (Guardian) t;
+                 return other.kingdomWar && other.hostile != hostile && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+             }
+-            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame)
++            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame || t == gp.pendekar)
+                     && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+         }
+         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
+diff --git a/2DGame/src/Entitas/Pendekar.java b/2DGame/src/Entitas/Pendekar.java
+new file mode 100644
+index 0000000..64e873c
+--- /dev/null
++++ b/2DGame/src/Entitas/Pendekar.java
+@@ -0,0 +1,333 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.FontMetrics;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++import java.awt.image.BufferedImage;
++
++import javax.imageio.ImageIO;
++
++import Main.GamePanel;
++
++/**
++ * Pendekar: sekutu player yang jaga di depan Rumah Penyihir.
++ * Menghajar monster & tentara merah yang mendekat dengan kombo straight - straight - uppercut.
++ * Semua musuh bisa menargetnya (lihat MinionTargeting). Gugur = bangkit lagi di pos.
++ */
++public class Pendekar extends Entity {
++
++    // posisi jaga (px dunia): depan Rumah Penyihir, di samping titik keluar pintu
++    private static final int HOME_X = 4200, HOME_Y = 4000;
++
++    // ---- stat
++    private static final int MAX_LIFE = 4000;
++    private static final double DAMAGE_TAKEN = 0.70;     // damage masuk -30%
++    private static final int STRAIGHT_DAMAGE = 90;
++    private static final int UPPERCUT_DAMAGE = 260;
++    private static final double RUN_SPEED = 3.0, WALK_SPEED = 1.4;
++    private static final int AGGRO_TILES = 7;            // musuh sedekat ini diserang
++    private static final int LEASH_TILES = 11;           // sejauh ini dari pos paling jauh ngejar
++    private static final int REACH = 62;                 // jarak antar titik tengah biar pukulan kena
++    private static final int COMBO_COOLDOWN = 24;        // tick (40 tick = 1 detik)
++    private static final int RESPAWN_TICKS = 30 * 40;
++    private static final int REGEN_WAIT = 5 * 40;
++
++    // ---- sprite: frame 192x192, baris = bawah, atas, kiri, kanan
++    private static final int FRAME = 192, FOOT_X = 96, FOOT_Y = 156;
++    private static final int DOWN = 0, UP = 1, LEFT = 2, RIGHT = 3;
++    private static final int TICK_MS = 25;
++    private final BufferedImage[][] idle, walk, run;
++    private final BufferedImage[][][] combo;             // [langkah][arah][frame]
++    private static final int[] STRAIGHT_MS = { 40, 30, 30, 60, 20, 40, 60 };
++    private static final int[][] COMBO_MS = { STRAIGHT_MS, STRAIGHT_MS, { 45, 80, 30, 30, 70, 90 } };
++    private static final int[] HIT_FRAME = { 5, 5, 4 };
++
++    private int dir = DOWN;
++    private int anim;                    // penghitung tick buat idle / jalan / lari
++    private boolean moving, running;
++    private int step = -1;               // -1 = gak lagi mukul, 0..2 = langkah kombo
++    private int stepMs;
++    private boolean hitDone;
++    private int cooldown;
++    private Entity foe, ignored;
++    private int ignoreTicks, stuck, quiet, deadTicks, flash;
++    private double accX, accY;
++
++    public Pendekar(GamePanel gp) {
++        super(gp);
++        name = "Pendekar";
++        maxLife = MAX_LIFE;
++        life = MAX_LIFE;
++        x = HOME_X;
++        y = HOME_Y;
++        direction = "down";
++        solidArea = new Rectangle(8, 16, 32, 32);
++        solidAreaDefaultX = solidArea.x;
++        solidAreaDefaultY = solidArea.y;
++        idle = load("idle");
++        walk = load("jalan");
++        run = load("lari");
++        // straight kanan, straight kiri, uppercut
++        combo = new BufferedImage[][][] { load("pukul_kanan"), load("pukul"), load("uppercut") };
++    }
++
++    private BufferedImage[][] load(String file) {
++        try {
++            BufferedImage sheet = ImageIO.read(getClass().getResourceAsStream("/Aset/Pendekar/" + file + ".png"));
++            BufferedImage[][] out = new BufferedImage[4][sheet.getWidth() / FRAME];
++            for (int r = 0; r < 4; r++)
++                for (int c = 0; c < out[r].length; c++)
++                    out[r][c] = sheet.getSubimage(c * FRAME, r * FRAME, FRAME, FRAME);
++            return out;
++        } catch (Exception e) {
++            throw new IllegalStateException("Sprite pendekar gagal dimuat: " + file, e);
++        }
++    }
++
++    public boolean isAlive() { return !isDead && life > 0; }
++
++    public Rectangle getBodyBox() {
++        return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
++    }
++
++    // ================================================================ logika
++
++    public void update() {
++        anim++;
++        moving = false;
++        if (flash > 0) flash--;
++        if (!isAlive()) {
++            if (++deadTicks >= RESPAWN_TICKS) revive();
++            return;
++        }
++        if (cooldown > 0) cooldown--;
++        if (ignoreTicks > 0 && --ignoreTicks == 0) ignored = null;
++        quiet++;
++        if (quiet > REGEN_WAIT && anim % 20 == 0) life = Math.min(maxLife, life + maxLife / 100);
++
++        if (step >= 0) { updateCombo(); return; }
++        if (!valid(foe) || anim % 20 == 0) foe = findFoe();
++        if (foe != null) chase();
++        else goHome();
++    }
++
++    private boolean valid(Entity e) {
++        if (e == null || e == ignored || !RoyalWizard.isLive(e)) return false;
++        int ts = gp.tileSize;
++        return Math.hypot(e.x - HOME_X, e.y - HOME_Y) <= LEASH_TILES * ts;
++    }
++
++    private Entity findFoe() {
++        Entity best = null;
++        double bestD = AGGRO_TILES * gp.tileSize;
++        if (gp.monsters != null) {
++            for (Entity m : gp.monsters) {
++                if (!valid(m)) continue;
++                double d = Tamed.MinionTargeting.distance(this, m);
++                if (d < bestD) { bestD = d; best = m; }
++            }
++        }
++        if (gp.guardians != null) {
++            for (Guardian g : gp.guardians) {
++                if (g == null || !g.isHostile() || g.isHired() || !valid(g)) continue;
++                double d = Tamed.MinionTargeting.distance(this, g);
++                if (d < bestD) { bestD = d; best = g; }
++            }
++        }
++        return best;
++    }
++
++    private int dxTo(Entity e) { return Tamed.MinionTargeting.centerX(e) - Tamed.MinionTargeting.centerX(this); }
++    private int dyTo(Entity e) { return Tamed.MinionTargeting.centerY(e) - Tamed.MinionTargeting.centerY(this); }
++
++    private void chase() {
++        int dx = dxTo(foe), dy = dyTo(foe);
++        face(dx, dy);
++        if (Math.hypot(dx, dy) <= REACH) {
++            stuck = 0;
++            if (cooldown == 0) startStep(0);
++            return;
++        }
++        if (move(dx, dy, RUN_SPEED)) { running = true; stuck = 0; }
++        else if (++stuck > 80) {          // buntu 2 detik: lupakan dulu musuh ini
++            ignored = foe;
++            ignoreTicks = 200;
++            foe = null;
++            stuck = 0;
++        }
++    }
++
++    private void goHome() {
++        int dx = HOME_X - x, dy = HOME_Y - y;
++        if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2) { dir = DOWN; direction = "down"; stuck = 0; return; }
++        face(dx, dy);
++        if (move(dx, dy, WALK_SPEED)) { running = false; stuck = 0; }
++        else if (++stuck > 160) { x = HOME_X; y = HOME_Y; stuck = 0; }
++    }
++
++    private boolean move(int dx, int dy, double speed) {
++        double len = Math.hypot(dx, dy);
++        if (len < 1) return false;
++        double s = Math.min(speed, len);
++        accX += dx / len * s;
++        accY += dy / len * s;
++        int mx = (int) accX, my = (int) accY;
++        accX -= mx;
++        accY -= my;
++        if (mx == 0 && my == 0) return moving = true;
++        boolean movedX = mx != 0 && !blocked(x + mx, y);
++        if (movedX) x += mx;
++        boolean movedY = my != 0 && !blocked(x, y + my);
++        if (movedY) y += my;
++        moving = movedX || movedY;
++        return moving;
++    }
++
++    private boolean blocked(int nx, int ny) {
++        if (gp.colision.isBlockedByWorld(solidArea, nx, ny)) return true;
++        if (gp.colision.blockedByGuardian(this, nx, ny) || gp.colision.blockedByRoyalWizard(this, nx, ny)) return true;
++        Rectangle cur = getBodyBox();
++        Rectangle next = new Rectangle(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
++        if (hits(cur, next, gp.player)) return true;
++        if (gp.monsters != null)
++            for (Entity m : gp.monsters)
++                if (m != null && RoyalWizard.isLive(m) && hits(cur, next, m)) return true;
++        return false;
++    }
++
++    private static boolean hits(Rectangle cur, Rectangle next, Entity e) {
++        Rectangle b = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
++        // sudah terlanjur numpuk: boleh gerak biar gak nyangkut
++        return next.intersects(b) && !cur.intersects(b);
++    }
++
++    private void face(int dx, int dy) {
++        if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? RIGHT : LEFT;
++        else dir = dy > 0 ? DOWN : UP;
++        direction = dir == UP ? "up" : dir == DOWN ? "down" : dir == LEFT ? "left" : "right";
++    }
++
++    // ---- kombo
++
++    private void startStep(int s) {
++        step = s;
++        stepMs = 0;
++        hitDone = false;
++        face(dxTo(foe), dyTo(foe));
++    }
++
++    private int comboFrame() {
++        int t = stepMs, i = 0;
++        while (i < COMBO_MS[step].length - 1 && t >= COMBO_MS[step][i]) t -= COMBO_MS[step][i++];
++        return i;
++    }
++
++    private void updateCombo() {
++        stepMs += TICK_MS;
++        if (!hitDone && comboFrame() >= HIT_FRAME[step]) {
++            hitDone = true;
++            hit(step == 2 ? UPPERCUT_DAMAGE : STRAIGHT_DAMAGE);
++        }
++        int total = 0;
++        for (int ms : COMBO_MS[step]) total += ms;
++        if (stepMs < total) return;
++
++        if (!valid(foe)) foe = findFoe();
++        if (step < 2 && foe != null && Math.hypot(dxTo(foe), dyTo(foe)) <= REACH + 16) startStep(step + 1);
++        else {
++            step = -1;
++            cooldown = COMBO_COOLDOWN;
++        }
++    }
++
++    private void hit(int damage) {
++        if (!valid(foe) || Math.hypot(dxTo(foe), dyTo(foe)) > REACH + 16) return;
++        // sama kayak Royal Wizard: kill dari sekutu gak ngasih koin / bounty ke player
++        if (foe.life <= damage) foe.noRewardKill = true;
++        foe.takeDamageFromGuardian(damage, null);
++        if (foe.life > 0 && !foe.isDead) foe.noRewardKill = false;
++    }
++
++    // ---- kena serang
++
++    public void takeDamageFromMonster(int dmg, Entity attacker) {
++        if (!isAlive() || dmg <= 0) return;
++        dmg = Math.max(1, (int) Math.round(dmg * DAMAGE_TAKEN));
++        life -= dmg;
++        flash = 6;
++        quiet = 0;
++        if (gp.damagePopups != null)
++            gp.damagePopups.spawnAt(x + solidArea.x + solidArea.width / 2, y + solidArea.y, dmg, Main.DamagePopup.Type.ENEMY);
++        if (life <= 0) {
++            life = 0;
++            isDead = true;
++            deadTicks = 0;
++            step = -1;
++            foe = null;
++        }
++    }
++
++    @Override
++    public void takeDamageFromGuardian(int dmg, Guardian attacker) {
++        takeDamageFromMonster(dmg, attacker);
++    }
++
++    private void revive() {
++        x = HOME_X;
++        y = HOME_Y;
++        life = maxLife;
++        isDead = false;
++        dir = DOWN;
++        direction = "down";
++        cooldown = 0;
++        stuck = 0;
++        ignored = null;
++    }
++
++    // ================================================================ gambar
++
++    public int getSortY() { return y + gp.tileSize; }
++
++    public boolean isOnScreen() {
++        if (!isAlive()) return false;
++        int ts = gp.tileSize;
++        int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
++        return sx > -4 * ts && sx < gp.screenWidth + 4 * ts && sy > -4 * ts && sy < gp.screenHeight + 4 * ts;
++    }
++
++    @Override
++    public void draw(Graphics2D g2) {
++        if (!isAlive()) return;
++        int ts = gp.tileSize;
++        int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
++        int size = ts * 2;                // seukuran hero lain
++        int drawX = sx + ts / 2 - FOOT_X * size / FRAME, drawY = sy + ts - FOOT_Y * size / FRAME;   // telapak kaki di dasar tile
++
++        drawShadow(g2);
++        BufferedImage img;
++        if (step >= 0) img = combo[step][dir][comboFrame()];
++        else if (moving && running) img = run[dir][(anim * TICK_MS / 80) % run[dir].length];
++        else if (moving) img = walk[dir][(anim * TICK_MS / 110) % walk[dir].length];
++        else img = idle[dir][(anim * TICK_MS / 160) % idle[dir].length];
++        if (flash > 0) img = HitFlash.whiteVersion(img);
++        Gfx.Fx.sprite(g2, img, drawX, drawY, size, size);
++
++        int top = drawY + 8;             // kira-kira di atas kepala
++        if (life < maxLife) {
++            int bw = 56, bx = sx + ts / 2 - bw / 2;
++            g2.setColor(Color.DARK_GRAY);
++            g2.fillRect(bx, top, bw, 5);
++            g2.setColor(Color.RED);
++            g2.fillRect(bx, top, (int) ((double) life / maxLife * bw), 5);
++        }
++        g2.setFont(new Font("Monospaced", Font.BOLD, 12));
++        FontMetrics fm = g2.getFontMetrics();
++        int tx = sx + ts / 2 - fm.stringWidth(name) / 2;
++        g2.setColor(new Color(0, 0, 0, 170));
++        g2.drawString(name, tx + 1, top - 2);
++        g2.setColor(new Color(160, 215, 255));
++        g2.drawString(name, tx, top - 3);
++    }
++}
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+index 3d6b6c6..8b426a2 100644
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -604,6 +604,7 @@ public class Skeleton extends Entity {
+                 ((Juggernaut) target).takeDamageFromMonster(this.attackDamage, this);
+             else if (target instanceof Nyx)
+                 ((Nyx) target).takeDamageFromMonster(this.attackDamage, this);
++            else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(this.attackDamage, this);
+             else if (target instanceof Hellflame)
+                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
+             else if (target instanceof Guardian || target instanceof RoyalWizard)
+diff --git a/2DGame/src/Entitas/SkeletonHand.java b/2DGame/src/Entitas/SkeletonHand.java
+index d0117c0..d21b416 100644
+--- a/2DGame/src/Entitas/SkeletonHand.java
++++ b/2DGame/src/Entitas/SkeletonHand.java
+@@ -121,7 +121,7 @@ public class SkeletonHand extends Entity {
+         }
+ 
+         // Kena pahlawan yang ikut ke sini
+-        for (Entity hero : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame }) {
++        for (Entity hero : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame, gp.pendekar }) {
+             if (!Tamed.MinionTargeting.heroTargetable(gp, hero)) continue;
+             if (atk.intersects(new Rectangle(hero.x + hero.solidArea.x, hero.y + hero.solidArea.y,
+                     hero.solidArea.width, hero.solidArea.height)))
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+index bc5cd3b..b3077e2 100644
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -648,6 +648,8 @@ public class SkeletonKing extends Entity {
+                 ((Juggernaut) currentTarget).takeDamageFromMonster(attackDamage, this);
+             } else if (currentTarget instanceof Nyx) {
+                 ((Nyx) currentTarget).takeDamageFromMonster(attackDamage, this);
++            } else if (currentTarget instanceof Pendekar) {
++                ((Pendekar) currentTarget).takeDamageFromMonster(attackDamage, this);
+             } else if (currentTarget instanceof Hellflame) {
+                 ((Hellflame) currentTarget).takeDamageFromMonster(attackDamage, this);
+             }
+diff --git a/2DGame/src/Entitas/TombSkullJuggernaut.java b/2DGame/src/Entitas/TombSkullJuggernaut.java
+index 7256068..fc9e3bf 100644
+--- a/2DGame/src/Entitas/TombSkullJuggernaut.java
++++ b/2DGame/src/Entitas/TombSkullJuggernaut.java
+@@ -97,6 +97,7 @@ public class TombSkullJuggernaut extends Skeleton {
+         double d = best == null ? Double.MAX_VALUE : Tamed.MinionTargeting.distance(this, best);
+         java.util.List<Entity> others = new java.util.ArrayList<>(gp.heroEscort.followers());
+         if (gp.deathTotemManager != null) others.addAll(gp.deathTotemManager.getMinions());
++        if (Tamed.MinionTargeting.heroTargetable(gp, gp.pendekar)) others.add(gp.pendekar);
+         for (Entity e : others) {
+             if (e == null || e.isDead || e.life <= 0 || e.solidArea == null) continue;
+             double n = Tamed.MinionTargeting.distance(this, e);
+diff --git a/2DGame/src/Entitas/Wizard.java b/2DGame/src/Entitas/Wizard.java
+index eb12ce9..f1332f1 100644
+--- a/2DGame/src/Entitas/Wizard.java
++++ b/2DGame/src/Entitas/Wizard.java
+@@ -766,6 +766,7 @@ public class Wizard extends Entity {
+                 && gp.nyx.isAlive() && gp.nyx.solidArea != null) out.add(gp.nyx);
+         if (gp.inOutsideWorld() && gp.hellflame != null && gp.hellflame.isAlive()
+                 && gp.hellflame.solidArea != null) out.add(gp.hellflame);
++        if (Tamed.MinionTargeting.heroTargetable(gp, gp.pendekar)) out.add(gp.pendekar);
+         if (gp.guardians != null) {
+             for (Guardian g : gp.guardians) {
+                 if (g != null && !g.isDead && g.life > 0 && !g.isHostile()) out.add(g);
+diff --git a/2DGame/src/Entitas/monster.java b/2DGame/src/Entitas/monster.java
+index 929391c..49d0296 100644
+--- a/2DGame/src/Entitas/monster.java
++++ b/2DGame/src/Entitas/monster.java
+@@ -561,6 +561,10 @@ public class monster extends Entity {
+                 double d = MinionTargeting.distance(this, gp.juggernaut);
+                 if (d < best) { best = d; nearest = gp.juggernaut; }
+             }
++            if (MinionTargeting.heroTargetable(gp, gp.pendekar)) {
++                double d = MinionTargeting.distance(this, gp.pendekar);
++                if (d < best) { best = d; nearest = gp.pendekar; }
++            }
+             if (gp.inOutsideWorld() && MinionTargeting.heroTargetable(gp, gp.hellflame)) {
+                 double d = MinionTargeting.distance(this, gp.hellflame);
+                 if (d < best) { best = d; nearest = gp.hellflame; }
+diff --git a/2DGame/src/Main/Collision.java b/2DGame/src/Main/Collision.java
+index 1dd0274..a45e980 100644
+--- a/2DGame/src/Main/Collision.java
++++ b/2DGame/src/Main/Collision.java
+@@ -158,6 +158,7 @@ public class Collision {
+         if (blockedByJuggernaut(e, nx, ny)) return true;
+         if (blockedByNyx(e, nx, ny)) return true;
+         if (blockedByHellflame(e, nx, ny)) return true;
++        if (blockedByPendekar(e, nx, ny)) return true;
+         if (e == null || e instanceof Guardian || e.solidArea == null) return false;
+         if (gp.guardians == null || gp.guardians.isEmpty() || !gp.inOutsideWorld()) return false;
+         Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
+@@ -224,6 +225,18 @@ public class Collision {
+         return centerDistance(next, body) < centerDistance(cur, body);
+     }
+ 
++    /** Badan Pendekar (penjaga Rumah Penyihir) juga padat. */
++    public boolean blockedByPendekar(Entity e, int nx, int ny) {
++        if (e == null || e instanceof Entitas.Pendekar || e.solidArea == null) return false;
++        if (gp.pendekar == null || !gp.pendekar.isAlive() || !gp.inOutsideWorld()) return false;
++        Rectangle body = gp.pendekar.getBodyBox();
++        Rectangle cur = new Rectangle(e.x + e.solidArea.x, e.y + e.solidArea.y, e.solidArea.width, e.solidArea.height);
++        Rectangle next = new Rectangle(nx + e.solidArea.x, ny + e.solidArea.y, e.solidArea.width, e.solidArea.height);
++        if (!next.intersects(body)) return false;
++        if (!cur.intersects(body)) return true;
++        return centerDistance(next, body) < centerDistance(cur, body);
++    }
++
+     private static double centerDistance(Rectangle a, Rectangle b) {
+         return Math.hypot(a.getCenterX() - b.getCenterX(), a.getCenterY() - b.getCenterY());
+     }
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index e2daab9..7136007 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -75,6 +75,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public DreadGuardian dreadGuardian; // set effect Dread Armor: bayangan penyerang
+ 	public Entitas.RoyalWizard royalWizard; // penyihir baik yang patroli di jalan utama istana, air mancur sampai gerbang (Entitas/RoyalWizard.java)
+ 	public Entitas.HeroEscort heroEscort = new Entitas.HeroEscort(this); // Juggernaut / Nyx ikut player masuk rumah & domain (Entitas/HeroEscort.java)
++	public Entitas.Pendekar pendekar = new Entitas.Pendekar(this); // sekutu penjaga Rumah Penyihir (Entitas/Pendekar.java)
+ 	public Entitas.HeroSparring heroSparring = new Entitas.HeroSparring(this); // latihan tanding Juggernaut vs Nyx jam 10-12 (Entitas/HeroSparring.java)
+ 	public Entitas.Juggernaut juggernaut; // raksasa berzirah yang baik, jalan-jalan dekat spawn (Entitas/Juggernaut.java)
+ 	public Entitas.Nyx nyx; // Nyx the Shadowblade (assassin), tampilan + animasi serang (Entitas/Nyx.java)
+@@ -1892,6 +1893,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	        Entitas.GiantSlash.updateAll(this); // tebasan raksasa Panglima Merah
+ 	        boolean holdWarHeroes = kingdomWar != null && kingdomWar.isWaitingForOrder();
+ 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
++	        pendekar.update();
+ 	        if (!holdWarHeroes) heroSparring.update();
+ 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
+ 	        if (nyx != null && !holdWarHeroes) nyx.update();
+diff --git a/2DGame/src/Tamed/MinionTargeting.java b/2DGame/src/Tamed/MinionTargeting.java
+index fd63ae4..09f5ef4 100644
+--- a/2DGame/src/Tamed/MinionTargeting.java
++++ b/2DGame/src/Tamed/MinionTargeting.java
+@@ -5,6 +5,7 @@ import Entitas.Juggernaut;
+ import Entitas.Hellflame;
+ import Entitas.Guardian;
+ import Entitas.RoyalWizard;
++import Entitas.Pendekar;
+ import Entitas.player;
+ import Main.GamePanel;
+ 
+@@ -19,6 +20,7 @@ public final class MinionTargeting {
+      */
+     public static boolean heroTargetable(GamePanel gp, Entity hero) {
+         if (gp == null || hero == null || hero.solidArea == null) return false;
++        if (hero instanceof Pendekar) return ((Pendekar) hero).isAlive() && gp.inOutsideWorld();
+         boolean alive = hero instanceof Juggernaut ? ((Juggernaut) hero).isAlive()
+                 : hero instanceof Entitas.Nyx ? ((Entitas.Nyx) hero).isAlive()
+                 : hero instanceof Hellflame && ((Hellflame) hero).isAlive();
+@@ -39,7 +41,7 @@ public final class MinionTargeting {
+     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter,
+                                                Entity currentTarget, double aggroRange) {
+         if (gp == null || hunter == null
+-                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame
++                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame || hunter instanceof Pendekar
+                 || gp.tileSize <= 0 || aggroRange <= 0) return currentTarget;
+ 
+         Entity hero = null;
+@@ -72,6 +74,15 @@ public final class MinionTargeting {
+             }
+         }
+ 
++        Pendekar pendekar = gp.pendekar;
++        if (pendekar != hunter && heroTargetable(gp, pendekar)) {
++            double d = distance(hunter, pendekar);
++            if (d < heroDistance) {
++                heroDistance = d;
++                hero = pendekar;
++            }
++        }
++
+         return hero == null ? currentTarget : hero;
+     }
+ 
+@@ -117,6 +128,14 @@ public final class MinionTargeting {
+             }
+         }
+ 
++        if (gp.pendekar != hunter && heroTargetable(gp, gp.pendekar)) {
++            double d = distance(hunter, gp.pendekar);
++            if (d < bestDistance) {
++                bestDistance = d;
++                nearest = gp.pendekar;
++            }
++        }
++
+         if (gp.guardians != null) {
+             // Guardian yang sedang diserang monster itu memprioritaskan monster penyerangnya.
+             for (Guardian guardian : gp.guardians) {
+@@ -179,6 +198,8 @@ public final class MinionTargeting {
+             ((Guardian) target).takeDamageFromMonster(damage, attacker);
+         } else if (target instanceof RoyalWizard) {
+             ((RoyalWizard) target).takeDamageFromMonster(damage, attacker);
++        } else if (target instanceof Pendekar) {
++            ((Pendekar) target).takeDamageFromMonster(damage, attacker);
+         } else if (target instanceof player) {
+             ((player) target).takeDamageFrom(damage, attacker);
+         } else if (target instanceof GolemMinion) {
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 188a51c..40083b0 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1151,6 +1151,11 @@ public TileM(GamePanel gp) {
+ 			    drawList.add(new int[]{gp.royalWizard.getSortY(), 11, 0});
+ 			}
+ 
++			// Pendekar penjaga Rumah Penyihir
++			if (gp.pendekar.isOnScreen()) {
++			    drawList.add(new int[]{gp.pendekar.getSortY(), 22, 0});
++			}
++			
+ 			// Cincin seleksi digambar sebagai elemen Y-sort sebelum sprite hero, bukan overlay di atas karakter.
+ 			if (gp.heroSkillCommand != null && gp.heroSkillCommand.hasSelection()) {
+ 			    drawList.add(new int[]{gp.heroSkillCommand.groundSortY(), 13, 0});
+@@ -1290,6 +1295,10 @@ public TileM(GamePanel gp) {
+ 			    gp.royalWizard.draw(g2);
+ 			    break;
+ 			}
++			case 22: { // Pendekar
++			    gp.pendekar.draw(g2);
++			    break;
++			}
+ 			case 14: { // kuda
+ 			    gp.horse.draw(g2, fCamX, fCamY);
+ 			    break;

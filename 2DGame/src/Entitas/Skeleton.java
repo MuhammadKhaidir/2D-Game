@@ -604,6 +604,7 @@ public class Skeleton extends Entity {
                 ((Juggernaut) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Nyx)
                 ((Nyx) target).takeDamageFromMonster(this.attackDamage, this);
+            else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Hellflame)
                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Guardian || target instanceof RoyalWizard)

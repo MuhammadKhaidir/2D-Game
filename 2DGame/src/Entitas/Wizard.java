@@ -766,6 +766,7 @@ public class Wizard extends Entity {
                 && gp.nyx.isAlive() && gp.nyx.solidArea != null) out.add(gp.nyx);
         if (gp.inOutsideWorld() && gp.hellflame != null && gp.hellflame.isAlive()
                 && gp.hellflame.solidArea != null) out.add(gp.hellflame);
+        if (Tamed.MinionTargeting.heroTargetable(gp, gp.pendekar)) out.add(gp.pendekar);
         if (gp.guardians != null) {
             for (Guardian g : gp.guardians) {
                 if (g != null && !g.isDead && g.life > 0 && !g.isHostile()) out.add(g);

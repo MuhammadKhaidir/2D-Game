@@ -401,6 +401,9 @@ public class DevMenu {
         l.add(Node.act("Kill all enemies here", () -> dev.killAllEnemies(), false).hint("Goes through normal death: drops, EXP and coins still happen."));
         l.add(Node.act("Gather enemies around me", () -> dev.gatherEnemies(), true).hint("Ring of enemies 4 tiles away: crowd / AI testing."));
         l.add(Node.act("Clear item drops", () -> dev.clearDrops(), false));
+        l.add(Node.header("TRAINING"));
+        l.add(Node.act("Summon dummy", () -> dev.summonDummy(), true).hint("Heroes and Pendekar attack it. Never dies."));
+        l.add(Node.act("Remove all dummies", () -> dev.removeDummies(), false));
         l.add(Node.header("BOSS"));
         l.add(Node.act("Awaken Skeleton King now", () -> dev.spawnBoss(), true).hint("Enters the boss room if needed. No key, no countdown."));
         return l;

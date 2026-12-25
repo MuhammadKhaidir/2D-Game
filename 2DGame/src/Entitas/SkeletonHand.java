@@ -121,7 +121,7 @@ public class SkeletonHand extends Entity {
         }
 
         // Kena pahlawan yang ikut ke sini
-        for (Entity hero : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame }) {
+        for (Entity hero : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame, gp.pendekar }) {
             if (!Tamed.MinionTargeting.heroTargetable(gp, hero)) continue;
             if (atk.intersects(new Rectangle(hero.x + hero.solidArea.x, hero.y + hero.solidArea.y,
                     hero.solidArea.width, hero.solidArea.height)))

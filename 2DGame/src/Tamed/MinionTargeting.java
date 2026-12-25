@@ -5,6 +5,7 @@ import Entitas.Juggernaut;
 import Entitas.Hellflame;
 import Entitas.Guardian;
 import Entitas.RoyalWizard;
+import Entitas.Pendekar;
 import Entitas.player;
 import Main.GamePanel;
 
@@ -19,6 +20,7 @@ public final class MinionTargeting {
      */
     public static boolean heroTargetable(GamePanel gp, Entity hero) {
         if (gp == null || hero == null || hero.solidArea == null) return false;
+        if (hero instanceof Pendekar) return ((Pendekar) hero).isAlive() && gp.inOutsideWorld();
         boolean alive = hero instanceof Juggernaut ? ((Juggernaut) hero).isAlive()
                 : hero instanceof Entitas.Nyx ? ((Entitas.Nyx) hero).isAlive()
                 : hero instanceof Hellflame && ((Hellflame) hero).isAlive();
@@ -39,7 +41,7 @@ public final class MinionTargeting {
     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter,
                                                Entity currentTarget, double aggroRange) {
         if (gp == null || hunter == null
-                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame
+                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame || hunter instanceof Pendekar
                 || gp.tileSize <= 0 || aggroRange <= 0) return currentTarget;
 
         Entity hero = null;
@@ -69,6 +71,15 @@ public final class MinionTargeting {
             if (d < heroDistance) {
                 heroDistance = d;
                 hero = hellflame;
+            }
+        }
+
+        Pendekar pendekar = gp.pendekar;
+        if (pendekar != hunter && heroTargetable(gp, pendekar)) {
+            double d = distance(hunter, pendekar);
+            if (d < heroDistance) {
+                heroDistance = d;
+                hero = pendekar;
             }
         }
 
@@ -114,6 +125,14 @@ public final class MinionTargeting {
             if (d < bestDistance) {
                 bestDistance = d;
                 nearest = gp.hellflame;
+            }
+        }
+
+        if (gp.pendekar != hunter && heroTargetable(gp, gp.pendekar)) {
+            double d = distance(hunter, gp.pendekar);
+            if (d < bestDistance) {
+                bestDistance = d;
+                nearest = gp.pendekar;
             }
         }
 
@@ -179,6 +198,8 @@ public final class MinionTargeting {
             ((Guardian) target).takeDamageFromMonster(damage, attacker);
         } else if (target instanceof RoyalWizard) {
             ((RoyalWizard) target).takeDamageFromMonster(damage, attacker);
+        } else if (target instanceof Pendekar) {
+            ((Pendekar) target).takeDamageFromMonster(damage, attacker);
         } else if (target instanceof player) {
             ((player) target).takeDamageFrom(damage, attacker);
         } else if (target instanceof GolemMinion) {

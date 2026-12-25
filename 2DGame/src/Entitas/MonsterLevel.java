@@ -28,7 +28,7 @@ public final class MonsterLevel {
     public static void tick(GamePanel gp) {
         if (gp.dreadGuardian == null) return;
         for (Entity e : gp.dreadGuardian.enemies()) {
-            if (e == null) continue;
+            if (e == null || e instanceof Dummy) continue;
             if (!Item.DreadGuardian.isAlive(e) || e.life <= 0) {
                 e.levelDead = true;                              // nanti respawn = level diacak lagi
                 continue;

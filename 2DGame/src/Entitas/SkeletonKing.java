@@ -648,6 +648,8 @@ public class SkeletonKing extends Entity {
                 ((Juggernaut) currentTarget).takeDamageFromMonster(attackDamage, this);
             } else if (currentTarget instanceof Nyx) {
                 ((Nyx) currentTarget).takeDamageFromMonster(attackDamage, this);
+            } else if (currentTarget instanceof Pendekar) {
+                ((Pendekar) currentTarget).takeDamageFromMonster(attackDamage, this);
             } else if (currentTarget instanceof Hellflame) {
                 ((Hellflame) currentTarget).takeDamageFromMonster(attackDamage, this);
             }

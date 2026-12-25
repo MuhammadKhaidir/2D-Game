@@ -1,0 +1,190 @@
+diff --git a/2DGame/src/Entitas/Dummy.java b/2DGame/src/Entitas/Dummy.java
+new file mode 100644
+index 0000000..b51d9f1
+--- /dev/null
++++ b/2DGame/src/Entitas/Dummy.java
+@@ -0,0 +1,78 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.Font;
++import java.awt.Graphics2D;
++import java.awt.Rectangle;
++
++import Main.GamePanel;
++
++/**
++ * Boneka latihan (dipanggil dari Dev Mode). Ada di gp.monsters, jadi hero & Pendekar otomatis menyerangnya,
++ * tapi dia gak gerak, gak nyerang, dan gak bisa mati.
++ */
++public class Dummy extends Entity {
++
++    private static final int HP = 1_000_000;
++    private final int homeX, homeY;
++    private int shake;
++
++    public Dummy(GamePanel gp, int x, int y) {
++        super(gp);
++        name = "Dummy";
++        this.x = homeX = x;
++        this.y = homeY = y;
++        maxLife = life = HP;
++        direction = "down";
++        solidArea = new Rectangle(8, 16, 32, 32);
++        solidAreaDefaultX = solidArea.x;
++        solidAreaDefaultY = solidArea.y;
++    }
++
++    /** Semua jalur damage (player, hero, Pendekar, Guardian) lewat sini: cuma muncul angka, HP gak berkurang. */
++    @Override
++    public void takeDamage(int dmg, player attacker) {
++        if (dmg <= 0) return;
++        if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
++        life = maxLife;
++        shake = 10;
++    }
++
++    @Override
++    public void update() {
++        x = homeX;               // kebal dorongan / tarikan
++        y = homeY;
++        life = maxLife;
++        isKnockback = false;
++        if (shake > 0) shake--;
++    }
++
++    @Override
++    public void draw(Graphics2D g2) {
++        int ts = gp.tileSize;
++        int sx = x - gp.player.x + gp.player.screenX + (shake % 4 < 2 ? 0 : 3);
++        int sy = y - gp.player.y + gp.player.screenY;
++        int cx = sx + ts / 2;
++
++        drawShadow(g2);
++        g2.setColor(new Color(92, 60, 34));           // tiang + palang lengan
++        g2.fillRect(cx - 3, sy + 24, 6, 24);
++        g2.fillRect(cx - 20, sy + 10, 40, 6);
++        g2.setColor(new Color(204, 166, 92));         // badan & kepala jerami
++        g2.fillRoundRect(cx - 11, sy + 4, 22, 30, 10, 10);
++        g2.fillOval(cx - 9, sy - 14, 18, 18);
++        g2.setColor(new Color(120, 82, 40));          // ikatan tali
++        g2.fillRect(cx - 11, sy + 25, 22, 3);
++        g2.fillRect(cx - 7, sy + 2, 14, 3);
++        g2.setColor(new Color(190, 40, 40));          // sasaran
++        g2.fillOval(cx - 7, sy + 9, 14, 14);
++        g2.setColor(Color.WHITE);
++        g2.fillOval(cx - 4, sy + 12, 8, 8);
++        g2.setColor(new Color(190, 40, 40));
++        g2.fillOval(cx - 2, sy + 14, 4, 4);
++
++        g2.setFont(new Font("Monospaced", Font.BOLD, 12));
++        g2.setColor(Color.WHITE);
++        g2.drawString(name, cx - g2.getFontMetrics().stringWidth(name) / 2, sy - 18);
++    }
++}
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+index 253f05f..967a6e6 100644
+--- a/2DGame/src/Entitas/MonsterLevel.java
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -28,7 +28,7 @@ public final class MonsterLevel {
+     public static void tick(GamePanel gp) {
+         if (gp.dreadGuardian == null) return;
+         for (Entity e : gp.dreadGuardian.enemies()) {
+-            if (e == null) continue;
++            if (e == null || e instanceof Dummy) continue;
+             if (!Item.DreadGuardian.isAlive(e) || e.life <= 0) {
+                 e.levelDead = true;                              // nanti respawn = level diacak lagi
+                 continue;
+diff --git a/2DGame/src/Entitas/Pendekar.java b/2DGame/src/Entitas/Pendekar.java
+index 64e873c..1167508 100644
+--- a/2DGame/src/Entitas/Pendekar.java
++++ b/2DGame/src/Entitas/Pendekar.java
+@@ -121,17 +121,19 @@ public class Pendekar extends Entity {
+ 
+     private Entity findFoe() {
+         Entity best = null;
+-        double bestD = AGGRO_TILES * gp.tileSize;
++        double bestD = AGGRO_TILES * gp.tileSize * 2;
+         if (gp.monsters != null) {
+             for (Entity m : gp.monsters) {
+-                if (!valid(m)) continue;
++                if (!valid(m) || Tamed.MinionTargeting.distance(this, m) >= AGGRO_TILES * gp.tileSize) continue;
+                 double d = Tamed.MinionTargeting.distance(this, m);
++                if (m instanceof Dummy) d += AGGRO_TILES * gp.tileSize;   // musuh asli selalu didahulukan
+                 if (d < bestD) { bestD = d; best = m; }
+             }
+         }
+         if (gp.guardians != null) {
+             for (Guardian g : gp.guardians) {
+-                if (g == null || !g.isHostile() || g.isHired() || !valid(g)) continue;
++                if (g == null || !g.isHostile() || g.isHired() || !valid(g)
++                        || Tamed.MinionTargeting.distance(this, g) >= AGGRO_TILES * gp.tileSize) continue;
+                 double d = Tamed.MinionTargeting.distance(this, g);
+                 if (d < bestD) { bestD = d; best = g; }
+             }
+diff --git a/2DGame/src/Main/DevMode.java b/2DGame/src/Main/DevMode.java
+index 502f1e8..6b1f2e3 100644
+--- a/2DGame/src/Main/DevMode.java
++++ b/2DGame/src/Main/DevMode.java
+@@ -618,7 +618,7 @@ public class DevMode {
+ 
+     /** Tiap kelas musuh menandai "sudah mati" dengan caranya sendiri (isDead tidak selalu dipakai), jadi dicek per tipe. */
+     private static boolean isLiveEnemy(Entity m) {
+-        if (m == null || m.isDead) return false;
++        if (m == null || m.isDead || m instanceof Entitas.Dummy) return false;
+         if (m instanceof Entitas.Golem)          return ((Entitas.Golem) m).isAlive();
+         if (m instanceof Entitas.Golemite)       return ((Entitas.Golemite) m).isAlive();
+         if (m instanceof Entitas.Wolf)           return ((Entitas.Wolf) m).isAlive();
+@@ -638,6 +638,38 @@ public class DevMode {
+     }
+ 
+     /** Kumpulkan semua musuh hidup di sekitar player (cincin radius ~4 tile), buat ngetes kerumunan. */
++    /** Taruh boneka latihan 2 tile di depan player (atau sisi lain kalau kehalang). */
++    public String summonDummy() {
++        if (gp.gameState != GamePanel.GameState.OUTSIDE) return "Dummy only works outside";
++        int slot = 0;
++        while (slot < gp.monsters.length && gp.monsters[slot] != null) slot++;
++        if (slot == gp.monsters.length) return "No free slot";
++        Entitas.player p = gp.player;
++        String f = p.direction == null ? "down" : p.direction.replace("2", "");
++        int first = f.startsWith("up") ? 0 : f.startsWith("down") ? 1 : f.startsWith("left") ? 2 : 3;
++        int[][] around = { { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } };
++        java.awt.Rectangle box = new java.awt.Rectangle(8, 16, 32, 32);
++        for (int i = 0; i < 4; i++) {
++            int[] a = around[(first + i) % 4];
++            int x = p.x + a[0] * gp.tileSize * 2, y = p.y + a[1] * gp.tileSize * 2;
++            if (gp.colision.isBlockedByWorld(box, x, y)) continue;
++            gp.monsters[slot] = new Entitas.Dummy(gp, x, y);
++            return "Dummy summoned";
++        }
++        return "No room around you";
++    }
++
++    public String removeDummies() {
++        int n = 0;
++        for (int i = 0; i < gp.monsters.length; i++) {
++            if (!(gp.monsters[i] instanceof Entitas.Dummy)) continue;
++            gp.monsters[i].isDead = true;      // hero yang lagi mengincar langsung lepas
++            gp.monsters[i] = null;
++            n++;
++        }
++        return "Removed " + n + " dummy";
++    }
++
+     public String gatherEnemies() {
+         List<Entity> list = liveEnemies();
+         if (list.isEmpty()) return "No enemies here";
+diff --git a/2DGame/src/UI/DevMenu.java b/2DGame/src/UI/DevMenu.java
+index 4564fe9..f058a5e 100644
+--- a/2DGame/src/UI/DevMenu.java
++++ b/2DGame/src/UI/DevMenu.java
+@@ -401,6 +401,9 @@ public class DevMenu {
+         l.add(Node.act("Kill all enemies here", () -> dev.killAllEnemies(), false).hint("Goes through normal death: drops, EXP and coins still happen."));
+         l.add(Node.act("Gather enemies around me", () -> dev.gatherEnemies(), true).hint("Ring of enemies 4 tiles away: crowd / AI testing."));
+         l.add(Node.act("Clear item drops", () -> dev.clearDrops(), false));
++        l.add(Node.header("TRAINING"));
++        l.add(Node.act("Summon dummy", () -> dev.summonDummy(), true).hint("Heroes and Pendekar attack it. Never dies."));
++        l.add(Node.act("Remove all dummies", () -> dev.removeDummies(), false));
+         l.add(Node.header("BOSS"));
+         l.add(Node.act("Awaken Skeleton King now", () -> dev.spawnBoss(), true).hint("Enters the boss room if needed. No key, no countdown."));
+         return l;
