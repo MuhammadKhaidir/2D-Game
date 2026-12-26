@@ -26,7 +26,7 @@ public class SwordTaoist extends Entity {
     private static final int FRAME = 64, FRAMES = 8, TICKS = 8, FACE_TICKS = 240;
     private static final int LIFT = 34;                          // tinggi melayang dari tanah (piksel layar)
 
-    private static final int SIGHT_TILES = 7, COOLDOWN = 75;
+    private static final int SIGHT_TILES = 7, COOLDOWN = 320;
 
     private static final int MAX_LIFE = 1300, SPEED = 4, DEF = 10, RESPAWN = 1200;
     private static final int STOP_TILES = 2, FAR_TILES = 12, WANDER_TILES = 3;
@@ -34,6 +34,7 @@ public class SwordTaoist extends Entity {
     private enum State { POST, FOLLOW, RETURN }
     private State state = State.POST;
     private final RaiderPathing path;
+    private final SwordDomain domain;
     private final HeroRegen regen = new HeroRegen();
     private int homeX, homeY, goalX, goalY, rest, deadTicks;
     private final FlyingSwords swords;
@@ -52,6 +53,7 @@ public class SwordTaoist extends Entity {
         solidAreaDefaultY = solidArea.y;
         path = new RaiderPathing(gp, this);
         swords = new FlyingSwords(gp);
+        domain = new SwordDomain(gp, this);
         x = HOME_COL * gp.tileSize;
         y = HOME_ROW * gp.tileSize;
         load();
@@ -90,10 +92,10 @@ public class SwordTaoist extends Entity {
     }
 
     public static int baseLife() { return MAX_LIFE; }
-    public static String passiveInfo() { return "Sword Ward: +" + DEF + " DEF"; }
+    public static String passiveInfo() { return "Sword Ward: +" + DEF + " DEF, 4 living swords stab nearby foes and block projectiles"; }
     public static HeroSkillInfo[] skillInfos() {
         return new HeroSkillInfo[] { new HeroSkillInfo("taoist_swords", "Flying Swords", "60 per sword",
-                SIGHT_TILES + " tiles", "Auto", "Sends flying swords at the nearest enemy") };
+                SIGHT_TILES + " tiles", "8 sec", "Summons flying swords (auto or manual)") };
     }
 
     public boolean isAlive() { return !isDead && life > 0; }
@@ -146,15 +148,49 @@ public class SwordTaoist extends Entity {
 
         Entity enemy = findEnemy();
         swords.update(enemy);
+        domain.update(enemy);
         if (enemy == null) {
             if (!swords.busy() && dx == 0 && dy == 0 && state == State.POST) facing = -1;
             return;
         }
         face(enemy.x - x, enemy.y - y);
-        if (cooldown == 0 && !swords.busy()) {
+        if (canCommandSkill(0)) {
             swords.cast(x + ts / 2.0, y - LIFT, enemy);
             cooldown = COOLDOWN;
         }
+    }
+
+    // ── skill 1: Flying Swords (bisa otomatis atau lewat menu perintah) ──
+    public int commandSkillCount() { return 1; }
+    public String commandSkillName(int index) { return "Flying Swords"; }
+    public double commandSkillRangeTiles(int index) { return SIGHT_TILES; }
+
+    public boolean canCommandSkill(int index) {
+        return index == 0 && isAlive() && cooldown == 0 && !swords.busy();
+    }
+
+    /** Klik dekat musuh = ke musuh itu; klik tempat kosong = pedang tetap melesat ke titik itu. */
+    public boolean castCommandSkill(int index, int worldX, int worldY) {
+        if (!canCommandSkill(index)) return false;
+        Entity target = null;
+        double best = gp.tileSize * 1.5;
+        java.util.List<Entity> foes = new java.util.ArrayList<>();
+        if (!gp.inOutsideWorld()) foes.addAll(gp.heroEscort.domainEnemies());
+        else {
+            for (Entity e : gp.monsters) foes.add(e);
+            for (Guardian g : gp.guardians) if (g != null && g.isHostile()) foes.add(g);
+        }
+        for (Entity e : foes) {
+            if (e == null || !RoyalWizard.isLive(e)) continue;
+            double d = Math.hypot(e.x + e.solidArea.x + e.solidArea.width / 2.0 - worldX,
+                    e.y + e.solidArea.y + e.solidArea.height / 2.0 - worldY);
+            if (d < best) { best = d; target = e; }
+        }
+        if (target == null) target = new CastMarker(gp, worldX, worldY);
+        face(target.x - x, target.y - y);
+        swords.cast(x + gp.tileSize / 2.0, y - LIFT, target);
+        cooldown = COOLDOWN;
+        return true;
     }
 
     private void pickGoal() {
@@ -182,6 +218,12 @@ public class SwordTaoist extends Entity {
         if (isDead || damage <= 0) return;
         damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).reduce(Math.max(1, damage - DEF));
         if (damage > 0) super.takeDamage(damage, attacker);
+    }
+
+    /** Dipanggil kode proyektil musuh tiap tick: true = sudah ditangkis Sword Domain. */
+    static boolean intercepts(GamePanel gp, Rectangle projectile) {
+        SwordTaoist t = gp.swordTaoist;
+        return t != null && Tamed.MinionTargeting.heroTargetable(gp, t) && t.domain.intercept(projectile);
     }
 
     public void takeDamageFromMonster(int damage, Entity attacker) { takeDamage(damage, (player) null); }
@@ -268,7 +310,9 @@ public class SwordTaoist extends Entity {
         int[] faces = { 0, 2, 1, 3 };
         int dir = facing >= 0 ? facing : faces[(tick / FACE_TICKS) % faces.length];
         BufferedImage img = idle[dir][(tick / TICKS) % FRAMES];
+        domain.draw(g2, false);
         if (img != null) Gfx.Fx.sprite(g2, img, drawX, drawY, size, size);
+        domain.draw(g2, true);
 
         g2.setFont(new Font("Dialog", Font.BOLD, 12));
         FontMetrics fm = g2.getFontMetrics();

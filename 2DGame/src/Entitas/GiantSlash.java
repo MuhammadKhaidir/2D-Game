@@ -87,6 +87,10 @@ public final class GiantSlash {
         if (age <= travelTicks) {
             px += dx(dir) * SPEED;
             py += dy(dir) * SPEED;
+            if (SwordTaoist.intercepts(gp, hitBox())) {   // Sword Domain: tebasan hancur
+                ACTIVE.remove(this);
+                return;
+            }
             checkHits();
         }
     }

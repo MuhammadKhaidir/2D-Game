@@ -1,0 +1,402 @@
+diff --git a/2DGame/src/Entitas/SwordDomain.java b/2DGame/src/Entitas/SwordDomain.java
+index fd8ea52..e4c9c48 100644
+--- a/2DGame/src/Entitas/SwordDomain.java
++++ b/2DGame/src/Entitas/SwordDomain.java
+@@ -13,27 +13,41 @@ import javax.imageio.ImageIO;
+ import Main.GamePanel;
+ 
+ /**
+- * Sword Domain: 4 pedang spiritual biru mengorbit Sword Taoist, menebas musuh dekat, dan menangkis SEMUA proyektil
+- * musuh yang masuk radiusnya. Tangkisan cuma dipanggil dari kode proyektil (Fireball Wizard, GiantSlash),
+- * jadi serangan jarak dekat nggak mungkin memicunya.
++ * Sword Domain: 4 pedang biru yang "hidup", melayang acak di sekitar Sword Taoist. Musuh mendekat: tiap pedang
++ * melesat menusuk, lalu mundur atau putar balik dan menusuk lagi. Semua proyektil musuh yang masuk radius ditangkis
++ * (cuma dipanggil dari kode proyektil, jadi serangan jarak dekat nggak bisa memicunya).
+  */
+ final class SwordDomain {
+ 
+-    private static final int SWORDS = 4, DAMAGE = 30, COOLDOWN = 30, STRIKE = 16, LENGTH = 40;
+-    private static final double RADIUS_TILES = 1.6, ATTACK_TILES = 3.0, SPIN = 0.05;
++    private static final int SWORDS = 4, DAMAGE = 12, LENGTH = 40, HOVER = 20;
++    private static final double RADIUS_TILES = 1.6, ATTACK_TILES = 4.0;
++    private static final double DRIFT = 2.6, STAB = 11, TURN_SPEED = 6, TURN_RATE = 0.22;
++
++    private enum Mode { DRIFT, STAB, PULL, TURN, BLOCK }
++
++    /** Posisi relatif terhadap badan Taoist, jadi ikut pindah waktu dia jalan / teleport. */
++    private static final class Blade {
++        double x, y, vx, vy, angle, goalX, goalY, travel, range;
++        int timer;
++        boolean hit;
++        Mode mode = Mode.DRIFT;
++    }
+ 
+     private final GamePanel gp;
+     private final SwordTaoist owner;
+     private BufferedImage blade;                       // pedang biru, ujungnya ke kanan
+-    private final int[] timer = new int[SWORDS];       // > 0 = pedang lagi melesat
+-    private final double[] toX = new double[SWORDS], toY = new double[SWORDS];
+-    private final Entity[] prey = new Entity[SWORDS];
+-    private double spin;
+-    private int cooldown, next;
++    private final Blade[] blades = new Blade[SWORDS];
+ 
+     SwordDomain(GamePanel gp, SwordTaoist owner) {
+         this.gp = gp;
+         this.owner = owner;
++        for (int i = 0; i < SWORDS; i++) {
++            Blade b = blades[i] = new Blade();
++            double a = i * 2 * Math.PI / SWORDS;
++            b.x = Math.cos(a) * gp.tileSize;
++            b.y = Math.sin(a) * gp.tileSize;
++            b.angle = a;
++        }
+         try {
+             blade = ImageIO.read(SwordDomain.class.getResourceAsStream("/Aset/SwordTaoist/pedang.png"));
+         } catch (IOException e) {
+@@ -45,28 +59,88 @@ final class SwordDomain {
+     private double cy() { return owner.y + owner.solidArea.y + owner.solidArea.height / 2.0; }
+ 
+     void update(Entity enemy) {
+-        spin += SPIN;
+-        for (int i = 0; i < SWORDS; i++) {
+-            if (timer[i] == 0) continue;
+-            if (--timer[i] == STRIKE / 2 && prey[i] != null) hit(prey[i]);
+-            if (timer[i] == 0) prey[i] = null;
++        double ex = 0, ey = 0;
++        if (enemy != null && enemy.solidArea != null) {
++            ex = enemy.x + enemy.solidArea.x + enemy.solidArea.width / 2.0 - cx();
++            ey = enemy.y + enemy.solidArea.y + enemy.solidArea.height / 2.0 - cy();
++            if (Math.hypot(ex, ey) > ATTACK_TILES * gp.tileSize) enemy = null;
++        } else enemy = null;
++        for (Blade b : blades) step(b, enemy, ex, ey);
++    }
++
++    private void step(Blade b, Entity enemy, double ex, double ey) {
++        if (b.mode == Mode.BLOCK) {
++            if (--b.timer <= 0) b.mode = Mode.DRIFT;
++        } else if (enemy == null) {
++            b.mode = Mode.DRIFT;
+         }
+-        if (cooldown > 0) cooldown--;
+-        if (cooldown > 0 || enemy == null || enemy.solidArea == null) return;
+-        double ex = enemy.x + enemy.solidArea.x + enemy.solidArea.width / 2.0;
+-        double ey = enemy.y + enemy.solidArea.y + enemy.solidArea.height / 2.0;
+-        if (Math.hypot(ex - cx(), ey - cy()) > ATTACK_TILES * gp.tileSize) return;
+-        send(ex, ey, enemy);
+-        cooldown = COOLDOWN;
++        double aim = Math.atan2(ey - b.y, ex - b.x), dist = Math.hypot(ex - b.x, ey - b.y);
++        switch (b.mode) {
++            case DRIFT:
++                if (enemy != null && Math.random() < 0.12) { stab(b, aim, dist); break; }
++                drift(b);
++                break;
++            case STAB:
++                double px = b.x, py = b.y;
++                b.x += b.vx;
++                b.y += b.vy;
++                b.travel += STAB;
++                if (!b.hit && pierces(px, py, b.x, b.y, ex, ey, enemy)) { b.hit = true; hit(enemy); }
++                if (b.travel >= b.range) {                     // habis menembus: cabut mundur, atau putar balik
++                    b.mode = Math.random() < 0.4 ? Mode.PULL : Mode.TURN;
++                    b.timer = b.mode == Mode.PULL ? 10 : 45;
++                }
++                break;
++            case PULL:                                         // mundur lurus, ujung tetap menghadap musuh
++                b.angle = aim;
++                b.x -= Math.cos(aim) * 6;
++                b.y -= Math.sin(aim) * 6;
++                if (--b.timer <= 0) stab(b, aim, Math.hypot(ex - b.x, ey - b.y));
++                break;
++            case TURN:                                         // melengkung balik sampai lurus ke musuh
++                double diff = Math.atan2(Math.sin(aim - b.angle), Math.cos(aim - b.angle));
++                b.angle += Math.max(-TURN_RATE, Math.min(TURN_RATE, diff));
++                b.x += Math.cos(b.angle) * TURN_SPEED;
++                b.y += Math.sin(b.angle) * TURN_SPEED;
++                if (Math.abs(diff) < TURN_RATE || --b.timer <= 0) stab(b, aim, dist);
++                break;
++            default:                                           // BLOCK: melesat ke titik tangkisan
++                b.x += (b.goalX - b.x) * 0.45;
++                b.y += (b.goalY - b.y) * 0.45;
++        }
++    }
++
++    private void stab(Blade b, double aim, double dist) {
++        b.mode = Mode.STAB;
++        b.angle = aim;
++        b.vx = Math.cos(aim) * STAB;
++        b.vy = Math.sin(aim) * STAB;
++        b.travel = 0;
++        b.range = dist + gp.tileSize * (0.8 + Math.random() * 0.6);
++        b.hit = false;
++    }
++
++    /** Melayang bebas ke titik acak di sekitar Taoist: atas, bawah, samping. */
++    private void drift(Blade b) {
++        if (--b.timer <= 0 || Math.hypot(b.goalX - b.x, b.goalY - b.y) < 6) {
++            double a = Math.random() * Math.PI * 2, r = gp.tileSize * (0.6 + Math.random() * 1.0);
++            b.goalX = Math.cos(a) * r;
++            b.goalY = Math.sin(a) * r;
++            b.timer = 30 + (int) (Math.random() * 60);
++        }
++        double d = Math.max(1, Math.hypot(b.goalX - b.x, b.goalY - b.y));
++        b.vx += ((b.goalX - b.x) / d * DRIFT - b.vx) * 0.08;
++        b.vy += ((b.goalY - b.y) / d * DRIFT - b.vy) * 0.08;
++        b.x += b.vx;
++        b.y += b.vy;
++        double diff = Math.atan2(b.vy, b.vx) - b.angle;
++        b.angle += Math.atan2(Math.sin(diff), Math.cos(diff)) * 0.15;   // ujung pelan-pelan ikut arah gerak
+     }
+ 
+-    private void send(double x, double y, Entity target) {
+-        int i = next;
+-        next = (next + 1) % SWORDS;
+-        timer[i] = STRIKE;
+-        toX[i] = x;
+-        toY[i] = y;
+-        prey[i] = target;
++    private static boolean pierces(double x1, double y1, double x2, double y2, double tx, double ty, Entity t) {
++        double dx = x2 - x1, dy = y2 - y1, len = dx * dx + dy * dy;
++        double k = len == 0 ? 0 : Math.max(0, Math.min(1, ((tx - x1) * dx + (ty - y1) * dy) / len));
++        return Math.hypot(x1 + dx * k - tx, y1 + dy * k - ty) <= Math.max(t.solidArea.width, t.solidArea.height) / 2.0 + 10;
+     }
+ 
+     private void hit(Entity t) {
+@@ -85,40 +159,37 @@ final class SwordDomain {
+         double nx = Math.max(box.x, Math.min(x, box.x + box.width));
+         double ny = Math.max(box.y, Math.min(y, box.y + box.height));
+         if (Math.hypot(nx - x, ny - y) > r) return false;
+-        send(nx, ny, null);                            // satu pedang melesat menangkis
++        Blade near = blades[0];                        // pedang terdekat melesat menangkis
++        for (Blade b : blades)
++            if (Math.hypot(b.x - (nx - x), b.y - (ny - y)) < Math.hypot(near.x - (nx - x), near.y - (ny - y))) near = b;
++        near.mode = Mode.BLOCK;
++        near.timer = 8;
++        near.goalX = nx - x;
++        near.goalY = ny - y;
++        near.angle = Math.atan2(near.goalY - near.y, near.goalX - near.x);
+         gp.playSEAt(owner, "SwordSfx1.wav");
+         return true;
+     }
+ 
+-    /** front = separuh orbit yang di depan badan. */
++    /** front = pedang yang posisinya di depan badan. */
+     void draw(Graphics2D g2, boolean front) {
+-        int ox = gp.player.screenX - gp.player.x, oy = gp.player.screenY - gp.player.y;
+-        double r = RADIUS_TILES * gp.tileSize;
+-        for (int i = 0; i < SWORDS; i++) {
+-            double a = spin + i * 2 * Math.PI / SWORDS;
+-            if ((Math.sin(a) >= 0) != front) continue;
+-            double x = cx() + Math.cos(a) * r, y = cy() + Math.sin(a) * r * 0.5 - 24;
+-            double angle = Math.PI / 2;                // melayang dengan ujung ke bawah
+-            if (timer[i] > 0) {                        // melesat lalu balik ke orbit
+-                double k = Math.sin(Math.PI * (STRIKE - timer[i]) / STRIKE);
+-                angle = Math.atan2(toY[i] - y, toX[i] - x);
+-                x += (toX[i] - x) * k;
+-                y += (toY[i] - y) * k;
+-            }
++        double ox = gp.player.screenX - gp.player.x + cx(), oy = gp.player.screenY - gp.player.y + cy() - HOVER;
++        for (Blade b : blades) {
++            if ((b.y >= 0) != front) continue;
++            int x = (int) (b.x + ox), y = (int) (b.y + oy);
+             Graphics2D g = (Graphics2D) g2.create();
+             g.setColor(new Color(110, 200, 255, 60));
+-            g.fillOval((int) x + ox - 14, (int) y + oy - 14, 28, 28);
+-            if (timer[i] > 0) {
++            g.fillOval(x - 14, y - 14, 28, 28);
++            if (b.mode != Mode.DRIFT) {                       // jejak qi waktu melesat
+                 g.setStroke(new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                 g.setColor(new Color(130, 220, 255, 110));
+-                g.drawLine((int) x + ox, (int) y + oy,
+-                        (int) (x - Math.cos(angle) * 30) + ox, (int) (y - Math.sin(angle) * 30) + oy);
++                g.drawLine(x, y, x - (int) (Math.cos(b.angle) * 34), y - (int) (Math.sin(b.angle) * 34));
+             }
+             AffineTransform at = new AffineTransform();
+-            at.translate(x + ox, y + oy);
+-            at.rotate(angle);
+-            double s = LENGTH / (double) Math.max(blade.getWidth(), blade.getHeight());
+-            at.scale(s, s);
++            at.translate(x, y);
++            at.rotate(b.angle);
++            double sc = LENGTH / (double) Math.max(blade.getWidth(), blade.getHeight());
++            at.scale(sc, sc);
+             at.translate(-blade.getWidth() / 2.0, -blade.getHeight() / 2.0);
+             g.drawImage(blade, at, null);
+             g.dispose();
+diff --git a/2DGame/src/Entitas/SwordTaoist.java b/2DGame/src/Entitas/SwordTaoist.java
+index 78f5cdd..b3f4026 100644
+--- a/2DGame/src/Entitas/SwordTaoist.java
++++ b/2DGame/src/Entitas/SwordTaoist.java
+@@ -26,7 +26,7 @@ public class SwordTaoist extends Entity {
+     private static final int FRAME = 64, FRAMES = 8, TICKS = 8, FACE_TICKS = 240;
+     private static final int LIFT = 34;                          // tinggi melayang dari tanah (piksel layar)
+ 
+-    private static final int SIGHT_TILES = 7, COOLDOWN = 75;
++    private static final int SIGHT_TILES = 7, COOLDOWN = 320;
+ 
+     private static final int MAX_LIFE = 1300, SPEED = 4, DEF = 10, RESPAWN = 1200;
+     private static final int STOP_TILES = 2, FAR_TILES = 12, WANDER_TILES = 3;
+@@ -92,10 +92,10 @@ public class SwordTaoist extends Entity {
+     }
+ 
+     public static int baseLife() { return MAX_LIFE; }
+-    public static String passiveInfo() { return "Sword Ward: +" + DEF + " DEF"; }
++    public static String passiveInfo() { return "Sword Ward: +" + DEF + " DEF, 4 living swords stab nearby foes and block projectiles"; }
+     public static HeroSkillInfo[] skillInfos() {
+         return new HeroSkillInfo[] { new HeroSkillInfo("taoist_swords", "Flying Swords", "60 per sword",
+-                SIGHT_TILES + " tiles", "Auto", "Sends flying swords at the nearest enemy") };
++                SIGHT_TILES + " tiles", "8 sec", "Summons flying swords (auto or manual)") };
+     }
+ 
+     public boolean isAlive() { return !isDead && life > 0; }
+@@ -154,12 +154,45 @@ public class SwordTaoist extends Entity {
+             return;
+         }
+         face(enemy.x - x, enemy.y - y);
+-        if (cooldown == 0 && !swords.busy()) {
++        if (canCommandSkill(0)) {
+             swords.cast(x + ts / 2.0, y - LIFT, enemy);
+             cooldown = COOLDOWN;
+         }
+     }
+ 
++    // ── skill 1: Flying Swords (bisa otomatis atau lewat menu perintah) ──
++    public int commandSkillCount() { return 1; }
++    public String commandSkillName(int index) { return "Flying Swords"; }
++    public double commandSkillRangeTiles(int index) { return SIGHT_TILES; }
++
++    public boolean canCommandSkill(int index) {
++        return index == 0 && isAlive() && cooldown == 0 && !swords.busy();
++    }
++
++    /** Klik dekat musuh = ke musuh itu; klik tempat kosong = pedang tetap melesat ke titik itu. */
++    public boolean castCommandSkill(int index, int worldX, int worldY) {
++        if (!canCommandSkill(index)) return false;
++        Entity target = null;
++        double best = gp.tileSize * 1.5;
++        java.util.List<Entity> foes = new java.util.ArrayList<>();
++        if (!gp.inOutsideWorld()) foes.addAll(gp.heroEscort.domainEnemies());
++        else {
++            for (Entity e : gp.monsters) foes.add(e);
++            for (Guardian g : gp.guardians) if (g != null && g.isHostile()) foes.add(g);
++        }
++        for (Entity e : foes) {
++            if (e == null || !RoyalWizard.isLive(e)) continue;
++            double d = Math.hypot(e.x + e.solidArea.x + e.solidArea.width / 2.0 - worldX,
++                    e.y + e.solidArea.y + e.solidArea.height / 2.0 - worldY);
++            if (d < best) { best = d; target = e; }
++        }
++        if (target == null) target = new CastMarker(gp, worldX, worldY);
++        face(target.x - x, target.y - y);
++        swords.cast(x + gp.tileSize / 2.0, y - LIFT, target);
++        cooldown = COOLDOWN;
++        return true;
++    }
++
+     private void pickGoal() {
+         int r = WANDER_TILES * gp.tileSize;
+         goalX = homeX + (int) (Math.random() * (2 * r + 1)) - r;
+diff --git a/2DGame/src/UI/HeroSkillCommandUI.java b/2DGame/src/UI/HeroSkillCommandUI.java
+index 6c584a2..09c0843 100644
+--- a/2DGame/src/UI/HeroSkillCommandUI.java
++++ b/2DGame/src/UI/HeroSkillCommandUI.java
+@@ -12,6 +12,7 @@ import java.awt.event.MouseEvent;
+ 
+ import Entitas.Entity;
+ import Entitas.Hellflame;
++import Entitas.SwordTaoist;
+ import Entitas.Juggernaut;
+ import Entitas.Nyx;
+ import Entitas.RoyalWizard;
+@@ -43,6 +44,7 @@ public final class HeroSkillCommandUI {
+     private RoyalWizard selectedWizard;
+     private Nyx selectedNyx;
+     private Hellflame selectedHellflame;
++    private SwordTaoist selectedTaoist;
+     private int selectedSkill = -1;
+     private boolean aiming;
+     private String notice = "";
+@@ -96,6 +98,7 @@ public final class HeroSkillCommandUI {
+             boolean cast = selectedJuggernaut != null ? selectedJuggernaut.castCommandSkill(selectedSkill, tx, ty)
+                     : selectedWizard != null ? selectedWizard.castCommandSkill(selectedSkill, tx, ty)
+                     : selectedNyx != null ? selectedNyx.castCommandSkill(selectedSkill, tx, ty)
++                    : selectedTaoist != null ? selectedTaoist.castCommandSkill(selectedSkill, tx, ty)
+                     : selectedHellflame != null && selectedHellflame.castCommandSkill(selectedSkill, tx, ty);
+             if (cast) {
+                 String name = skillName(selectedSkill);
+@@ -159,6 +162,7 @@ public final class HeroSkillCommandUI {
+         if (selectedJuggernaut != null) return selectedJuggernaut;
+         if (selectedWizard != null) return selectedWizard;
+         if (selectedNyx != null) return selectedNyx;
++        if (selectedTaoist != null) return selectedTaoist;
+         return selectedHellflame;
+     }
+ 
+@@ -167,6 +171,7 @@ public final class HeroSkillCommandUI {
+         if (selectedWizard != null && !selectedWizard.isAlive()) return false;
+         if (selectedNyx != null && !selectedNyx.isAlive()) return false;
+         if (selectedHellflame != null && !selectedHellflame.isAlive()) return false;
++        if (selectedTaoist != null && !selectedTaoist.isAlive()) return false;
+         return true;
+     }
+ 
+@@ -179,6 +184,7 @@ public final class HeroSkillCommandUI {
+         selectedWizard = e instanceof RoyalWizard ? (RoyalWizard) e : null;
+         selectedNyx = e instanceof Nyx ? (Nyx) e : null;
+         selectedHellflame = e instanceof Hellflame ? (Hellflame) e : null;
++        selectedTaoist = e instanceof SwordTaoist ? (SwordTaoist) e : null;
+         selectedSkill = -1;
+         aiming = false;
+         notice = "";
+@@ -190,6 +196,7 @@ public final class HeroSkillCommandUI {
+         selectedWizard = null;
+         selectedNyx = null;
+         selectedHellflame = null;
++        selectedTaoist = null;
+         selectedSkill = -1;
+         aiming = false;
+     }
+@@ -210,6 +217,11 @@ public final class HeroSkillCommandUI {
+             b.grow(gp.tileSize / 3, gp.tileSize / 3);
+             if (b.contains(wx, wy)) return gp.hellflame;
+         }
++        if (gp.swordTaoist != null && gp.swordTaoist.isAlive()) {
++            Rectangle b = bodyBox(gp.swordTaoist);
++            b.grow(gp.tileSize / 3, gp.tileSize);          // dia melayang, jadi kliknya boleh lebih tinggi
++            if (b.contains(wx, wy)) return gp.swordTaoist;
++        }
+         if (gp.royalWizard != null && gp.royalWizard.isAlive()) {
+             Rectangle b = bodyBox(gp.royalWizard);
+             b.grow(gp.tileSize / 3, gp.tileSize / 3);
+@@ -228,6 +240,7 @@ public final class HeroSkillCommandUI {
+         if (selectedWizard != null) return selectedWizard.commandSkillCount();
+         if (selectedNyx != null) return selectedNyx.commandSkillCount();
+         if (selectedHellflame != null) return selectedHellflame.commandSkillCount();
++        if (selectedTaoist != null) return selectedTaoist.commandSkillCount();
+         return 0;
+     }
+ 
+@@ -236,6 +249,7 @@ public final class HeroSkillCommandUI {
+         if (selectedWizard != null) return selectedWizard.commandSkillName(index);
+         if (selectedNyx != null) return selectedNyx.commandSkillName(index);
+         if (selectedHellflame != null) return selectedHellflame.commandSkillName(index);
++        if (selectedTaoist != null) return selectedTaoist.commandSkillName(index);
+         return "Skill";
+     }
+ 
+@@ -244,6 +258,7 @@ public final class HeroSkillCommandUI {
+         if (selectedWizard != null) return selectedWizard.commandSkillRangeTiles(index);
+         if (selectedNyx != null) return selectedNyx.commandSkillRangeTiles(index);
+         if (selectedHellflame != null) return selectedHellflame.commandSkillRangeTiles(index);
++        if (selectedTaoist != null) return selectedTaoist.commandSkillRangeTiles(index);
+         return 0;
+     }
+ 
+@@ -252,6 +267,7 @@ public final class HeroSkillCommandUI {
+         if (selectedWizard != null) return selectedWizard.canCommandSkill(index);
+         if (selectedNyx != null) return selectedNyx.canCommandSkill(index);
+         if (selectedHellflame != null) return selectedHellflame.canCommandSkill(index);
++        if (selectedTaoist != null) return selectedTaoist.canCommandSkill(index);
+         return false;
+     }
+ 

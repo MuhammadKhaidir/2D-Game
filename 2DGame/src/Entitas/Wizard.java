@@ -858,6 +858,10 @@ public class Wizard extends Entity {
 
         int half = Math.round(11f * fs);
         Rectangle box = new Rectangle((int) f.px - half, (int) f.py - half, half * 2, half * 2);
+        if (SwordTaoist.intercepts(gp, box)) {      // Sword Domain: bola api hancur, tanpa ledakan
+            f.flying = false;
+            return;
+        }
         boolean hitBody = false;
         for (Entity e : vs) {
             if (box.intersects(boxOf(e))) { hitBody = true; break; }
