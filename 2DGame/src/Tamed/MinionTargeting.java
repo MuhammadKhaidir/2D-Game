@@ -25,6 +25,7 @@ public final class MinionTargeting {
                 : hero instanceof Entitas.Nyx ? ((Entitas.Nyx) hero).isAlive()
                 : hero instanceof Entitas.SwordTaoist ? ((Entitas.SwordTaoist) hero).isAlive()
                 : hero instanceof Entitas.Elf ? ((Entitas.Elf) hero).isAlive()
+                : hero instanceof Entitas.KnifeThrower ? ((Entitas.KnifeThrower) hero).isAlive()
                 : hero instanceof Hellflame && ((Hellflame) hero).isAlive();
         if (!alive) return false;
         return gp.inOutsideWorld() || (gp.heroEscort != null && gp.heroEscort.isEscorted(hero));
@@ -43,7 +44,7 @@ public final class MinionTargeting {
     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter,
                                                Entity currentTarget, double aggroRange) {
         if (gp == null || hunter == null
-                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame || hunter instanceof Entitas.SwordTaoist || hunter instanceof Entitas.Elf || hunter instanceof Pendekar
+                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame || hunter instanceof Entitas.SwordTaoist || hunter instanceof Entitas.Elf || hunter instanceof Entitas.KnifeThrower || hunter instanceof Pendekar
                 || gp.tileSize <= 0 || aggroRange <= 0) return currentTarget;
 
         Entity hero = null;
@@ -83,6 +84,10 @@ public final class MinionTargeting {
         if (gp.elf != hunter && heroTargetable(gp, gp.elf)) {
             double d = distance(hunter, gp.elf);
             if (d < heroDistance) { heroDistance = d; hero = gp.elf; }
+        }
+        if (gp.knifeThrower != hunter && heroTargetable(gp, gp.knifeThrower)) {
+            double d = distance(hunter, gp.knifeThrower);
+            if (d < heroDistance) { heroDistance = d; hero = gp.knifeThrower; }
         }
 
         Pendekar pendekar = gp.pendekar;
@@ -150,6 +155,13 @@ public final class MinionTargeting {
             if (d < bestDistance) {
                 bestDistance = d;
                 nearest = gp.elf;
+            }
+        }
+        if (gp.knifeThrower != null && gp.knifeThrower != hunter && heroTargetable(gp, gp.knifeThrower)) {
+            double d = distance(hunter, gp.knifeThrower);
+            if (d < bestDistance) {
+                bestDistance = d;
+                nearest = gp.knifeThrower;
             }
         }
 
@@ -237,6 +249,8 @@ public final class MinionTargeting {
             ((Hellflame) target).takeDamageFromMonster(damage, attacker);
         } else if (target instanceof Entitas.Elf) {
             ((Entitas.Elf) target).takeDamageFromMonster(damage, attacker);
+        } else if (target instanceof Entitas.KnifeThrower) {
+            ((Entitas.KnifeThrower) target).takeDamageFromMonster(damage, attacker);
         } else if (target instanceof Entitas.SwordTaoist) {
             ((Entitas.SwordTaoist) target).takeDamageFromMonster(damage, attacker);
         }

@@ -22,7 +22,7 @@ public class HeroGachaUI {
     public boolean visible = false;
 
     private static final int PANEL_W = 720, PANEL_H = 420;
-    private static final int CARD_W = 110, CARD_H = 210; // enam kartu muat satu baris
+    private static final int CARD_W = 92, CARD_H = 210; // tujuh kartu muat satu baris
     private static final int ROLL_FRAMES = 70;           // lama animasi pemanggilan
 
     private static final Font TITLE = new Font("Monospaced", Font.BOLD, 18);
@@ -133,13 +133,13 @@ public class HeroGachaUI {
             Object hint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             BufferedImage face = has ? HeroGachaKeeper.portrait(h) : shadow(h);
-            g2.drawImage(face, cx + CARD_W / 2 - 53, cy + 21, 106, 106, null);
+            g2.drawImage(face, cx + CARD_W / 2 - 44, cy + 30, 88, 88, null);
             if (hint != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
 
-            fitText(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 148, CARD_W - 8);
-            fitText(g2, h.desc, SMALL, DIM, cx + CARD_W / 2, cy + 166, CARD_W - 8);
-            fitText(g2, h.hint, SMALL, DIM, cx + CARD_W / 2, cy + 181, CARD_W - 8);
-            text(g2, has ? "DIMILIKI" : "Belum didapat", BOLD, has ? GOOD : DIM, cx + CARD_W / 2, cy + 200);
+            fitText(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 134, CARD_W - 8);
+            wrapText(g2, h.desc, cx + CARD_W / 2, cy + 149);
+            wrapText(g2, h.hint, cx + CARD_W / 2, cy + 173);
+            fitText(g2, has ? "DIMILIKI" : "Belum didapat", BOLD, has ? GOOD : DIM, cx + CARD_W / 2, cy + 203, CARD_W - 8);
         }
 
         // hasil / animasi
@@ -197,6 +197,16 @@ public class HeroGachaUI {
             g2.setFont(use);
         }
         text(g2, s, use, c, centerX, y);
+    }
+
+    /** Teks kecil di kartu: dipotong per kata jadi maksimal dua baris supaya gak nabrak kartu sebelah. */
+    private void wrapText(Graphics2D g2, String s, int centerX, int y) {
+        g2.setFont(SMALL);
+        int cut = s.length();
+        while (cut > 0 && g2.getFontMetrics().stringWidth(s.substring(0, cut)) > CARD_W - 8) cut = s.lastIndexOf(' ', cut - 1);
+        if (cut <= 0 || cut == s.length()) { fitText(g2, s, SMALL, DIM, centerX, y, CARD_W - 8); return; }
+        fitText(g2, s.substring(0, cut), SMALL, DIM, centerX, y, CARD_W - 8);
+        fitText(g2, s.substring(cut + 1), SMALL, DIM, centerX, y + 11, CARD_W - 8);
     }
 
     private void text(Graphics2D g2, String s, Font f, Color c, int centerX, int y) {

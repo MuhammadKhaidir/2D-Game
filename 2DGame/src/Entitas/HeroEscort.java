@@ -25,7 +25,7 @@ public final class HeroEscort {
     private final GamePanel gp;
     private String lastPlace = "out";
     /** Pahlawan ini lagi ikut player di dunia dalam (termasuk yang gugur di dalam dan belum bangkit). */
-    private boolean jugIn, nyxIn, hfIn, stIn, elfIn;
+    private boolean jugIn, nyxIn, hfIn, stIn, elfIn, knifeIn;
 
     public HeroEscort(GamePanel gp) {
         this.gp = gp;
@@ -53,12 +53,14 @@ public final class HeroEscort {
         hfIn = stays(hfIn, gp.hellflame != null && gp.hellflame.isFollowing(), gp.hellflame != null && gp.hellflame.isAlive());
         stIn = stays(stIn, gp.swordTaoist != null && gp.swordTaoist.isFollowing(), gp.swordTaoist != null && gp.swordTaoist.isAlive());
         elfIn = stays(elfIn, gp.elf != null && gp.elf.isFollowing(), gp.elf != null && gp.elf.isAlive());
+        knifeIn = stays(knifeIn, gp.knifeThrower != null && gp.knifeThrower.isFollowing(), gp.knifeThrower != null && gp.knifeThrower.isAlive());
         if (gp.isWorldFrozen()) return;
         if (jugIn) gp.juggernaut.update();    // yang gugur juga di-update: timer bangkit & animasi roboh tetap jalan
         if (nyxIn) gp.nyx.update();
         if (hfIn) gp.hellflame.update();
         if (stIn) gp.swordTaoist.update();
         if (elfIn) gp.elf.update();
+        if (knifeIn) gp.knifeThrower.update();
     }
 
     /** Masih ikut kalau lagi ikut jalan; yang gugur di dalam tetap "di dalam" sampai bangkit (setelah bangkit dia di pos dunia luar). */
@@ -74,6 +76,7 @@ public final class HeroEscort {
         if (hero == gp.hellflame) return hfIn;
         if (hero == gp.swordTaoist) return stIn;
         if (hero == gp.elf) return elfIn;
+        if (hero == gp.knifeThrower) return knifeIn;
         return false;
     }
 
@@ -86,6 +89,7 @@ public final class HeroEscort {
         if (hfIn && gp.hellflame != null) out.add(gp.hellflame);
         if (stIn && gp.swordTaoist != null) out.add(gp.swordTaoist);
         if (elfIn && gp.elf != null) out.add(gp.elf);
+        if (knifeIn && gp.knifeThrower != null) out.add(gp.knifeThrower);
         return out;
     }
 
@@ -129,16 +133,19 @@ public final class HeroEscort {
         boolean hfFallen = hfIn && gp.hellflame != null && !gp.hellflame.isAlive();
         boolean stFallen = stIn && gp.swordTaoist != null && !gp.swordTaoist.isAlive();
         boolean elfFallen = elfIn && gp.elf != null && !gp.elf.isAlive();
+        boolean knifeFallen = knifeIn && gp.knifeThrower != null && !gp.knifeThrower.isAlive();
         jugIn = gp.juggernaut != null && gp.juggernaut.isFollowing();
         nyxIn = gp.nyx != null && gp.nyx.isFollowing();
         hfIn = gp.hellflame != null && gp.hellflame.isFollowing();
         stIn = gp.swordTaoist != null && gp.swordTaoist.isFollowing();
         elfIn = gp.elf != null && gp.elf.isFollowing();
+        knifeIn = gp.knifeThrower != null && gp.knifeThrower.isFollowing();
         if (jugFallen) gp.juggernaut.escortLeaveDead();
         if (nyxFallen) gp.nyx.escortLeaveDead();
         if (hfFallen) gp.hellflame.escortLeaveDead();
         if (stFallen) gp.swordTaoist.escortLeaveDead();
         if (elfFallen) gp.elf.escortLeaveDead();
+        if (knifeFallen) gp.knifeThrower.escortLeaveDead();
         if (jugIn) {
             int[] s = spot(gp.juggernaut.solidArea, taken);
             gp.juggernaut.escortArrive(s[0], s[1]);
@@ -162,6 +169,11 @@ public final class HeroEscort {
         if (elfIn) {
             int[] s = spot(gp.elf.solidArea, taken);
             gp.elf.escortArrive(s[0], s[1]);
+            taken.add(s);
+        }
+        if (knifeIn) {
+            int[] s = spot(gp.knifeThrower.solidArea, taken);
+            gp.knifeThrower.escortArrive(s[0], s[1]);
             taken.add(s);
         }
     }

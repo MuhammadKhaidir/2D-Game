@@ -577,6 +577,10 @@ public class monster extends Entity {
                 double d = MinionTargeting.distance(this, gp.elf);
                 if (d < best) { best = d; nearest = gp.elf; }
             }
+            if (gp.inOutsideWorld() && MinionTargeting.heroTargetable(gp, gp.knifeThrower)) {
+                double d = MinionTargeting.distance(this, gp.knifeThrower);
+                if (d < best) { best = d; nearest = gp.knifeThrower; }
+            }
             return nearest;
         }
         return MinionTargeting.findNearestTarget(gp, this, aggroRadius);

@@ -17,6 +17,7 @@ import Entitas.HeroSkillInfo;
 import Entitas.Hellflame;
 import Entitas.SwordTaoist;
 import Entitas.Elf;
+import Entitas.KnifeThrower;
 import Entitas.Juggernaut;
 import Entitas.Nyx;
 import Entitas.RoyalWizard;
@@ -141,6 +142,12 @@ final class BackpackHeroPage {
                 if (gp.elf != null) {
                     i.alive = gp.elf.isAlive();
                     i.life = gp.elf.life; i.max = gp.elf.maxLife;
+                }
+                break;
+            case KNIFE:
+                if (gp.knifeThrower != null) {
+                    i.alive = gp.knifeThrower.isAlive();
+                    i.life = gp.knifeThrower.life; i.max = gp.knifeThrower.maxLife;
                 }
                 break;
             case HELLFLAME:
@@ -280,6 +287,7 @@ final class BackpackHeroPage {
             case ELDRIN:     return RoyalWizard.skillInfos();
             case SWORD_TAOIST: return SwordTaoist.skillInfos();
             case ELF:        return Elf.skillInfos();
+            case KNIFE:      return KnifeThrower.skillInfos();
             default:         return Hellflame.skillInfos();
         }
     }
@@ -291,6 +299,7 @@ final class BackpackHeroPage {
             case ELDRIN:     return RoyalWizard.passiveInfo();
             case SWORD_TAOIST: return SwordTaoist.passiveInfo();
             case ELF:        return Elf.passiveInfo();
+            case KNIFE:      return KnifeThrower.passiveInfo();
             default:         return Hellflame.passiveInfo();
         }
     }
@@ -302,6 +311,7 @@ final class BackpackHeroPage {
             case ELDRIN:     return RoyalWizard.baseLife();
             case SWORD_TAOIST: return SwordTaoist.baseLife();
             case ELF:        return Elf.baseLife();
+            case KNIFE:      return KnifeThrower.baseLife();
             default:         return Hellflame.baseLife();
         }
     }

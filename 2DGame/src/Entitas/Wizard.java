@@ -768,6 +768,7 @@ public class Wizard extends Entity {
                 && gp.hellflame.solidArea != null) out.add(gp.hellflame);
         if (Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) out.add(gp.swordTaoist);
         if (Tamed.MinionTargeting.heroTargetable(gp, gp.elf)) out.add(gp.elf);
+        if (Tamed.MinionTargeting.heroTargetable(gp, gp.knifeThrower)) out.add(gp.knifeThrower);
         if (Tamed.MinionTargeting.heroTargetable(gp, gp.pendekar)) out.add(gp.pendekar);
         if (gp.guardians != null) {
             for (Guardian g : gp.guardians) {

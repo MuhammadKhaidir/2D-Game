@@ -21,7 +21,8 @@ public class HeroRoster {
         ELDRIN("Eldrin the Wise", "Fireball + Meteor.", "Patrols fountain - gate"),
         HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Double-click in backpack"),
         SWORD_TAOIST("Sword Taoist", "1,300 HP / Flying Swords", "Double-click in backpack"),
-        ELF("Lyra the Elf", "1,100 HP / Healer", "Double-click in backpack");
+        ELF("Lyra the Elf", "1,100 HP / Healer", "Double-click in backpack"),
+        KNIFE("Vex the Knife Thrower", "1,200 HP / Knife Throw", "Double-click in backpack");
 
         public final String title, desc, hint;
         Hero(String title, String desc, String hint) { this.title = title; this.desc = desc; this.hint = hint; }
@@ -53,6 +54,7 @@ public class HeroRoster {
         return gear.computeIfAbsent(h, k -> k == Hero.JUGGERNAUT ? new Item.HeroGear(gp, 35, 46, 8)
                 : k == Hero.NYX ? new Item.HeroGear(gp, 105, 28, 23)
                 : k == Hero.ELF ? new Item.HeroGear(gp, 60, 28, 23)
+                : k == Hero.KNIFE ? new Item.HeroGear(gp, 90, 28, 23)
                 : k == Hero.SWORD_TAOIST ? new Item.HeroGear(gp, 60, 28, 23)
                 : k == Hero.HELLFLAME ? new Item.HeroGear(gp, 200, 28, 23)
                 : new Item.HeroGear(gp, 200, 28, 23));   // Eldrin: damage fireball penuh
@@ -61,7 +63,7 @@ public class HeroRoster {
     public Entitas.Entity entity(Hero h) {
         return h == Hero.JUGGERNAUT ? gp.juggernaut : h == Hero.NYX ? gp.nyx
                 : h == Hero.HELLFLAME ? gp.hellflame : h == Hero.SWORD_TAOIST ? gp.swordTaoist
-                : h == Hero.ELF ? gp.elf : gp.royalWizard;
+                : h == Hero.ELF ? gp.elf : h == Hero.KNIFE ? gp.knifeThrower : gp.royalWizard;
     }
 
     /** Klik slot: ganti ke aksesori cadangan berikutnya di tas; kalau habis, slot dikosongin. */
@@ -139,6 +141,7 @@ public class HeroRoster {
         if (gp.hellflame != null && gp.hellflame.isFollowing()) count++;
         if (gp.swordTaoist != null && gp.swordTaoist.isFollowing()) count++;
         if (gp.elf != null && gp.elf.isFollowing()) count++;
+        if (gp.knifeThrower != null && gp.knifeThrower.isFollowing()) count++;
         return count;
     }
 
@@ -148,6 +151,7 @@ public class HeroRoster {
         if (hero == Hero.HELLFLAME) return gp.hellflame != null && gp.hellflame.isFollowing();
         if (hero == Hero.SWORD_TAOIST) return gp.swordTaoist != null && gp.swordTaoist.isFollowing();
         if (hero == Hero.ELF) return gp.elf != null && gp.elf.isFollowing();
+        if (hero == Hero.KNIFE) return gp.knifeThrower != null && gp.knifeThrower.isFollowing();
         return false;
     }
 
@@ -179,6 +183,11 @@ public class HeroRoster {
             gp.elf.toggleCall();
             return true;
         }
+        if (hero == Hero.KNIFE && gp.knifeThrower != null && gp.knifeThrower.isAlive()) {
+            if (!gp.knifeThrower.isFollowing() && calledCount() >= MAX_CALLED_HEROES) return false;
+            gp.knifeThrower.toggleCall();
+            return true;
+        }
         // Eldrin tetap menjalankan tugas patroli/penjagaan otomatis.
         return false;
     }
@@ -195,6 +204,7 @@ public class HeroRoster {
         gp.hellflame = null;
         gp.swordTaoist = null;
         gp.elf = null;
+        gp.knifeThrower = null;
     }
 
     /** null = nggak jadi (Coin kurang atau semua pahlawan sudah didapat); Coin nggak kepotong. */
@@ -231,6 +241,7 @@ public class HeroRoster {
             case HELLFLAME:  gp.hellflame = Entitas.Hellflame.spawn(gp); break;
             case SWORD_TAOIST: gp.swordTaoist = Entitas.SwordTaoist.spawn(gp); break;
             case ELF: gp.elf = Entitas.Elf.spawn(gp); break;
+            case KNIFE: gp.knifeThrower = Entitas.KnifeThrower.spawn(gp); break;
         }
     }
 

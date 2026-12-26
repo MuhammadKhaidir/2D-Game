@@ -227,6 +227,10 @@ public class Skeleton extends Entity {
             double d = Tamed.MinionTargeting.distance(this, gp.elf);
             if (d < best) { best = d; nearest = gp.elf; }
         }
+        if (gp.inOutsideWorld() && Tamed.MinionTargeting.heroTargetable(gp, gp.knifeThrower)) {
+            double d = Tamed.MinionTargeting.distance(this, gp.knifeThrower);
+            if (d < best) { best = d; nearest = gp.knifeThrower; }
+        }
         return nearest;
     }
 
@@ -366,6 +370,13 @@ public class Skeleton extends Entity {
             int hdx = hx - skCX, hdy = hy - skCY;
             double hd = Math.hypot(hdx, hdy);
             if (hd < minDist) { minDist = hd; target = gp.elf; distX = hdx; distY = hdy; }
+        }
+        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.knifeThrower)) {
+            int hx = gp.knifeThrower.x + gp.knifeThrower.solidArea.x + gp.knifeThrower.solidArea.width / 2;
+            int hy = gp.knifeThrower.y + gp.knifeThrower.solidArea.y + gp.knifeThrower.solidArea.height / 2;
+            int hdx = hx - skCX, hdy = hy - skCY;
+            double hd = Math.hypot(hdx, hdy);
+            if (hd < minDist) { minDist = hd; target = gp.knifeThrower; distX = hdx; distY = hdy; }
         }
 
         if (!castleRaider) {
@@ -629,6 +640,7 @@ public class Skeleton extends Entity {
             else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Entitas.SwordTaoist) ((Entitas.SwordTaoist) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Entitas.Elf) ((Entitas.Elf) target).takeDamageFromMonster(this.attackDamage, this);
+            else if (target instanceof Entitas.KnifeThrower) ((Entitas.KnifeThrower) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Hellflame)
                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Guardian || target instanceof RoyalWizard)

@@ -1165,6 +1165,9 @@ public TileM(GamePanel gp) {
 			if (gp.elf != null && gp.elf.isOnScreen()) {
 			    drawList.add(new int[]{gp.elf.getSortY(), 24, 0});
 			}
+			if (gp.knifeThrower != null && gp.knifeThrower.isOnScreen()) {
+			    drawList.add(new int[]{gp.knifeThrower.getSortY(), 25, 0});
+			}
 			
 			// Cincin seleksi digambar sebagai elemen Y-sort sebelum sprite hero, bukan overlay di atas karakter.
 			if (gp.heroSkillCommand != null && gp.heroSkillCommand.hasSelection()) {
@@ -1313,6 +1316,10 @@ public TileM(GamePanel gp) {
 			    gp.elf.draw(g2);
 			    break;
 			}
+			case 25: { // Vex si pelempar pisau
+			    gp.knifeThrower.draw(g2);
+			    break;
+			}
 			case 23: { // Sword Taoist
 			    gp.swordTaoist.draw(g2);
 			    break;
@@ -1333,6 +1340,7 @@ public TileM(GamePanel gp) {
 			}
 			
 			if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
+			if (gp.knifeThrower != null) gp.knifeThrower.drawKnives(g2);
 			if (gp.elf != null) gp.elf.drawEffects(g2);             // efek penyembuhan
 			
 			drawGif(g2, RockWater,  1380, 1380, fCamX, fCamY, 150);
