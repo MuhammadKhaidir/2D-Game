@@ -35,6 +35,7 @@ public class SwordTaoist extends Entity {
     private State state = State.POST;
     private final RaiderPathing path;
     private final SwordDomain domain;
+    private final SwordIntent intent;
     private final HeroRegen regen = new HeroRegen();
     private int homeX, homeY, goalX, goalY, rest, deadTicks;
     private final FlyingSwords swords;
@@ -52,8 +53,9 @@ public class SwordTaoist extends Entity {
         solidAreaDefaultX = solidArea.x;
         solidAreaDefaultY = solidArea.y;
         path = new RaiderPathing(gp, this);
-        swords = new FlyingSwords(gp);
-        domain = new SwordDomain(gp, this);
+        intent = new SwordIntent(gp, this);
+        swords = new FlyingSwords(gp, intent);
+        domain = new SwordDomain(gp, this, intent);
         x = HOME_COL * gp.tileSize;
         y = HOME_ROW * gp.tileSize;
         load();
@@ -95,7 +97,11 @@ public class SwordTaoist extends Entity {
     public static String passiveInfo() { return "Sword Ward: +" + DEF + " DEF, 4 living swords stab nearby foes and block projectiles"; }
     public static HeroSkillInfo[] skillInfos() {
         return new HeroSkillInfo[] { new HeroSkillInfo("taoist_swords", "Flying Swords", "60 per sword",
-                SIGHT_TILES + " tiles", "8 sec", "Summons flying swords (auto or manual)") };
+                SIGHT_TILES + " tiles", "8 sec", "Summons flying swords (auto or manual)"),
+                new HeroSkillInfo("taoist_intent", "Sword Intent",
+                        "Sword damage +" + SwordIntent.BONUS_START + "% to +" + SwordIntent.BONUS_MAX + "%",
+                        "1 enemy", "None", "Marks one enemy; bonus grows +" + SwordIntent.BONUS_STEP
+                        + "% per second. Resets if the target changes or dies (auto or manual)") };
     }
 
     public boolean isAlive() { return !isDead && life > 0; }
@@ -120,6 +126,7 @@ public class SwordTaoist extends Entity {
     private void move() {
         tick++;
         if (isDead) {
+            intent.clear();
             if (++deadTicks >= RESPAWN) respawn();
             return;
         }
@@ -146,7 +153,10 @@ public class SwordTaoist extends Entity {
             face(path.faceDX, path.faceDY);
         }
 
-        Entity enemy = findEnemy();
+        // Sword Intent: selama tandanya ada, semua pedang fokus ke target itu
+        intent.update();
+        Entity enemy = intent.target() != null ? intent.target() : findEnemy();
+        if (intent.target() == null && enemy != null && unlocked(1)) intent.mark(enemy);
         swords.update(enemy);
         domain.update(enemy);
         if (enemy == null) {
@@ -161,12 +171,20 @@ public class SwordTaoist extends Entity {
     }
 
     // ── skill 1: Flying Swords (bisa otomatis atau lewat menu perintah) ──
-    public int commandSkillCount() { return 1; }
-    public String commandSkillName(int index) { return "Flying Swords"; }
+    public int commandSkillCount() { return 2; }
+    public String commandSkillName(int index) {
+        String name = index == 0 ? "Flying Swords" : "Sword Intent";
+        return unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
+    }
     public double commandSkillRangeTiles(int index) { return SIGHT_TILES; }
 
+    private boolean unlocked(int index) {
+        return gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).unlocked(index);
+    }
+
     public boolean canCommandSkill(int index) {
-        return index == 0 && isAlive() && cooldown == 0 && !swords.busy();
+        if (!isAlive() || !unlocked(index)) return false;
+        return index == 1 || index == 0 && cooldown == 0 && !swords.busy();
     }
 
     /** Klik dekat musuh = ke musuh itu; klik tempat kosong = pedang tetap melesat ke titik itu. */
@@ -185,6 +203,12 @@ public class SwordTaoist extends Entity {
             double d = Math.hypot(e.x + e.solidArea.x + e.solidArea.width / 2.0 - worldX,
                     e.y + e.solidArea.y + e.solidArea.height / 2.0 - worldY);
             if (d < best) { best = d; target = e; }
+        }
+        if (index == 1) {                        // skill 2: harus kena musuh, klik kosong diabaikan
+            if (target == null) return false;
+            intent.mark(target);
+            face(target.x - x, target.y - y);
+            return true;
         }
         if (target == null) target = new CastMarker(gp, worldX, worldY);
         face(target.x - x, target.y - y);
@@ -232,7 +256,7 @@ public class SwordTaoist extends Entity {
     public void takeDamageFromGuardian(int damage, Guardian attacker) { takeDamage(damage, (player) null); }
 
     @Override
-    public void onDeath() { deadTicks = 0; state = State.POST; }
+    public void onDeath() { deadTicks = 0; state = State.POST; intent.clear(); }
 
     @Override
     public void respawn() {
@@ -270,9 +294,10 @@ public class SwordTaoist extends Entity {
         return best;
     }
 
-    /** Pedang terbang digambar di atas semua karakter. */
+    /** Pedang terbang + tanda Sword Intent digambar di atas semua karakter. */
     public void drawSwords(Graphics2D g2) {
         swords.draw(g2);
+        intent.draw(g2);
     }
 
     public int getSortY() {
@@ -290,7 +315,7 @@ public class SwordTaoist extends Entity {
     @Override
     public void draw(Graphics2D g2) {
         gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).draw(g2, this, isAlive(), gearDir(), () -> drawHero(g2));
-        if (!gp.inOutsideWorld()) swords.draw(g2);
+        if (!gp.inOutsideWorld()) drawSwords(g2);
     }
 
     private void drawHero(Graphics2D g2) {

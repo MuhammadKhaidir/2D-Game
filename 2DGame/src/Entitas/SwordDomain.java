@@ -35,12 +35,14 @@ final class SwordDomain {
 
     private final GamePanel gp;
     private final SwordTaoist owner;
+    private final SwordIntent intent;
     private BufferedImage blade;                       // pedang biru, ujungnya ke kanan
     private final Blade[] blades = new Blade[SWORDS];
 
-    SwordDomain(GamePanel gp, SwordTaoist owner) {
+    SwordDomain(GamePanel gp, SwordTaoist owner, SwordIntent intent) {
         this.gp = gp;
         this.owner = owner;
+        this.intent = intent;
         for (int i = 0; i < SWORDS; i++) {
             Blade b = blades[i] = new Blade();
             double a = i * 2 * Math.PI / SWORDS;
@@ -146,7 +148,7 @@ final class SwordDomain {
     private void hit(Entity t) {
         if (!RoyalWizard.isLive(t)) return;
         Item.HeroGear gear = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST);
-        int damage = gear.scaleDamage(DAMAGE);
+        int damage = intent.damage(t, gear.scaleDamage(DAMAGE));
         gear.struck = t;
         if (t.life <= damage) t.noRewardKill = true;
         t.takeDamageFromGuardian(damage, null);

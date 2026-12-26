@@ -395,7 +395,7 @@ final class BackpackHeroPage {
             g2.setColor(on ? Color.WHITE : BORDER);
             int lines = g2.getFontMetrics().stringWidth(list[i].name) > bw - 52 ? 2 : 1;
             // Eldrin: skill 1 = Fireball. Pahlawan lain: baris pertama = serangan biasa (selalu kebuka).
-            int cmd = hero == Hero.ELDRIN || hero == Hero.ELF ? i : i - 1;
+            int cmd = hero == Hero.ELDRIN || hero == Hero.ELF || hero == Hero.SWORD_TAOIST ? i : i - 1;
             boolean locked = cmd >= 0 && !prog.unlocked(cmd);
             if (locked) g2.setColor(DIM);
             wrap(g2, locked ? "Lv " + Item.HeroGear.skillLevel(cmd) + " - " + list[i].name : list[i].name, bx + 6, by + (lines == 1 ? 22 : 15), bw - 12, 13);

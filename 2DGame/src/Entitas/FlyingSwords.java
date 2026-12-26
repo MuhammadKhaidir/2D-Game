@@ -50,11 +50,13 @@ final class FlyingSwords {
     }
 
     private final GamePanel gp;
+    private final SwordIntent intent;
     private final List<Kind> kinds = new ArrayList<>();
     private final List<Sword> swords = new ArrayList<>();
 
-    FlyingSwords(GamePanel gp) {
+    FlyingSwords(GamePanel gp, SwordIntent intent) {
         this.gp = gp;
+        this.intent = intent;
         add("/Aset/SwordTaoist/pedang.png", 0);     // pedang biru Taoist
         add("/Aset/BasicSword.png", -45);
         add("/drop/fishing/coral_cutlass.png", -45);     // Coral Cutlass
@@ -154,6 +156,7 @@ final class FlyingSwords {
         s.slashY = cy(t);
         s.slashAngle = s.angle;
         int damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).scaleDamage(DAMAGE);
+        damage = intent.damage(t, damage);
         gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).struck = t;
         if (t.life <= damage) t.noRewardKill = true;        // sama seperti hero lain: kill-nya bukan punya player
         t.takeDamageFromGuardian(damage, null);
