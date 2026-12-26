@@ -153,8 +153,11 @@ final class FlyingSwords {
         s.slashX = cx(t);
         s.slashY = cy(t);
         s.slashAngle = s.angle;
-        if (t.life <= DAMAGE) t.noRewardKill = true;        // sama seperti hero lain: kill-nya bukan punya player
-        t.takeDamageFromGuardian(DAMAGE, null);
+        int damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).scaleDamage(DAMAGE);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).struck = t;
+        if (t.life <= damage) t.noRewardKill = true;        // sama seperti hero lain: kill-nya bukan punya player
+        t.takeDamageFromGuardian(damage, null);
+        if (t.life > 0 && !t.isDead) t.noRewardKill = false;
         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
     }
 

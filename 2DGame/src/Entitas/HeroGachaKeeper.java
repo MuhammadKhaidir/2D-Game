@@ -84,6 +84,7 @@ public class HeroGachaKeeper extends Entity {
             return JuggernautLook.get().idle[0].getSubimage(JuggernautLook.FOOT_X - 64, JuggernautLook.FOOT_Y - 103, 128, 128);
         if (h == Main.HeroRoster.Hero.NYX) return Nyx.portrait();
         if (h == Main.HeroRoster.Hero.HELLFLAME) return Hellflame.portrait();
+        if (h == Main.HeroRoster.Hero.SWORD_TAOIST) return SwordTaoist.portrait();
         return RoyalWizardLook.get().idle[0].getSubimage(12, 8, 40, 40);
     }
 

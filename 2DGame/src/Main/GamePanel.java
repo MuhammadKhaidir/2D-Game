@@ -97,7 +97,7 @@ public class GamePanel extends JPanel implements Runnable{
 	// npc
 	public PotionMerchant potionMerchant;
 	public ArmorMerchant armorMerchant;
-	public Entitas.SwordTaoist swordTaoist; // Sword Taoist, baru desain idle melayang di istana (Entitas/SwordTaoist.java)
+	public Entitas.SwordTaoist swordTaoist; // Sword Taoist, muncul setelah didapat dari gacha (Entitas/SwordTaoist.java)
 	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
 	public UI.HeroGachaUI heroGacha;
 	public UI.HeroSkillCommandUI heroSkillCommand;
@@ -644,7 +644,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	    heroKeeper = new Entitas.HeroGachaKeeper(this);
 	    heroKeeper.initDialog();
-	    swordTaoist = new Entitas.SwordTaoist(this);
+	    // Sword Taoist muncul setelah didapat dari gacha (HeroRoster)
 	    npc[5] = heroKeeper;
 
 	    mainMenu.active = true;                        // matiin main menu

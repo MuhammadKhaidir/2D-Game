@@ -22,7 +22,7 @@ public class HeroGachaUI {
     public boolean visible = false;
 
     private static final int PANEL_W = 720, PANEL_H = 420;
-    private static final int CARD_W = 160, CARD_H = 210; // empat kartu muat satu baris
+    private static final int CARD_W = 132, CARD_H = 210; // lima kartu muat satu baris
     private static final int ROLL_FRAMES = 70;           // lama animasi pemanggilan
 
     private static final Font TITLE = new Font("Monospaced", Font.BOLD, 18);

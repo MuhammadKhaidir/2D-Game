@@ -4,6 +4,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,11 +15,11 @@ import Main.GamePanel;
 
 /**
  * Sword Taoist: melayang di atas pedang biru di alun-alun istana, menyerang musuh yang mendekat dengan pedang
- * terbang (FlyingSwords). Diam di tempat; belum punya HP / tabrakan dan belum masuk gacha.
+ * terbang (FlyingSwords). Didapat dari gacha; bisa dipanggil ikut player.
  * Sprite: src/Aset/SwordTaoist/idle.png (dibuat tools/generate_sword_taoist.py).
  * Baris = arah (0 depan, 1 belakang, 2 kiri, 3 kanan), kolom = frame.
  */
-public class SwordTaoist {
+public class SwordTaoist extends Entity {
 
     private static final String NAME = "Sword Taoist";
     private static final int HOME_COL = 697, HOME_ROW = 148;    // alun-alun, di sebelah Seraphine
@@ -27,19 +28,36 @@ public class SwordTaoist {
 
     private static final int SIGHT_TILES = 7, COOLDOWN = 75;
 
-    private final GamePanel gp;
+    private static final int MAX_LIFE = 1300, SPEED = 4, DEF = 10, RESPAWN = 1200;
+    private static final int STOP_TILES = 2, FAR_TILES = 12, WANDER_TILES = 3;
+
+    private enum State { POST, FOLLOW, RETURN }
+    private State state = State.POST;
+    private final RaiderPathing path;
+    private final HeroRegen regen = new HeroRegen();
+    private int homeX, homeY, goalX, goalY, rest, deadTicks;
     private final FlyingSwords swords;
     private int cooldown;
     private int facing = -1;                                     // -1 = lagi santai (berputar pelan)
     private final BufferedImage[][] idle = new BufferedImage[4][FRAMES];
-    public final int x, y;
     private int tick;
 
     public SwordTaoist(GamePanel gp) {
+        super(gp);
         this.gp = gp;
+        name = NAME;
+        maxLife = life = MAX_LIFE;
+        solidArea = new Rectangle(8, 16, 32, 32);
+        solidAreaDefaultX = solidArea.x;
+        solidAreaDefaultY = solidArea.y;
+        path = new RaiderPathing(gp, this);
         swords = new FlyingSwords(gp);
         x = HOME_COL * gp.tileSize;
         y = HOME_ROW * gp.tileSize;
+        load();
+    }
+
+    private void load() {
         try (InputStream in = SwordTaoist.class.getResourceAsStream("/Aset/SwordTaoist/idle.png")) {
             if (in == null) {
                 System.err.println("[SwordTaoist] sprite nggak ketemu (Refresh project di Eclipse)");
@@ -54,27 +72,149 @@ public class SwordTaoist {
         }
     }
 
+    public static SwordTaoist spawn(GamePanel gp) {
+        SwordTaoist t = new SwordTaoist(gp);
+        t.x = HOME_COL * gp.tileSize;
+        t.y = HOME_ROW * gp.tileSize;
+        t.homeX = t.goalX = t.x;
+        t.homeY = t.goalY = t.y;
+        return t;
+    }
+
+    public static BufferedImage portrait() {
+        try (InputStream in = SwordTaoist.class.getResourceAsStream("/Aset/SwordTaoist/idle.png")) {
+            return ImageIO.read(in).getSubimage(0, 0, FRAME, FRAME);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static int baseLife() { return MAX_LIFE; }
+    public static String passiveInfo() { return "Sword Ward: +" + DEF + " DEF"; }
+    public static HeroSkillInfo[] skillInfos() {
+        return new HeroSkillInfo[] { new HeroSkillInfo("taoist_swords", "Flying Swords", "60 per sword",
+                SIGHT_TILES + " tiles", "Auto", "Sends flying swords at the nearest enemy") };
+    }
+
+    public boolean isAlive() { return !isDead && life > 0; }
+    public boolean isFollowing() { return isAlive() && state == State.FOLLOW; }
+    public Rectangle getBodyBox() { return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height); }
+
+    public void toggleCall() {
+        if (!gp.inOutsideWorld() || !isAlive()) return;
+        if (state == State.FOLLOW) { state = State.RETURN; return; }
+        if (gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) return;
+        state = State.FOLLOW;
+    }
+
+    @Override
     public void update() {
+        move();
+        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).update(this, isAlive(), gearDir(), NAME, isFollowing());
+    }
+
+    private int gearDir() { return facing < 0 ? 0 : facing; }
+
+    private void move() {
         tick++;
+        if (isDead) {
+            if (++deadTicks >= RESPAWN) respawn();
+            return;
+        }
+        regen.update(this);
         if (cooldown > 0) cooldown--;
+        int ts = gp.tileSize, dx = 0, dy = 0;
+        if (state == State.FOLLOW) {
+            dx = gp.player.x - x; dy = gp.player.y - y;
+            double d = Math.hypot(dx, dy);
+            if (d > FAR_TILES * ts) { warpNearPlayer(); dx = dy = 0; }
+            else if (d <= STOP_TILES * ts) dx = dy = 0;
+        } else if (state == State.RETURN) {
+            dx = homeX - x; dy = homeY - y;
+            if (Math.hypot(dx, dy) <= ts / 2) { x = homeX; y = homeY; state = State.POST; dx = dy = 0; }
+        } else {                                                 // patroli santai di sekitar pos
+            if (rest > 0) rest--;
+            else {
+                dx = goalX - x; dy = goalY - y;
+                if (Math.hypot(dx, dy) <= SPEED * 2 || rest < -200) pickGoal(); else rest--;
+            }
+        }
+        if (dx != 0 || dy != 0) {
+            path.step(dx, dy, state == State.POST ? SPEED / 2 : SPEED);
+            face(path.faceDX, path.faceDY);
+        }
+
         Entity enemy = findEnemy();
         swords.update(enemy);
         if (enemy == null) {
-            if (!swords.busy()) facing = -1;
+            if (!swords.busy() && dx == 0 && dy == 0 && state == State.POST) facing = -1;
             return;
         }
-        double dx = enemy.x - x, dy = enemy.y - y;
-        facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+        face(enemy.x - x, enemy.y - y);
         if (cooldown == 0 && !swords.busy()) {
-            swords.cast(x + gp.tileSize / 2.0, y - LIFT, enemy);
+            swords.cast(x + ts / 2.0, y - LIFT, enemy);
             cooldown = COOLDOWN;
         }
     }
+
+    private void pickGoal() {
+        int r = WANDER_TILES * gp.tileSize;
+        goalX = homeX + (int) (Math.random() * (2 * r + 1)) - r;
+        goalY = homeY + (int) (Math.random() * (2 * r + 1)) - r;
+        rest = 60 + (int) (Math.random() * 120);
+    }
+
+    private void face(int dx, int dy) {
+        if (dx != 0 || dy != 0) facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+    }
+
+    private void warpNearPlayer() {
+        for (int k = 0; k < 16; k++) {
+            double a = k * Math.PI / 8;
+            int nx = gp.player.x + (int) (Math.cos(a) * 2 * gp.tileSize);
+            int ny = gp.player.y + (int) (Math.sin(a) * 2 * gp.tileSize);
+            if (!gp.colision.isBlockedByWorld(solidArea, nx, ny)) { x = nx; y = ny; return; }
+        }
+    }
+
+    @Override
+    public void takeDamage(int damage, player attacker) {
+        if (isDead || damage <= 0) return;
+        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).reduce(Math.max(1, damage - DEF));
+        if (damage > 0) super.takeDamage(damage, attacker);
+    }
+
+    public void takeDamageFromMonster(int damage, Entity attacker) { takeDamage(damage, (player) null); }
+
+    @Override
+    public void takeDamageFromGuardian(int damage, Guardian attacker) { takeDamage(damage, (player) null); }
+
+    @Override
+    public void onDeath() { deadTicks = 0; state = State.POST; }
+
+    @Override
+    public void respawn() {
+        super.respawn();
+        x = goalX = homeX;
+        y = goalY = homeY;
+        deadTicks = 0;
+        state = State.POST;
+    }
+
+    public void escortArrive(int nx, int ny) { x = nx; y = ny; }
+    public void escortLeaveDead() { x = homeX; y = homeY; }
 
     /** Musuh hidup terdekat dalam jangkauan: monster + Guardian merah. */
     private Entity findEnemy() {
         Entity best = null;
         double bestDistance = SIGHT_TILES * gp.tileSize;
+        if (!gp.inOutsideWorld()) {
+            for (Entity e : gp.heroEscort.domainEnemies()) {
+                double d = Math.hypot(e.x - x, e.y - y);
+                if (d < bestDistance) { bestDistance = d; best = e; }
+            }
+            return best;
+        }
         for (Entity e : gp.monsters) {
             if (e == null || !RoyalWizard.isLive(e)) continue;
             double d = Math.hypot(e.x - x, e.y - y);
@@ -98,13 +238,21 @@ public class SwordTaoist {
     }
 
     public boolean isOnScreen() {
+        if (!isAlive()) return false;
         int ts = gp.tileSize;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         return sx + ts * 3 > gp.viewMinX() && sx - ts * 2 < gp.viewMaxX()
                 && sy + ts * 3 > gp.viewMinY() && sy - ts * 2 < gp.viewMaxY();
     }
 
+    @Override
     public void draw(Graphics2D g2) {
+        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).draw(g2, this, isAlive(), gearDir(), () -> drawHero(g2));
+        if (!gp.inOutsideWorld()) swords.draw(g2);
+    }
+
+    private void drawHero(Graphics2D g2) {
+        if (!isAlive()) return;
         int ts = gp.tileSize, size = ts * 2;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         int bob = (int) Math.round(Math.sin(tick * 0.06) * 4);

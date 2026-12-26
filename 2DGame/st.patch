@@ -1,0 +1,763 @@
+diff --git a/2DGame/src/Entitas/DrownedSoldier.java b/2DGame/src/Entitas/DrownedSoldier.java
+index be61292..f39518c 100644
+--- a/2DGame/src/Entitas/DrownedSoldier.java
++++ b/2DGame/src/Entitas/DrownedSoldier.java
+@@ -514,6 +514,7 @@ public class DrownedSoldier extends Entity {
+         else if (target instanceof Juggernaut) ((Juggernaut) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
++            else if (target instanceof Entitas.SwordTaoist) ((Entitas.SwordTaoist) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+             else if (target instanceof Hellflame) ((Hellflame) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+         else target.takeDamage(MonsterLevel.scale(this, ATTACK_DAMAGE));
+     }
+diff --git a/2DGame/src/Entitas/FlyingSwords.java b/2DGame/src/Entitas/FlyingSwords.java
+index 58d3e62..6c64c78 100644
+--- a/2DGame/src/Entitas/FlyingSwords.java
++++ b/2DGame/src/Entitas/FlyingSwords.java
+@@ -153,8 +153,11 @@ final class FlyingSwords {
+         s.slashX = cx(t);
+         s.slashY = cy(t);
+         s.slashAngle = s.angle;
+-        if (t.life <= DAMAGE) t.noRewardKill = true;        // sama seperti hero lain: kill-nya bukan punya player
+-        t.takeDamageFromGuardian(DAMAGE, null);
++        int damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).scaleDamage(DAMAGE);
++        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).struck = t;
++        if (t.life <= damage) t.noRewardKill = true;        // sama seperti hero lain: kill-nya bukan punya player
++        t.takeDamageFromGuardian(damage, null);
++        if (t.life > 0 && !t.isDead) t.noRewardKill = false;
+         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
+     }
+ 
+diff --git a/2DGame/src/Entitas/Golem.java b/2DGame/src/Entitas/Golem.java
+index 72a84b6..750e16d 100644
+--- a/2DGame/src/Entitas/Golem.java
++++ b/2DGame/src/Entitas/Golem.java
+@@ -607,6 +607,8 @@ public class Golem extends Entity {
+             ((Nyx) target).takeDamageFromMonster(dmg, this);
+         } else if (target instanceof Hellflame) {
+             ((Hellflame) target).takeDamageFromMonster(dmg, this);
++        } else if (target instanceof Entitas.SwordTaoist) {
++            ((Entitas.SwordTaoist) target).takeDamageFromMonster(dmg, this);
+         } else if (target instanceof Pendekar) {
+             ((Pendekar) target).takeDamageFromMonster(dmg, this);
+         }
+diff --git a/2DGame/src/Entitas/Golemite.java b/2DGame/src/Entitas/Golemite.java
+index f5417b7..12c8187 100644
+--- a/2DGame/src/Entitas/Golemite.java
++++ b/2DGame/src/Entitas/Golemite.java
+@@ -435,6 +435,8 @@ public class Golemite extends Entity {
+                 ((Pendekar) target).takeDamageFromMonster(dmg, this);
+             } else if (target instanceof Hellflame) {
+             ((Hellflame) target).takeDamageFromMonster(dmg, this);
++            } else if (target instanceof Entitas.SwordTaoist) {
++            ((Entitas.SwordTaoist) target).takeDamageFromMonster(dmg, this);
+         }
+     }
+ 
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index a058280..641c106 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -953,7 +953,7 @@ public class Guardian extends Entity {
+                 }
+             }
+             if (hostile) {
+-                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame, gp.pendekar };
++                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame, gp.swordTaoist, gp.pendekar };
+                 for (Entity candidate : heroes) {
+                     if (candidate == null || candidate == ignoreTarget || candidate.isDead
+                             || candidate.life <= 0 || candidate.solidArea == null) continue;
+@@ -1138,7 +1138,7 @@ public class Guardian extends Entity {
+                 Guardian other = (Guardian) t;
+                 return other.kingdomWar && other.hostile != hostile && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+             }
+-            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame || t == gp.pendekar)
++            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame || t == gp.swordTaoist || t == gp.pendekar)
+                     && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
+         }
+         if (t instanceof Golem && !((Golem) t).isAlive()) return false;
+diff --git a/2DGame/src/Entitas/HeroEscort.java b/2DGame/src/Entitas/HeroEscort.java
+index d5ed2cd..6ecc147 100644
+--- a/2DGame/src/Entitas/HeroEscort.java
++++ b/2DGame/src/Entitas/HeroEscort.java
+@@ -25,7 +25,7 @@ public final class HeroEscort {
+     private final GamePanel gp;
+     private String lastPlace = "out";
+     /** Pahlawan ini lagi ikut player di dunia dalam (termasuk yang gugur di dalam dan belum bangkit). */
+-    private boolean jugIn, nyxIn, hfIn;
++    private boolean jugIn, nyxIn, hfIn, stIn;
+ 
+     public HeroEscort(GamePanel gp) {
+         this.gp = gp;
+@@ -51,10 +51,12 @@ public final class HeroEscort {
+         jugIn = stays(jugIn, gp.juggernaut != null && gp.juggernaut.isFollowing(), gp.juggernaut != null && gp.juggernaut.isAlive());
+         nyxIn = stays(nyxIn, gp.nyx != null && gp.nyx.isFollowing(), gp.nyx != null && gp.nyx.isAlive());
+         hfIn = stays(hfIn, gp.hellflame != null && gp.hellflame.isFollowing(), gp.hellflame != null && gp.hellflame.isAlive());
++        stIn = stays(stIn, gp.swordTaoist != null && gp.swordTaoist.isFollowing(), gp.swordTaoist != null && gp.swordTaoist.isAlive());
+         if (gp.isWorldFrozen()) return;
+         if (jugIn) gp.juggernaut.update();    // yang gugur juga di-update: timer bangkit & animasi roboh tetap jalan
+         if (nyxIn) gp.nyx.update();
+         if (hfIn) gp.hellflame.update();
++        if (stIn) gp.swordTaoist.update();
+     }
+ 
+     /** Masih ikut kalau lagi ikut jalan; yang gugur di dalam tetap "di dalam" sampai bangkit (setelah bangkit dia di pos dunia luar). */
+@@ -68,6 +70,7 @@ public final class HeroEscort {
+         if (hero == gp.juggernaut) return jugIn;
+         if (hero == gp.nyx) return nyxIn;
+         if (hero == gp.hellflame) return hfIn;
++        if (hero == gp.swordTaoist) return stIn;
+         return false;
+     }
+ 
+@@ -78,6 +81,7 @@ public final class HeroEscort {
+         if (jugIn && gp.juggernaut != null) out.add(gp.juggernaut);
+         if (nyxIn && gp.nyx != null) out.add(gp.nyx);
+         if (hfIn && gp.hellflame != null) out.add(gp.hellflame);
++        if (stIn && gp.swordTaoist != null) out.add(gp.swordTaoist);
+         return out;
+     }
+ 
+@@ -119,12 +123,15 @@ public final class HeroEscort {
+         boolean jugFallen = jugIn && gp.juggernaut != null && !gp.juggernaut.isAlive();
+         boolean nyxFallen = nyxIn && gp.nyx != null && !gp.nyx.isAlive();
+         boolean hfFallen = hfIn && gp.hellflame != null && !gp.hellflame.isAlive();
++        boolean stFallen = stIn && gp.swordTaoist != null && !gp.swordTaoist.isAlive();
+         jugIn = gp.juggernaut != null && gp.juggernaut.isFollowing();
+         nyxIn = gp.nyx != null && gp.nyx.isFollowing();
+         hfIn = gp.hellflame != null && gp.hellflame.isFollowing();
++        stIn = gp.swordTaoist != null && gp.swordTaoist.isFollowing();
+         if (jugFallen) gp.juggernaut.escortLeaveDead();
+         if (nyxFallen) gp.nyx.escortLeaveDead();
+         if (hfFallen) gp.hellflame.escortLeaveDead();
++        if (stFallen) gp.swordTaoist.escortLeaveDead();
+         if (jugIn) {
+             int[] s = spot(gp.juggernaut.solidArea, taken);
+             gp.juggernaut.escortArrive(s[0], s[1]);
+@@ -140,6 +147,11 @@ public final class HeroEscort {
+             gp.hellflame.escortArrive(s[0], s[1]);
+             taken.add(s);
+         }
++        if (stIn) {
++            int[] s = spot(gp.swordTaoist.solidArea, taken);
++            gp.swordTaoist.escortArrive(s[0], s[1]);
++            taken.add(s);
++        }
+     }
+ 
+     /** Titik bebas terdekat di sekitar player (nggak menembus tembok, nggak numpuk dengan pahlawan lain); mentok: di tempat player. */
+diff --git a/2DGame/src/Entitas/HeroGachaKeeper.java b/2DGame/src/Entitas/HeroGachaKeeper.java
+index 0495b3f..5d0baeb 100644
+--- a/2DGame/src/Entitas/HeroGachaKeeper.java
++++ b/2DGame/src/Entitas/HeroGachaKeeper.java
+@@ -84,6 +84,7 @@ public class HeroGachaKeeper extends Entity {
+             return JuggernautLook.get().idle[0].getSubimage(JuggernautLook.FOOT_X - 64, JuggernautLook.FOOT_Y - 103, 128, 128);
+         if (h == Main.HeroRoster.Hero.NYX) return Nyx.portrait();
+         if (h == Main.HeroRoster.Hero.HELLFLAME) return Hellflame.portrait();
++        if (h == Main.HeroRoster.Hero.SWORD_TAOIST) return SwordTaoist.portrait();
+         return RoyalWizardLook.get().idle[0].getSubimage(12, 8, 40, 40);
+     }
+ 
+diff --git a/2DGame/src/Entitas/MobForm.java b/2DGame/src/Entitas/MobForm.java
+index 8dffca4..f92b44d 100644
+--- a/2DGame/src/Entitas/MobForm.java
++++ b/2DGame/src/Entitas/MobForm.java
+@@ -17,7 +17,7 @@ import Main.GamePanel;
+  */
+ public final class MobForm {
+ 
+-    public static final String[] HEROES = { "Pendekar", "Juggernaut", "Nyx", "Hellflame", "Royal Wizard", "Guardian (biru)" };
++    public static final String[] HEROES = { "Pendekar", "Juggernaut", "Nyx", "Hellflame", "Sword Taoist", "Royal Wizard", "Guardian (biru)" };
+     public static final String[] MONSTERS = { "Slime", "Goblin", "Orc", "Wolf", "Werewolf", "Skeleton", "Golem", "Golemite",
+             "Zombie", "Zombie Berotot", "Mummy", "Zombie Juggernaut", "Mummy Juggernaut", "Skull Juggernaut",
+             "Red Skull Juggernaut", "Drowned Soldier", "Wizard", "Guardian (merah)", "Monster Batu" };
+@@ -63,6 +63,10 @@ public final class MobForm {
+                 idle = l.idle; walk = l.walk; attacks.add(l.attack3); attacks.add(l.attack4);
+                 break;
+             }
++            case "Sword Taoist":
++                idle = sheet("/Aset/SwordTaoist/idle.png", 64);
++                walk = idle; attacks.add(idle);
++                break;
+             case "Royal Wizard": {
+                 RoyalWizardLook l = RoyalWizardLook.get();
+                 idle = new BufferedImage[4][];
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+index 8b426a2..4c5cc5c 100644
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -219,6 +219,10 @@ public class Skeleton extends Entity {
+             double d = Tamed.MinionTargeting.distance(this, gp.hellflame);
+             if (d < best) { best = d; nearest = gp.hellflame; }
+         }
++        if (gp.inOutsideWorld() && Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) {
++            double d = Tamed.MinionTargeting.distance(this, gp.swordTaoist);
++            if (d < best) { best = d; nearest = gp.swordTaoist; }
++        }
+         return nearest;
+     }
+ 
+@@ -345,6 +349,13 @@ public class Skeleton extends Entity {
+             double hd = Math.hypot(hdx, hdy);
+             if (hd < minDist) { minDist = hd; target = gp.hellflame; distX = hdx; distY = hdy; }
+         }
++        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) {
++            int hx = gp.swordTaoist.x + gp.swordTaoist.solidArea.x + gp.swordTaoist.solidArea.width / 2;
++            int hy = gp.swordTaoist.y + gp.swordTaoist.solidArea.y + gp.swordTaoist.solidArea.height / 2;
++            int hdx = hx - skCX, hdy = hy - skCY;
++            double hd = Math.hypot(hdx, hdy);
++            if (hd < minDist) { minDist = hd; target = gp.swordTaoist; distX = hdx; distY = hdy; }
++        }
+ 
+         if (!castleRaider) {
+             target = Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, target, detectionRange);
+@@ -605,6 +616,7 @@ public class Skeleton extends Entity {
+             else if (target instanceof Nyx)
+                 ((Nyx) target).takeDamageFromMonster(this.attackDamage, this);
+             else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(this.attackDamage, this);
++            else if (target instanceof Entitas.SwordTaoist) ((Entitas.SwordTaoist) target).takeDamageFromMonster(this.attackDamage, this);
+             else if (target instanceof Hellflame)
+                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
+             else if (target instanceof Guardian || target instanceof RoyalWizard)
+diff --git a/2DGame/src/Entitas/SkeletonHand.java b/2DGame/src/Entitas/SkeletonHand.java
+index d21b416..5e786be 100644
+--- a/2DGame/src/Entitas/SkeletonHand.java
++++ b/2DGame/src/Entitas/SkeletonHand.java
+@@ -121,7 +121,7 @@ public class SkeletonHand extends Entity {
+         }
+ 
+         // Kena pahlawan yang ikut ke sini
+-        for (Entity hero : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame, gp.pendekar }) {
++        for (Entity hero : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame, gp.swordTaoist, gp.pendekar }) {
+             if (!Tamed.MinionTargeting.heroTargetable(gp, hero)) continue;
+             if (atk.intersects(new Rectangle(hero.x + hero.solidArea.x, hero.y + hero.solidArea.y,
+                     hero.solidArea.width, hero.solidArea.height)))
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+index b3077e2..6e631e3 100644
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -215,6 +215,10 @@ public class SkeletonKing extends Entity {
+             double d = Tamed.MinionTargeting.distance(this, gp.hellflame);
+             if (d < best) { best = d; nearest = gp.hellflame; }
+         }
++        if (gp.inOutsideWorld() && Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) {
++            double d = Tamed.MinionTargeting.distance(this, gp.swordTaoist);
++            if (d < best) { best = d; nearest = gp.swordTaoist; }
++        }
+         return nearest;
+     }
+ 
+@@ -599,6 +603,10 @@ public class SkeletonKing extends Entity {
+             double d = Tamed.MinionTargeting.distance(gp.hellflame, this);
+             if (d < minDist) { minDist = d; nearest = gp.hellflame; }
+         }
++        if (Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) {
++            double d = Tamed.MinionTargeting.distance(gp.swordTaoist, this);
++            if (d < minDist) { minDist = d; nearest = gp.swordTaoist; }
++        }
+         return Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, nearest, gp.tileSize * 8.0);
+     }
+ 
+@@ -652,6 +660,8 @@ public class SkeletonKing extends Entity {
+                 ((Pendekar) currentTarget).takeDamageFromMonster(attackDamage, this);
+             } else if (currentTarget instanceof Hellflame) {
+                 ((Hellflame) currentTarget).takeDamageFromMonster(attackDamage, this);
++            } else if (currentTarget instanceof Entitas.SwordTaoist) {
++                ((Entitas.SwordTaoist) currentTarget).takeDamageFromMonster(attackDamage, this);
+             }
+         }
+     }
+diff --git a/2DGame/src/Entitas/SwordTaoist.java b/2DGame/src/Entitas/SwordTaoist.java
+index 4a91f47..1887734 100644
+--- a/2DGame/src/Entitas/SwordTaoist.java
++++ b/2DGame/src/Entitas/SwordTaoist.java
+@@ -4,6 +4,7 @@ import java.awt.Color;
+ import java.awt.Font;
+ import java.awt.FontMetrics;
+ import java.awt.Graphics2D;
++import java.awt.Rectangle;
+ import java.awt.image.BufferedImage;
+ import java.io.IOException;
+ import java.io.InputStream;
+@@ -14,11 +15,11 @@ import Main.GamePanel;
+ 
+ /**
+  * Sword Taoist: melayang di atas pedang biru di alun-alun istana, menyerang musuh yang mendekat dengan pedang
+- * terbang (FlyingSwords). Diam di tempat; belum punya HP / tabrakan dan belum masuk gacha.
++ * terbang (FlyingSwords). Didapat dari gacha; bisa dipanggil ikut player.
+  * Sprite: src/Aset/SwordTaoist/idle.png (dibuat tools/generate_sword_taoist.py).
+  * Baris = arah (0 depan, 1 belakang, 2 kiri, 3 kanan), kolom = frame.
+  */
+-public class SwordTaoist {
++public class SwordTaoist extends Entity {
+ 
+     private static final String NAME = "Sword Taoist";
+     private static final int HOME_COL = 697, HOME_ROW = 148;    // alun-alun, di sebelah Seraphine
+@@ -27,19 +28,36 @@ public class SwordTaoist {
+ 
+     private static final int SIGHT_TILES = 7, COOLDOWN = 75;
+ 
+-    private final GamePanel gp;
++    private static final int MAX_LIFE = 1300, SPEED = 4, DEF = 10, RESPAWN = 1200;
++    private static final int STOP_TILES = 2, FAR_TILES = 12, WANDER_TILES = 3;
++
++    private enum State { POST, FOLLOW, RETURN }
++    private State state = State.POST;
++    private final RaiderPathing path;
++    private final HeroRegen regen = new HeroRegen();
++    private int homeX, homeY, goalX, goalY, rest, deadTicks;
+     private final FlyingSwords swords;
+     private int cooldown;
+     private int facing = -1;                                     // -1 = lagi santai (berputar pelan)
+     private final BufferedImage[][] idle = new BufferedImage[4][FRAMES];
+-    public final int x, y;
+     private int tick;
+ 
+     public SwordTaoist(GamePanel gp) {
++        super(gp);
+         this.gp = gp;
++        name = NAME;
++        maxLife = life = MAX_LIFE;
++        solidArea = new Rectangle(8, 16, 32, 32);
++        solidAreaDefaultX = solidArea.x;
++        solidAreaDefaultY = solidArea.y;
++        path = new RaiderPathing(gp, this);
+         swords = new FlyingSwords(gp);
+         x = HOME_COL * gp.tileSize;
+         y = HOME_ROW * gp.tileSize;
++        load();
++    }
++
++    private void load() {
+         try (InputStream in = SwordTaoist.class.getResourceAsStream("/Aset/SwordTaoist/idle.png")) {
+             if (in == null) {
+                 System.err.println("[SwordTaoist] sprite nggak ketemu (Refresh project di Eclipse)");
+@@ -54,27 +72,149 @@ public class SwordTaoist {
+         }
+     }
+ 
++    public static SwordTaoist spawn(GamePanel gp) {
++        SwordTaoist t = new SwordTaoist(gp);
++        t.x = HOME_COL * gp.tileSize;
++        t.y = HOME_ROW * gp.tileSize;
++        t.homeX = t.goalX = t.x;
++        t.homeY = t.goalY = t.y;
++        return t;
++    }
++
++    public static BufferedImage portrait() {
++        try (InputStream in = SwordTaoist.class.getResourceAsStream("/Aset/SwordTaoist/idle.png")) {
++            return ImageIO.read(in).getSubimage(0, 0, FRAME, FRAME);
++        } catch (IOException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
++    public static int baseLife() { return MAX_LIFE; }
++    public static String passiveInfo() { return "Sword Ward: +" + DEF + " DEF"; }
++    public static HeroSkillInfo[] skillInfos() {
++        return new HeroSkillInfo[] { new HeroSkillInfo("taoist_swords", "Flying Swords", "60 per sword",
++                SIGHT_TILES + " tiles", "Auto", "Sends flying swords at the nearest enemy") };
++    }
++
++    public boolean isAlive() { return !isDead && life > 0; }
++    public boolean isFollowing() { return isAlive() && state == State.FOLLOW; }
++    public Rectangle getBodyBox() { return new Rectangle(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height); }
++
++    public void toggleCall() {
++        if (!gp.inOutsideWorld() || !isAlive()) return;
++        if (state == State.FOLLOW) { state = State.RETURN; return; }
++        if (gp.heroRoster.calledCount() >= Main.HeroRoster.MAX_CALLED_HEROES) return;
++        state = State.FOLLOW;
++    }
++
++    @Override
+     public void update() {
++        move();
++        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).update(this, isAlive(), gearDir(), NAME, isFollowing());
++    }
++
++    private int gearDir() { return facing < 0 ? 0 : facing; }
++
++    private void move() {
+         tick++;
++        if (isDead) {
++            if (++deadTicks >= RESPAWN) respawn();
++            return;
++        }
++        regen.update(this);
+         if (cooldown > 0) cooldown--;
++        int ts = gp.tileSize, dx = 0, dy = 0;
++        if (state == State.FOLLOW) {
++            dx = gp.player.x - x; dy = gp.player.y - y;
++            double d = Math.hypot(dx, dy);
++            if (d > FAR_TILES * ts) { warpNearPlayer(); dx = dy = 0; }
++            else if (d <= STOP_TILES * ts) dx = dy = 0;
++        } else if (state == State.RETURN) {
++            dx = homeX - x; dy = homeY - y;
++            if (Math.hypot(dx, dy) <= ts / 2) { x = homeX; y = homeY; state = State.POST; dx = dy = 0; }
++        } else {                                                 // patroli santai di sekitar pos
++            if (rest > 0) rest--;
++            else {
++                dx = goalX - x; dy = goalY - y;
++                if (Math.hypot(dx, dy) <= SPEED * 2 || rest < -200) pickGoal(); else rest--;
++            }
++        }
++        if (dx != 0 || dy != 0) {
++            path.step(dx, dy, state == State.POST ? SPEED / 2 : SPEED);
++            face(path.faceDX, path.faceDY);
++        }
++
+         Entity enemy = findEnemy();
+         swords.update(enemy);
+         if (enemy == null) {
+-            if (!swords.busy()) facing = -1;
++            if (!swords.busy() && dx == 0 && dy == 0 && state == State.POST) facing = -1;
+             return;
+         }
+-        double dx = enemy.x - x, dy = enemy.y - y;
+-        facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
++        face(enemy.x - x, enemy.y - y);
+         if (cooldown == 0 && !swords.busy()) {
+-            swords.cast(x + gp.tileSize / 2.0, y - LIFT, enemy);
++            swords.cast(x + ts / 2.0, y - LIFT, enemy);
+             cooldown = COOLDOWN;
+         }
+     }
+ 
++    private void pickGoal() {
++        int r = WANDER_TILES * gp.tileSize;
++        goalX = homeX + (int) (Math.random() * (2 * r + 1)) - r;
++        goalY = homeY + (int) (Math.random() * (2 * r + 1)) - r;
++        rest = 60 + (int) (Math.random() * 120);
++    }
++
++    private void face(int dx, int dy) {
++        if (dx != 0 || dy != 0) facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
++    }
++
++    private void warpNearPlayer() {
++        for (int k = 0; k < 16; k++) {
++            double a = k * Math.PI / 8;
++            int nx = gp.player.x + (int) (Math.cos(a) * 2 * gp.tileSize);
++            int ny = gp.player.y + (int) (Math.sin(a) * 2 * gp.tileSize);
++            if (!gp.colision.isBlockedByWorld(solidArea, nx, ny)) { x = nx; y = ny; return; }
++        }
++    }
++
++    @Override
++    public void takeDamage(int damage, player attacker) {
++        if (isDead || damage <= 0) return;
++        damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).reduce(Math.max(1, damage - DEF));
++        if (damage > 0) super.takeDamage(damage, attacker);
++    }
++
++    public void takeDamageFromMonster(int damage, Entity attacker) { takeDamage(damage, (player) null); }
++
++    @Override
++    public void takeDamageFromGuardian(int damage, Guardian attacker) { takeDamage(damage, (player) null); }
++
++    @Override
++    public void onDeath() { deadTicks = 0; state = State.POST; }
++
++    @Override
++    public void respawn() {
++        super.respawn();
++        x = goalX = homeX;
++        y = goalY = homeY;
++        deadTicks = 0;
++        state = State.POST;
++    }
++
++    public void escortArrive(int nx, int ny) { x = nx; y = ny; }
++    public void escortLeaveDead() { x = homeX; y = homeY; }
++
+     /** Musuh hidup terdekat dalam jangkauan: monster + Guardian merah. */
+     private Entity findEnemy() {
+         Entity best = null;
+         double bestDistance = SIGHT_TILES * gp.tileSize;
++        if (!gp.inOutsideWorld()) {
++            for (Entity e : gp.heroEscort.domainEnemies()) {
++                double d = Math.hypot(e.x - x, e.y - y);
++                if (d < bestDistance) { bestDistance = d; best = e; }
++            }
++            return best;
++        }
+         for (Entity e : gp.monsters) {
+             if (e == null || !RoyalWizard.isLive(e)) continue;
+             double d = Math.hypot(e.x - x, e.y - y);
+@@ -98,13 +238,21 @@ public class SwordTaoist {
+     }
+ 
+     public boolean isOnScreen() {
++        if (!isAlive()) return false;
+         int ts = gp.tileSize;
+         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+         return sx + ts * 3 > gp.viewMinX() && sx - ts * 2 < gp.viewMaxX()
+                 && sy + ts * 3 > gp.viewMinY() && sy - ts * 2 < gp.viewMaxY();
+     }
+ 
++    @Override
+     public void draw(Graphics2D g2) {
++        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).draw(g2, this, isAlive(), gearDir(), () -> drawHero(g2));
++        if (!gp.inOutsideWorld()) swords.draw(g2);
++    }
++
++    private void drawHero(Graphics2D g2) {
++        if (!isAlive()) return;
+         int ts = gp.tileSize, size = ts * 2;
+         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
+         int bob = (int) Math.round(Math.sin(tick * 0.06) * 4);
+diff --git a/2DGame/src/Entitas/TombSkullJuggernaut.java b/2DGame/src/Entitas/TombSkullJuggernaut.java
+index fc9e3bf..47484ed 100644
+--- a/2DGame/src/Entitas/TombSkullJuggernaut.java
++++ b/2DGame/src/Entitas/TombSkullJuggernaut.java
+@@ -97,6 +97,7 @@ public class TombSkullJuggernaut extends Skeleton {
+         double d = best == null ? Double.MAX_VALUE : Tamed.MinionTargeting.distance(this, best);
+         java.util.List<Entity> others = new java.util.ArrayList<>(gp.heroEscort.followers());
+         if (gp.deathTotemManager != null) others.addAll(gp.deathTotemManager.getMinions());
++        if (Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) others.add(gp.swordTaoist);
+         if (Tamed.MinionTargeting.heroTargetable(gp, gp.pendekar)) others.add(gp.pendekar);
+         for (Entity e : others) {
+             if (e == null || e.isDead || e.life <= 0 || e.solidArea == null) continue;
+diff --git a/2DGame/src/Entitas/Wizard.java b/2DGame/src/Entitas/Wizard.java
+index f1332f1..442f4d7 100644
+--- a/2DGame/src/Entitas/Wizard.java
++++ b/2DGame/src/Entitas/Wizard.java
+@@ -766,6 +766,7 @@ public class Wizard extends Entity {
+                 && gp.nyx.isAlive() && gp.nyx.solidArea != null) out.add(gp.nyx);
+         if (gp.inOutsideWorld() && gp.hellflame != null && gp.hellflame.isAlive()
+                 && gp.hellflame.solidArea != null) out.add(gp.hellflame);
++        if (Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) out.add(gp.swordTaoist);
+         if (Tamed.MinionTargeting.heroTargetable(gp, gp.pendekar)) out.add(gp.pendekar);
+         if (gp.guardians != null) {
+             for (Guardian g : gp.guardians) {
+diff --git a/2DGame/src/Entitas/monster.java b/2DGame/src/Entitas/monster.java
+index 49d0296..fdf30e7 100644
+--- a/2DGame/src/Entitas/monster.java
++++ b/2DGame/src/Entitas/monster.java
+@@ -569,6 +569,10 @@ public class monster extends Entity {
+                 double d = MinionTargeting.distance(this, gp.hellflame);
+                 if (d < best) { best = d; nearest = gp.hellflame; }
+             }
++            if (gp.inOutsideWorld() && MinionTargeting.heroTargetable(gp, gp.swordTaoist)) {
++                double d = MinionTargeting.distance(this, gp.swordTaoist);
++                if (d < best) { best = d; nearest = gp.swordTaoist; }
++            }
+             return nearest;
+         }
+         return MinionTargeting.findNearestTarget(gp, this, aggroRadius);
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index ebe230e..1aef55e 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -97,7 +97,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	// npc
+ 	public PotionMerchant potionMerchant;
+ 	public ArmorMerchant armorMerchant;
+-	public Entitas.SwordTaoist swordTaoist; // Sword Taoist, baru desain idle melayang di istana (Entitas/SwordTaoist.java)
++	public Entitas.SwordTaoist swordTaoist; // Sword Taoist, muncul setelah didapat dari gacha (Entitas/SwordTaoist.java)
+ 	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
+ 	public UI.HeroGachaUI heroGacha;
+ 	public UI.HeroSkillCommandUI heroSkillCommand;
+@@ -644,7 +644,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 
+ 	    heroKeeper = new Entitas.HeroGachaKeeper(this);
+ 	    heroKeeper.initDialog();
+-	    swordTaoist = new Entitas.SwordTaoist(this);
++	    // Sword Taoist muncul setelah didapat dari gacha (HeroRoster)
+ 	    npc[5] = heroKeeper;
+ 
+ 	    mainMenu.active = true;                        // matiin main menu
+diff --git a/2DGame/src/Main/HeroRoster.java b/2DGame/src/Main/HeroRoster.java
+index 17f4442..408f905 100644
+--- a/2DGame/src/Main/HeroRoster.java
++++ b/2DGame/src/Main/HeroRoster.java
+@@ -19,7 +19,8 @@ public class HeroRoster {
+         JUGGERNAUT("Juggernaut", "Giant berserker.", "Double-click in backpack"),
+         NYX("Nyx the Shadowblade", "1,800 HP / 105 DMG x2", "Double-click in backpack"),
+         ELDRIN("Eldrin the Wise", "Fireball + Meteor.", "Patrols fountain - gate"),
+-        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Double-click in backpack");
++        HELLFLAME("Hellflame", "1,500 HP / Prison + Tornado", "Double-click in backpack"),
++        SWORD_TAOIST("Sword Taoist", "1,300 HP / Flying Swords", "Double-click in backpack");
+ 
+         public final String title, desc, hint;
+         Hero(String title, String desc, String hint) { this.title = title; this.desc = desc; this.hint = hint; }
+@@ -50,13 +51,14 @@ public class HeroRoster {
+     public Item.HeroGear gear(Hero h) {
+         return gear.computeIfAbsent(h, k -> k == Hero.JUGGERNAUT ? new Item.HeroGear(gp, 35, 46, 8)
+                 : k == Hero.NYX ? new Item.HeroGear(gp, 105, 28, 23)
++                : k == Hero.SWORD_TAOIST ? new Item.HeroGear(gp, 60, 28, 23)
+                 : k == Hero.HELLFLAME ? new Item.HeroGear(gp, 200, 28, 23)
+                 : new Item.HeroGear(gp, 200, 28, 23));   // Eldrin: damage fireball penuh
+     }
+ 
+     public Entitas.Entity entity(Hero h) {
+         return h == Hero.JUGGERNAUT ? gp.juggernaut : h == Hero.NYX ? gp.nyx
+-                : h == Hero.HELLFLAME ? gp.hellflame : gp.royalWizard;
++                : h == Hero.HELLFLAME ? gp.hellflame : h == Hero.SWORD_TAOIST ? gp.swordTaoist : gp.royalWizard;
+     }
+ 
+     /** Klik slot: ganti ke aksesori cadangan berikutnya di tas; kalau habis, slot dikosongin. */
+@@ -132,6 +134,7 @@ public class HeroRoster {
+         if (gp.juggernaut != null && gp.juggernaut.isFollowing()) count++;
+         if (gp.nyx != null && gp.nyx.isFollowing()) count++;
+         if (gp.hellflame != null && gp.hellflame.isFollowing()) count++;
++        if (gp.swordTaoist != null && gp.swordTaoist.isFollowing()) count++;
+         return count;
+     }
+ 
+@@ -139,6 +142,7 @@ public class HeroRoster {
+         if (hero == Hero.JUGGERNAUT) return gp.juggernaut != null && gp.juggernaut.isFollowing();
+         if (hero == Hero.NYX) return gp.nyx != null && gp.nyx.isFollowing();
+         if (hero == Hero.HELLFLAME) return gp.hellflame != null && gp.hellflame.isFollowing();
++        if (hero == Hero.SWORD_TAOIST) return gp.swordTaoist != null && gp.swordTaoist.isFollowing();
+         return false;
+     }
+ 
+@@ -160,6 +164,11 @@ public class HeroRoster {
+             gp.hellflame.toggleCall();
+             return true;
+         }
++        if (hero == Hero.SWORD_TAOIST && gp.swordTaoist != null && gp.swordTaoist.isAlive()) {
++            if (!gp.swordTaoist.isFollowing() && calledCount() >= MAX_CALLED_HEROES) return false;
++            gp.swordTaoist.toggleCall();
++            return true;
++        }
+         // Eldrin tetap menjalankan tugas patroli/penjagaan otomatis.
+         return false;
+     }
+@@ -174,6 +183,7 @@ public class HeroRoster {
+         gp.nyx = null;
+         gp.royalWizard = null;
+         gp.hellflame = null;
++        gp.swordTaoist = null;
+     }
+ 
+     /** null = nggak jadi (Coin kurang atau semua pahlawan sudah didapat); Coin nggak kepotong. */
+@@ -208,6 +218,7 @@ public class HeroRoster {
+             case NYX:        gp.nyx = Entitas.Nyx.spawn(gp); break;
+             case ELDRIN:     gp.royalWizard = Entitas.RoyalWizard.spawn(gp); break;
+             case HELLFLAME:  gp.hellflame = Entitas.Hellflame.spawn(gp); break;
++            case SWORD_TAOIST: gp.swordTaoist = Entitas.SwordTaoist.spawn(gp); break;
+         }
+     }
+ 
+diff --git a/2DGame/src/Tamed/MinionTargeting.java b/2DGame/src/Tamed/MinionTargeting.java
+index 09f5ef4..23af305 100644
+--- a/2DGame/src/Tamed/MinionTargeting.java
++++ b/2DGame/src/Tamed/MinionTargeting.java
+@@ -23,6 +23,7 @@ public final class MinionTargeting {
+         if (hero instanceof Pendekar) return ((Pendekar) hero).isAlive() && gp.inOutsideWorld();
+         boolean alive = hero instanceof Juggernaut ? ((Juggernaut) hero).isAlive()
+                 : hero instanceof Entitas.Nyx ? ((Entitas.Nyx) hero).isAlive()
++                : hero instanceof Entitas.SwordTaoist ? ((Entitas.SwordTaoist) hero).isAlive()
+                 : hero instanceof Hellflame && ((Hellflame) hero).isAlive();
+         if (!alive) return false;
+         return gp.inOutsideWorld() || (gp.heroEscort != null && gp.heroEscort.isEscorted(hero));
+@@ -41,7 +42,7 @@ public final class MinionTargeting {
+     public static Entity prioritizeNearbyHero(GamePanel gp, Entity hunter,
+                                                Entity currentTarget, double aggroRange) {
+         if (gp == null || hunter == null
+-                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame || hunter instanceof Pendekar
++                || hunter instanceof Juggernaut || hunter instanceof Entitas.Nyx || hunter instanceof Hellflame || hunter instanceof Entitas.SwordTaoist || hunter instanceof Pendekar
+                 || gp.tileSize <= 0 || aggroRange <= 0) return currentTarget;
+ 
+         Entity hero = null;
+@@ -74,6 +75,11 @@ public final class MinionTargeting {
+             }
+         }
+ 
++        if (gp.swordTaoist != hunter && heroTargetable(gp, gp.swordTaoist)) {
++            double d = distance(hunter, gp.swordTaoist);
++            if (d < heroDistance) { heroDistance = d; hero = gp.swordTaoist; }
++        }
++
+         Pendekar pendekar = gp.pendekar;
+         if (pendekar != hunter && heroTargetable(gp, pendekar)) {
+             double d = distance(hunter, pendekar);
+@@ -127,6 +133,13 @@ public final class MinionTargeting {
+                 nearest = gp.hellflame;
+             }
+         }
++        if (gp.swordTaoist != null && gp.swordTaoist != hunter && heroTargetable(gp, gp.swordTaoist)) {
++            double d = distance(hunter, gp.swordTaoist);
++            if (d < bestDistance) {
++                bestDistance = d;
++                nearest = gp.swordTaoist;
++            }
++        }
+ 
+         if (gp.pendekar != hunter && heroTargetable(gp, gp.pendekar)) {
+             double d = distance(hunter, gp.pendekar);
+@@ -210,6 +223,8 @@ public final class MinionTargeting {
+             ((Entitas.Nyx) target).takeDamageFromMonster(damage, attacker);
+         } else if (target instanceof Hellflame) {
+             ((Hellflame) target).takeDamageFromMonster(damage, attacker);
++        } else if (target instanceof Entitas.SwordTaoist) {
++            ((Entitas.SwordTaoist) target).takeDamageFromMonster(damage, attacker);
+         }
+     }
+ }
+diff --git a/2DGame/src/UI/BackpackHeroPage.java b/2DGame/src/UI/BackpackHeroPage.java
+index 91345be..e2edc7e 100644
+--- a/2DGame/src/UI/BackpackHeroPage.java
++++ b/2DGame/src/UI/BackpackHeroPage.java
+@@ -15,6 +15,7 @@ import java.util.Map;
+ import Entitas.HeroGachaKeeper;
+ import Entitas.HeroSkillInfo;
+ import Entitas.Hellflame;
++import Entitas.SwordTaoist;
+ import Entitas.Juggernaut;
+ import Entitas.Nyx;
+ import Entitas.RoyalWizard;
+@@ -129,6 +130,12 @@ final class BackpackHeroPage {
+                     i.life = gp.royalWizard.life; i.max = gp.royalWizard.maxLife;
+                 }
+                 break;
++            case SWORD_TAOIST:
++                if (gp.swordTaoist != null) {
++                    i.alive = gp.swordTaoist.isAlive();
++                    i.life = gp.swordTaoist.life; i.max = gp.swordTaoist.maxLife;
++                }
++                break;
+             case HELLFLAME:
+                 if (gp.hellflame != null) {
+                     i.alive = gp.hellflame.isAlive();
+@@ -264,6 +271,7 @@ final class BackpackHeroPage {
+             case JUGGERNAUT: return Juggernaut.skillInfos();
+             case NYX:        return Nyx.skillInfos();
+             case ELDRIN:     return RoyalWizard.skillInfos();
++            case SWORD_TAOIST: return SwordTaoist.skillInfos();
+             default:         return Hellflame.skillInfos();
+         }
+     }
+@@ -273,6 +281,7 @@ final class BackpackHeroPage {
+             case JUGGERNAUT: return Juggernaut.passiveInfo();
+             case NYX:        return Nyx.passiveInfo();
+             case ELDRIN:     return RoyalWizard.passiveInfo();
++            case SWORD_TAOIST: return SwordTaoist.passiveInfo();
+             default:         return Hellflame.passiveInfo();
+         }
+     }
+@@ -282,6 +291,7 @@ final class BackpackHeroPage {
+             case JUGGERNAUT: return Juggernaut.baseLife();
+             case NYX:        return Nyx.baseLife();
+             case ELDRIN:     return RoyalWizard.baseLife();
++            case SWORD_TAOIST: return SwordTaoist.baseLife();
+             default:         return Hellflame.baseLife();
+         }
+     }
+diff --git a/2DGame/src/UI/HeroGachaUI.java b/2DGame/src/UI/HeroGachaUI.java
+index 7541eac..c790f1c 100644
+--- a/2DGame/src/UI/HeroGachaUI.java
++++ b/2DGame/src/UI/HeroGachaUI.java
+@@ -22,7 +22,7 @@ public class HeroGachaUI {
+     public boolean visible = false;
+ 
+     private static final int PANEL_W = 720, PANEL_H = 420;
+-    private static final int CARD_W = 160, CARD_H = 210; // empat kartu muat satu baris
++    private static final int CARD_W = 132, CARD_H = 210; // lima kartu muat satu baris
+     private static final int ROLL_FRAMES = 70;           // lama animasi pemanggilan
+ 
+     private static final Font TITLE = new Font("Monospaced", Font.BOLD, 18);

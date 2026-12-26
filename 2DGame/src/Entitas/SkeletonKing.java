@@ -215,6 +215,10 @@ public class SkeletonKing extends Entity {
             double d = Tamed.MinionTargeting.distance(this, gp.hellflame);
             if (d < best) { best = d; nearest = gp.hellflame; }
         }
+        if (gp.inOutsideWorld() && Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) {
+            double d = Tamed.MinionTargeting.distance(this, gp.swordTaoist);
+            if (d < best) { best = d; nearest = gp.swordTaoist; }
+        }
         return nearest;
     }
 
@@ -599,6 +603,10 @@ public class SkeletonKing extends Entity {
             double d = Tamed.MinionTargeting.distance(gp.hellflame, this);
             if (d < minDist) { minDist = d; nearest = gp.hellflame; }
         }
+        if (Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) {
+            double d = Tamed.MinionTargeting.distance(gp.swordTaoist, this);
+            if (d < minDist) { minDist = d; nearest = gp.swordTaoist; }
+        }
         return Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, nearest, gp.tileSize * 8.0);
     }
 
@@ -652,6 +660,8 @@ public class SkeletonKing extends Entity {
                 ((Pendekar) currentTarget).takeDamageFromMonster(attackDamage, this);
             } else if (currentTarget instanceof Hellflame) {
                 ((Hellflame) currentTarget).takeDamageFromMonster(attackDamage, this);
+            } else if (currentTarget instanceof Entitas.SwordTaoist) {
+                ((Entitas.SwordTaoist) currentTarget).takeDamageFromMonster(attackDamage, this);
             }
         }
     }

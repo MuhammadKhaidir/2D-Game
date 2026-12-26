@@ -435,6 +435,8 @@ public class Golemite extends Entity {
                 ((Pendekar) target).takeDamageFromMonster(dmg, this);
             } else if (target instanceof Hellflame) {
             ((Hellflame) target).takeDamageFromMonster(dmg, this);
+            } else if (target instanceof Entitas.SwordTaoist) {
+            ((Entitas.SwordTaoist) target).takeDamageFromMonster(dmg, this);
         }
     }
 

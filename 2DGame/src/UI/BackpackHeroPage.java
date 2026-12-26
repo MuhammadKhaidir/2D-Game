@@ -15,6 +15,7 @@ import java.util.Map;
 import Entitas.HeroGachaKeeper;
 import Entitas.HeroSkillInfo;
 import Entitas.Hellflame;
+import Entitas.SwordTaoist;
 import Entitas.Juggernaut;
 import Entitas.Nyx;
 import Entitas.RoyalWizard;
@@ -127,6 +128,12 @@ final class BackpackHeroPage {
                 if (gp.royalWizard != null) {
                     i.alive = gp.royalWizard.isAlive();
                     i.life = gp.royalWizard.life; i.max = gp.royalWizard.maxLife;
+                }
+                break;
+            case SWORD_TAOIST:
+                if (gp.swordTaoist != null) {
+                    i.alive = gp.swordTaoist.isAlive();
+                    i.life = gp.swordTaoist.life; i.max = gp.swordTaoist.maxLife;
                 }
                 break;
             case HELLFLAME:
@@ -264,6 +271,7 @@ final class BackpackHeroPage {
             case JUGGERNAUT: return Juggernaut.skillInfos();
             case NYX:        return Nyx.skillInfos();
             case ELDRIN:     return RoyalWizard.skillInfos();
+            case SWORD_TAOIST: return SwordTaoist.skillInfos();
             default:         return Hellflame.skillInfos();
         }
     }
@@ -273,6 +281,7 @@ final class BackpackHeroPage {
             case JUGGERNAUT: return Juggernaut.passiveInfo();
             case NYX:        return Nyx.passiveInfo();
             case ELDRIN:     return RoyalWizard.passiveInfo();
+            case SWORD_TAOIST: return SwordTaoist.passiveInfo();
             default:         return Hellflame.passiveInfo();
         }
     }
@@ -282,6 +291,7 @@ final class BackpackHeroPage {
             case JUGGERNAUT: return Juggernaut.baseLife();
             case NYX:        return Nyx.baseLife();
             case ELDRIN:     return RoyalWizard.baseLife();
+            case SWORD_TAOIST: return SwordTaoist.baseLife();
             default:         return Hellflame.baseLife();
         }
     }

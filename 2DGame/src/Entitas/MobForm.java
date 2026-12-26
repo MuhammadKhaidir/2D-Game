@@ -17,7 +17,7 @@ import Main.GamePanel;
  */
 public final class MobForm {
 
-    public static final String[] HEROES = { "Pendekar", "Juggernaut", "Nyx", "Hellflame", "Royal Wizard", "Guardian (biru)" };
+    public static final String[] HEROES = { "Pendekar", "Juggernaut", "Nyx", "Hellflame", "Sword Taoist", "Royal Wizard", "Guardian (biru)" };
     public static final String[] MONSTERS = { "Slime", "Goblin", "Orc", "Wolf", "Werewolf", "Skeleton", "Golem", "Golemite",
             "Zombie", "Zombie Berotot", "Mummy", "Zombie Juggernaut", "Mummy Juggernaut", "Skull Juggernaut",
             "Red Skull Juggernaut", "Drowned Soldier", "Wizard", "Guardian (merah)", "Monster Batu" };
@@ -63,6 +63,10 @@ public final class MobForm {
                 idle = l.idle; walk = l.walk; attacks.add(l.attack3); attacks.add(l.attack4);
                 break;
             }
+            case "Sword Taoist":
+                idle = sheet("/Aset/SwordTaoist/idle.png", 64);
+                walk = idle; attacks.add(idle);
+                break;
             case "Royal Wizard": {
                 RoyalWizardLook l = RoyalWizardLook.get();
                 idle = new BufferedImage[4][];
