@@ -13,8 +13,8 @@ import javax.imageio.ImageIO;
 import Main.GamePanel;
 
 /**
- * Sword Taoist: pahlawan baru, baru desain + animasi idle (melayang di atas pedang biru) di alun-alun istana.
- * Belum punya stat / skill / tabrakan dan belum masuk gacha.
+ * Sword Taoist: melayang di atas pedang biru di alun-alun istana, menyerang musuh yang mendekat dengan pedang
+ * terbang (FlyingSwords). Diam di tempat; belum punya HP / tabrakan dan belum masuk gacha.
  * Sprite: src/Aset/SwordTaoist/idle.png (dibuat tools/generate_sword_taoist.py).
  * Baris = arah (0 depan, 1 belakang, 2 kiri, 3 kanan), kolom = frame.
  */
@@ -25,13 +25,19 @@ public class SwordTaoist {
     private static final int FRAME = 64, FRAMES = 8, TICKS = 8, FACE_TICKS = 240;
     private static final int LIFT = 34;                          // tinggi melayang dari tanah (piksel layar)
 
+    private static final int SIGHT_TILES = 7, COOLDOWN = 75;
+
     private final GamePanel gp;
+    private final FlyingSwords swords;
+    private int cooldown;
+    private int facing = -1;                                     // -1 = lagi santai (berputar pelan)
     private final BufferedImage[][] idle = new BufferedImage[4][FRAMES];
     public final int x, y;
     private int tick;
 
     public SwordTaoist(GamePanel gp) {
         this.gp = gp;
+        swords = new FlyingSwords(gp);
         x = HOME_COL * gp.tileSize;
         y = HOME_ROW * gp.tileSize;
         try (InputStream in = SwordTaoist.class.getResourceAsStream("/Aset/SwordTaoist/idle.png")) {
@@ -50,6 +56,41 @@ public class SwordTaoist {
 
     public void update() {
         tick++;
+        if (cooldown > 0) cooldown--;
+        Entity enemy = findEnemy();
+        swords.update(enemy);
+        if (enemy == null) {
+            if (!swords.busy()) facing = -1;
+            return;
+        }
+        double dx = enemy.x - x, dy = enemy.y - y;
+        facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+        if (cooldown == 0 && !swords.busy()) {
+            swords.cast(x + gp.tileSize / 2.0, y - LIFT, enemy);
+            cooldown = COOLDOWN;
+        }
+    }
+
+    /** Musuh hidup terdekat dalam jangkauan: monster + Guardian merah. */
+    private Entity findEnemy() {
+        Entity best = null;
+        double bestDistance = SIGHT_TILES * gp.tileSize;
+        for (Entity e : gp.monsters) {
+            if (e == null || !RoyalWizard.isLive(e)) continue;
+            double d = Math.hypot(e.x - x, e.y - y);
+            if (d < bestDistance) { bestDistance = d; best = e; }
+        }
+        for (Guardian g : gp.guardians) {
+            if (g == null || !g.isHostile() || !RoyalWizard.isLive(g)) continue;
+            double d = Math.hypot(g.x - x, g.y - y);
+            if (d < bestDistance) { bestDistance = d; best = g; }
+        }
+        return best;
+    }
+
+    /** Pedang terbang digambar di atas semua karakter. */
+    public void drawSwords(Graphics2D g2) {
+        swords.draw(g2);
     }
 
     public int getSortY() {
@@ -77,7 +118,8 @@ public class SwordTaoist {
         int drawX = sx - ts / 2, drawY = sy - ts / 3 - lift;
         // idle berputar pelan: depan -> kiri -> belakang -> kanan
         int[] faces = { 0, 2, 1, 3 };
-        BufferedImage img = idle[faces[(tick / FACE_TICKS) % faces.length]][(tick / TICKS) % FRAMES];
+        int dir = facing >= 0 ? facing : faces[(tick / FACE_TICKS) % faces.length];
+        BufferedImage img = idle[dir][(tick / TICKS) % FRAMES];
         if (img != null) Gfx.Fx.sprite(g2, img, drawX, drawY, size, size);
 
         g2.setFont(new Font("Dialog", Font.BOLD, 12));

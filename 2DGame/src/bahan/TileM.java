@@ -1323,6 +1323,8 @@ public TileM(GamePanel gp) {
 			}
 			}
 			
+			if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
+			
 			drawGif(g2, RockWater,  1380, 1380, fCamX, fCamY, 150);
 			drawGif(g2, RockWater1, 240,  1280, fCamX, fCamY, 100);
 			drawGif(g2, RockWater2, 240,  1350, fCamX, fCamY, 100);

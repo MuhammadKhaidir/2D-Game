@@ -151,3 +151,4 @@ if __name__ == "__main__":
     out = os.path.join(ASET, "SwordTaoist")
     os.makedirs(out, exist_ok=True)
     sheet.save(os.path.join(out, "idle.png"), optimize=True)
+    sword.save(os.path.join(out, "pedang.png"), optimize=True)      # dipakai juga buat serangan pedang terbang
