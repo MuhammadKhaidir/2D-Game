@@ -26,7 +26,7 @@ public class SwordTaoist extends Entity {
     private static final int FRAME = 64, FRAMES = 8, TICKS = 8, FACE_TICKS = 240;
     private static final int LIFT = 34;                          // tinggi melayang dari tanah (piksel layar)
 
-    private static final int SIGHT_TILES = 7, COOLDOWN = 320;
+    private static final int SIGHT_TILES = 7, COOLDOWN = 320, FLURRY_COOLDOWN = 480;
 
     private static final int MAX_LIFE = 1300, SPEED = 4, DEF = 10, RESPAWN = 1200;
     private static final int STOP_TILES = 2, FAR_TILES = 12, WANDER_TILES = 3;
@@ -39,10 +39,13 @@ public class SwordTaoist extends Entity {
     private final HeroRegen regen = new HeroRegen();
     private int homeX, homeY, goalX, goalY, rest, deadTicks;
     private final FlyingSwords swords;
-    private int cooldown;
+    private int cooldown, flurryCooldown;
+    private final SwordFlurry flurry;                            // skill 3: Divine Sword Flurry
     private int facing = -1;                                     // -1 = lagi santai (berputar pelan)
     private final BufferedImage[][] idle = new BufferedImage[4][FRAMES];
+    private final BufferedImage[][] floating = new BufferedImage[4][FRAMES];   // tanpa pedang di bawah kaki
     private int tick;
+    public boolean hideName;                                     // dipakai perekam GIF preview
 
     public SwordTaoist(GamePanel gp) {
         super(gp);
@@ -56,21 +59,27 @@ public class SwordTaoist extends Entity {
         intent = new SwordIntent(gp, this);
         swords = new FlyingSwords(gp, intent);
         domain = new SwordDomain(gp, this, intent);
+        flurry = new SwordFlurry(gp, this, intent);
         x = HOME_COL * gp.tileSize;
         y = HOME_ROW * gp.tileSize;
         load();
     }
 
     private void load() {
-        try (InputStream in = SwordTaoist.class.getResourceAsStream("/Aset/SwordTaoist/idle.png")) {
+        loadSheet("/Aset/SwordTaoist/idle.png", idle);
+        loadSheet("/Aset/SwordTaoist/float.png", floating);
+    }
+
+    private static void loadSheet(String path, BufferedImage[][] out) {
+        try (InputStream in = SwordTaoist.class.getResourceAsStream(path)) {
             if (in == null) {
-                System.err.println("[SwordTaoist] sprite nggak ketemu (Refresh project di Eclipse)");
+                System.err.println("[SwordTaoist] sprite nggak ketemu: " + path + " (Refresh project di Eclipse)");
                 return;
             }
             BufferedImage sheet = ImageIO.read(in);
             for (int d = 0; d < 4; d++)
                 for (int f = 0; f < FRAMES; f++)
-                    idle[d][f] = sheet.getSubimage(f * FRAME, d * FRAME, FRAME, FRAME);
+                    out[d][f] = sheet.getSubimage(f * FRAME, d * FRAME, FRAME, FRAME);
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -101,7 +110,10 @@ public class SwordTaoist extends Entity {
                 new HeroSkillInfo("taoist_intent", "Sword Intent",
                         "Sword damage +" + SwordIntent.BONUS_START + "% to +" + SwordIntent.BONUS_MAX + "%",
                         "1 enemy", "None", "Marks one enemy; bonus grows +" + SwordIntent.BONUS_STEP
-                        + "% per second. Resets if the target changes or dies (auto or manual)") };
+                        + "% per second. Resets if the target changes or dies (auto or manual)"),
+                new HeroSkillInfo("taoist_flurry", "Divine Sword Flurry",
+                        "4 x " + SwordFlurry.DAMAGE + " + " + SwordFlurry.FINISH_DAMAGE, "Single target",
+                        FLURRY_COOLDOWN / 40 + " sec", "The sword underfoot slashes one enemy 5 times (auto or manual)") };
     }
 
     public boolean isAlive() { return !isDead && life > 0; }
@@ -132,8 +144,11 @@ public class SwordTaoist extends Entity {
         }
         regen.update(this);
         if (cooldown > 0) cooldown--;
+        if (flurryCooldown > 0) flurryCooldown--;
         int ts = gp.tileSize, dx = 0, dy = 0;
-        if (state == State.FOLLOW) {
+        if (flurry.active()) {
+            // melayang diam selama pedang pijakannya menyerang
+        } else if (state == State.FOLLOW) {
             dx = gp.player.x - x; dy = gp.player.y - y;
             double d = Math.hypot(dx, dy);
             if (d > FAR_TILES * ts) { warpNearPlayer(); dx = dy = 0; }
@@ -159,21 +174,26 @@ public class SwordTaoist extends Entity {
         if (intent.target() == null && enemy != null && unlocked(1)) intent.mark(enemy);
         swords.update(enemy);
         domain.update(enemy);
+        flurry.update();
+        if (flurry.active()) return;                             // arah hadap terkunci sampai pedang pulang
         if (enemy == null) {
             if (!swords.busy() && dx == 0 && dy == 0 && state == State.POST) facing = -1;
             return;
         }
         face(enemy.x - x, enemy.y - y);
-        if (canCommandSkill(0)) {
+        // otomatis: skill 3 didahulukan (kalau Flying Swords lagi terbang, tunggu dulu), sisanya skill 1
+        if (canCommandSkill(2) && !swords.busy() && Math.hypot(enemy.x - x, enemy.y - y) <= SIGHT_TILES * ts) {
+            castFlurry(enemy);
+        } else if (canCommandSkill(0)) {
             swords.cast(x + ts / 2.0, y - LIFT, enemy);
             cooldown = COOLDOWN;
         }
     }
 
-    // ── skill 1: Flying Swords (bisa otomatis atau lewat menu perintah) ──
-    public int commandSkillCount() { return 2; }
+    // ── skill lewat menu perintah: 0 = Flying Swords, 1 = Sword Intent, 2 = Divine Sword Flurry ──
+    public int commandSkillCount() { return 3; }
     public String commandSkillName(int index) {
-        String name = index == 0 ? "Flying Swords" : "Sword Intent";
+        String name = index == 0 ? "Flying Swords" : index == 1 ? "Sword Intent" : "Divine Sword Flurry";
         return unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
     }
     public double commandSkillRangeTiles(int index) { return SIGHT_TILES; }
@@ -183,7 +203,8 @@ public class SwordTaoist extends Entity {
     }
 
     public boolean canCommandSkill(int index) {
-        if (!isAlive() || !unlocked(index)) return false;
+        if (!isAlive() || !unlocked(index) || flurry.active()) return false;
+        if (index == 2) return flurryCooldown == 0;
         return index == 1 || index == 0 && cooldown == 0 && !swords.busy();
     }
 
@@ -204,6 +225,11 @@ public class SwordTaoist extends Entity {
                     e.y + e.solidArea.y + e.solidArea.height / 2.0 - worldY);
             if (d < best) { best = d; target = e; }
         }
+        if (index == 2) {                        // skill 3: target tunggal, wajib kena musuh
+            if (target == null) return false;
+            castFlurry(target);
+            return true;
+        }
         if (index == 1) {                        // skill 2: harus kena musuh, klik kosong diabaikan
             if (target == null) return false;
             intent.mark(target);
@@ -215,6 +241,12 @@ public class SwordTaoist extends Entity {
         swords.cast(x + gp.tileSize / 2.0, y - LIFT, target);
         cooldown = COOLDOWN;
         return true;
+    }
+
+    private void castFlurry(Entity target) {
+        face(target.x - x, target.y - y);
+        flurry.cast(target, gearDir());
+        flurryCooldown = FLURRY_COOLDOWN;
     }
 
     private void pickGoal() {
@@ -256,19 +288,20 @@ public class SwordTaoist extends Entity {
     public void takeDamageFromGuardian(int damage, Guardian attacker) { takeDamage(damage, (player) null); }
 
     @Override
-    public void onDeath() { deadTicks = 0; state = State.POST; intent.clear(); }
+    public void onDeath() { deadTicks = 0; state = State.POST; intent.clear(); flurry.cancel(); }
 
     @Override
     public void respawn() {
         super.respawn();
+        flurry.cancel();
         x = goalX = homeX;
         y = goalY = homeY;
         deadTicks = 0;
         state = State.POST;
     }
 
-    public void escortArrive(int nx, int ny) { x = nx; y = ny; }
-    public void escortLeaveDead() { x = homeX; y = homeY; }
+    public void escortArrive(int nx, int ny) { flurry.cancel(); x = nx; y = ny; }
+    public void escortLeaveDead() { flurry.cancel(); x = homeX; y = homeY; }
 
     /** Musuh hidup terdekat dalam jangkauan: monster + Guardian merah. */
     private Entity findEnemy() {
@@ -297,7 +330,13 @@ public class SwordTaoist extends Entity {
     /** Pedang terbang + tanda Sword Intent digambar di atas semua karakter. */
     public void drawSwords(Graphics2D g2) {
         swords.draw(g2);
+        if (isAlive()) flurry.drawOver(g2);
         intent.draw(g2);
+    }
+
+    /** Tinggi melayang saat ini (piksel layar). */
+    int hover() {
+        return LIFT + (int) Math.round(Math.sin(tick * 0.06) * 4) + flurry.lift();
     }
 
     public int getSortY() {
@@ -323,7 +362,7 @@ public class SwordTaoist extends Entity {
         int ts = gp.tileSize, size = ts * 2;
         int sx = x - gp.player.x + gp.player.screenX, sy = y - gp.player.y + gp.player.screenY;
         int bob = (int) Math.round(Math.sin(tick * 0.06) * 4);
-        int lift = LIFT + bob;
+        int lift = hover();
         int cx = sx + ts / 2;
 
         // bayangan di tanah: mengecil waktu dia naik
@@ -334,11 +373,15 @@ public class SwordTaoist extends Entity {
         // idle berputar pelan: depan -> kiri -> belakang -> kanan
         int[] faces = { 0, 2, 1, 3 };
         int dir = facing >= 0 ? facing : faces[(tick / FACE_TICKS) % faces.length];
-        BufferedImage img = idle[dir][(tick / TICKS) % FRAMES];
+        BufferedImage img = (flurry.swordAway() ? floating : idle)[dir][(tick / TICKS) % FRAMES];
         domain.draw(g2, false);
+        flurry.drawWind(g2, cx, sy - ts / 3 + 66 - lift, false);
+        flurry.drawUnder(g2);
         if (img != null) Gfx.Fx.sprite(g2, img, drawX, drawY, size, size);
+        flurry.drawWind(g2, cx, sy - ts / 3 + 66 - lift, true);
         domain.draw(g2, true);
 
+        if (hideName) return;
         g2.setFont(new Font("Dialog", Font.BOLD, 12));
         FontMetrics fm = g2.getFontMetrics();
         int tx = cx - fm.stringWidth(NAME) / 2, ty = drawY + 6;

@@ -78,6 +78,9 @@ public class HeroPreviewRecorder {
         hell("hell_prison", 70, 180, new int[][] { { 260, 170 }, { 310, 210 } }, 0);
         hell("hell_tali", 80, 180, new int[][] { { 310, 180 } }, 1);
         hell("hell_tornado", 198, 236, new int[][] { { 50, 180 }, { 345, 205 }, { 115, 280 } }, 2);
+        taoist("taoist_swords", 90, 180, new int[][] { { 270, 180 } }, 0);
+        taoist("taoist_intent", 110, 180, new int[][] { { 250, 180 } }, 1);
+        taoist("taoist_flurry", 80, 180, new int[][] { { 250, 180 } }, 2);
         System.exit(0);
     }
 
@@ -177,6 +180,49 @@ public class HeroPreviewRecorder {
             h.drawHand(g);
             h.drawTornado(g);
         });
+    }
+
+    /**
+     * Skill Sword Taoist: 0 Flying Swords, 1 Sword Intent, 2 Divine Sword Flurry. Yang dijalankan cuma bagian skill-nya
+     * (bukan update() penuh), jadi 4 pedang pasif nggak ikut nambah angka damage kecuali di preview Sword Intent.
+     */
+    static void taoist(String id, int hx, int hy, int[][] dummies, int skill) throws Exception {
+        SwordTaoist s = SwordTaoist.spawn(gp);
+        gp.swordTaoist = s;
+        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).setProgress(10, 0);   // semua skill kebuka
+        s.hideName = true;                                   // preview hero lain juga tanpa label nama
+        List<Dummy> d = stage(s, hx, hy, dummies);
+        Dummy t = d.get(0);
+        check(s.castCommandSkill(skill, t.x + 24, t.y + 32), id);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).setProgress(1, 0);    // angka damage = angka dasar di deskripsi
+        Object swords = get(s, "swords"), flurry = get(s, "flurry"), intent = get(s, "intent"), domain = get(s, "domain");
+        Runnable step = () -> {
+            set(s, "tick", num(s, "tick") + 1);
+            invoke(intent, "update", null);
+            invoke(swords, "update", t);
+            invoke(domain, "update", skill == 1 ? t : null); // Sword Intent: tunjukkan bonus damage di pedang pasif
+            invoke(flurry, "update", null);
+        };
+        BooleanSupplier busy = skill == 0 ? () -> (boolean) call(swords, "busy")
+                : skill == 2 ? () -> (boolean) call(flurry, "active") : null;
+        record(id, d, step, busy, skill == 1 ? 240 : 0, () -> { }, g -> {
+            for (Dummy m : d) if (m.y < s.y) drawDummy(g, m, false);
+            s.draw(g);
+            for (Dummy m : d) if (m.y >= s.y) drawDummy(g, m, false);
+            s.drawSwords(g);
+        });
+    }
+
+    /** Panggil method class Entitas yang package-private; arg = musuh (boleh null) atau tanpa parameter. */
+    static void invoke(Object o, String method, Entity arg) {
+        try {
+            java.lang.reflect.Method m;
+            boolean none = false;
+            try { m = o.getClass().getDeclaredMethod(method, Entity.class); }
+            catch (NoSuchMethodException e) { m = o.getClass().getDeclaredMethod(method); none = true; }
+            m.setAccessible(true);
+            if (none) m.invoke(o); else m.invoke(o, arg);
+        } catch (Exception e) { throw new RuntimeException(e); }
     }
 
     // ───────────────────────── panggung ─────────────────────────

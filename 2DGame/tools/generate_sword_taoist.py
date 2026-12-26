@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Sprite Sword Taoist (idle melayang di atas pedang). Butuh pillow.
-    python3 tools/generate_sword_taoist.py   -> src/Aset/SwordTaoist/idle.png
+    python3 tools/generate_sword_taoist.py   -> src/Aset/SwordTaoist/idle.png, float.png
 Badan = sprite player (FrontIdle1 dst.), pedang = BasicSword.png diwarnai biru. Jubah & rambut digambar di sini.
 Sheet: baris = arah (0 depan, 1 belakang, 2 kiri, 3 kanan), kolom = frame; satu frame 64x64.
 """
@@ -119,9 +119,12 @@ def side(img, f):
 
 def frame(dir_, f, sword):
     img = Image.new("RGBA", (64, 64))
-    aura(ImageDraw.Draw(img, "RGBA"), f, dir_)
+    if sword is not None:
+        aura(ImageDraw.Draw(img, "RGBA"), f, dir_)
     # pedang searah hadap: depan = ujung ke bawah, belakang = ke atas, kiri / kanan = mendatar
-    if dir_ == 0:
+    if sword is None:
+        pass                                                # float.png: pedang lagi dipakai menyerang
+    elif dir_ == 0:
         img.alpha_composite(sword.transpose(Image.ROTATE_270), (28, 22))
     elif dir_ == 1:
         img.alpha_composite(sword.transpose(Image.ROTATE_90), (28, 22))
@@ -144,11 +147,12 @@ def frame(dir_, f, sword):
 
 if __name__ == "__main__":
     sword = blue_sword()
-    sheet = Image.new("RGBA", (64 * FRAMES, 64 * 4))
-    for r in range(4):
-        for i in range(FRAMES):
-            sheet.paste(frame(r, i, sword), (i * 64, r * 64))
     out = os.path.join(ASET, "SwordTaoist")
     os.makedirs(out, exist_ok=True)
-    sheet.save(os.path.join(out, "idle.png"), optimize=True)
+    for name, blade in (("idle", sword), ("float", None)):
+        sheet = Image.new("RGBA", (64 * FRAMES, 64 * 4))
+        for r in range(4):
+            for i in range(FRAMES):
+                sheet.paste(frame(r, i, blade), (i * 64, r * 64))
+        sheet.save(os.path.join(out, name + ".png"), optimize=True)
     sword.save(os.path.join(out, "pedang.png"), optimize=True)      # dipakai juga buat serangan pedang terbang
