@@ -20,6 +20,7 @@ import Entitas.Entity;
  * - ENEMY  (kuning) : damage yang masuk ke musuh / NPC / breakable
  * - PLAYER (merah)  : damage yang beneran masuk ke player (setelah defense armor)
  * - SHADOW (ungu)   : damage dari bayangan Dread Guardian
+ * - HEAL   (hijau)  : HP yang dipulihkan (Lyra si elf), ditulis +N
  *
  * Dipanggil dari tiap takeDamage(...) lewat gp.damagePopups.spawn(...).
  * update() dan draw() dipanggil dari GamePanel (sama-sama jalan di EDT, jadi gak perlu sinkronisasi).
@@ -27,7 +28,7 @@ import Entitas.Entity;
  */
 public class DamagePopup {
 
-    public enum Type { ENEMY, PLAYER, SHADOW }
+    public enum Type { ENEMY, PLAYER, SHADOW, HEAL }
 
     // ── Konfigurasi (FPS game = 40) ──
     private static final int    FONT_SIZE     = 12;    // ukuran angka (px) — naikin kalau kekecilan
@@ -42,6 +43,7 @@ public class DamagePopup {
     private static final Color COLOR_ENEMY  = new Color(255, 226, 80);
     private static final Color COLOR_PLAYER = new Color(255, 70, 70);
     private static final Color COLOR_SHADOW = new Color(190, 110, 255);
+    private static final Color COLOR_HEAL   = new Color(120, 240, 130);
 
     private static class Popup {
         double wx, wy;          // posisi dunia (tengah atas target)
@@ -138,7 +140,7 @@ public class DamagePopup {
             g2.setFont(f);
             FontMetrics fm = g2.getFontMetrics();
 
-            String text = String.valueOf(p.dmg);
+            String text = p.type == Type.HEAL ? "+" + p.dmg : String.valueOf(p.dmg);
             int tx = sx - fm.stringWidth(text) / 2;
 
             float alpha = 1.0f;
@@ -164,6 +166,7 @@ public class DamagePopup {
         switch (type) {
             case PLAYER: return COLOR_PLAYER;
             case SHADOW: return COLOR_SHADOW;
+            case HEAL:   return COLOR_HEAL;
             default:     return COLOR_ENEMY;
         }
     }

@@ -515,6 +515,7 @@ public class DrownedSoldier extends Entity {
         else if (target instanceof Nyx) ((Nyx) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
         else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
             else if (target instanceof Entitas.SwordTaoist) ((Entitas.SwordTaoist) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
+            else if (target instanceof Entitas.Elf) ((Entitas.Elf) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
             else if (target instanceof Hellflame) ((Hellflame) target).takeDamageFromMonster(ATTACK_DAMAGE, this);
         else target.takeDamage(MonsterLevel.scale(this, ATTACK_DAMAGE));
     }

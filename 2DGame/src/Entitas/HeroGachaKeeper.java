@@ -85,6 +85,7 @@ public class HeroGachaKeeper extends Entity {
         if (h == Main.HeroRoster.Hero.NYX) return Nyx.portrait();
         if (h == Main.HeroRoster.Hero.HELLFLAME) return Hellflame.portrait();
         if (h == Main.HeroRoster.Hero.SWORD_TAOIST) return SwordTaoist.portrait();
+        if (h == Main.HeroRoster.Hero.ELF) return Elf.portrait();
         return RoyalWizardLook.get().idle[0].getSubimage(12, 8, 40, 40);
     }
 

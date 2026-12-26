@@ -98,6 +98,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public PotionMerchant potionMerchant;
 	public ArmorMerchant armorMerchant;
 	public Entitas.SwordTaoist swordTaoist; // Sword Taoist, muncul setelah didapat dari gacha (Entitas/SwordTaoist.java)
+	public Entitas.Elf elf; // Lyra si elf penyembuh, muncul setelah didapat dari gacha (Entitas/Elf.java)
 	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
 	public UI.HeroGachaUI heroGacha;
 	public UI.HeroSkillCommandUI heroSkillCommand;
@@ -1897,6 +1898,7 @@ public class GamePanel extends JPanel implements Runnable{
 	        if (royalWizard != null && !holdWarHeroes) royalWizard.update();
 	        pendekar.update();
 	        if (swordTaoist != null) swordTaoist.update();
+	        if (elf != null) elf.update();
 	        if (!holdWarHeroes) heroSparring.update();
 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();
 	        if (nyx != null && !holdWarHeroes) nyx.update();

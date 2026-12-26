@@ -228,6 +228,7 @@ public class DevMode {
         if (gp.armorMerchant != null) l.add(new Spot("Armor Merchant", gp.armorMerchant.x, gp.armorMerchant.y + 70));
         if (gp.heroKeeper != null) l.add(new Spot("Seraphine (Gacha Pahlawan)", gp.heroKeeper.x, gp.heroKeeper.y + 70));
         if (gp.swordTaoist != null) l.add(new Spot("Sword Taoist", gp.swordTaoist.x, gp.swordTaoist.y + 70));
+        if (gp.elf != null) l.add(new Spot("Lyra the Elf", gp.elf.x, gp.elf.y + 70));
         l.add(new Spot("Water Portal pool", World.WaterPortal.OUT_X - 24, World.WaterPortal.OUT_Y + 150 - 45));
 
         DomainManager dm = gp.domainManager;

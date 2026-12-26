@@ -98,6 +98,7 @@ public class TombSkullJuggernaut extends Skeleton {
         java.util.List<Entity> others = new java.util.ArrayList<>(gp.heroEscort.followers());
         if (gp.deathTotemManager != null) others.addAll(gp.deathTotemManager.getMinions());
         if (Tamed.MinionTargeting.heroTargetable(gp, gp.swordTaoist)) others.add(gp.swordTaoist);
+        if (Tamed.MinionTargeting.heroTargetable(gp, gp.elf)) others.add(gp.elf);
         if (Tamed.MinionTargeting.heroTargetable(gp, gp.pendekar)) others.add(gp.pendekar);
         for (Entity e : others) {
             if (e == null || e.isDead || e.life <= 0 || e.solidArea == null) continue;

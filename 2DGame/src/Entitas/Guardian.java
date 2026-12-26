@@ -953,7 +953,7 @@ public class Guardian extends Entity {
                 }
             }
             if (hostile) {
-                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame, gp.swordTaoist, gp.pendekar };
+                Entity[] heroes = { gp.player, gp.juggernaut, gp.nyx, gp.royalWizard, gp.hellflame, gp.swordTaoist, gp.elf, gp.pendekar };
                 for (Entity candidate : heroes) {
                     if (candidate == null || candidate == ignoreTarget || candidate.isDead
                             || candidate.life <= 0 || candidate.solidArea == null) continue;
@@ -1138,7 +1138,7 @@ public class Guardian extends Entity {
                 Guardian other = (Guardian) t;
                 return other.kingdomWar && other.hostile != hostile && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
             }
-            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame || t == gp.swordTaoist || t == gp.pendekar)
+            return hostile && (t == gp.player || t == gp.juggernaut || t == gp.nyx || t == gp.royalWizard || t == gp.hellflame || t == gp.swordTaoist || t == gp.elf || t == gp.pendekar)
                     && distanceToMonster(t) <= WAR_AGGRO_RADIUS;
         }
         if (t instanceof Golem && !((Golem) t).isAlive()) return false;

@@ -16,6 +16,7 @@ import Entitas.HeroGachaKeeper;
 import Entitas.HeroSkillInfo;
 import Entitas.Hellflame;
 import Entitas.SwordTaoist;
+import Entitas.Elf;
 import Entitas.Juggernaut;
 import Entitas.Nyx;
 import Entitas.RoyalWizard;
@@ -134,6 +135,12 @@ final class BackpackHeroPage {
                 if (gp.swordTaoist != null) {
                     i.alive = gp.swordTaoist.isAlive();
                     i.life = gp.swordTaoist.life; i.max = gp.swordTaoist.maxLife;
+                }
+                break;
+            case ELF:
+                if (gp.elf != null) {
+                    i.alive = gp.elf.isAlive();
+                    i.life = gp.elf.life; i.max = gp.elf.maxLife;
                 }
                 break;
             case HELLFLAME:
@@ -272,6 +279,7 @@ final class BackpackHeroPage {
             case NYX:        return Nyx.skillInfos();
             case ELDRIN:     return RoyalWizard.skillInfos();
             case SWORD_TAOIST: return SwordTaoist.skillInfos();
+            case ELF:        return Elf.skillInfos();
             default:         return Hellflame.skillInfos();
         }
     }
@@ -282,6 +290,7 @@ final class BackpackHeroPage {
             case NYX:        return Nyx.passiveInfo();
             case ELDRIN:     return RoyalWizard.passiveInfo();
             case SWORD_TAOIST: return SwordTaoist.passiveInfo();
+            case ELF:        return Elf.passiveInfo();
             default:         return Hellflame.passiveInfo();
         }
     }
@@ -292,6 +301,7 @@ final class BackpackHeroPage {
             case NYX:        return Nyx.baseLife();
             case ELDRIN:     return RoyalWizard.baseLife();
             case SWORD_TAOIST: return SwordTaoist.baseLife();
+            case ELF:        return Elf.baseLife();
             default:         return Hellflame.baseLife();
         }
     }
@@ -375,7 +385,7 @@ final class BackpackHeroPage {
             g2.setColor(on ? Color.WHITE : BORDER);
             int lines = g2.getFontMetrics().stringWidth(list[i].name) > bw - 52 ? 2 : 1;
             // Eldrin: skill 1 = Fireball. Pahlawan lain: baris pertama = serangan biasa (selalu kebuka).
-            int cmd = hero == Hero.ELDRIN ? i : i - 1;
+            int cmd = hero == Hero.ELDRIN || hero == Hero.ELF ? i : i - 1;
             boolean locked = cmd >= 0 && !prog.unlocked(cmd);
             if (locked) g2.setColor(DIM);
             wrap(g2, locked ? "Lv " + Item.HeroGear.skillLevel(cmd) + " - " + list[i].name : list[i].name, bx + 6, by + (lines == 1 ? 22 : 15), bw - 12, 13);

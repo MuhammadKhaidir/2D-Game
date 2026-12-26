@@ -22,7 +22,7 @@ public class HeroGachaUI {
     public boolean visible = false;
 
     private static final int PANEL_W = 720, PANEL_H = 420;
-    private static final int CARD_W = 132, CARD_H = 210; // lima kartu muat satu baris
+    private static final int CARD_W = 110, CARD_H = 210; // enam kartu muat satu baris
     private static final int ROLL_FRAMES = 70;           // lama animasi pemanggilan
 
     private static final Font TITLE = new Font("Monospaced", Font.BOLD, 18);
@@ -133,7 +133,7 @@ public class HeroGachaUI {
             Object hint = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
             BufferedImage face = has ? HeroGachaKeeper.portrait(h) : shadow(h);
-            g2.drawImage(face, cx + CARD_W / 2 - 64, cy + 10, 128, 128, null);
+            g2.drawImage(face, cx + CARD_W / 2 - 53, cy + 21, 106, 106, null);
             if (hint != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
 
             fitText(g2, h.title, BOLD, has ? TEXT : DIM, cx + CARD_W / 2, cy + 148, CARD_W - 8);

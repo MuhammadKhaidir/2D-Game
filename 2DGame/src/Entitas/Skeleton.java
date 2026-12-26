@@ -223,6 +223,10 @@ public class Skeleton extends Entity {
             double d = Tamed.MinionTargeting.distance(this, gp.swordTaoist);
             if (d < best) { best = d; nearest = gp.swordTaoist; }
         }
+        if (gp.inOutsideWorld() && Tamed.MinionTargeting.heroTargetable(gp, gp.elf)) {
+            double d = Tamed.MinionTargeting.distance(this, gp.elf);
+            if (d < best) { best = d; nearest = gp.elf; }
+        }
         return nearest;
     }
 
@@ -355,6 +359,13 @@ public class Skeleton extends Entity {
             int hdx = hx - skCX, hdy = hy - skCY;
             double hd = Math.hypot(hdx, hdy);
             if (hd < minDist) { minDist = hd; target = gp.swordTaoist; distX = hdx; distY = hdy; }
+        }
+        if (!castleRaider && Tamed.MinionTargeting.heroTargetable(gp, gp.elf)) {
+            int hx = gp.elf.x + gp.elf.solidArea.x + gp.elf.solidArea.width / 2;
+            int hy = gp.elf.y + gp.elf.solidArea.y + gp.elf.solidArea.height / 2;
+            int hdx = hx - skCX, hdy = hy - skCY;
+            double hd = Math.hypot(hdx, hdy);
+            if (hd < minDist) { minDist = hd; target = gp.elf; distX = hdx; distY = hdy; }
         }
 
         if (!castleRaider) {
@@ -617,6 +628,7 @@ public class Skeleton extends Entity {
                 ((Nyx) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Pendekar) ((Pendekar) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Entitas.SwordTaoist) ((Entitas.SwordTaoist) target).takeDamageFromMonster(this.attackDamage, this);
+            else if (target instanceof Entitas.Elf) ((Entitas.Elf) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Hellflame)
                 ((Hellflame) target).takeDamageFromMonster(this.attackDamage, this);
             else if (target instanceof Guardian || target instanceof RoyalWizard)
