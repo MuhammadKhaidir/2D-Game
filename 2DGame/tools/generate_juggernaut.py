@@ -853,7 +853,7 @@ def render(cloud, yaw, eyes, trail=None):
     metal = (mat == M["steel"]) | (mat == M["bronze"])
     light += np.where(metal, spec * 0.55 - 0.04, 0) + np.where(mat == M["skin"], spec * 0.12 + 0.04, 0)
     light += np.where((mat == M["hair"]) | (mat == M["beard"]), 0.07, 0)
-    ci = TONE[np.where(light < TONE_CUT[0], 0, np.where(light < TONE_CUT[1], 1, 2))]
+    ci = TONE[np.searchsorted(TONE_CUT, light, side="right")]
     ci = np.where(metal & (light > 0.97), 5, ci)              # kilau logam tetap
 
     # garis dalam: piksel yang jauh di belakang tetangganya digelapkan
@@ -957,7 +957,20 @@ def axe_icon():
     return img.crop(img.getbbox())
 
 
+def halus():
+    """Setelan sheet Juggernaut yang lebih detail (piksel 1:1, 4 tingkat warna, tekstur tipis).
+    Sengaja cuma dipasang waktu skrip ini dijalankan langsung: generator Troll / Zombie / Mummy yang meng-import tetap seperti dulu."""
+    global PIX, K, RW, RH, RFX, RFY, LINE_Z, TONE, TONE_CUT, DETAIL, SHADOW
+    PIX = 1
+    K = SCALE / PIX
+    RW, RH, RFX, RFY = W, H, FX, FY
+    LINE_Z = 6.0 * K
+    TONE, TONE_CUT = np.array([1, 2, 3, 4]), (0.3, 0.52, 0.76)
+    DETAIL, SHADOW = 0.5, 0.055
+
+
 if __name__ == "__main__":
+    halus()
     dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "Aset", "Juggernaut")
     os.makedirs(dest, exist_ok=True)
     anims = sys.argv[1:] or ANIMS                                  # mis. "run" buat bikin ulang lari saja

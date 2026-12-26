@@ -1156,6 +1156,11 @@ public TileM(GamePanel gp) {
 			    drawList.add(new int[]{gp.pendekar.getSortY(), 22, 0});
 			}
 			
+			// Sword Taoist (melayang di alun-alun istana)
+			if (gp.swordTaoist != null && gp.swordTaoist.isOnScreen()) {
+			    drawList.add(new int[]{gp.swordTaoist.getSortY(), 23, 0});
+			}
+			
 			// Cincin seleksi digambar sebagai elemen Y-sort sebelum sprite hero, bukan overlay di atas karakter.
 			if (gp.heroSkillCommand != null && gp.heroSkillCommand.hasSelection()) {
 			    drawList.add(new int[]{gp.heroSkillCommand.groundSortY(), 13, 0});
@@ -1297,6 +1302,10 @@ public TileM(GamePanel gp) {
 			}
 			case 22: { // Pendekar
 			    gp.pendekar.draw(g2);
+			    break;
+			}
+			case 23: { // Sword Taoist
+			    gp.swordTaoist.draw(g2);
 			    break;
 			}
 			case 14: { // kuda
