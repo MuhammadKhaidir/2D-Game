@@ -17,9 +17,15 @@ public enum PlayerLook {
     KID(0xE0A526, 0x5F9E4A, 0x6B4A2E, Hair.SHORT, 0x8A5A2B, 0),
     POTION(0x2E8B57, 0xD8CBA0, 0x3E5C48, Hair.SHORT, 0x8E3B24, 0),
     ARMOR(0xB5561D, 0x6B4A33, 0x3A3A3A, Hair.SHORT, 0x1E1A20, 0x1E1A20),       // rambut + brewok hitam
-    KEEPER(0x2FB7C4, 0xE6E2F0, 0x54408A, Hair.SHORT, 0xA8A8B8, 0);
+    KEEPER(0x2FB7C4, 0xE6E2F0, 0x54408A, Hair.SHORT, 0xA8A8B8, 0),
+    // warga elf netral di Hutan Elf (rambut panjang + kuping runcing)
+    ELF_LEAF(0x3F8F4E, 0x8A6A3F, 0x2F4A35, Hair.ELF, 0xE8C860, 0),
+    ELF_MOON(0x4B5FA8, 0xC8D0E0, 0x343A5C, Hair.ELF, 0xD8DCE8, 0),
+    ELF_BARK(0x7A5A34, 0x4F7A4A, 0x3E3226, Hair.ELF, 0x8A4A28, 0),
+    ELF_TEAL(0x1F7A78, 0xD8D2A8, 0x24484A, Hair.ELF, 0xB8E0C0, 0),
+    ELF_DUSK(0x6E3F7A, 0x6A8A58, 0x34283C, Hair.ELF, 0x3A2E30, 0);
 
-    private enum Hair { NONE, SHORT }
+    private enum Hair { NONE, SHORT, ELF }
     private final Hair hair;
     private final int hairColor, beardColor;   // beardColor 0 = gak brewokan
 
@@ -35,7 +41,7 @@ public enum PlayerLook {
         this.pants = pants;
     }
 
-    /** dir: down/up/left/right. state: "idle", "walk" (6 frame), "punch" (4 frame). */
+    /** dir: down/up/left/right. state: "idle", "walk" (6 frame), "punch" (4 frame), "dead" (3 frame). */
     public BufferedImage frame(String state, String dir, int i) {
         return cache.computeIfAbsent(state + dir + i, k -> build(state, dir, i));
     }
@@ -49,6 +55,9 @@ public enum PlayerLook {
         } else if ("punch".equals(state)) {
             body = d + " (" + (i + 1) + ")";
             cloth = "BaseCloth" + d + " (" + (i + 1) + ")";
+        } else if ("dead".equals(state)) {
+            body = "Char" + d + "Dead (" + (i + 1) + ")";
+            cloth = "CharDead" + d + "Cloth (" + (i + 1) + ")";
         } else {
             body = d + "Idle1";
             cloth = "Cloth" + d + "Idle";
@@ -60,7 +69,13 @@ public enum PlayerLook {
         BufferedImage c = read(cloth);
         if (c != null) g.drawImage(recolor(c), 0, 0, null);
         g.dispose();
-        decorate(out, skin, read(d + "Idle1"), d);
+        if (!"dead".equals(state)) decorate(out, skin, read(d + "Idle1"), d);
+        else if (hair == Hair.ELF && "Front".equals(d) && i == 2) {   // pose rebahan: rambut + kuping
+            for (int y = 25; y <= 34; y++)
+                for (int x = 33; x <= 46; x++)
+                    if (y <= 29 || x >= 43) tint(out, skin, x, y, hairColor);
+            ear(out, 44, 31, 1);
+        }
         return out;
     }
 
@@ -96,10 +111,33 @@ public enum PlayerLook {
                     onBeard = (y == 24 && ix >= 31 && ix <= 32) || (y == 25 && ix >= 27 && ix <= 31)
                             || (y == 26 && ix >= 27 && ix <= 29);
                 }
+                if (hair == Hair.ELF) {                          // rambut panjang sampai tengkuk
+                    if (front) onHair |= y <= 24 && (x <= 27 || x >= 36);
+                    else if (back) onHair |= y <= 26;
+                    else onHair |= y <= 25 && ix >= 35;
+                }
                 if (hair != Hair.NONE && onHair) tint(out, skin, x + bx, y + by, hairColor);
                 if (beardColor != 0 && onBeard) tint(out, skin, x + bx, y + by, beardColor);
             }
         }
+        if (hair != Hair.ELF) return;
+        if (front || back) {
+            ear(out, 26 + bx, 21 + by, -1);
+            ear(out, 37 + bx, 21 + by, 1);
+        } else {
+            ear(out, (mirror ? 28 : 35) + bx, 21 + by, mirror ? -1 : 1);   // samping: menjulur ke belakang kepala
+        }
+    }
+
+    /** Kuping runcing elf: menjulur miring ke atas dari (x, y) ke arah side (-1 kiri, 1 kanan). */
+    private static void ear(BufferedImage out, int x, int y, int side) {
+        int[][] px = {                                   // {maju, naik, warna}
+            {0, 1, 0xFF101010}, {1, 1, 0xFF101010}, {2, 0, 0xFF101010}, {3, -1, 0xFF101010},
+            {4, -2, 0xFF101010}, {4, -3, 0xFF101010},
+            {0, 0, 0xFFD89878}, {1, 0, 0xFFF8D8B8}, {2, -1, 0xFFF8D8B8}, {3, -2, 0xFFF8D8B8},
+            {0, -1, 0xFFF8D8B8}, {1, -1, 0xFFD89878}, {2, -2, 0xFF101010}, {3, -3, 0xFF101010},
+            {0, -2, 0xFF101010}, {1, -2, 0xFF101010} };
+        for (int[] p : px) out.setRGB(x + side * p[0], y + p[1], p[2]);
     }
 
     /** Kalau piksel itu kulit (dan gak ketutup baju), ganti ke warna rambut dengan terang-gelap yang sama. */
