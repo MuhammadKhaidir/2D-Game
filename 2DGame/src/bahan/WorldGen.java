@@ -22,7 +22,13 @@ public final class WorldGen {
      * pojok kiri-atas tetap, jadi semua koordinat lama (bangunan, save) masih pas. Pita biome terkutuk + jurang
      * selalu mengikuti tepi dunia, jadi ikut bergeser ke tepi yang baru.
      */
-    public static final int WORLD_COLS = 2400;
+    public static final int WORLD_COLS = 3000;
+    /** Ujung timur daratan lama (tempat jurang Cursed Land). Di timurnya samudra luas + hutan elf. */
+    public static final int LAND_COLS = 2400;
+    /** Pulau Hutan Elf: pusat & jari-jari (tile). Sejajar muara sungai timur, jadi bisa dicapai pakai Rowboat. */
+    public static final float ELF_CX = 2720f, ELF_CY = 430f, ELF_RX = 140f, ELF_RY = 120f;
+    public static final int TILE_ELF = 163;
+    public static final int K_EMUSH = 31, K_EFLOWER = 32, K_EGLOW = 33;
     public static final int WORLD_ROWS = 2800;
     /** Ukuran dunia sebelum diperluas. Dipakai supaya bentuk area lama (sungai, peta intro) tidak ikut berubah. */
     public static final int OLD_COLS = 980;
@@ -343,6 +349,8 @@ public final class WorldGen {
 
         float x = c + 0.5f, y = r + 0.5f;
         // Istana Kerajaan: pulau + parit keliling + jembatan (menimpa aturan di bawah)
+        if (c >= LAND_COLS) return organicEllipseDistance(x, y, ELF_CX, ELF_CY, ELF_RX, ELF_RY, S + 191, 55f)
+                + (fbm(x * 0.03f, y * 0.03f, S + 192, 3) - 0.5f) * 80f < 0f;
         int castle = RoyalCastle.land(x, y);
         if (castle >= 0) return castle == 1;
         int enemy = EnemyCastle.land(x, y);
@@ -351,7 +359,9 @@ public final class WorldGen {
         // Pulau-pulau teluk tidak ikut terhapus oleh mulut sungai yang lebar (mereka bagian dari teluk di kirinya).
         if (inCentralRiver(x, y) && !inBayIsland(x, y)) return false;
         // pita biome terkutuk di tepi dunia selalu daratan, sampai jurang di ujungnya
-        if (curse(x, y) > CURSE_LAND) return true;
+        float coast = (x > 650f && y > 650f && x < 1650f && y < 2000f) ? 1000f : edgeDistance(x, y);
+        if (coast <= 0f) return false;                 // samudra di luar garis pantai
+        if (coast < CURSE_RIM + CURSE_WARP) return true;
 
         if (c >= coreCols && r < NORTH_COAST_ROW) return false;
         if (inLake(x, y)) return false;
@@ -392,7 +402,7 @@ public final class WorldGen {
      * bukan pulau kecil atau daratan selatan.
      */
     public boolean isUpperMainland(int c, int r) {
-        if (!isLand(c, r) || isVoid(c, r)) return false;
+        if (c >= LAND_COLS || !isLand(c, r) || isVoid(c, r)) return false;
         float x = c + 0.5f, y = r + 0.5f;
         if (y >= centralRiverY(x)) return false;
         if (inCore(c, r)) return r < COAST_RESHAPE_START || inMainlandCore(c, r);
@@ -404,7 +414,7 @@ public final class WorldGen {
      * spawn dan patroli Guardian merah (tentara musuh), supaya mereka nggak turun ke sungai atau ke pulau teluk.
      */
     public boolean isLowerMainland(int c, int r) {
-        if (!isLand(c, r) || isVoid(c, r) || inCore(c, r)) return false;
+        if (c >= LAND_COLS || !isLand(c, r) || isVoid(c, r) || inCore(c, r)) return false;
         float x = c + 0.5f, y = r + 0.5f;
         if (y <= centralRiverY(x)) return false;
         return inEastLand(c, r) || inSouthLand(c, r);
@@ -539,17 +549,21 @@ public final class WorldGen {
      * tetap utuh). Memakai "soft minimum" supaya pojok-pojoknya membulat, bukan siku tajam.
      */
     public float edgeDistance(float tx, float ty) {
-        double dE = WORLD_COLS - tx;
-        double dS = WORLD_ROWS - ty;
-        // tepi utara: baru terkutuk di timur peta lama (di baratnya laut)
-        double nPush = 1.0 - smooth((tx - (NORTH_CURSE_COL - 43f)) / 80f);
-        double dN = ty + 600.0 * nPush;
-        // tepi barat: baru terkutuk di selatan teluk tengah (di utaranya pulau salju dan tembok barat peta lama)
-        double wPush = 1.0 - smooth((ty - (WEST_CURSE_ROW - 40f)) / 50f);
-        double dW = tx + 600.0 * wPush;
-        final double k = 12.0;
-        double sum = Math.exp(-dE / k) + Math.exp(-dS / k) + Math.exp(-dN / k) + Math.exp(-dW / k);
-        return (float) (-k * Math.log(sum));
+        // jarak bertanda ke garis pantai benua: positif = darat. Sisi barat hanya di selatan teluk, utara hanya di timur peta lama.
+        double dE = 2140.0 - tx;
+        double dS = 2520.0 - ty;
+        double dN = ty - 180.0 + 700.0 * (1.0 - smooth((tx - 420f) / 260f));
+        double dW = tx - 230.0 + 700.0 * (1.0 - smooth((ty - 560f) / 260f));
+        final double k = 240.0;   // makin besar, pojok benua makin bulat
+        double d = -k * Math.log(Math.exp(-dE / k) + Math.exp(-dS / k) + Math.exp(-dN / k) + Math.exp(-dW / k));
+        // noise bertingkat: teluk & tanjung besar, lekuk sedang, gerigi kecil
+        float big = fbm(tx * 0.0042f + 31f, ty * 0.0042f + 77f, S + 201, 3) - 0.5f;
+        float mid = fbm(tx * 0.022f + 5f, ty * 0.022f + 13f, S + 202, 3) - 0.5f;
+        float fine = vnoise(tx * 0.11f, ty * 0.11f, S + 203) - 0.5f;
+        // istana kerajaan: daratan di sekelilingnya dipertahankan, jauh dari pantai dan kutukan
+        float castle = (float) (200.0 * (1.8 - Math.hypot((tx - 700f) / 90.0, (ty - 150f) / 90.0)));
+        float base = Math.max(Math.max((float) d + big * 720f, castle), Village.coastBump(tx, ty));
+        return base + mid * 190f + fine * 9f;
     }
 
     /**
@@ -557,8 +571,9 @@ public final class WorldGen {
      * sepanjang tepi dunia, batasnya digeser noise supaya tidak lurus, dan memudar halus ke dalam.
      */
     public float curse(float tx, float ty) {
-        // jauh dari semua tepi: jelas 0 (hemat noise; computeLand memanggil ini untuk ratusan ribu sel)
-        if (tx > 130f && ty > 130f && tx < WORLD_COLS - 130f && ty < WORLD_ROWS - 130f) return 0f;
+        if (tx >= LAND_COLS) return 0f;
+        // jauh dari semua pantai: jelas 0 (hemat noise)
+        if (tx > 650f && ty > 650f && tx < 1650f && ty < 2000f) return 0f;
         float d = edgeDistance(tx, ty);
         float warp = (fbm(tx * 0.018f + 70f, ty * 0.018f + 40f, S + 91, 3) - 0.5f) * 2f * CURSE_WARP;
         return smooth((CURSE_RIM + warp - d) / CURSE_FADE);
@@ -569,12 +584,7 @@ public final class WorldGen {
      * hanya di sel yang daratan (di laut tetap laut).
      */
     public boolean isVoid(int c, int r) {
-        if (c < 0 || r < 0 || c >= WORLD_COLS || r >= WORLD_ROWS) return false;
-        boolean band = c >= WORLD_COLS - VOID_W
-                    || r >= WORLD_ROWS - VOID_W
-                    || (r < VOID_W && c >= NORTH_CURSE_COL)
-                    || (c < VOID_W && r >= WEST_CURSE_ROW);
-        return band && land[r * WORLD_COLS + c];
+        return false;   // ujung dunia sekarang berupa samudra, bukan jurang
     }
 
     /** Jurang sebagai rectangle collision (piksel dunia): sel jurang digabung per baris, lalu antar baris yang sama. */
@@ -627,7 +637,7 @@ public final class WorldGen {
     /** Tile dasar sel (c, r): peta lama kalau di dalam core, selain itu hasil generator. */
     /** Dataran biasa: daratan yang bukan salju, gurun, biome terkutuk, atau wilayah kastil. */
     public boolean isPlains(int c, int r) {
-        if (c < 0 || r < 0 || !isLand(c, r) || isVoid(c, r)) return false;
+        if (c < 0 || r < 0 || c >= LAND_COLS || !isLand(c, r) || isVoid(c, r)) return false;
         float x = c + 0.5f, y = r + 0.5f;
         return ice(x, y) < FROST_ICE && desert(x, y) < 0.1f && curse(x, y) < CURSE_WITHER
                 && RoyalCastle.land(x, y) < 0 && EnemyCastle.land(x, y) < 0;
@@ -692,6 +702,7 @@ public final class WorldGen {
         if (WaterCollision.isWaterTile(base) || base >= SNOW_SHORE_FIRST) return base;
         boolean grassLike = isGrassLike(base);
         if (!grassLike) return base;
+        if (c >= LAND_COLS) return TILE_ELF;
         if (curse(c + 0.5f, r + 0.5f) > 0.5f) return TILE_CURSED;
         if (desert(c + 0.5f, r + 0.5f) > 0.5f) return TILE_SAND;
         float i = ice(c + 0.5f, r + 0.5f);
@@ -748,8 +759,29 @@ public final class WorldGen {
         return isLand(c, r) && isLand(c - 1, r) && isLand(c + 1, r) && isLand(c, r - 1) && isLand(c, r + 1);
     }
 
+    /** Hutan elf: pohon rapat, jamur & bunga bercahaya. Bagian tengah dibiarkan lapang. */
+    private void placeElf(List<Spawn> out, int sx, int sy, float fx, float fy, int ts) {
+        if (Math.hypot(fx - ELF_CX, fy - ELF_CY) < 14) return;
+        float roll = rnd(sx, sy, S + 193), size = rnd(sx, sy, S + 194);
+        int px = (int) (fx * ts), py = (int) (fy * ts), v = (int) (rnd(sx, sy, S + 195) * 3f);
+        if (roll < 0.50f) {
+            int w = 180 + (int) (size * 80);
+            out.add(new Spawn(K_OAK, px - w / 2, py - w + 40, w, w, 500, 0));
+        } else if (roll < 0.66f) {
+            int w = 64 + (int) (size * 40);
+            out.add(new Spawn(K_EGLOW, px - w, py - w / 2 - 12, w * 2, w, 0, 0));
+            out.add(new Spawn(K_EMUSH, px - w / 2, py - w, w, w, 0, v));
+        } else if (roll < 0.88f) {
+            out.add(new Spawn(K_EFLOWER, px - 32, py - 32, 64, 64, 0, v));
+        }
+    }
+
     private void placeSlot(List<Spawn> out, int sx, int sy, float fx, float fy, int c, int r, int ts) {
         if (!buildableLand(c, r)) return;
+        if (c >= LAND_COLS) {
+            placeElf(out, sx, sy, fx, fy, ts);
+            return;
+        }
         float ice = ice(fx, fy);
         if (inCore(c, r)) {
             // peta lama: di luar area es objeknya milik peta lama; di dalam area es, jalan tanah / jembatan dll dibiarkan
@@ -799,7 +831,7 @@ public final class WorldGen {
                     int cy = py + (int) (Math.sin(a) * (i == 0 ? 0 : 36));
                     int v = (int) (rnd(sx, sy + i, S + 34) * 3f);
                     out.add(new Spawn(K_GLOW, cx - 60, cy - 36, 160, 110, 0, 0));
-                    out.add(new Spawn(K_CRYSTAL, cx - w / 2, cy - w + 20, w, (int) (w * 1.25f), 700, v));
+                    out.add(new Spawn(K_CRYSTAL, cx - w / 2, cy - w + 20, w, (int) (w * 1.25f), 500, 0));
                 }
                 return;
             }

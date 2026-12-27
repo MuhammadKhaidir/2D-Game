@@ -98,7 +98,7 @@ public class WildSpawns {
         if (Math.hypot(c * ts - MonsterLevel.HOME_X, r * ts - MonsterLevel.HOME_Y) < SAFE_TILES * ts) return false;
         if (Math.hypot(c * ts - gp.player.x, r * ts - gp.player.y) < Math.max(900, gp.screenWidth * 0.75)) return false;
         boolean ok = k.id == 1 ? gp.tileM.gen.isPlains(c, r)
-                : gp.tileM.gen.isLand(c, r) && gp.tileM.gen.curse(c + 0.5f, r + 0.5f) <= bahan.WorldGen.CURSE_OWN;
+                : c < bahan.WorldGen.LAND_COLS && gp.tileM.gen.isLand(c, r) && gp.tileM.gen.curse(c + 0.5f, r + 0.5f) <= bahan.WorldGen.CURSE_OWN;
         if (!ok) return false;
         int x = c * ts + ts / 2 - e.solidAreaDefaultX - 16, y = r * ts + ts / 2 - e.solidAreaDefaultY - 16;
         if (e instanceof Goblin) return ((Goblin) e).standby(c * ts, r * ts);

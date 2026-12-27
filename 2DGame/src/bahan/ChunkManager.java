@@ -46,6 +46,7 @@ public final class ChunkManager {
     private final WorldGen gen;
     private final IceSprites spr;
     private final CursedSprites csp;
+    private final ElfSprites esp = new ElfSprites();
     private final DesertSprites dsp;
     private final CastleArt cas;
     private final int ts;
@@ -92,6 +93,7 @@ public final class ChunkManager {
     /** Hasil bake satu chunk: kulit salju / es, pasir gurun, dan tanah terkutuk (masing-masing boleh null). */
     private static final class Baked {
         final IceGround.Result grass, road, ice, desert, cursed, castle;
+        IceGround.Result elf;
         Baked(IceGround.Result grass, IceGround.Result road, IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed, IceGround.Result castle) {
             this.grass = grass; this.road = road; this.ice = ice; this.desert = desert; this.cursed = cursed; this.castle = castle;
         }
@@ -226,7 +228,11 @@ public final class ChunkManager {
                 IceGround.Result desert = DesertGround.bake(gen, col0, row0, CH);
                 IceGround.Result cursed = CursedGround.bake(gen, col0, row0, CH);
                 IceGround.Result castle = CastleGround.bake(gen, col0, row0, CH);
-                return (grass == null && road == null && ice == null && desert == null && cursed == null && castle == null) ? null : new Baked(grass, road, ice, desert, cursed, castle);
+                IceGround.Result elf = ElfGround.bake(gen, col0, row0, CH);
+                if (grass == null && road == null && ice == null && desert == null && cursed == null && castle == null && elf == null) return null;
+                Baked out = new Baked(grass, road, ice, desert, cursed, castle);
+                out.elf = elf;
+                return out;
             } catch (Throwable t) {
                 t.printStackTrace();
                 return null;
@@ -317,7 +323,7 @@ public final class ChunkManager {
             || (kind >= WorldGen.K_TUFT && kind <= WorldGen.K_DRIFT)
             || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES
             || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
-            || kind == WorldGen.K_TEMPLE || RoyalCastle.isKind(kind) || EnemyCastle.isKind(kind) || Village.isKind(kind);
+            || kind == WorldGen.K_TEMPLE || (kind >= WorldGen.K_EMUSH && kind <= WorldGen.K_EGLOW) || RoyalCastle.isKind(kind) || EnemyCastle.isKind(kind) || Village.isKind(kind);
     }
 
     /** hiasan datar di tanah (digambar rata, selalu di bawah objek berdiri) */
@@ -328,7 +334,7 @@ public final class ChunkManager {
 
     /** hiasan datar yang bersinar (digambar di tanah, di bawah semua objek, dengan denyut pelan) */
     private static boolean isGlow(int kind) {
-        return kind == WorldGen.K_GLOW || kind == WorldGen.K_CGLOW;
+        return kind == WorldGen.K_GLOW || kind == WorldGen.K_CGLOW || kind == WorldGen.K_EGLOW;
     }
 
     private BufferedImage decorImage(WorldGen.Spawn s) {
@@ -336,6 +342,9 @@ public final class ChunkManager {
         if (EnemyCastle.isKind(s.kind)) return EnemyCastle.image(cas, s.kind, s.variant);
         if (RoyalCastle.isKind(s.kind)) return cas.image(s.kind, s.variant);
         switch (s.kind) {
+            case WorldGen.K_EGLOW: return esp.glow;
+            case WorldGen.K_EMUSH: return esp.mushroom[s.variant % 3];
+            case WorldGen.K_EFLOWER: return esp.flower[s.variant % 3];
             case WorldGen.K_CGLOW: return csp.glow;
             case WorldGen.K_THORN: return csp.thorn[s.variant & 1];
             case WorldGen.K_BONES: return csp.bones[s.variant & 1];
@@ -449,6 +458,7 @@ public final class ChunkManager {
             if (b.desert != null) g2.drawImage(b.desert.image, sx, sy, size, size, null);
             if (b.cursed != null) g2.drawImage(b.cursed.image, sx, sy, size, size, null);
             if (b.castle != null) g2.drawImage(b.castle.image, sx, sy, size, size, null);
+            if (b.elf != null) g2.drawImage(b.elf.image, sx, sy, size, size, null);
         }
         // cahaya kristal berdenyut pelan
         Composite old = null;

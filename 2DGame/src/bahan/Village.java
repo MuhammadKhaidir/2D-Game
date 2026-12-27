@@ -46,6 +46,16 @@ public final class Village {
     private static final int FARM = 0, LUMBER = 1, ORCHARD = 2, FISH = 3, QUARRY = 4, TOWN = 5, OUTPOST = 6, HAMLET = 7;
 
     /** Satu desa: pusat (tile) dan setengah lebar / tinggi area desa (tile, elips). */
+    /** Nilai "daratan" di sekitar desa: dipakai garis pantai supaya desa tidak tenggelam. */
+    static float coastBump(float x, float y) {
+        float best = -1000f;
+        for (Site s : SITES) {
+            double e = Math.hypot((x - s.cx) / s.rx, (y - s.cy) / s.ry);
+            best = Math.max(best, (float) (200.0 * (1.8 - e)));
+        }
+        return best;
+    }
+
     static final class Site {
         final String name;
         final int theme, cx, cy, rx, ry;
