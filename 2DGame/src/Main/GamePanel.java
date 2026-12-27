@@ -100,6 +100,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entitas.SwordTaoist swordTaoist; // Sword Taoist, muncul setelah didapat dari gacha (Entitas/SwordTaoist.java)
 	public Entitas.Elf elf; // Lyra si elf penyembuh, muncul setelah didapat dari gacha (Entitas/Elf.java)
 	public java.util.List<Entitas.ElfVillager> elfFolk = new java.util.ArrayList<>(); // warga elf netral di Hutan Elf
+	public java.util.List<Entitas.MarketFolk> marketFolk = new java.util.ArrayList<>(); // pedagang & pembeli pasar kerajaan
 	public Entitas.KnifeThrower knifeThrower; // Vex si pelempar pisau (Entitas/KnifeThrower.java)
 	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
 	public UI.HeroGachaUI heroGacha;
@@ -626,6 +627,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    bahan.RoyalCastle.registerCollisions(this); // Istana Kerajaan: tembok istana, kios, menara, pagar jembatan // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
 	    Entitas.GiantSlash.clear();
 	    elfFolk = Entitas.ElfVillager.spawnAll(this);
+	    marketFolk = Entitas.MarketFolk.spawnAll(this);
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
@@ -1903,6 +1905,7 @@ public class GamePanel extends JPanel implements Runnable{
 	        if (swordTaoist != null) swordTaoist.update();
 	        if (elf != null) elf.update();
 	        for (Entitas.ElfVillager v : elfFolk) v.update();
+	        for (Entitas.MarketFolk m : marketFolk) m.update();
 	        if (knifeThrower != null) knifeThrower.update();
 	        if (!holdWarHeroes) heroSparring.update();
 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();

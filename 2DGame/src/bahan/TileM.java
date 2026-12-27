@@ -1164,6 +1164,10 @@ public TileM(GamePanel gp) {
 			}
 			
 			// warga elf netral
+			for (int i = 0; i < gp.marketFolk.size(); i++) {
+			    Entitas.MarketFolk m = gp.marketFolk.get(i);
+			    if (m.isOnScreen()) drawList.add(new int[]{m.getSortY(), 31, i});
+			}
 			for (int i = 0; i < gp.elfFolk.size(); i++) {
 			    Entitas.ElfVillager v = gp.elfFolk.get(i);
 			    if (v.isOnScreen()) drawList.add(new int[]{v.getSortY(), 30, i});
@@ -1320,6 +1324,10 @@ public TileM(GamePanel gp) {
 			    gp.pendekar.draw(g2);
 			    break;
 			}
+			case 31: { // pedagang & pembeli pasar kerajaan
+			    gp.marketFolk.get(index).draw(g2);
+			    break;
+			}
 			case 30: { // warga elf netral
 			    gp.elfFolk.get(index).draw(g2);
 			    break;
@@ -1354,6 +1362,7 @@ public TileM(GamePanel gp) {
 			if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
 			if (gp.knifeThrower != null) gp.knifeThrower.drawKnives(g2);
 			if (gp.elf != null) gp.elf.drawEffects(g2);             // efek penyembuhan
+			for (Entitas.MarketFolk m : gp.marketFolk) m.drawOverlay(g2);   // balon tawar-menawar + koin
 			for (Entitas.ElfVillager v : gp.elfFolk) v.drawOverlay(g2);   // obrolan & Zzz warga elf
 			
 			drawGif(g2, RockWater,  1380, 1380, fCamX, fCamY, 150);

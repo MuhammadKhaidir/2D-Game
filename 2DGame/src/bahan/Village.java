@@ -83,7 +83,49 @@ public final class Village {
         new Site("Dusun Pagi",    HAMLET,  195,  31, 17, 14),   // dusun kecil di peta lama
         new Site("Dusun Senja",   HAMLET,  222, 118, 17, 14),
         new Site("Dusun Selatan", HAMLET,  138, 166, 17, 14),
+        // desa sekitar Istana Kerajaan, tersambung jalan tanah (lihat ROUTES). Urutannya sama dengan ROUTES.
+        new Site("Mekar Sari",    FARM,    592, 150, 24, 20),   // barat istana
+        new Site("Harapan Jaya",  ORCHARD, 806, 160, 22, 20),   // timur istana
+        new Site("Sumber Rejeki", TOWN,    652, 274, 26, 22),   // selatan, dekat jalan utama
     };
+
+    // ================================================================== jalur desa <-> kerajaan
+
+    /** Indeks desa kerajaan pertama di {@link #SITES}. */
+    private static final int FIRST_ROYAL = 15;
+
+    /** Jalur tiap desa kerajaan {kolom, baris}: dari alun-alun desa sampai nempel jalan utama istana. */
+    private static final double[][][] ROUTES = {
+        { {596.5, 151.5}, {596.5, 243.5} },                     // Mekar Sari
+        { {810.5, 161.5}, {810.5, 243.5}, {704, 243.5} },       // Harapan Jaya
+        { {656.5, 275.5}, {656.5, 246.5} },                     // Sumber Rejeki
+    };
+
+    /** Lanjutan bersama: jalan utama -> jembatan -> gerbang -> lorong timur pasar. */
+    private static final double[][] TO_MARKET = { {700.5, 243.5}, {700.5, 170}, {684.5, 170} };
+
+    /** Jumlah desa yang punya jalur ke kerajaan. */
+    public static int routeCount() { return ROUTES.length; }
+
+    /** Nama desa di jalur ke-i. */
+    public static String routeName(int i) { return SITES[FIRST_ROYAL + i].name; }
+
+    /** Titik-titik jalan (tile) dari desa ke-i sampai pasar kerajaan. Buat pulang: dibaca terbalik. Untuk dipakai AI NPC. */
+    public static List<double[]> route(int i) {
+        List<double[]> out = new ArrayList<>();
+        for (double[] p : ROUTES[i]) out.add(p.clone());
+        for (double[] p : TO_MARKET) out.add(p.clone());
+        return out;
+    }
+
+    /** Jarak (tile) titik ke jalur desa terdekat. */
+    private static double routeDistance(double x, double y) {
+        double best = 1e9;
+        for (double[][] rt : ROUTES)
+            for (int i = 1; i < rt.length; i++)
+                best = Math.min(best, java.awt.geom.Line2D.ptSegDist(rt[i - 1][0], rt[i - 1][1], rt[i][0], rt[i][1], x, y));
+        return best;
+    }
 
     /** true kalau tile (c, r) ada di dalam salah satu desa (+ pinggiran). Dipakai supaya makhluk tidak muncul di tengah bangunan. */
     public static boolean inside(int c, int r) {
@@ -378,6 +420,13 @@ public final class Village {
 
         // ---------------------------------------------------------------- resep per tema
         List<Placed> build() {
+            // desa kerajaan: kosongkan koridor jalur supaya tidak ketutup bangunan / ladang
+            for (int i = 0; i < ROUTES.length; i++)
+                if (SITES[FIRST_ROYAL + i] == s) {
+                    double[] a = ROUTES[i][0], b = ROUTES[i][1];
+                    double y0 = b[1] > a[1] ? a[1] - 1 : cy - s.ry, y1 = b[1] > a[1] ? cy + s.ry : a[1] + 1;
+                    occ.add(new double[] {a[0] - 2, y0, 4, y1 - y0});
+                }
             switch (s.theme) {
                 case FARM: farm(); break;
                 case LUMBER: lumber(); break;
@@ -391,6 +440,8 @@ public final class Village {
             flowers(s.theme == HAMLET ? 3 : 5);
             at(K_SIGNPOST, 0, cx + 3, cy + s.ry - 3.5, 0.5);
             paths();
+            for (int i = 0; i < ROUTES.length; i++)
+                if (SITES[FIRST_ROYAL + i] == s) dirtPath(cx, cy + 0.4, ROUTES[i][0][0], ROUTES[i][0][1]);
             return out;
         }
 
@@ -492,6 +543,10 @@ public final class Village {
      */
     static void populate(WorldGen gen, List<WorldGen.Spawn> out, int col0, int row0, int size, int ts) {
         List<List<Placed>> all = null;
+        // bersihkan pohon di sepanjang jalur desa, lalu pasang bercak jalan tanah
+        out.removeIf(sp -> routeDistance((sp.x + sp.w / 2.0) / ts, (sp.y + sp.h - 40.0) / ts) < 4
+                || routeDistance((sp.x + sp.w / 2.0) / ts, (sp.y + sp.h / 2.0) / ts) < 3);
+        routeDirt(out, col0, row0, size, ts);
         for (int i = 0; i < SITES.length; i++) {
             Site s = SITES[i];
             if (col0 + size < s.cx - s.rx - 8 || col0 > s.cx + s.rx + 8 || row0 + size < s.cy - s.ry - 8 || row0 > s.cy + s.ry + 8) continue;
@@ -511,6 +566,22 @@ public final class Village {
                 out.add(new WorldGen.Spawn(p.kind, (int) Math.round(p.col * ts), (int) Math.round(p.row * ts), p.spec.wt * ts, p.spec.ht * ts, 0, p.v));
             }
         }
+    }
+
+    /** Jalan tanah antar desa dan istana (cuma bagian yang titik tengahnya ada di chunk ini). */
+    private static void routeDirt(List<WorldGen.Spawn> out, int col0, int row0, int size, int ts) {
+        VillageArt.Spec sp = VillageArt.spec(K_DIRT);
+        for (double[][] rt : ROUTES)
+            for (int i = 1; i < rt.length; i++) {
+                double x0 = rt[i - 1][0], y0 = rt[i - 1][1], x1 = rt[i][0], y1 = rt[i][1];
+                int n = (int) Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 1.3);
+                for (int k = 0; k <= n; k++) {
+                    double x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
+                    if (x < col0 || x >= col0 + size || y < row0 || y >= row0 + size) continue;
+                    out.add(new WorldGen.Spawn(K_DIRT, (int) ((x - sp.wt / 2.0) * ts), (int) ((y - sp.ht / 2.0) * ts),
+                                               sp.wt * ts, sp.ht * ts, 0, k % 3));
+                }
+            }
     }
 
     /** Pasang collision semua desa dan buang pohon peta lama di dusun-dusun core. Aman dipanggil berulang. */
