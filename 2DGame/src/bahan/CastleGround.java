@@ -36,8 +36,8 @@ public final class CastleGround {
 
     /** Jumlah baris peta (tile) tempat jalan dan lantai istana berada. */
     private static boolean touches(int col0, int row0, int size) {
-        return col0 + size >= RoyalCastle.ROAD_WEST - 3 && col0 <= RoyalCastle.X1 + 3
-            && row0 + size >= 108 && row0 <= RoyalCastle.ROAD_ROW1 + 3;
+        return col0 + size >= RoyalCastle.ROAD_WEST - 3 && col0 <= RoyalCastle.AVE1 + 70
+            && row0 + size >= 108 && row0 <= RoyalCastle.OY1 + 3;
     }
 
     /** @return gambar kulit lantai chunk + tile yang tertutup penuh, atau null kalau chunk ini tidak kena lantai istana. */
@@ -172,7 +172,7 @@ public final class CastleGround {
         if (d <= RoyalCastle.PLAZA_R + 1f) { o[0] = d - RoyalCastle.PLAZA_R - 1f; return CURB; }
 
         // jalan utama (dalam istana, ke selatan, lalu belok ke barat)
-        float sRoad = Math.min(sdBox(wx, wy, AV0, 112, AV1, RoyalCastle.ROAD_ROW1, 0f),
+        float sRoad = Math.min(sdBox(wx, wy, AV0, 112, AV1, RoyalCastle.OY1, 0f),
                                sdBox(wx, wy, RoyalCastle.ROAD_WEST, RoyalCastle.ROAD_ROW0, AV1, RoyalCastle.ROAD_ROW1, 0.6f));
         if (sRoad < 0f) { o[0] = sRoad; return ROAD; }
 

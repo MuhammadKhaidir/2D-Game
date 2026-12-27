@@ -28,6 +28,9 @@ public final class RoyalCastle {
     public static final int BRIDGE_ROWS = MOAT + 5;                   // tinggi jembatan (tile), dari tepi pulau sampai seberang parit
     public static final int AVE0 = 697, AVE1 = 704;                   // jalan utama (kolom, eksklusif di kanan)
     static final int ROAD_ROW0 = 240, ROAD_ROW1 = 247, ROAD_WEST = 455;  // jalan utama ke barat
+
+    // lingkar kedua: tempat desa warga, mengelilingi parit istana, dibatasi parit luar (lebar sama: MOAT)
+    public static final int OX0 = 588, OY0 = 41, OX1 = 812, OY1 = 259;   // tepi dalam parit luar
     static final float PLAZA_X = 700.5f, PLAZA_Y = 150.5f, PLAZA_R = 10.5f;
     public static final float RING_X = 733.5f, RING_Y = 176.5f, RING_R = 6f;
 
@@ -110,6 +113,13 @@ public final class RoyalCastle {
         add(K_SENTRY, 452, 235, 3, 4, 1);
         // jembatan batu di atas parit
         add(K_BRIDGE, 695, Y1 - 1, 11, BRIDGE_ROWS, 0);
+        // lingkar luar: gerbang + jembatan selatan, menara sudut, dan menara pengapit gerbang barat
+        add(K_GATEHOUSE, 690, OY1 - 11, 21, 9, 0);
+        add(K_BRIDGE, 695, OY1 - 1, 11, BRIDGE_ROWS, 0);
+        for (int c : new int[] {OX0 + 6, OX1 - 10})
+            for (int r : new int[] {OY0 + 4, OY1 - 12}) add(K_TOWER, c, r, 4, 7, 0);
+        add(K_TOWER, OX0 + 2, ROAD_ROW0 - 8, 4, 7, 0);
+        add(K_TOWER, OX0 + 2, ROAD_ROW1 + 1, 4, 7, 0);
         // lampu & panji di sepanjang jalan utama
         int[] aveLamps = {128, 134, 165, 172, 179, 186};
         for (int i = 0; i < aveLamps.length; i++) {
@@ -142,7 +152,7 @@ public final class RoyalCastle {
 
     /** true kalau titik (tile) ada di pulau + parit + jembatan istana (dipakai banner area). */
     public static boolean inGrounds(float x, float y) {
-        return x >= X0 - MOAT - 2 && x < X1 + MOAT + 2 && y >= Y0 - MOAT - 2 && y < Y1 + MOAT + 4;
+        return x >= OX0 - MOAT - 2 && x < OX1 + MOAT + 2 && y >= OY0 - MOAT - 2 && y < OY1 + MOAT + 6;
     }
 
     /** 1 = pasti darat (pulau / jembatan), 0 = air parit, -1 = bukan urusan istana (pakai aturan biasa). */
@@ -151,11 +161,15 @@ public final class RoyalCastle {
         if (x >= AVE0 && x < AVE1 && y >= Y1 - 1 && y < Y1 - 1 + BRIDGE_ROWS) return 1;   // jembatan
         if (sdRoundBox(x, y, X0, Y0, X1, Y1, 5f) <= 0f) return 1;                    // pulau
         float wob = (WorldGen.fbm(x * 0.09f + 5f, y * 0.09f + 3f, 7771, 2) - 0.5f) * 4f;
-        return sdRoundBox(x, y, X0 - MOAT, Y0 - MOAT, X1 + MOAT, Y1 + MOAT, 14f) + wob < 0f ? 0 : -1;
+        if (sdRoundBox(x, y, X0 - MOAT, Y0 - MOAT, X1 + MOAT, Y1 + MOAT, 14f) + wob < 0f) return 0;   // parit dalam
+        if (sdRoundBox(x, y, OX0, OY0, OX1, OY1, 18f) + wob <= 0f) return 1;                          // lingkar desa
+        if (x >= AVE0 && x < AVE1 && y >= OY1 - 1 && y < OY1 - 1 + BRIDGE_ROWS) return 1;             // jembatan gerbang selatan
+        if (x < OX0 + 1 && y >= ROAD_ROW0 && y < ROAD_ROW1) return 1;                                 // tanggul jalan gerbang barat
+        return sdRoundBox(x, y, OX0 - MOAT, OY0 - MOAT, OX1 + MOAT, OY1 + MOAT, 30f) + wob < 0f ? 0 : -1;
     }
 
     private static boolean inRoad(int c, int r) {
-        return (c >= AVE0 && c < AVE1 && r >= Y1 - 1 && r < ROAD_ROW1)
+        return (c >= AVE0 && c < AVE1 && r >= Y1 - 1 && r < OY1 + BRIDGE_ROWS)
             || (r >= ROAD_ROW0 && r < ROAD_ROW1 && c >= ROAD_WEST && c < AVE1);
     }
 
@@ -176,7 +190,7 @@ public final class RoyalCastle {
 
     /** Buang pohon/batu di area istana & jalan, lalu tambahkan bangunan yang titik tengahnya ada di chunk ini. */
     static void populate(List<WorldGen.Spawn> out, int col0, int row0, int size, int ts) {
-        if (col0 + size < ROAD_WEST - 4 || col0 > X1 + MOAT + 4 || row0 + size < Y0 - MOAT - 4 || row0 > ROAD_ROW1 + 4) return;
+        if (col0 + size < ROAD_WEST - 4 || col0 > OX1 + MOAT + 4 || row0 + size < OY0 - MOAT - 4 || row0 > OY1 + MOAT + 8) return;
         out.removeIf(s -> {
             int c0 = Math.floorDiv(s.x, ts) - 1, r0 = Math.floorDiv(s.y, ts) - 1;
             int c1 = Math.floorDiv(s.x + s.w - 1, ts) + 1, r1 = Math.floorDiv(s.y + s.h - 1, ts) + 1;

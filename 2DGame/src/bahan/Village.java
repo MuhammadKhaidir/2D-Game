@@ -84,9 +84,9 @@ public final class Village {
         new Site("Dusun Senja",   HAMLET,  222, 118, 17, 14),
         new Site("Dusun Selatan", HAMLET,  138, 166, 17, 14),
         // desa sekitar Istana Kerajaan, tersambung jalan tanah (lihat ROUTES). Urutannya sama dengan ROUTES.
-        new Site("Mekar Sari",    FARM,    592, 150, 24, 20),   // barat istana
-        new Site("Harapan Jaya",  ORCHARD, 806, 160, 22, 20),   // timur istana
-        new Site("Sumber Rejeki", TOWN,    652, 274, 26, 22),   // selatan, dekat jalan utama
+        new Site("Mekar Sari",    FARM,    606, 150, 17, 24),   // lingkar desa, barat istana
+        new Site("Harapan Jaya",  ORCHARD, 794, 160, 17, 24),   // lingkar desa, timur istana
+        new Site("Sumber Rejeki", TOWN,    700,  60, 26, 17),   // lingkar desa, utara istana
     };
 
     // ================================================================== jalur desa <-> kerajaan
@@ -96,9 +96,9 @@ public final class Village {
 
     /** Jalur tiap desa kerajaan {kolom, baris}: dari alun-alun desa sampai nempel jalan utama istana. */
     private static final double[][][] ROUTES = {
-        { {596.5, 151.5}, {596.5, 243.5} },                     // Mekar Sari
-        { {810.5, 161.5}, {810.5, 243.5}, {704, 243.5} },       // Harapan Jaya
-        { {656.5, 275.5}, {656.5, 246.5} },                     // Sumber Rejeki
+        { {610.5, 151.5}, {610.5, 243.5} },                                   // Mekar Sari
+        { {798.5, 161.5}, {798.5, 243.5}, {704, 243.5} },                     // Harapan Jaya
+        { {704.5, 61.5}, {610.5, 61.5}, {610.5, 243.5} },                     // Sumber Rejeki (lewat Mekar Sari)
     };
 
     /** Lanjutan bersama: jalan utama -> jembatan -> gerbang -> lorong timur pasar. */
@@ -422,10 +422,10 @@ public final class Village {
         List<Placed> build() {
             // desa kerajaan: kosongkan koridor jalur supaya tidak ketutup bangunan / ladang
             for (int i = 0; i < ROUTES.length; i++)
-                if (SITES[FIRST_ROYAL + i] == s) {
-                    double[] a = ROUTES[i][0], b = ROUTES[i][1];
-                    double y0 = b[1] > a[1] ? a[1] - 1 : cy - s.ry, y1 = b[1] > a[1] ? cy + s.ry : a[1] + 1;
-                    occ.add(new double[] {a[0] - 2, y0, 4, y1 - y0});
+                for (int k = 1; k < ROUTES[i].length; k++) {
+                    double[] a = ROUTES[i][k - 1], b = ROUTES[i][k];
+                    occ.add(new double[] {Math.min(a[0], b[0]) - 2, Math.min(a[1], b[1]) - 2,
+                                          Math.abs(a[0] - b[0]) + 4, Math.abs(a[1] - b[1]) + 4});
                 }
             switch (s.theme) {
                 case FARM: farm(); break;
