@@ -101,6 +101,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public Entitas.Elf elf; // Lyra si elf penyembuh, muncul setelah didapat dari gacha (Entitas/Elf.java)
 	public java.util.List<Entitas.ElfVillager> elfFolk = new java.util.ArrayList<>(); // warga elf netral di Hutan Elf
 	public java.util.List<Entitas.MarketFolk> marketFolk = new java.util.ArrayList<>(); // pedagang & pembeli pasar kerajaan
+	public java.util.List<Entitas.Townsfolk> townsfolk = new java.util.ArrayList<>(); // rakyat di lingkar desa
 	public Entitas.KnifeThrower knifeThrower; // Vex si pelempar pisau (Entitas/KnifeThrower.java)
 	public Entitas.HeroGachaKeeper heroKeeper; // NPC gacha pahlawan di istana
 	public UI.HeroGachaUI heroGacha;
@@ -628,10 +629,12 @@ public class GamePanel extends JPanel implements Runnable{
 	    Entitas.GiantSlash.clear();
 	    elfFolk = Entitas.ElfVillager.spawnAll(this);
 	    marketFolk = Entitas.MarketFolk.spawnAll(this);
+	    townsfolk = Entitas.Townsfolk.spawnAll(this);
 	    guardians = Entitas.Guardian.spawnAll(this); // penjaga keliling peta, spawn di tempat acak
 	    guardians.addAll(Entitas.Guardian.spawnHostile(this)); // tentara musuh (Guardian merah) di daratan selatan sungai
 	    guardians.addAll(Entitas.Guardian.spawnCastle(this)); // pengawal istana: berdiri diam di posnya di Istana Kerajaan
 	    guardians.addAll(Entitas.Guardian.spawnEnemy(this)); // pasukan Kerajaan Musuh
+	    guardians.addAll(Entitas.Guardian.spawnTownPatrol(this)); // penjaga keliling lingkar desa
 	    horse = new World.Horse(this); // diletakkan di samping player pada update pertama di dunia luar
 	    heroRoster.reset();   // semua hero, termasuk Hellflame, muncul setelah didapat dari gacha Seraphine
 	    castleNightRaid = new World.CastleNightRaid(this);
@@ -1906,6 +1909,7 @@ public class GamePanel extends JPanel implements Runnable{
 	        if (elf != null) elf.update();
 	        for (Entitas.ElfVillager v : elfFolk) v.update();
 	        for (Entitas.MarketFolk m : marketFolk) m.update();
+	        for (Entitas.Townsfolk t : townsfolk) t.update();
 	        if (knifeThrower != null) knifeThrower.update();
 	        if (!holdWarHeroes) heroSparring.update();
 	        if (juggernaut != null && !holdWarHeroes) juggernaut.update();

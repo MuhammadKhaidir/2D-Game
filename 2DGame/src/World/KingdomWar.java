@@ -236,7 +236,7 @@ public final class KingdomWar {
         List<Guardian> out = new ArrayList<>();
         if (gp.guardians != null) {
             for (Guardian g : gp.guardians) {
-                if (g != null && g.isHostile() == hostile && !g.isDead && g.life > 0) out.add(g);
+                if (g != null && g.isHostile() == hostile && !g.isPatrol() && !g.isDead && g.life > 0) out.add(g);
             }
         }
         if (hostile) Collections.sort(out, new Comparator<Guardian>() {
@@ -257,7 +257,7 @@ public final class KingdomWar {
     private int alive(boolean hostile) {
         int count = 0;
         if (gp.guardians != null) for (Guardian g : gp.guardians)
-            if (g != null && g.isHostile() == hostile && !g.isDead && g.life > 0) count++;
+            if (g != null && g.isHostile() == hostile && !g.isPatrol() && !g.isDead && g.life > 0) count++;
         if (!hostile) {
             if (gp.player != null && !gp.player.isDead && gp.player.life > 0) count++;
             if (gp.juggernaut != null && gp.juggernaut.isAlive()) count++;

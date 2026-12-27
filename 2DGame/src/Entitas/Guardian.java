@@ -134,6 +134,10 @@ public class Guardian extends Entity {
     private int attackStyle = 1;             // 0 = tusuk, 1 = tebas; dibalik tiap ayunan baru, jadi ayunan pertama = tusuk
     private boolean attackHitDone = false;
     private boolean commander = false;       // Panglima Merah: punya tebasan raksasa
+    private boolean patrol = false;          // penjaga lingkar desa: keliling lewat jalur tetap (Townsfolk.NODES)
+    private int[] route;                     // urutan simpul jalur, diulang terus
+    private int routeAt = 0, routeStep = 1, patrolStuck = 0;
+    private int laneX = 0, laneY = 0;
     private boolean giantSlash = false;      // lagi menjalankan tebasan raksasa (attacking juga true)
     private boolean giantFired = false;
     private int specialCooldown = 90;
@@ -185,6 +189,7 @@ public class Guardian extends Entity {
 
     public boolean isHostile() { return hostile; }
     public boolean isStationed() { return stationed; }
+    public boolean isPatrol() { return patrol; }
     public boolean isYielding() { return yielding; }
 
     /** Pos pengawal ini ada dalam jarak `tiles` tile dari titik (col, row)? Dipakai HeroSparring buat cari penjaga ring. */
@@ -480,6 +485,12 @@ public class Guardian extends Entity {
             return post;
         }
 
+        if (patrol) {             // penjaga lingkar desa: tugas kerajaan, nggak bisa disewa
+            DialogNode watch = new DialogNode("Namaku " + name + ", Penjaga Desa. Aku berkeliling menjaga rakyat di sini.");
+            watch.addOption("Terima kasih, penjaga!", null);
+            return watch;
+        }
+
         boolean hired = isHired();
         DialogNode root = new DialogNode(hired
                 ? "Aku sedang bekerja untukmu. Sisa kontrak: " + remainingHireText()
@@ -725,6 +736,11 @@ public class Guardian extends Entity {
             return;
         }
 
+        if (patrol) {
+            patrolRoute(near);
+            return;
+        }
+
         // patroli. Player lewat dekat nggak berpengaruh apa-apa: nggak berhenti, nggak menoleh.
         if (state == State.IDLE) {
             moving = false;
@@ -925,6 +941,60 @@ public class Guardian extends Entity {
             y = postY;
             stuck = 0;
         }
+    }
+
+    /** Keliling mengikuti jalur lingkar desa; kalau buntu lama, balik arah. */
+    private void patrolRoute(boolean near) {
+        state = State.IDLE;
+        int ts = gp.tileSize;
+        double[] p = Townsfolk.NODES[route[routeAt]];
+        int tx = (int) (p[0] * ts) - ts / 2 + laneX - x, ty = (int) (p[1] * ts) - ts * 2 / 3 + laneY - y;
+        if (Math.abs(tx) <= ts && Math.abs(ty) <= ts) {
+            routeAt = Math.floorMod(routeAt + routeStep, route.length);
+            patrolStuck = 0;
+            return;
+        }
+        moving = detourTicks == 0 && moveToward(tx, ty, 1, near, true);
+        if (!moving) {
+            faceToward(tx, ty);
+            moving = chaseStep(tx, ty, near);
+        }
+        if (moving && detourTicks == 0) patrolStuck = 0;
+        else if (++patrolStuck > 240) {
+            routeStep = -routeStep;
+            routeAt = Math.floorMod(routeAt + routeStep, route.length);
+            patrolStuck = 0;
+            detourTicks = 0;
+        }
+    }
+
+    /**
+     * Penjaga lingkar desa: berpasangan keliling jalur yang sama dengan warga. Seperti pengawal istana, tidak ikut disimpan
+     * (selalu dibuat ulang), tidak bisa disewa, dan tetap menyerang monster yang mendekat.
+     */
+    public static List<Guardian> spawnTownPatrol(GamePanel gp) {
+        final int pairs = 24;
+        final int[] loop = { 0, 1, 2, 3, 4, 5, 6, 7 };
+        List<Guardian> list = new ArrayList<>();
+        int ts = gp.tileSize;
+        for (int i = 0; i < pairs; i++) {
+            int seg = i % loop.length;
+            double f = 0.15 + 0.35 * (i / loop.length);
+            double[] a = Townsfolk.NODES[loop[seg]], b = Townsfolk.NODES[loop[(seg + 1) % loop.length]];
+            int step = i % 2 == 0 ? 1 : -1;
+            double len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+            for (int k = 0; k < 2; k++) {                       // dua penjaga beriringan
+                double col = a[0] + (b[0] - a[0]) * f - ux * step * k * 1.5;
+                double row = a[1] + (b[1] - a[1]) * f - uy * step * k * 1.5;
+                Guardian g = new Guardian(gp, (int) (col * ts) - ts / 2, (int) (row * ts) - ts * 2 / 3);
+                g.patrol = true;
+                g.route = loop;
+                g.routeStep = step;
+                g.routeAt = step > 0 ? (seg + 1) % loop.length : seg;
+                list.add(g);
+            }
+        }
+        return list;
     }
 
     private void calm() {
