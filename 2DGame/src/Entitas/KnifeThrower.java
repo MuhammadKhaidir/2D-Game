@@ -19,6 +19,8 @@ import Main.HeroRoster.Hero;
 
 /**
  * Vex: pelempar pisau. Serangan biasanya melempar pisau ke musuh terdekat (badannya pakai ayunan state 2 player).
+ * Skill 1 Explosive Dagger (ExplosiveDagger.java): otomatis kalau cooldown siap, atau lewat menu perintah pahlawan.
+ * Skill 2 Haste (kebuka Lv 3): attack speed pisau biasa +50% + aura; otomatis waktu ada musuh, atau lewat menu.
  * Didapat dari gacha; bisa dipanggil ikut player.
  * Sprite: src/Aset/KnifeThrower/knife.png (dibuat tools/generate_knife.py).
  * Baris = arah (0 depan, 1 belakang, 2 kiri, 3 kanan), kolom = 0-1 diam, 2-7 jalan, 8-11 lempar.
@@ -36,6 +38,8 @@ public class KnifeThrower extends Entity {
     private static final int[] THROW_TICKS = { 4, 4, 3, 7 };    // tarik, tahan, sentak, lepas
     private static final int THROW_TOTAL = 18, RELEASE = 11;    // pisau keluar pas tangan lurus
     private static final double KNIFE_SPEED = 14;
+    private static final int BOOM_DAMAGE = 450, BOOM_COOLDOWN = 320;   // skill 1: Explosive Dagger
+    private static final int HASTE_PERCENT = 50, HASTE_TICKS = 240, HASTE_COOLDOWN = 560;   // skill 2: Haste
 
     private enum State { POST, FOLLOW, RETURN }
     private State state = State.POST;
@@ -45,6 +49,11 @@ public class KnifeThrower extends Entity {
     private int cooldown, throwTick = -1, facing, tick;
     private boolean walking;
     private Entity target;
+    private int boomCooldown, hasteCooldown, hasteTick;          // hasteTick > 0: buff lagi aktif
+    private boolean boomThrow;                                   // lemparan yang lagi jalan = pisau peledak
+    private Entity boomOrder;                                    // target dari menu perintah, dilempar begitu tangan bebas
+    private final List<ExplosiveDagger> daggers = new ArrayList<>();
+    private final java.util.Map<BufferedImage, BufferedImage> silhouettes = new java.util.HashMap<>();
     private final List<Knife> knives = new ArrayList<>();
     private final BufferedImage[][] sheet = new BufferedImage[4][COLS];
     private final BufferedImage blade = makeBlade();
@@ -103,7 +112,13 @@ public class KnifeThrower extends Entity {
     public static HeroSkillInfo[] skillInfos() {
         return new HeroSkillInfo[] {
             new HeroSkillInfo("knife_throw", "Knife Throw", HeroSkillInfo.num(DAMAGE), RANGE_TILES + " tiles, 1 enemy",
-                    HeroSkillInfo.sec(COOLDOWN), "Basic attack: throws a knife at the nearest enemy") };
+                    HeroSkillInfo.sec(COOLDOWN), "Basic attack: throws a knife at the nearest enemy"),
+            new HeroSkillInfo("knife_explosive", "Explosive Dagger", HeroSkillInfo.num(BOOM_DAMAGE),
+                    RANGE_TILES + " tiles, 1 enemy", HeroSkillInfo.sec(BOOM_COOLDOWN),
+                    "A homing dagger that explodes on its target only (auto or manual)"),
+            new HeroSkillInfo("knife_haste", "Haste", "Attack speed +" + HASTE_PERCENT + "%",
+                    "self, " + HeroSkillInfo.sec(HASTE_TICKS), HeroSkillInfo.sec(HASTE_COOLDOWN),
+                    "An aura that speeds up the basic knife throw (auto or manual)") };
     }
 
     public boolean isAlive() { return !isDead && life > 0; }
@@ -126,17 +141,21 @@ public class KnifeThrower extends Entity {
     private void move() {
         tick++;
         updateKnives();
+        daggers.removeIf(d -> !d.update());
         if (isDead) {
             if (++deadTicks >= RESPAWN) respawn();
             return;
         }
         regen.update(this);
         if (cooldown > 0) cooldown--;
+        if (boomCooldown > 0) boomCooldown--;
+        if (hasteCooldown > 0) hasteCooldown--;
+        if (hasteTick > 0) hasteTick--;
         int ts = gp.tileSize, dx = 0, dy = 0;
         if (state == State.FOLLOW) {
             dx = gp.player.x - x; dy = gp.player.y - y;
             double d = Math.hypot(dx, dy);
-            if (d > FAR_TILES * ts) { warpNearPlayer(); throwTick = -1; dx = dy = 0; }
+            if (d > FAR_TILES * ts) { warpNearPlayer(); cancelThrow(); dx = dy = 0; }
             else if (d <= STOP_TILES * ts) dx = dy = 0;
         } else if (state == State.RETURN) {
             dx = homeX - x; dy = homeY - y;
@@ -162,20 +181,79 @@ public class KnifeThrower extends Entity {
     private static double centerY(Entity e) { return e.y + e.solidArea.y + e.solidArea.height / 2.0; }
 
     private void attack() {
+        if (canCommandSkill(1) && findEnemy() != null) startHaste();      // otomatis begitu ada musuh
         if (throwTick < 0) {
-            if (cooldown > 0) return;
-            target = findEnemy();
-            if (target == null) return;
+            Entity next = boomOrder != null && RoyalWizard.isLive(boomOrder) ? boomOrder : null;
+            boomOrder = null;
+            if (next == null && boomCooldown == 0 && unlocked(0)) next = findEnemy();   // skill didahulukan
+            boomThrow = next != null;
+            if (!boomThrow) {
+                if (cooldown > 0) return;
+                next = findEnemy();
+                if (next == null) return;
+                cooldown = hasteTick > 0 ? COOLDOWN * 100 / (100 + HASTE_PERCENT) : COOLDOWN;
+            }
+            target = next;
             throwTick = 0;
-            cooldown = COOLDOWN;
         }
         boolean live = target != null && RoyalWizard.isLive(target);
         if (live) face((int) (centerX(target) - centerX(this)), (int) (centerY(target) - centerY(this)));
         if (throwTick == RELEASE && live) {
             int[][] hand = { { 0, 4 }, { 0, -10 }, { -20, -4 }, { 20, -4 } };
-            knives.add(new Knife(centerX(this) + hand[facing][0], centerY(this) + hand[facing][1], target));
+            double hx = centerX(this) + hand[facing][0], hy = centerY(this) + hand[facing][1];
+            if (boomThrow) {
+                int damage = gp.heroRoster.gear(Hero.KNIFE).scaleDamage(BOOM_DAMAGE);
+                gp.heroRoster.gear(Hero.KNIFE).struck = target;
+                daggers.add(new ExplosiveDagger(gp, hx, hy, target, damage));
+                boomCooldown = BOOM_COOLDOWN;                    // baru kepakai kalau pisaunya beneran lepas
+            } else knives.add(new Knife(hx, hy, target));
         }
         if (++throwTick >= THROW_TOTAL) throwTick = -1;
+    }
+
+    private void cancelThrow() {
+        throwTick = -1;
+        boomOrder = null;
+    }
+
+    private void startHaste() {
+        hasteTick = HASTE_TICKS;
+        hasteCooldown = HASTE_COOLDOWN;
+        cooldown = cooldown * 100 / (100 + HASTE_PERCENT);       // sisa jeda lemparan ikut dipercepat
+        gp.playSEAt(this, "FireWhoosh.wav");
+    }
+
+    // ── skill lewat menu perintah: 0 = Explosive Dagger, 1 = Haste ──
+    public int commandSkillCount() { return 2; }
+    public String commandSkillName(int index) {
+        String name = index == 0 ? "Explosive Dagger" : "Haste";
+        return unlocked(index) ? name : name + " (Lv " + Item.HeroGear.skillLevel(index) + ")";
+    }
+    public double commandSkillRangeTiles(int index) { return index == 0 ? RANGE_TILES : 1; }   // Haste: klik mana aja
+
+    private boolean unlocked(int index) { return gp.heroRoster.gear(Hero.KNIFE).unlocked(index); }
+
+    public boolean canCommandSkill(int index) {
+        if (!isAlive() || !unlocked(index)) return false;
+        if (index == 1) return hasteCooldown == 0;
+        return index == 0 && boomCooldown == 0 && boomOrder == null
+                && !(boomThrow && throwTick >= 0 && throwTick <= RELEASE);
+    }
+
+    /** Skill target tunggal: titik klik harus dekat musuh yang ada dalam jangkauan. */
+    public boolean castCommandSkill(int index, int worldX, int worldY) {
+        if (!canCommandSkill(index)) return false;
+        if (index == 1) { startHaste(); return true; }
+        Entity best = null;
+        double bestDistance = gp.tileSize * 1.5;
+        for (Entity e : foes()) {
+            if (!RoyalWizard.isLive(e)
+                    || Math.hypot(centerX(e) - centerX(this), centerY(e) - centerY(this)) > (RANGE_TILES + 1) * gp.tileSize) continue;
+            double d = Math.hypot(centerX(e) - worldX, centerY(e) - worldY);
+            if (d < bestDistance) { bestDistance = d; best = e; }
+        }
+        boomOrder = best;
+        return best != null;
     }
 
     private void updateKnives() {
@@ -199,6 +277,15 @@ public class KnifeThrower extends Entity {
     private Entity findEnemy() {
         Entity best = null;
         double bestDistance = RANGE_TILES * gp.tileSize;
+        for (Entity e : foes()) {
+            if (!RoyalWizard.isLive(e)) continue;
+            double d = Math.hypot(centerX(e) - centerX(this), centerY(e) - centerY(this));
+            if (d < bestDistance) { bestDistance = d; best = e; }
+        }
+        return best;
+    }
+
+    private List<Entity> foes() {
         List<Entity> foes = new ArrayList<>();
         if (!gp.inOutsideWorld()) {
             for (Entity e : gp.heroEscort.domainEnemies()) foes.add(e);
@@ -206,12 +293,7 @@ public class KnifeThrower extends Entity {
             for (Entity e : gp.monsters) if (e != null) foes.add(e);
             for (Guardian g : gp.guardians) if (g != null && g.isHostile()) foes.add(g);
         }
-        for (Entity e : foes) {
-            if (!RoyalWizard.isLive(e)) continue;
-            double d = Math.hypot(centerX(e) - centerX(this), centerY(e) - centerY(this));
-            if (d < bestDistance) { bestDistance = d; best = e; }
-        }
-        return best;
+        return foes;
     }
 
     /** Pisau kecil menghadap kanan: gagang cokelat, pelindung, bilah baja. */
@@ -240,6 +322,31 @@ public class KnifeThrower extends Entity {
             g2.drawImage(blade, -12, -6, 24, 12, null);
             g2.setTransform(old);
         }
+        for (ExplosiveDagger d : daggers) d.draw(g2);
+    }
+
+    /** Aura Haste: bayangan ungu di kiri-kanan badan (kesan gerak cepat), digambar di belakang Vex. */
+    private void drawAura(Graphics2D g2, BufferedImage body, int drawX, int drawY, int size) {
+        if (body == null) return;
+        float fade = Math.min(1f, hasteTick / 32f);              // memudar di akhir durasi
+        BufferedImage ghost = silhouette(body);
+        int sway = 7 + (tick / 4 % 2) * 3;
+        java.awt.Composite old = g2.getComposite();
+        g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.45f * fade));
+        g2.drawImage(ghost, drawX - sway, drawY, size, size, null);
+        g2.drawImage(ghost, drawX + sway, drawY, size, size, null);
+        g2.setComposite(old);
+    }
+
+    /** Siluet ungu dari frame yang lagi dipakai (disimpan biar nggak dibikin ulang tiap gambar). */
+    private BufferedImage silhouette(BufferedImage src) {
+        return silhouettes.computeIfAbsent(src, k -> {
+            BufferedImage out = new BufferedImage(k.getWidth(), k.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < k.getHeight(); y++)
+                for (int x = 0; x < k.getWidth(); x++)
+                    if ((k.getRGB(x, y) >>> 24) > 100) out.setRGB(x, y, 0xFFA04BFF);
+            return out;
+        });
     }
 
     private void pickGoal() {
@@ -275,20 +382,22 @@ public class KnifeThrower extends Entity {
     public void takeDamageFromGuardian(int damage, Guardian attacker) { takeDamage(damage, (player) null); }
 
     @Override
-    public void onDeath() { deadTicks = 0; state = State.POST; }
+    public void onDeath() { deadTicks = 0; state = State.POST; hasteTick = 0; }
 
     @Override
     public void respawn() {
         super.respawn();
         knives.clear();
-        throwTick = -1;
+        daggers.clear();
+        cancelThrow();
+        boomCooldown = hasteCooldown = hasteTick = 0;
         x = goalX = homeX;
         y = goalY = homeY;
         deadTicks = 0;
         state = State.POST;
     }
 
-    public void escortArrive(int nx, int ny) { x = nx; y = ny; throwTick = -1; knives.clear(); }
+    public void escortArrive(int nx, int ny) { x = nx; y = ny; cancelThrow(); knives.clear(); daggers.clear(); }
     public void escortLeaveDead() { x = homeX; y = homeY; }
 
     public int getSortY() {
@@ -321,6 +430,7 @@ public class KnifeThrower extends Entity {
             col = 8 + f;
         }
         BufferedImage img = sheet[facing][col];
+        if (hasteTick > 0) drawAura(g2, img, drawX, drawY, size);
         if (img != null) Gfx.Fx.sprite(g2, img, drawX, drawY, size, size);
 
         g2.setFont(new Font("Dialog", Font.BOLD, 12));

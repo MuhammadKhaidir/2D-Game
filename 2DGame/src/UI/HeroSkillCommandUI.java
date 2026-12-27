@@ -15,6 +15,7 @@ import Entitas.Hellflame;
 import Entitas.SwordTaoist;
 import Entitas.Elf;
 import Entitas.Juggernaut;
+import Entitas.KnifeThrower;
 import Entitas.Nyx;
 import Entitas.RoyalWizard;
 import Main.GamePanel;
@@ -47,6 +48,7 @@ public final class HeroSkillCommandUI {
     private Hellflame selectedHellflame;
     private SwordTaoist selectedTaoist;
     private Elf selectedElf;
+    private KnifeThrower selectedVex;
     private int selectedSkill = -1;
     private boolean aiming;
     private String notice = "";
@@ -102,6 +104,7 @@ public final class HeroSkillCommandUI {
                     : selectedNyx != null ? selectedNyx.castCommandSkill(selectedSkill, tx, ty)
                     : selectedTaoist != null ? selectedTaoist.castCommandSkill(selectedSkill, tx, ty)
                     : selectedElf != null ? selectedElf.castCommandSkill(selectedSkill, tx, ty)
+                    : selectedVex != null ? selectedVex.castCommandSkill(selectedSkill, tx, ty)
                     : selectedHellflame != null && selectedHellflame.castCommandSkill(selectedSkill, tx, ty);
             if (cast) {
                 String name = skillName(selectedSkill);
@@ -167,6 +170,7 @@ public final class HeroSkillCommandUI {
         if (selectedNyx != null) return selectedNyx;
         if (selectedTaoist != null) return selectedTaoist;
         if (selectedElf != null) return selectedElf;
+        if (selectedVex != null) return selectedVex;
         return selectedHellflame;
     }
 
@@ -177,6 +181,7 @@ public final class HeroSkillCommandUI {
         if (selectedHellflame != null && !selectedHellflame.isAlive()) return false;
         if (selectedTaoist != null && !selectedTaoist.isAlive()) return false;
         if (selectedElf != null && !selectedElf.isAlive()) return false;
+        if (selectedVex != null && !selectedVex.isAlive()) return false;
         return true;
     }
 
@@ -191,6 +196,7 @@ public final class HeroSkillCommandUI {
         selectedHellflame = e instanceof Hellflame ? (Hellflame) e : null;
         selectedTaoist = e instanceof SwordTaoist ? (SwordTaoist) e : null;
         selectedElf = e instanceof Elf ? (Elf) e : null;
+        selectedVex = e instanceof KnifeThrower ? (KnifeThrower) e : null;
         selectedSkill = -1;
         aiming = false;
         notice = "";
@@ -204,6 +210,7 @@ public final class HeroSkillCommandUI {
         selectedHellflame = null;
         selectedTaoist = null;
         selectedElf = null;
+        selectedVex = null;
         selectedSkill = -1;
         aiming = false;
     }
@@ -234,6 +241,11 @@ public final class HeroSkillCommandUI {
             b.grow(gp.tileSize / 3, gp.tileSize / 3);
             if (b.contains(wx, wy)) return gp.elf;
         }
+        if (gp.knifeThrower != null && gp.knifeThrower.isAlive()) {
+            Rectangle b = bodyBox(gp.knifeThrower);
+            b.grow(gp.tileSize / 3, gp.tileSize / 3);
+            if (b.contains(wx, wy)) return gp.knifeThrower;
+        }
         if (gp.royalWizard != null && gp.royalWizard.isAlive()) {
             Rectangle b = bodyBox(gp.royalWizard);
             b.grow(gp.tileSize / 3, gp.tileSize / 3);
@@ -254,6 +266,7 @@ public final class HeroSkillCommandUI {
         if (selectedHellflame != null) return selectedHellflame.commandSkillCount();
         if (selectedTaoist != null) return selectedTaoist.commandSkillCount();
         if (selectedElf != null) return selectedElf.commandSkillCount();
+        if (selectedVex != null) return selectedVex.commandSkillCount();
         return 0;
     }
 
@@ -264,6 +277,7 @@ public final class HeroSkillCommandUI {
         if (selectedHellflame != null) return selectedHellflame.commandSkillName(index);
         if (selectedTaoist != null) return selectedTaoist.commandSkillName(index);
         if (selectedElf != null) return selectedElf.commandSkillName(index);
+        if (selectedVex != null) return selectedVex.commandSkillName(index);
         return "Skill";
     }
 
@@ -274,6 +288,7 @@ public final class HeroSkillCommandUI {
         if (selectedHellflame != null) return selectedHellflame.commandSkillRangeTiles(index);
         if (selectedTaoist != null) return selectedTaoist.commandSkillRangeTiles(index);
         if (selectedElf != null) return selectedElf.commandSkillRangeTiles(index);
+        if (selectedVex != null) return selectedVex.commandSkillRangeTiles(index);
         return 0;
     }
 
@@ -284,6 +299,7 @@ public final class HeroSkillCommandUI {
         if (selectedHellflame != null) return selectedHellflame.canCommandSkill(index);
         if (selectedTaoist != null) return selectedTaoist.canCommandSkill(index);
         if (selectedElf != null) return selectedElf.canCommandSkill(index);
+        if (selectedVex != null) return selectedVex.canCommandSkill(index);
         return false;
     }
 

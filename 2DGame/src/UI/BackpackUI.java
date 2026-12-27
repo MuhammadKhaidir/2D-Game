@@ -458,6 +458,15 @@ public class BackpackUI implements MouseWheelListener {
         if (itemName.equals("Red Skull Amulet"))
             return "Death Manifestation: an untouchable Red Skull floats behind you and strikes for 100% of your damage.";
 
+        if (itemName.equals("Putrid Heart"))
+            return "Uncommon. A rotten heart still holding cursed life energy. For poison potions, poison weapons and undead gear.";
+
+        if (itemName.equals("Troll Heart"))
+            return "Rare. A troll's heart with uncanny regeneration. For regen potions, HP regen accessories and healing armor.";
+
+        if (itemName.equals("Colossus Soul"))
+            return "Rare. A dark violet soul crystal that still pulses. For high tier weapon upgrades, heavy and end-game gear.";
+
         // Armor set: deskripsi diambil dari ArmorSet
         ArmorSet armorSet = ArmorSet.byItemName(itemName);
         if (armorSet != null) return armorSet.description;

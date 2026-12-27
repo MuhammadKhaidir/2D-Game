@@ -2197,7 +2197,6 @@ private void renderGame(Graphics g) {
         if (dialogOn) drawDialog(g2);
         if (backpack.visible) backpack.draw(g2, screenWidth, screenHeight, this);
         if (statUI != null && statUI.visible) statUI.draw(g2);
-        if (mobIndexUI != null && mobIndexUI.visible) mobIndexUI.draw(g2, screenWidth, screenHeight, this);
         drawLeftHud(g2, true);   // koordinat + jam + cuaca, semuanya di kiri
         drawZoomHint(g2);
 
@@ -2288,7 +2287,6 @@ private void renderGame(Graphics g) {
         if (dialogOn) drawDialog(g2);
         if (backpack.visible) backpack.draw(g2, screenWidth, screenHeight, this);
         if (statUI != null && statUI.visible) statUI.draw(g2);
-        if (mobIndexUI != null && mobIndexUI.visible) mobIndexUI.draw(g2, screenWidth, screenHeight, this);
         drawDebugInfo(g2);
         drawZoomHint(g2);
     
@@ -2356,7 +2354,6 @@ private void renderGame(Graphics g) {
         if (inspectOn) drawInspectPanel(g2);
         if (backpack.visible) backpack.draw(g2, screenWidth, screenHeight, this);
         if (statUI != null && statUI.visible) statUI.draw(g2);
-        if (mobIndexUI != null && mobIndexUI.visible) mobIndexUI.draw(g2, screenWidth, screenHeight, this);
 
         AffineTransform dropsTx = g2.getTransform();
         applyWorldZoom(g2);
@@ -2386,6 +2383,8 @@ private void renderGame(Graphics g) {
     if (miniMap != null && gameState != GameState.OUTSIDE && !isMinimapHidden()) {
         miniMap.drawUtilityIcons(g2);
     }
+    // Mob Index digambar sesudah semua HUD dan item di tanah, biar nggak ada yang numpang di atas panelnya.
+    if (mobIndexUI != null && mobIndexUI.visible) mobIndexUI.draw(g2, screenWidth, screenHeight, this);
     if (hotbar != null) hotbar.drawOverlay(g2); // tooltip + ikon yang lagi diseret, di atas semua UI
     // Overlay peta digambar paling atas supaya tetap terlihat jelas dan tidak tertutup HUD lain.
     if (miniMap != null && miniMap.isExpanded()) miniMap.draw(g2);

@@ -17,6 +17,9 @@ public class MobIndexUI {
     private int hoveredSlot = -1;
     private int hoverButton = 0; // 0 = none, 1 = BACK, 2 = PREV, 3 = NEXT
 
+    private int mouseX = -1, mouseY = -1;                       // buat nama barang waktu ikon drop di-hover
+    private final java.util.Map<String, Image> dropIcons = new java.util.HashMap<>();
+
     // State animasi
     private long now = 0;
     private long openStart = 0;
@@ -24,9 +27,9 @@ public class MobIndexUI {
     private boolean wasVisible = false;
     private float openAlpha = 1f;
 
-    private final int panelW = 640;
-    private final int panelH = 440;
-    private static final int PANEL_Y = 60;
+    private final int panelW = 700;
+    private final int panelH = 536;                              // layar 768x576
+    private static final int PANEL_Y = 20;
 
     // Skema warna default (Grid View) disamakan dengan BackpackUI
     private Color colorBgOuterDefault   = new Color(45, 30, 20);
@@ -53,9 +56,8 @@ public class MobIndexUI {
     // Grid Configuration
     private final int maxCols = 7;
     private final int slotSize = 76;
-    private final int slotPadding = 8;
-    private final int rowStride = 76 + 40;  // tinggi slot + ruang label nama
-    private final int totalSlots = 13;      // jumlah kotak (sisa yang kosong tampil sebagai "???")
+    private final int slotPadding = 12;
+    private final int rowStride = 76 + 38;  // tinggi slot + label nama (sampai 2 baris)
 
     // Inner class untuk menampung data blueprint mob
     public static class MobData {
@@ -108,14 +110,14 @@ public class MobIndexUI {
         mobList.add(new MobData("WEREWOLF", "EPIC", "A beast-man that guards the Ice Land and never leaves the snow. It hunts intruders with its tremendeous attack speed, leaps to close the gap, then rakes with its claws. Fiercer at night, and it enrages when badly wounded.", 4000, 80, 3.5, "Coin (100%)", squareIcon(Entitas.WerewolfSprite.get(gp.tileSize / 32.0).idle[Entitas.WerewolfSprite.ROW_RIGHT][0])));
         mobList.add(new MobData("WIZARD", "RARE", "A fire mage that haunts the Cursed Lands at the edge of the world. It keeps its distance, stands still to gather a fireball in its palm, then hurls it at you with a blast that hurts everything around the impact. Close the gap while it charges, or sidestep once the fireball is loose. Burns hotter when badly wounded.", 1800, 70, 1.8, "Coin (100%)", squareIcon(Entitas.Wizard.getIconFrame())));
         mobList.add(new MobData("STONE GOLEM", "LEGENDARY", "A massive, powerful construct carved from living solid stone. Awakens from deep underground to crush intruders, can be tamed.", 12000, 200, 1, "Coin (100%)", gp.setup("GolemFrontWalk (6)")));
-        mobList.add(new MobData("ZOMBIE", "COMMON", "A rotting corpse that rises in hordes after dusk (18:00 - 05:59). Slow but relentless, it claws with bare hands and slowly mends itself if left alone. Gone at dawn.", 400, 15, 1.5, "Coin (100%)", sheetIcon("/Aset/zombie_sheet.png", 64)));
-        mobList.add(new MobData("ZOMBIE BRUTE", "RARE", "A muscle-bound zombie that walks with the night horde. Shirtless, three times as tough and hits twice as hard as a common zombie.", 1200, 30, 1.5, "Coin (100%)", sheetIcon("/Aset/zombie_berotot_sheet.png", 64)));
+        mobList.add(new MobData("ZOMBIE", "COMMON", "A rotting corpse that rises in hordes after dusk (18:00 - 05:59). Slow but relentless, it claws with bare hands and slowly mends itself if left alone. Gone at dawn.", 400, 15, 1.5, "Coin (100%), Putrid Heart (20%)", sheetIcon("/Aset/zombie_sheet.png", 64)));
+        mobList.add(new MobData("ZOMBIE BRUTE", "RARE", "A muscle-bound zombie that walks with the night horde. Shirtless, three times as tough and hits twice as hard as a common zombie.", 1200, 30, 1.5, "Coin (100%), Putrid Heart (20%)", sheetIcon("/Aset/zombie_berotot_sheet.png", 64)));
         mobList.add(new MobData("MUMMY", "COMMON", "A bandaged corpse scattered across the desert sands. Unlike other undead it roams both day and night.", 300, 18, 1.5, "Coin (100%)", sheetIcon("/Aset/mummy_sheet.png", 64)));
-        mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
+        mobList.add(new MobData("Z. JUGGERNAUT", "EPIC", "An undead axe champion that keeps returning through the night, far rarer than the horde. Every blow it lands restores 150 of its HP. Bursts apart when slain.", 5000, 40, 1.6, "Coin (100%), Putrid Heart (20%)", sheetIcon("/Aset/ZombieJuggernaut/walk.png", 192)));
         mobList.add(new MobData("M. JUGGERNAUT", "EPIC", "A colossus wrapped head to toe in bandages that roams the desert day and night. It carries no weapon and crushes intruders with its fists.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/MummyJuggernaut/walk.png", 192)));
-        mobList.add(new MobData("GIANT SKELETON", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
-        mobList.add(new MobData("TROLL", "EPIC", "A hulking moss-green troll swinging a heavy wooden club across the open lands.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/Troll/walk.png", 192)));
-        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%), Rib Ring (60%), Fang Necklace (20%), Spine Bracelet (5%), Red Skull Amulet (0,5%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
+        mobList.add(new MobData("GIANT SKELETON", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%), Colossus Soul (8%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
+        mobList.add(new MobData("TROLL", "EPIC", "A hulking moss-green troll swinging a heavy wooden club across the open lands.", 5000, 40, 1.6, "Coin (100%), Troll Heart (10%)", sheetIcon("/Aset/Troll/walk.png", 192)));
+        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%), Colossus Soul (8%), Rib Ring (60%), Fang Necklace (20%), Spine Bracelet (5%), Red Skull Amulet (0,5%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
     }
 
     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.
@@ -239,7 +241,7 @@ public class MobIndexUI {
     // =====================================================================
 
     private Rectangle getSubRect(int panelX, int panelY) {
-        return new Rectangle(panelX + 24, panelY + 75, panelW - 48, panelH - 100);
+        return new Rectangle(panelX + 24, panelY + 70, panelW - 48, panelH - 90);
     }
 
     private Rectangle getSlotRect(int i, Rectangle sub) {
@@ -260,7 +262,7 @@ public class MobIndexUI {
     }
 
     private Rectangle getNextRect(Rectangle sub) {
-        return new Rectangle(sub.x + 20 + 90, sub.y + sub.height - 30 - 14, 30, 30);
+        return new Rectangle(sub.x + 20 + 104, sub.y + sub.height - 30 - 14, 30, 30);
     }
 
     // =====================================================================
@@ -407,19 +409,13 @@ public class MobIndexUI {
         FontMetrics hfm = g2.getFontMetrics();
         g2.setColor(new Color(150, 125, 105));
         g2.drawString("- SELECT ENTRY -", sub.x + 16, sub.y + 22);
-        String disc = "DISCOVERED " + mobList.size() + " / " + totalSlots;
+        String disc = "DISCOVERED " + mobList.size() + " / " + mobList.size();
         g2.drawString(disc, sub.x + sub.width - hfm.stringWidth(disc) - 16, sub.y + 22);
 
-        int slotCount = Math.max(totalSlots, mobList.size());
+        int slotCount = mobList.size();
 
         for (int i = 0; i < slotCount; i++) {
             Rectangle r = getSlotRect(i, sub);
-
-            // Slot terkunci (belum ada mob)
-            if (i >= mobList.size()) {
-                drawLockedSlot(g2, r.x, r.y, i);
-                continue;
-            }
 
             MobData mob = mobList.get(i);
             Color rc = getRarityColor(mob.rarity);
@@ -500,12 +496,12 @@ public class MobIndexUI {
             // Label nama di bawah slot
             g2.setFont(fBold10);
             FontMetrics lfm = g2.getFontMetrics();
-            String label = mob.name;
-            while (label.length() > 3 && lfm.stringWidth(label) > slotSize + 4) {
-                label = label.substring(0, label.length() - 1);
-            }
             g2.setColor(hover ? Color.WHITE : rc);
-            g2.drawString(label, r.x + (slotSize - lfm.stringWidth(label)) / 2, r.y + slotSize + 16);
+            List<String> labels = wrapText(lfm, mob.name, slotSize + 6);      // nama panjang turun ke baris kedua
+            for (int l = 0; l < labels.size(); l++) {
+                String label = labels.get(l);
+                g2.drawString(label, r.x + (slotSize - lfm.stringWidth(label)) / 2, r.y + slotSize + 13 + l * 11);
+            }
         }
 
         // Info bar di bawah: detail singkat saat hover, atau hint berkedip
@@ -542,24 +538,6 @@ public class MobIndexUI {
             g2.setColor(withAlpha(new Color(210, 180, 140), a));
             g2.drawString(hint, barX + (barW - bfm.stringWidth(hint)) / 2, barY + 23);
         }
-    }
-
-    private void drawLockedSlot(Graphics2D g2, int x, int y, int idx) {
-        g2.setColor(new Color(22, 17, 13));
-        g2.fillRect(x, y, slotSize, slotSize);
-        g2.setColor(new Color(70, 55, 45));
-        drawDashedRect(g2, x, y, slotSize, slotSize, 6, 4);
-
-        int a = 90 + (int) (30 * Math.sin(now / 700.0 + idx));
-        g2.setFont(fBig);
-        FontMetrics fm = g2.getFontMetrics();
-        g2.setColor(new Color(90, 70, 58, a));
-        g2.drawString("?", x + (slotSize - fm.stringWidth("?")) / 2, y + slotSize / 2 + 10);
-
-        g2.setFont(fBold10);
-        fm = g2.getFontMetrics();
-        g2.setColor(new Color(85, 68, 56));
-        g2.drawString("???", x + (slotSize - fm.stringWidth("???")) / 2, y + slotSize + 16);
     }
 
     // =====================================================================
@@ -745,12 +723,12 @@ public class MobIndexUI {
         }
 
         // ---------- 4. Drops sebagai chip ----------
-        int dropsY = sub.y + 226;
+        int dropsY = sub.y + sub.height - 140;             // nempel di bawah, deskripsi dapat ruang di atasnya
         g2.setFont(fBold13);
         g2.setColor(cAccent);
         g2.drawString("- Potential Drops -", descX, dropsY);
 
-        g2.setFont(fBold12);
+        g2.setFont(fBold10);
         FontMetrics cfm = g2.getFontMetrics();
 
         if (mob.dropList.isEmpty()) {
@@ -758,42 +736,37 @@ public class MobIndexUI {
             String none = (mob.drops == null || mob.drops.equalsIgnoreCase("none")) ? "No drops." : mob.drops;
             g2.drawString(none, descX, dropsY + 22);
         } else {
-            int cx = descX;
-            int cy = sub.y + 238;
-            int chipH = 22;
+            int cy = dropsY + 10;
+            int slot = 42, hover = -1;
             for (int i = 0; i < mob.dropList.size(); i++) {
                 long appear = 450L + i * 130L;
-                if (t < appear) break; // chip muncul satu per satu
+                if (t < appear) break; // ikon muncul satu per satu
 
                 String[] d = mob.dropList.get(i);
-                int nameW = cfm.stringWidth(d[0]);
-                int pctW = d[1].isEmpty() ? 0 : cfm.stringWidth(d[1]);
-                int chipW = 12 + nameW + (pctW > 0 ? 10 + pctW : 0) + 10;
-                if (cx + chipW > descX + descW) {
-                    cx = descX;
-                    cy += chipH + 6;
-                }
-
+                int cx = descX + i * (slot + 12);
                 float pop = ease(clamp01((t - appear) / 220f));
-                int oy = Math.round((1f - pop) * 6f);
+                int top = cy + Math.round((1f - pop) * 6f);
                 Color dc = dropColor(d[1]);
-                int top = cy + oy;
+                boolean over = mouseX >= cx && mouseX < cx + slot && mouseY >= top && mouseY < top + slot;
+                if (over) hover = i;
 
                 g2.setColor(cSlotDark);
-                g2.fillRect(cx, top, chipW, chipH);
-                boolean ultraRare = isUltraRare(d[1]);
-                int borderA = ultraRare ? 170 + (int) (85 * Math.sin(now / 260.0 + i)) : 200;
-                g2.setColor(withAlpha(dc, borderA));
-                frameRect(g2, cx, top, chipW, chipH, 1);
-                g2.fillRect(cx + 1, top + 1, 3, chipH - 2);
+                g2.fillRect(cx, top, slot, slot);
+                int borderA = isUltraRare(d[1]) ? 170 + (int) (85 * Math.sin(now / 260.0 + i)) : 200;
+                g2.setColor(over ? Color.WHITE : withAlpha(dc, borderA));
+                frameRect(g2, cx, top, slot, slot, 2);
 
+                Image icon = dropIcon(d[0]);
+                if (icon != null) g2.drawImage(icon, cx + 5, top + 5, slot - 10, slot - 10, null);
+                else g2.drawString("?", cx + slot / 2 - 3, top + slot / 2 + 4);
+
+                g2.setColor(dc);
+                g2.drawString(d[1], cx + (slot - cfm.stringWidth(d[1])) / 2, top + slot + 11);
+            }
+            if (hover >= 0) {                                    // nama barang di sebelah judul, nggak nutupin apa-apa
+                g2.setFont(fBold12);
                 g2.setColor(Color.WHITE);
-                g2.drawString(d[0], cx + 12, top + 15);
-                if (pctW > 0) {
-                    g2.setColor(dc);
-                    g2.drawString(d[1], cx + 12 + nameW + 10, top + 15);
-                }
-                cx += chipW + 8;
+                g2.drawString(mob.dropList.get(hover)[0], descX + 170, dropsY);
             }
         }
 
@@ -1022,6 +995,18 @@ public class MobIndexUI {
         return parsePct(pct) < 1;
     }
 
+    /** Ikon barang sama persis dengan yang ada di backpack, dipotong pas ke gambarnya (disimpan per nama). */
+    private Image dropIcon(String name) {
+        return dropIcons.computeIfAbsent(name, n -> {
+            Item.ItemManager im = Item.ItemManager.get();
+            for (Item.Item item : new Item.Item[] { im.COIN, im.BONE, im.SKULL, im.SKELETON_KEY, im.DEATH_TOTEM,
+                    im.DROWNED_EMBLEM, im.PUTRID_HEART, im.TROLL_HEART, im.COLOSSUS_SOUL,
+                    im.RIB_RING, im.FANG_NECKLACE, im.SPINE_BRACELET, im.RED_SKULL_AMULET })
+                if (item != null && item.name.equals(n)) return squareIcon(item.icon);
+            return null;
+        });
+    }
+
     private Color dropColor(String pct) {
         double v = parsePct(pct);
         if (v < 1)  return new Color(255, 200, 60);   // sangat langka (emas)
@@ -1059,6 +1044,8 @@ public class MobIndexUI {
         int prevSlot = hoveredSlot;
         hoveredSlot = -1;
         hoverButton = 0;
+        mouseX = e.getX();
+        mouseY = e.getY();
         if (!visible) return;
 
         int mx = e.getX();

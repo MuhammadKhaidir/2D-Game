@@ -30,6 +30,8 @@ public class ItemManager {
     public Item SOUL_OF_SKELETON;
     // DROP DROWNED SOLDIER (Water Domain)
     public Item DROWNED_EMBLEM;
+    // DROP ZOMBIE / TROLL / GIANT SKELETON (material crafting, lihat rollMaterialDrops)
+    public Item PUTRID_HEART, TROLL_HEART, COLOSSUS_SOUL;
     // ITEM DARI DARK MERCHANT
     public Item BONE_SWORD;
     // EQUIPMENT (armor = satu set utuh per item, data-nya di ArmorSet)
@@ -90,6 +92,9 @@ public class ItemManager {
             // TODO: pastikan file "Soul of Skeleton.png" ada di folder /drop/ (resources)
             SOUL_OF_SKELETON = new Item("Soul of Skeleton", safeLoad("/drop/Soul of Skeleton.png", "/drop/Ore.png"));
             DROWNED_EMBLEM = new Item("Drowned Royal Emblem", safeLoad("/drop/DrownedEmblem.png", "/drop/Ore.png")); // lambang perunggu prajurit Sunken Kingdom
+            PUTRID_HEART  = new Item("Putrid Heart",  safeLoad("/drop/PutridHeart.png",  "/drop/Ore.png"));
+            TROLL_HEART   = new Item("Troll Heart",   safeLoad("/drop/TrollHeart.png",   "/drop/Ore.png"));
+            COLOSSUS_SOUL = new Item("Colossus Soul", safeLoad("/drop/ColossusSoul.png", "/drop/Ore.png"));
             BONE_SWORD = new Item("Bone Sword", safeLoad("/Aset/BoneSword.png", "/Aset/BasicSword.png"));
             DREAD_ARMOR = new Item(ArmorSet.DREAD.itemName, safeLoad("/Aset/DreadArmor.png", "/drop/Ore.png"));
             DREAD_ARMOR.maxStack = 1; // armor gak numpuk
@@ -234,6 +239,33 @@ public class ItemManager {
         g.drawImage(src.getScaledInstance(128, 128, java.awt.Image.SCALE_AREA_AVERAGING), 0, 0, null);
         g.dispose();
         return out;
+    }
+
+    // ===================================================================
+    // DROP MATERIAL DARI ZOMBIE / TROLL / GIANT SKELETON
+    // ===================================================================
+
+    public static final double PUTRID_HEART_DROP_CHANCE  = 0.20; // Uncommon 20%
+    public static final double COLOSSUS_SOUL_DROP_CHANCE = 0.08; // Rare 8%
+    public static final double TROLL_HEART_DROP_CHANCE   = 0.10; // Rare 10%
+
+    private final java.util.Random materialDropRng = new java.util.Random();
+
+    /** Dipanggil sekali tiap monster mati. Langsung masuk backpack. */
+    public void rollMaterialDrops(Main.GamePanel gp, Entitas.Entity target) {
+        // semua zombie (biasa, Brute, Juggernaut). Mummy dan Skull Juggernaut turunannya tapi bukan zombie.
+        boolean zombie = (target instanceof Entitas.Zombie && !(target instanceof Entitas.Mummy))
+                || (target != null && target.getClass() == Entitas.ZombieJuggernaut.class);
+        // Troll turunan SkullJuggernaut, jadi dicek duluan
+        if (target instanceof Entitas.Troll) rollMaterial(gp, TROLL_HEART, TROLL_HEART_DROP_CHANCE);
+        else if (target instanceof Entitas.SkullJuggernaut) rollMaterial(gp, COLOSSUS_SOUL, COLOSSUS_SOUL_DROP_CHANCE);
+        else if (zombie) rollMaterial(gp, PUTRID_HEART, PUTRID_HEART_DROP_CHANCE);
+    }
+
+    private void rollMaterial(Main.GamePanel gp, Item item, double chance) {
+        if (item == null || materialDropRng.nextDouble() >= chance) return;
+        add(item, 1);
+        say(gp, "Obtained 1x " + item.name);
     }
 
     private void rollPotion(Main.GamePanel gp, PotionType type, double chance) {

@@ -1027,6 +1027,7 @@ public class player extends Entity {
         checkLevelUp();
         giveCoinReward(target);
         givePotionReward(target);
+        Item.ItemManager.get().rollMaterialDrops(gp, target);
         // Aksesori: khusus Red Giant Skeleton (sesudah potion, biar pesan dropnya gak ketimpa)
         if (target instanceof RedSkullJuggernaut) Item.ItemManager.get().rollRedSkullDrops(gp);
         // ── TAMBAHAN: trigger capture Death Totem ──

@@ -390,6 +390,9 @@ public class DevMenu {
         l.add(Node.act("Skull", () -> dev.giveItem(im.SKULL, 99), false));
         l.add(Node.act("Soul of Skeleton", () -> dev.giveItem(im.SOUL_OF_SKELETON, 99), false));
         l.add(Node.act("Drowned Royal Emblem", () -> dev.giveItem(im.DROWNED_EMBLEM, 99), false));
+        l.add(Node.act("Putrid Heart", () -> dev.giveItem(im.PUTRID_HEART, 99), false));
+        l.add(Node.act("Troll Heart", () -> dev.giveItem(im.TROLL_HEART, 99), false));
+        l.add(Node.act("Colossus Soul", () -> dev.giveItem(im.COLOSSUS_SOUL, 99), false));
         return l;
     }
 

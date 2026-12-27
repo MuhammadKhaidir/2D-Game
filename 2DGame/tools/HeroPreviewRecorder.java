@@ -81,6 +81,8 @@ public class HeroPreviewRecorder {
         taoist("taoist_swords", 90, 180, new int[][] { { 270, 180 } }, 0);
         taoist("taoist_intent", 110, 180, new int[][] { { 250, 180 } }, 1);
         taoist("taoist_flurry", 80, 180, new int[][] { { 250, 180 } }, 2);
+        vex("knife_explosive", 80, 170, new int[][] { { 270, 165 }, { 320, 225 } });
+        haste("knife_haste", 80, 170, new int[][] { { 270, 165 } });
         System.exit(0);
     }
 
@@ -210,6 +212,36 @@ public class HeroPreviewRecorder {
             s.draw(g);
             for (Dummy m : d) if (m.y >= s.y) drawDummy(g, m, false);
             s.drawSwords(g);
+        });
+    }
+
+    /** Explosive Dagger Vex: musuh kedua ada buat nunjukin ledakannya cuma kena target. */
+    static void vex(String id, int hx, int hy, int[][] dummies) throws Exception {
+        KnifeThrower v = KnifeThrower.spawn(gp);
+        List<Dummy> d = stage(v, hx, hy, dummies);
+        set(v, "cooldown", 1_000_000);                       // pisau biasa jangan ikut terekam
+        set(v, "rest", 1_000_000);
+        record(id, d, v::update, null, 80, () -> { }, g -> {
+            for (Dummy m : d) if (m.y < v.y) drawDummy(g, m, false);
+            v.draw(g);
+            for (Dummy m : d) if (m.y >= v.y) drawDummy(g, m, false);
+            v.drawKnives(g);
+        });
+    }
+
+    /** Haste Vex: aura aktif sambil melempar pisau biasa. */
+    static void haste(String id, int hx, int hy, int[][] dummies) throws Exception {
+        KnifeThrower v = KnifeThrower.spawn(gp);
+        List<Dummy> d = stage(v, hx, hy, dummies);
+        set(v, "boomCooldown", 1_000_000);
+        set(v, "rest", 1_000_000);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.KNIFE).setProgress(10, 0);     // skill 2 kebuka
+        check(v.castCommandSkill(1, v.x, v.y), id);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.KNIFE).setProgress(1, 0);
+        record(id, d, v::update, null, 240, () -> { }, g -> {
+            v.draw(g);
+            for (Dummy m : d) drawDummy(g, m, false);
+            v.drawKnives(g);
         });
     }
 

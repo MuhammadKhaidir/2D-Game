@@ -315,6 +315,9 @@ public class SaveManager {
             case "Gold":         return im.COIN;          // nama lama, biar save lama tetap kebaca
             case "Soul of Skeleton": return im.SOUL_OF_SKELETON;
             case "Drowned Royal Emblem": return im.DROWNED_EMBLEM; // DROP DROWNED SOLDIER (Water Domain)
+            case "Putrid Heart":  return im.PUTRID_HEART;  // DROP ZOMBIE
+            case "Troll Heart":   return im.TROLL_HEART;   // DROP TROLL
+            case "Colossus Soul": return im.COLOSSUS_SOUL; // DROP GIANT SKELETON
             case "Rib Ring":         return im.RIB_RING;         // DROP RED GIANT SKELETON
             case "Fang Necklace":    return im.FANG_NECKLACE;    // DROP RED GIANT SKELETON
             case "Spine Bracelet":   return im.SPINE_BRACELET;   // DROP RED GIANT SKELETON
