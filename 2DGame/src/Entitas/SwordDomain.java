@@ -19,7 +19,7 @@ import Main.GamePanel;
  */
 final class SwordDomain {
 
-    private static final int SWORDS = 4, DAMAGE = 20, LENGTH = 40, HOVER = 20;
+    private static final int SWORDS = 5, DAMAGE = 25, LENGTH = 40, HOVER = 20;
     private static final double RADIUS_TILES = 1.6, ATTACK_TILES = 10;
     private static final double DRIFT = 2.6, STAB = 11, TURN_SPEED = 6, TURN_RATE = 0.22;
 
