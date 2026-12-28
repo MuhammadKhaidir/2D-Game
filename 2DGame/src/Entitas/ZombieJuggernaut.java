@@ -130,6 +130,7 @@ public class ZombieJuggernaut extends Entity {
         if (state == State.ABSENT) {
             if (raidPath != null || camped) return;    // penyerbu mati nunggu raid; yang camped diurus WildSpawns
             if (!isNight()) { spawnWait = -1; return; }
+            if (getClass() == ZombieJuggernaut.class && gp.world.hour >= 18 && gp.world.hour < 21) return;   // datang belakangan
             if (spawnWait < 0) spawnWait = rand.nextInt(SPAWN_WAIT_MAX);
             if (spawnWait > 0) { spawnWait--; return; }
             trySpawn();

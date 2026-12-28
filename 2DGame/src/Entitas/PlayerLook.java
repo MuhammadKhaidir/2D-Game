@@ -52,7 +52,7 @@ public enum PlayerLook {
         this.pants = pants;
     }
 
-    /** dir: down/up/left/right. state: "idle", "walk" (6 frame), "punch" (4 frame), "dead" (3 frame). */
+    /** dir: down/up/left/right. state: "idle", "walk" (6 frame), "run" (3 frame), "punch" (4 frame), "dead" (3 frame). */
     public BufferedImage frame(String state, String dir, int i) {
         return cache.computeIfAbsent(state + dir + i, k -> build(state, dir, i));
     }
@@ -63,6 +63,9 @@ public enum PlayerLook {
         if ("walk".equals(state)) {
             body = d + "Walk" + (i + 1);
             cloth = "Cloth" + d + "Walk (" + (i + 1) + ")";
+        } else if ("run".equals(state)) {
+            body = d + "Run" + (i + 1);
+            cloth = "Cloth" + d + "Run (" + (i + 1) + ")";
         } else if ("punch".equals(state)) {
             body = d + " (" + (i + 1) + ")";
             cloth = "BaseCloth" + d + " (" + (i + 1) + ")";

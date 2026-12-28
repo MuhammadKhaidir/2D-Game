@@ -379,10 +379,18 @@ public class GamePanel extends JPanel implements Runnable{
         for (int i = 48; i < 52; i++) monsters[i] = new Entitas.Goblin(this);
 
         // 30 zombie (slot 80-109): cuma muncul pas malam. Lihat Entitas/Zombie.java.
-        for (int i = 80; i < 110; i++) monsters[i] = new Entitas.Zombie(this);
+        for (int i = 80; i < 110; i++) {
+            Entitas.Zombie z = new Entitas.Zombie(this);
+            z.setWaveMinute(15 + (i - 80) * 8);              // 18:15 sampai ~22:00, satu per satu
+            monsters[i] = z;
+        }
 
         // 10 zombie berotot (slot 110-119): tier atas, muncul malam juga. Lihat Entitas/ZombieBerotot.java.
-        for (int i = 110; i < 120; i++) monsters[i] = new Entitas.ZombieBerotot(this);
+        for (int i = 110; i < 120; i++) {
+            Entitas.ZombieBerotot z = new Entitas.ZombieBerotot(this);
+            z.setWaveMinute(3 * 60 + (i - 110) * 20);        // yang berotot baru mulai 21:00
+            monsters[i] = z;
+        }
 
         // 100 mummy (slot 120-219): tersebar di gurun pasir, siang & malam. Lihat Entitas/Mummy.java.
         for (int i = 120; i < 220; i++) monsters[i] = new Entitas.Mummy(this);

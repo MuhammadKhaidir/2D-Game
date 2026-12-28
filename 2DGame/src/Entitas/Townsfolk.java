@@ -19,6 +19,7 @@ import bahan.RoyalCastle;
  *
  * Jam malam: sore hari mereka pulang satu per satu lewat jalan keliling ke rumah di desa terdekat, jadi makin malam makin
  * sepi. Yang telat masih di luar waktu zombie muncul (18:00) dan bisa diserang sampai tumbang. Pagi keluar lagi.
+ * Kalau melihat monster di dekatnya mereka teriak dan lari menjauh (malam: sekalian pulang).
  */
 public class Townsfolk {
 
@@ -31,6 +32,8 @@ public class Townsfolk {
     private static final int MAX_HP = 60;                        // zombie memukul 15 = 4 pukulan
     private static final int CORPSE_TICKS = 400, FADE_TICKS = 80;
     private static final double RUN_SPEED = 1.8;                 // lari kalau sudah gelap
+    private static final double FLEE_SPEED = 2.4;                // lari ketakutan; zombie cuma 1.5
+    private static final int SEE_RADIUS = 6 * 48, CLOSE_RADIUS = 4 * 48, ALARM_TICKS = 160;
     private static final int[] VILLAGE_NODE = { 7, 3, 1 };       // simpul jalan terdekat tiap desa (urutan VILLAGES)
 
     private static final String[] LATE = { "It's getting dark!", "I must get home!", "Hurry, hurry!", "They come at night..." };
@@ -86,7 +89,10 @@ public class Townsfolk {
     private final List<double[]> way = new ArrayList<>();   // titik-titik menuju pintu rumah (piksel)
     private int wayAt;
     private double dayX, dayY;                  // posisi sebelum pulang, dituju lagi besok pagi
-    private boolean scared;                     // habis diserang: nggak keluar lagi sampai pagi
+    private boolean scared;                     // habis lihat / diserang bahaya malam: nggak keluar lagi sampai pagi
+    private int alarm;                          // >0: lagi panik
+    private double threatX, threatY;            // posisi bahaya terakhir yang terlihat
+    private boolean running;
     private static List<List<double[]>> doors;
 
     private Townsfolk(GamePanel gp, Kind kind, long seed) {
@@ -212,6 +218,12 @@ public class Townsfolk {
         boolean near = Math.abs(x - gp.player.x) < gp.screenWidth && Math.abs(y - gp.player.y) < gp.screenHeight;
         if (near && !wasNear) unstick();
         wasNear = near;
+        if ((tick % 6) == 0 && Math.abs(x - gp.player.x) < gp.screenWidth * 2 && Math.abs(y - gp.player.y) < gp.screenHeight * 2)
+            lookForDanger();
+        if (alarm > 0) {
+            alarm--;
+            if (flee()) return;
+        }
         if (phase != Phase.OUT) {
             followWay(near);
             return;
@@ -238,6 +250,51 @@ public class Townsfolk {
             dir = "down";
             if (near && rnd.nextBoolean()) say(GREETS[rnd.nextInt(GREETS.length)], 90);
         }
+    }
+
+    // ================================================================== bahaya
+
+    private void lookForDanger() {
+        double best = (double) SEE_RADIUS * SEE_RADIUS;
+        Entity seen = null;
+        for (Entity m : gp.monsters) {
+            if (m == null || m.isDead || m.life <= 0 || m.solidArea == null) continue;
+            double dx = m.x + m.solidArea.x + m.solidArea.width / 2 - centerX();
+            double dy = m.y + m.solidArea.y + m.solidArea.height / 2 - centerY();
+            if (dx * dx + dy * dy < best) {
+                best = dx * dx + dy * dy;
+                seen = m;
+            }
+        }
+        if (seen == null) return;
+        threatX = seen.x + seen.solidArea.x + seen.solidArea.width / 2;
+        threatY = seen.y + seen.solidArea.y + seen.solidArea.height / 2;
+        if (alarm == 0 && bubbleTicks == 0) say(PANIC[rnd.nextInt(PANIC.length)], 60);
+        alarm = ALARM_TICKS;
+        timer = 0;
+        int hour = gp.world.hour;
+        if (hour >= 17 || hour < 6) {                      // bahaya malam: pulang dan jangan keluar lagi
+            scared = true;
+            if (phase == Phase.OUT || phase == Phase.COMING_OUT) goHome();
+        }
+    }
+
+    /**
+     * Lari menjauh. Kalau lagi pulang: menjauh sambil tetap condong ke arah rumah, dan kalau bahayanya sudah agak jauh
+     * balik ikut rute biasa (return false).
+     */
+    private boolean flee() {
+        double ax = centerX() - threatX, ay = centerY() - threatY, d = Math.max(1, Math.hypot(ax, ay));
+        boolean homeward = phase == Phase.GOING_HOME && wayAt < way.size();
+        if (homeward) {
+            double hx = way.get(wayAt)[0] - x, hy = way.get(wayAt)[1] - y, h = Math.max(1, Math.hypot(hx, hy));
+            if (d > CLOSE_RADIUS || (wayAt == way.size() - 1 && h < 4 * gp.tileSize)) return false;   // pintu sudah dekat
+            ax = ax / d + hx / h * 0.8;
+            ay = ay / d + hy / h * 0.8;
+            d = Math.max(0.1, Math.hypot(ax, ay));
+        }
+        step(ax / d * FLEE_SPEED, ay / d * FLEE_SPEED, true);
+        return true;
     }
 
     // ================================================================== jam malam
@@ -271,6 +328,7 @@ public class Townsfolk {
         hp = MAX_HP;
         downTicks = 0;
         ghost = 0;
+        alarm = 0;
         bubbleTicks = 0;
         walking = false;
         wasNear = false;
@@ -408,7 +466,7 @@ public class Townsfolk {
             return;
         }
         boolean dark = lastMinute >= DARK || lastMinute < WAKE_FIRST;
-        double v = dark ? RUN_SPEED : Math.max(1.0, speed);
+        double v = alarm > 0 ? FLEE_SPEED : dark ? RUN_SPEED : Math.max(1.0, speed);
         if (near && dark && rnd.nextInt(500) == 0) say(LATE[rnd.nextInt(LATE.length)], 90);
         if (ghost > 0) {                        // buntu lama (pagar / sudut rumah): lewati saja
             ghost--;
@@ -542,6 +600,7 @@ public class Townsfolk {
         x = nx;
         y = ny;
         walking = true;
+        running = dx * dx + dy * dy > 1.6 * 1.6;
     }
 
     /** Bebas dari bangunan / pohon yang sudah dimuat (tanpa cek daratan). */
@@ -619,7 +678,8 @@ public class Townsfolk {
         }
         g2.setColor(new Color(0, 0, 0, 100));
         Gfx.Fx.oval(g2, sx + 10, sy + 44, ts - 20, ts / 4);
-        look.draw(g2, gp, sx, sy, walking ? "walk" : "idle", dir, walking ? tick / 7 % 6 : 0);
+        if (walking && running) look.draw(g2, gp, sx, sy, "run", dir, tick / 6 % 3);
+        else look.draw(g2, gp, sx, sy, walking ? "walk" : "idle", dir, walking ? tick / 7 % 6 : 0);
     }
 
     /** Balon bicara, digambar di atas semua karakter. */

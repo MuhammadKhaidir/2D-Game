@@ -35,6 +35,7 @@ public class Zombie extends Entity {
     private int spawnDelay = -1, fade = 0, pause = 0, wanderTimer = 0;
     private int noDamageTimer = 0, respawnWait = 0;
     protected int attackDamage = 15;
+    private int waveMinute = 0;          // menit game setelah 18:00 baru boleh muncul, biar gerombolannya datang bertahap
     private double accX = 0, accY = 0, wanderX = 0, wanderY = 0;
 
     public Zombie(GamePanel gp) {
@@ -73,8 +74,12 @@ public class Zombie extends Entity {
         });
     }
 
-    /** Kapan boleh ada di dunia. Zombie: cuma malam. */
-    protected boolean canAppear() { return isNight(); }
+    /** Kapan boleh ada di dunia. Zombie: cuma malam, dan gilirannya sudah tiba. */
+    protected boolean canAppear() {
+        return isNight() && Math.floorMod(gp.world.hour * 60 + gp.world.minute - 18 * 60, 1440) >= waveMinute;
+    }
+
+    public void setWaveMinute(int minutesAfterDusk) { waveMinute = minutesAfterDusk; }
 
     /** true = kalau jauh dari player diam di tempat (gak hilang). */
     protected boolean staysWhenFar() { return false; }
