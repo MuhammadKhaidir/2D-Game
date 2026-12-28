@@ -1,0 +1,208 @@
+diff --git a/2DGame/src/Entitas/PlayerLook.java b/2DGame/src/Entitas/PlayerLook.java
+index c80896f..6f29e41 100644
+--- a/2DGame/src/Entitas/PlayerLook.java
++++ b/2DGame/src/Entitas/PlayerLook.java
+@@ -66,6 +66,9 @@ public enum PlayerLook {
+         } else if ("run".equals(state)) {
+             body = d + "Run" + (i + 1);
+             cloth = "Cloth" + d + "Run (" + (i + 1) + ")";
++        } else if ("slash".equals(state)) {          // tebasan pedang, sama dengan serangan 1 player
++            body = d + "Attack (" + (i + 1) + ")";
++            cloth = "BaseCloth" + d + "2 (" + (i + 1) + ")";
+         } else if ("punch".equals(state)) {
+             body = d + " (" + (i + 1) + ")";
+             cloth = "BaseCloth" + d + " (" + (i + 1) + ")";
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 3965a85..2e62e43 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -110,6 +110,10 @@ public class Townsfolk {
+     static List<List<double[]>> doors;
+     private boolean armed;                      // punya pedang (beli di pasar)
+     private int attackCooldown, swing;
++    private Zombie swingTarget;
++    private int commit;                         // sisa tick memegang arah kabur
++    private double pushX, pushY;                // dorongan menjauhi warga lain
++    private static final int SWING_TICKS = 20;  // 4 frame x 5 tick, sama dengan tebasan player
+     private final List<double[]> threats = new ArrayList<>();
+     private double fleeX, fleeY, clearance;     // arah kabur terpilih & seberapa lega celahnya
+     static final int[] RUN_ORDER = { 0, 1, 2, 1 };   // sama dengan RUN_ANIM_ORDER player
+@@ -254,6 +258,11 @@ public class Townsfolk {
+         if (swing > 0) swing--;
+         schedule();
+         if (phase == Phase.INSIDE) return;
++        if (swing > 0 && phase != Phase.DOWN) {       // lagi menebas: diam di tempat sampai ayunan selesai
++            walking = false;
++            if (swing == SWING_TICKS / 2 && swingTarget != null) swingTarget.hurtByVillager(power);
++            return;
++        }
+         if (phase == Phase.DOWN) {
+             walking = false;
+             if (++downTicks > CORPSE_TICKS) phase = Phase.INSIDE;      // diurus; keluar lagi besok pagi
+@@ -270,6 +279,7 @@ public class Townsfolk {
+             if (--alarm == 0) refuge = null;
+             else if (escape()) return;
+         }
++        if (near && kind != Kind.CHAT) spreadOut();
+         if (phase == Phase.OUT && near && awe()) return;
+         if (phase != Phase.OUT) {
+             followWay(near);
+@@ -383,23 +393,31 @@ public class Townsfolk {
+     private double offsetSpread(int axis) { return ((curfew * (axis == 0 ? 37 : 91) + wake) % 61) - 30; }
+ 
+     /**
+-     * Utamakan kabur lewat celah di antara zombie. Cuma kalau terdesak: yang bersenjata melawan, yang tidak baru
+-     * berlindung ke pahlawan. false = bahayanya sudah agak jauh, lanjut jalan pulang biasa.
++     * Kabur lewat celah di antara zombie, atau menerobos kalau dikepung; yang bersenjata dan terdesak melawan.
++     * Arah yang sudah dipilih dipegang dulu (tidak dihitung ulang tiap saat) supaya tidak bolak-balik di tempat.
++     * false = bahayanya sudah agak jauh, lanjut jalan pulang biasa.
+      */
+     private boolean escape() {
+-        if (tick % 8 == 0 || (fleeX == 0 && fleeY == 0)) pickGap();
+         double nearest = Double.MAX_VALUE;
+         for (double[] t : threats) nearest = Math.min(nearest, Math.hypot(t[0] - centerX(), t[1] - centerY()));
+-        if (clearance >= CORNERED) {
+-            refuge = null;
++        if (commit > 0) commit--;
++        else {
+             if (phase == Phase.GOING_HOME && wayAt < way.size() && nearest > CLOSE_RADIUS) return false;
+-            step(fleeX * FLEE_SPEED, fleeY * FLEE_SPEED, true);
+-            return true;
++            pickGap();
++            if (clearance < CORNERED && armed && fight()) return true;
++            commit = clearance < CORNERED ? 60 : 24;      // menerobos: pegang arah lebih lama
++        }
++        double nx = x + fleeX * FLEE_SPEED, ny = y + fleeY * FLEE_SPEED;
++        if ((fleeX != 0 || fleeY != 0) && free(nx, ny)) move(nx, ny);   // zombie tidak menghalangi, cuma tembok / air
++        else {
++            pickGap();
++            commit = 24;
++            if (clearance == 0) {                         // benar-benar buntu
++                walking = false;
++                if (armed) fight();
++                else if (!free(x, y)) unstick();
++            }
+         }
+-        if (armed && fight()) return true;
+-        if (refuge == null) refuge = nearestHero(HERO_RADIUS);
+-        if (refuge != null && shelter()) return true;
+-        step(fleeX * FLEE_SPEED, fleeY * FLEE_SPEED, true);
+         return true;
+     }
+ 
+@@ -407,6 +425,8 @@ public class Townsfolk {
+     private void pickGap() {
+         double best = -1e9;
+         clearance = 0;
++        double oldX = fleeX, oldY = fleeY;
++        fleeX = fleeY = 0;
+         boolean homeward = phase == Phase.GOING_HOME && wayAt < way.size();
+         double hx = 0, hy = 0;
+         if (homeward) {
+@@ -422,7 +442,7 @@ public class Townsfolk {
+             for (int k = 1; k <= 3; k++)
+                 for (double[] t : danger)
+                     room = Math.min(room, Math.hypot(centerX() + ux * 48 * k - t[0], centerY() + uy * 48 * k - t[1]));
+-            double score = Math.min(room, 200) + (ux * hx + uy * hy) * 40 + (ux * fleeX + uy * fleeY) * 40;     // condong tetap ke arah sebelumnya, tidak zig-zag
++            double score = Math.min(room, 200) + (ux * hx + uy * hy) * 40 + (ux * oldX + uy * oldY) * 40;     // condong tetap ke arah sebelumnya, tidak zig-zag
+             if (score > best) {
+                 best = score;
+                 clearance = room;
+@@ -446,11 +466,11 @@ public class Townsfolk {
+         }
+         if (foe == null) return false;
+         walking = false;
+-        face(foe);
+         if (attackCooldown == 0) {
++            face(foe);
+             attackCooldown = attackDelay;
+-            swing = 14;
+-            foe.hurtByVillager(power);
++            swing = SWING_TICKS;
++            swingTarget = foe;
+         }
+         return true;
+     }
+@@ -739,7 +759,7 @@ public class Townsfolk {
+         double reach = 7 * gp.tileSize;
+         for (int i = 0; i < 10; i++) {
+             double nx = x + (rnd.nextDouble() * 2 - 1) * reach, ny = y + (rnd.nextDouble() * 2 - 1) * reach;
+-            if (Math.abs(nx - homeX) > radX || Math.abs(ny - homeY) > radY || !freeStatic(nx, ny)) continue;
++            if (Math.abs(nx - homeX) > radX || Math.abs(ny - homeY) > radY || !freeStatic(nx, ny) || crowded(nx, ny)) continue;
+             tx = nx;
+             ty = ny;
+             return;
+@@ -748,6 +768,40 @@ public class Townsfolk {
+         ty = homeY;
+     }
+ 
++    private boolean crowded(double nx, double ny) {
++        for (Townsfolk t : gp.townsfolk)
++            if (t != this && t.phase == Phase.OUT && Math.abs(t.x - nx) < 96 && Math.abs(t.y - ny) < 96) return true;
++        return false;
++    }
++
++    /** Geser pelan menjauhi warga yang terlalu dekat, tanpa mengubah arah hadap. */
++    private void spreadOut() {
++        if (tick % 10 == 0) {
++            pushX = pushY = 0;
++            for (Townsfolk t : gp.townsfolk) {
++                if (t == this || !t.exposed()) continue;
++                double dx = x - t.x, dy = y - t.y, d = Math.hypot(dx, dy);
++                if (d >= 40) continue;
++                if (d < 1) {
++                    dx = rnd.nextDouble() - 0.5;
++                    dy = rnd.nextDouble() - 0.5;
++                    d = Math.max(0.1, Math.hypot(dx, dy));
++                }
++                pushX += dx / d;
++                pushY += dy / d;
++            }
++            double len = Math.hypot(pushX, pushY);
++            if (len > 1) {
++                pushX /= len;
++                pushY /= len;
++            }
++        }
++        if ((pushX != 0 || pushY != 0) && free(x + pushX * 0.6, y + pushY * 0.6)) {
++            x += pushX * 0.6;
++            y += pushY * 0.6;
++        }
++    }
++
+     /** Jalan satu langkah; dekat player: menyusur / memutari objek, jauh: lurus saja. */
+     private void step(double mx, double my, boolean near) {
+         double nx = x + mx, ny = y + my;
+@@ -793,7 +847,7 @@ public class Townsfolk {
+         else if (!next.equals(wantDir)) {
+             wantDir = next;
+             wantTicks = 1;
+-        } else if (++wantTicks >= 6 || !walking) {
++        } else if (++wantTicks >= 10 || !walking) {
+             dir = next;
+             wantTicks = 0;
+         }
+@@ -886,12 +940,21 @@ public class Townsfolk {
+         }
+         g2.setColor(new Color(0, 0, 0, 100));
+         Gfx.Fx.oval(g2, sx + 10, sy + 44, ts - 20, ts / 4);
++        if (swing > 0 && sword == null) sword = new Weapon("Town Sword", "Sword");
+         boolean run = walking && running;
+-        String state = run || swing > 0 ? "run" : walking ? "walk" : "idle";
+-        int frame = swing > 0 ? (swing > 7 ? 2 : 0) : run ? RUN_ORDER[tick / 6 % 4] : walking ? tick / 7 % 6 : 0;
++        String state = run ? "run" : walking ? "walk" : "idle";
++        int frame = run ? RUN_ORDER[tick / 6 % 4] : walking ? tick / 7 % 6 : 0;
+         boolean holding = armed && alarm > 0;
+         if (holding && sword == null) sword = new Weapon("Town Sword", "Sword");
+         int size = ts * 2, wx = sx - ts / 2, wy = sy - ts / 3;
++        if (swing > 0) {                            // badan tebas + pedang tebas, kotak gambarnya sama dengan player
++            int i = Math.min(3, (SWING_TICKS - swing) / 5);
++            look.draw(g2, gp, sx, sy, "slash", dir, i);
++            java.awt.image.BufferedImage[] blade = "up".equals(dir) ? sword.wpState1Up : "left".equals(dir) ? sword.wpState1Left
++                    : "right".equals(dir) ? sword.wpState1Right : sword.wpState1Down;
++            if (blade[i] != null) g2.drawImage(blade[i], wx, wy, size, size, null);
++            return;
++        }
+         if (holding) HeldWeapon.draw(g2, sword, true, state, dir, frame, look.frame(state, dir, frame), wx, wy, size);
+         look.draw(g2, gp, sx, sy, state, dir, frame);
+         if (holding) HeldWeapon.draw(g2, sword, false, state, dir, frame, look.frame(state, dir, frame), wx, wy, size);

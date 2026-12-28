@@ -134,13 +134,14 @@ public class MarketFolk {
                 if (walk(RUSH)) state = State.AWAY;
                 return;
             case RETURNING:
-                if (walk(SPEED)) {
+                if (walk(RUSH)) {
                     state = seller ? State.SELL : State.STROLL;
                     timer = 60 + rnd.nextInt(120);
                     dir = "down";
                 }
                 return;
             default:
+                if (awe()) return;
                 if (seller) updateSeller(); else updateBuyer();
         }
     }
@@ -194,20 +195,47 @@ public class MarketFolk {
             path.add(new double[] { fx, aisle });
             path.add(new double[] { LANE, aisle });
         }
-        path.add(new double[] { LANE, 123 });
-        path.add(new double[] { 696, 122 });
-        path.add(new double[] { KEEP_X, KEEP_Y });
+        path.addAll(homeRoute());
         state = State.LEAVING;
         say(seller ? "Closing time! See you tomorrow." : "It's getting late, I must go!", 110);
     }
 
+    /** Keluar istana lewat gerbang selatan, ikut jalan keliling, sampai pintu rumah di desa barat / timur. */
+    private List<double[]> homeRoute() {
+        int v = Math.floorMod(look.hashCode() + (int) (lane * 1000) + (seller ? 1 : 0), 2);
+        List<double[]> route = new ArrayList<>();
+        route.add(new double[] { LANE, 170 });
+        route.add(new double[] { 701, 170 });
+        double[][] n = Townsfolk.NODES;
+        int[] nodes = v == 0 ? new int[] { 8, 5, 6, 7 } : new int[] { 8, 5, 4, 3 };
+        for (int i : nodes) route.add(new double[] { n[i][0], n[i][1] });
+        List<double[]> houses = Townsfolk.doors == null ? null : Townsfolk.doors.get(v);
+        if (houses != null && !houses.isEmpty()) {
+            double[] d = houses.get(Math.floorMod((int) (lane * 7919) + tick % 1, houses.size()));
+            route.add(new double[] { d[0], d[1] });
+        }
+        return route;
+    }
+
+    /** Ada Juggernaut di dekatnya: diam, tidak berani ribut. */
+    private boolean awe() {
+        Entity j = gp.juggernaut;
+        if (!Tamed.MinionTargeting.heroTargetable(gp, j)) return false;
+        double dx = Tamed.MinionTargeting.centerX(j) - fx * gp.tileSize, dy = Tamed.MinionTargeting.centerY(j) - fy * gp.tileSize;
+        if (dx * dx + dy * dy > 25.0 * gp.tileSize * gp.tileSize) return false;
+        walking = false;
+        return true;
+    }
+
     private void comeBack() {
-        fx = KEEP_X;
-        fy = KEEP_Y;
+        List<double[]> route = homeRoute();
+        java.util.Collections.reverse(route);
+        double[] start = route.get(0);
+        fx = start[0];
+        fy = start[1];
         double aisle = seller ? aisleBelow(postY) : postY;
         path.clear();
-        path.add(new double[] { 696, 122 });
-        path.add(new double[] { LANE, 123 });
+        path.addAll(route);
         path.add(new double[] { LANE, aisle });
         path.add(new double[] { postX, aisle });
         path.add(new double[] { postX, postY });
@@ -217,7 +245,7 @@ public class MarketFolk {
     private void updateSeller() {
         if (stall.customer == null || stall.customer.state != State.DEAL) {
             dir = "down";
-            if (stall.customer == null && tick % 520 == 0) say(SHOUTS[stall.kind], 120);
+            if (gp.world.hour < 17 && stall.customer == null && tick % 520 == 0) say(SHOUTS[stall.kind], 120);
         } else dir = "left";
     }
 
@@ -274,6 +302,7 @@ public class MarketFolk {
                 v.coinAmount = price;
                 v.coinTicks = 60;
                 bagColor = COLORS[stall.kind][item];
+                if (stall.kind == 3 && item < 2) Townsfolk.armOne(gp);   // beli belati / pedang
                 v.say("Thank you, come again!", LINE_TICKS);
                 break;
             default:
@@ -341,7 +370,7 @@ public class MarketFolk {
         int frame = walking ? tick / 6 % 6 : 0;
         if (walking && state == State.LEAVING) {
             anim = "run";
-            frame = tick / 6 % 3;
+            frame = Townsfolk.RUN_ORDER[tick / 6 % 4];
         }
         g2.setColor(new Color(0, 0, 0, 100));
         Gfx.Fx.oval(g2, sx + 10, sy + 44, ts - 20, ts / 4);

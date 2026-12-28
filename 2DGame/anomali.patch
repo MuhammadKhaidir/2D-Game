@@ -1,0 +1,245 @@
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 2e62e43..2a1759f 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -94,7 +94,7 @@ public class Townsfolk {
+     private int bubbleTicks;
+     private Phase phase = Phase.OUT;
+     private final int curfew, wake;             // menit game
+-    private final int maxHp, power, attackDelay;   // tiap warga beda: nyawa, tenaga tebasan, jeda tebas
++    private int maxHp, power, attackDelay;   // tiap warga beda: nyawa, tenaga tebasan, jeda tebas
+     private String wantDir = "down";
+     private int wantTicks;
+     private int hp, downTicks, ghost, lastMinute = -1;
+@@ -111,6 +111,13 @@ public class Townsfolk {
+     private boolean armed;                      // punya pedang (beli di pasar)
+     private int attackCooldown, swing;
+     private Zombie swingTarget;
++    /** Warga anomali: mestinya jadi penjaga istana, tapi memilih hidup sebagai warga. */
++    private enum Role { NONE, MAGE, BLADE, TANK }
++    private Role role = Role.NONE;
++    private static final int ANOMALY_PERCENT = 4;       // sekitar 4 dari 100 warga
++    private Zombie duel, orbTarget;
++    private double orbX, orbY;
++    private java.awt.image.BufferedImage shieldSheet;
+     private int commit;                         // sisa tick memegang arah kabur
+     private double pushX, pushY;                // dorongan menjauhi warga lain
+     private static final int SWING_TICKS = 20;  // 4 frame x 5 tick, sama dengan tebasan player
+@@ -136,7 +143,17 @@ public class Townsfolk {
+         hp = maxHp;
+         power = 8 + rnd.nextInt(38);            // 8..45 per tebasan
+         attackDelay = 28 + rnd.nextInt(25);
+-        armed = rnd.nextInt(100) < 8;           // sebagian sudah beli sebelumnya
++        armed = rnd.nextInt(100) < 8;
++        if (kind != Kind.CHAT && rnd.nextInt(100) < ANOMALY_PERCENT) {
++            role = Role.values()[1 + rnd.nextInt(3)];
++            armed = role != Role.MAGE;
++            // nyawa: Guardian 3000; si perisai sedikit lebih tipis
++            maxHp = role == Role.TANK ? 2200 : role == Role.BLADE ? 900 : 600;
++            power = role == Role.TANK ? 70 : role == Role.BLADE ? 120 : 110;
++            attackDelay = role == Role.BLADE ? 24 : role == Role.MAGE ? 60 : 36;
++            hp = maxHp;
++            if (role == Role.TANK) shieldSheet = shield(rnd.nextBoolean() ? "HeavyShield" : "MediumShield");
++        }           // sebagian sudah beli sebelumnya
+     }
+ 
+     public static List<Townsfolk> spawnAll(GamePanel gp) {
+@@ -257,10 +274,16 @@ public class Townsfolk {
+         if (attackCooldown > 0) attackCooldown--;
+         if (swing > 0) swing--;
+         schedule();
+-        if (phase == Phase.INSIDE) return;
++        if (phase == Phase.INSIDE) {
++            orbTarget = null;
++            return;
++        }
++        flyOrb();
++        if (role != Role.NONE && alarm == 0 && phase != Phase.DOWN && tick % 20 == 0)
++            hp = Math.min(maxHp, hp + maxHp / 100);
+         if (swing > 0 && phase != Phase.DOWN) {       // lagi menebas: diam di tempat sampai ayunan selesai
+             walking = false;
+-            if (swing == SWING_TICKS / 2 && swingTarget != null) swingTarget.hurtByVillager(power);
++            if (swing == SWING_TICKS / 2 && swingTarget != null) strike();
+             return;
+         }
+         if (phase == Phase.DOWN) {
+@@ -277,6 +300,7 @@ public class Townsfolk {
+         if (near && alarm == 0 && joyCooldown == 0 && (tick % 6) == 0) greetHero();
+         if (alarm > 0) {
+             if (--alarm == 0) refuge = null;
++            else if (role != Role.NONE && hp > maxHp / 4 && combat()) return;
+             else if (escape()) return;
+         }
+         if (near && kind != Kind.CHAT) spreadOut();
+@@ -421,6 +445,97 @@ public class Townsfolk {
+         return true;
+     }
+ 
++    /** Anomali tidak kabur: mendatangi zombie terdekat dan melawan. false = tidak ada zombie di sekitar. */
++    private boolean combat() {
++        if (duel == null || duel.isDead || duel.life <= 0 || distanceTo(duel) > 8 * 48) {
++            duel = null;
++            double best = 7 * 48;
++            for (Entity m : gp.monsters) {
++                if (!(m instanceof Zombie) || m.isDead || m.life <= 0 || m.solidArea == null) continue;
++                double d = distanceTo(m);
++                if (d < best) {
++                    best = d;
++                    duel = (Zombie) m;
++                }
++            }
++        }
++        if (duel == null) return false;
++        double dx = Tamed.MinionTargeting.centerX(duel) - centerX(), dy = Tamed.MinionTargeting.centerY(duel) - centerY();
++        double d = Math.max(1, Math.hypot(dx, dy));
++        boolean mage = role == Role.MAGE;
++        if (d <= (mage ? 5 * 48 : 70)) {
++            walking = false;
++            if (attackCooldown == 0 && orbTarget == null) {
++                face(duel);
++                attackCooldown = attackDelay;
++                swing = SWING_TICKS;
++                swingTarget = duel;
++            }
++            return true;
++        }
++        double nx = x + dx / d * FLEE_SPEED, ny = y + dy / d * FLEE_SPEED;
++        if (!free(nx, ny)) return false;
++        move(nx, ny);
++        return true;
++    }
++
++    private double distanceTo(Entity m) {
++        return Math.hypot(Tamed.MinionTargeting.centerX(m) - centerX(), Tamed.MinionTargeting.centerY(m) - centerY());
++    }
++
++    /** Pukulan kena di tengah ayunan: penyihir melepas bola sihir, ahli pedang menyapu semua yang dekat. */
++    private void strike() {
++        if (role == Role.MAGE) {
++            orbTarget = swingTarget;
++            orbX = centerX();
++            orbY = centerY() - 16;
++        } else if (role == Role.BLADE) {
++            for (Entity m : gp.monsters)
++                if (m instanceof Zombie && !m.isDead && m.solidArea != null && distanceTo(m) < 90) ((Zombie) m).hurtByVillager(power);
++        } else swingTarget.hurtByVillager(power);
++    }
++
++    private void flyOrb() {
++        if (orbTarget == null) return;
++        if (orbTarget.isDead) {
++            orbTarget = null;
++            return;
++        }
++        double dx = Tamed.MinionTargeting.centerX(orbTarget) - orbX, dy = Tamed.MinionTargeting.centerY(orbTarget) - orbY;
++        double d = Math.hypot(dx, dy);
++        if (d < 14) {
++            orbTarget.hurtByVillager(power);
++            orbTarget = null;
++        } else {
++            orbX += dx / d * 9;
++            orbY += dy / d * 9;
++        }
++    }
++
++    private static java.awt.image.BufferedImage shield(String name) {
++        try (java.io.InputStream in = Townsfolk.class.getResourceAsStream("/Aset/" + name + ".png")) {
++            return javax.imageio.ImageIO.read(in);
++        } catch (java.io.IOException e) {
++            e.printStackTrace();
++            return null;
++        }
++    }
++
++    /** Perisai: satu sel lembar shield per arah hadap (sel 64x64), ditaruh di sisi badan. */
++    private void drawShield(Graphics2D g2, int wx, int wy, int size, int bob) {
++        int col = "down".equals(dir) ? 0 : "up".equals(dir) ? 0 : "left".equals(dir) ? 1 : 6;
++        int row = "up".equals(dir) ? 1 : 0;
++        java.awt.image.BufferedImage cell = shieldSheet.getSubimage(col * 64, row * 64, 64, 64);
++        java.awt.Rectangle b = "down".equals(dir) ? new Rectangle(26, 26, 17, 17)
++                : "up".equals(dir) ? new Rectangle(25, 25, 17, 17)
++                : "left".equals(dir) ? new Rectangle(16, 26, 12, 18) : new Rectangle(30, 28, 14, 16);
++        int cx = "down".equals(dir) ? 38 : "up".equals(dir) ? 26 : "left".equals(dir) ? 27 : 37, cy = 34 + bob;
++        double k = size / 64.0;
++        java.awt.image.BufferedImage part = cell.getSubimage(b.x, b.y, b.width, b.height);
++        g2.drawImage(part, wx + (int) ((cx - b.width / 2.0) * k), wy + (int) ((cy - b.height / 2.0) * k),
++                (int) (b.width * k), (int) (b.height * k), null);
++    }
++
+     /** Coba 16 arah, pilih yang jalurnya (3 tile ke depan) paling jauh dari semua bahaya. */
+     private void pickGap() {
+         double best = -1e9;
+@@ -726,6 +841,7 @@ public class Townsfolk {
+ 
+     public void hurt(int damage) {
+         if (!exposed()) return;
++        if (role == Role.TANK) damage = Math.max(1, damage / 2);    // tertahan perisai
+         hp -= damage;
+         scared = true;
+         if (hp <= 0) {
+@@ -944,25 +1060,63 @@ public class Townsfolk {
+         boolean run = walking && running;
+         String state = run ? "run" : walking ? "walk" : "idle";
+         int frame = run ? RUN_ORDER[tick / 6 % 4] : walking ? tick / 7 % 6 : 0;
+-        boolean holding = armed && alarm > 0;
++        boolean holding = armed && (alarm > 0 || role != Role.NONE);
+         if (holding && sword == null) sword = new Weapon("Town Sword", "Sword");
+         int size = ts * 2, wx = sx - ts / 2, wy = sy - ts / 3;
++        boolean shielded = shieldSheet != null;
++        int bob = walking && frame % 2 == 1 ? -1 : 0;
++        if (swing > 0 && role == Role.MAGE) {
++            look.draw(g2, gp, sx, sy, "punch", dir, Math.min(3, (SWING_TICKS - swing) / 5));
++            return;
++        }
+         if (swing > 0) {                            // badan tebas + pedang tebas, kotak gambarnya sama dengan player
+             int i = Math.min(3, (SWING_TICKS - swing) / 5);
++            if (shielded && "up".equals(dir)) drawShield(g2, wx, wy, size, 0);
+             look.draw(g2, gp, sx, sy, "slash", dir, i);
+             java.awt.image.BufferedImage[] blade = "up".equals(dir) ? sword.wpState1Up : "left".equals(dir) ? sword.wpState1Left
+                     : "right".equals(dir) ? sword.wpState1Right : sword.wpState1Down;
+             if (blade[i] != null) g2.drawImage(blade[i], wx, wy, size, size, null);
++            if (shielded && !"up".equals(dir)) drawShield(g2, wx, wy, size, 0);
+             return;
+         }
+         if (holding) HeldWeapon.draw(g2, sword, true, state, dir, frame, look.frame(state, dir, frame), wx, wy, size);
++        if (shielded && "up".equals(dir)) drawShield(g2, wx, wy, size, bob);
+         look.draw(g2, gp, sx, sy, state, dir, frame);
+         if (holding) HeldWeapon.draw(g2, sword, false, state, dir, frame, look.frame(state, dir, frame), wx, wy, size);
++        if (shielded && !"up".equals(dir)) drawShield(g2, wx, wy, size, bob);
++    }
++
++    /** Penanda anomali: nama peran (kalau dekat), bar nyawa (kalau terluka), dan bola sihir. */
++    private void drawBadge(Graphics2D g2) {
++        int ox = gp.player.screenX - gp.player.x, oy = gp.player.screenY - gp.player.y;
++        int mid = (int) x + ox + gp.tileSize / 2, top = (int) y + oy - 6;
++        if (orbTarget != null) {
++            g2.setColor(new Color(90, 170, 255, 110));
++            Gfx.Fx.oval(g2, (int) orbX + ox - 11, (int) orbY + oy - 11, 22, 22);
++            g2.setColor(new Color(220, 245, 255));
++            Gfx.Fx.oval(g2, (int) orbX + ox - 5, (int) orbY + oy - 5, 10, 10);
++        }
++        if (hp < maxHp) {
++            g2.setColor(new Color(0, 0, 0, 170));
++            g2.fillRect(mid - 17, top, 34, 5);
++            g2.setColor(new Color(110, 220, 110));
++            g2.fillRect(mid - 16, top + 1, Math.max(0, 32 * hp / maxHp), 3);
++        }
++        if (Math.hypot(x - gp.player.x, y - gp.player.y) > 4 * gp.tileSize) return;
++        String name = role == Role.MAGE ? "Ex-Guard Mage" : role == Role.BLADE ? "Ex-Guard Blade" : "Ex-Guard Shield";
++        g2.setFont(new Font("Dialog", Font.BOLD, 11));
++        int w = g2.getFontMetrics().stringWidth(name);
++        g2.setColor(Color.BLACK);
++        g2.drawString(name, mid - w / 2 + 1, top - 2);
++        g2.setColor(new Color(160, 215, 255));
++        g2.drawString(name, mid - w / 2, top - 3);
+     }
+ 
+     /** Balon bicara, digambar di atas semua karakter. */
+     public void drawOverlay(Graphics2D g2) {
+-        if (bubbleTicks <= 0 || !isOnScreen()) return;
++        if (!isOnScreen()) return;
++        if (role != Role.NONE && phase != Phase.DOWN) drawBadge(g2);
++        if (bubbleTicks <= 0) return;
+         int sx = (int) x - gp.player.x + gp.player.screenX + gp.tileSize / 2;
+         int sy = (int) y - gp.player.y + gp.player.screenY;
+         g2.setFont(new Font("Dialog", Font.PLAIN, 12));

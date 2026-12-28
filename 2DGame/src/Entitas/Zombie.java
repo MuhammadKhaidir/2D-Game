@@ -252,6 +252,20 @@ public class Zombie extends Entity {
         gp.player.killMonster(this);                 // exp, koin, potion
     }
 
+    /** Ditebas warga: tanpa exp / koin buat player. */
+    public void hurtByVillager(int dmg) {
+        if (isDead) return;
+        if (gp.damagePopups != null) gp.damagePopups.spawn(this, dmg, Main.DamagePopup.Type.ENEMY);
+        life -= dmg;
+        noDamageTimer = 0;
+        if (life > 0) return;
+        life = 0;
+        isDead = true;
+        state = State.DYING;
+        timer = 0;
+        respawnWait = RESPAWN_DELAY;
+    }
+
     private void vanish() {
         state = State.ABSENT;
         isDead = true;

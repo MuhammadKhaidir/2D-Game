@@ -66,6 +66,12 @@ public enum PlayerLook {
         } else if ("run".equals(state)) {
             body = d + "Run" + (i + 1);
             cloth = "Cloth" + d + "Run (" + (i + 1) + ")";
+        } else if ("slash".equals(state)) {          // tebasan pedang, sama dengan serangan 1 player
+            body = d + "Attack (" + (i + 1) + ")";
+            cloth = "BaseCloth" + d + "2 (" + (i + 1) + ")";
+        } else if ("swing".equals(state)) {          // serangan 2 player: ayunan perisai
+            body = d + "Swing (" + (i + 1) + ")";
+            cloth = "BaseCloth" + d + "2 (" + (i + 5) + ")";
         } else if ("punch".equals(state)) {
             body = d + " (" + (i + 1) + ")";
             cloth = "BaseCloth" + d + " (" + (i + 1) + ")";

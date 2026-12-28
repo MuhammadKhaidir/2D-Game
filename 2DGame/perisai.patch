@@ -1,0 +1,49 @@
+diff --git a/2DGame/src/Entitas/PlayerLook.java b/2DGame/src/Entitas/PlayerLook.java
+index 6f29e41..4322760 100644
+--- a/2DGame/src/Entitas/PlayerLook.java
++++ b/2DGame/src/Entitas/PlayerLook.java
+@@ -69,6 +69,9 @@ public enum PlayerLook {
+         } else if ("slash".equals(state)) {          // tebasan pedang, sama dengan serangan 1 player
+             body = d + "Attack (" + (i + 1) + ")";
+             cloth = "BaseCloth" + d + "2 (" + (i + 1) + ")";
++        } else if ("swing".equals(state)) {          // serangan 2 player: ayunan perisai
++            body = d + "Swing (" + (i + 1) + ")";
++            cloth = "BaseCloth" + d + "2 (" + (i + 5) + ")";
+         } else if ("punch".equals(state)) {
+             body = d + " (" + (i + 1) + ")";
+             cloth = "BaseCloth" + d + " (" + (i + 1) + ")";
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 2a1759f..344d2f4 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -1060,7 +1060,7 @@ public class Townsfolk {
+         boolean run = walking && running;
+         String state = run ? "run" : walking ? "walk" : "idle";
+         int frame = run ? RUN_ORDER[tick / 6 % 4] : walking ? tick / 7 % 6 : 0;
+-        boolean holding = armed && (alarm > 0 || role != Role.NONE);
++        boolean holding = role != Role.TANK && armed && (alarm > 0 || role != Role.NONE);   // perisai itu senjatanya
+         if (holding && sword == null) sword = new Weapon("Town Sword", "Sword");
+         int size = ts * 2, wx = sx - ts / 2, wy = sy - ts / 3;
+         boolean shielded = shieldSheet != null;
+@@ -1069,14 +1069,19 @@ public class Townsfolk {
+             look.draw(g2, gp, sx, sy, "punch", dir, Math.min(3, (SWING_TICKS - swing) / 5));
+             return;
+         }
++        if (swing > 0 && shielded) {                // badan + perisai frame serangan 2, pas satu sama lain
++            int i = Math.min(3, (SWING_TICKS - swing) / 5);
++            int row = "up".equals(dir) ? 5 : "right".equals(dir) ? 6 : "left".equals(dir) ? 7 : 4;
++            look.draw(g2, gp, sx, sy, "swing", dir, i);
++            g2.drawImage(shieldSheet.getSubimage((4 + i) * 64, row * 64, 64, 64), wx, wy, size, size, null);
++            return;
++        }
+         if (swing > 0) {                            // badan tebas + pedang tebas, kotak gambarnya sama dengan player
+             int i = Math.min(3, (SWING_TICKS - swing) / 5);
+-            if (shielded && "up".equals(dir)) drawShield(g2, wx, wy, size, 0);
+             look.draw(g2, gp, sx, sy, "slash", dir, i);
+             java.awt.image.BufferedImage[] blade = "up".equals(dir) ? sword.wpState1Up : "left".equals(dir) ? sword.wpState1Left
+                     : "right".equals(dir) ? sword.wpState1Right : sword.wpState1Down;
+             if (blade[i] != null) g2.drawImage(blade[i], wx, wy, size, size, null);
+-            if (shielded && !"up".equals(dir)) drawShield(g2, wx, wy, size, 0);
+             return;
+         }
+         if (holding) HeldWeapon.draw(g2, sword, true, state, dir, frame, look.frame(state, dir, frame), wx, wy, size);
