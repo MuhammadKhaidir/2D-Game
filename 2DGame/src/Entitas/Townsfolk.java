@@ -19,13 +19,19 @@ import bahan.RoyalCastle;
  *
  * Jam malam: sore hari mereka pulang satu per satu lewat jalan keliling ke rumah di desa terdekat, jadi makin malam makin
  * sepi. Yang telat masih di luar waktu zombie muncul (18:00) dan bisa diserang sampai tumbang. Pagi keluar lagi.
- * Kalau melihat monster di dekatnya mereka teriak dan lari menjauh (malam: sekalian pulang).
+ * Kalau melihat monster di dekatnya mereka teriak dan lari menjauh (malam: sekalian pulang). Kalau ada pahlawan di dekat
+ * situ mereka malah lari ke pahlawan itu dan berlindung di belakangnya. Sebagian juga masuk ke istana lewat gerbang selatan.
  */
 public class Townsfolk {
 
     // ---- angka gampang diubah di sini (40 tick = 1 detik)
     private static final int ROAD_WALKERS = 280, PER_VILLAGE = 30, STROLLERS = 260, CHAT_PAIRS_PER_VILLAGE = 4;
     private static final int LINE_TICKS = 120;
+    private static final int CASTLE_VISITORS = 60;              // yang mulai dari dalam istana
+    private static final int HERO_RADIUS = 9 * 48;
+    private static final String[] HERO_JOY = { "A hero! I feel safe now.", "Look, it's a hero!", "We're lucky you're here!",
+            "Nothing to fear now!" };
+    private static final String[] HERO_HELP = { "Hero, save me!", "Stay close to the hero!", "Thank goodness, a hero!" };
     // jam dalam menit game (1 menit game = 60 tick)
     private static final int CURFEW_FIRST = 16 * 60 + 30, DARK = 18 * 60;
     private static final int WAKE_FIRST = 6 * 60, WAKE_SPREAD = 90;
@@ -34,7 +40,7 @@ public class Townsfolk {
     private static final double RUN_SPEED = 1.8;                 // lari kalau sudah gelap
     private static final double FLEE_SPEED = 2.4;                // lari ketakutan; zombie cuma 1.5
     private static final int SEE_RADIUS = 6 * 48, CLOSE_RADIUS = 4 * 48, ALARM_TICKS = 160;
-    private static final int[] VILLAGE_NODE = { 7, 3, 1 };       // simpul jalan terdekat tiap desa (urutan VILLAGES)
+    private static final int[] VILLAGE_NODE = { 7, 3, 1, 13 };   // simpul tiap tempat berlindung: 3 desa + istana
 
     private static final String[] LATE = { "It's getting dark!", "I must get home!", "Hurry, hurry!", "They come at night..." };
     private static final String[] PANIC = { "Zombie!!", "Help me!", "Aaah!", "Guards!" };
@@ -45,8 +51,11 @@ public class Townsfolk {
     static final double[][] NODES = {
         {610.5, 61.5}, {704.5, 61.5}, {798.5, 61.5}, {798.5, 161.5}, {798.5, 243.5},
         {701, 243.5}, {610.5, 243.5}, {610.5, 151.5},
-        {701, 222}, {701, 256} };                       // jembatan istana & gerbang selatan
-    private static final int[][] LINKS = { {1, 7}, {0, 2}, {1, 3}, {2, 4}, {3, 5}, {4, 6, 8, 9}, {5, 7}, {6, 0}, {5}, {5} };
+        {701, 222}, {701, 256},                         // jembatan istana & gerbang selatan
+        {701, 170}, {696, 158}, {696, 128}, {700.5, 122},   // 10-13: dalam istana (memutari air mancur & portal) sampai tangga
+        {684.5, 170}, {684.5, 141} };                   // 14-15: lorong pasar
+    private static final int[][] LINKS = { {1, 7}, {0, 2}, {1, 3}, {2, 4}, {3, 5}, {4, 6, 8, 9}, {5, 7}, {6, 0}, {5, 10}, {5},
+        {8, 11, 14}, {10, 12}, {11, 13}, {12}, {10, 15}, {14} };
 
     /** Desa di lingkar: {kolom, baris, radius x, radius y}; sama dengan Village.SITES. */
     static final int[][] VILLAGES = { {606, 150, 17, 24}, {794, 160, 17, 24}, {700, 60, 26, 17} };
@@ -93,6 +102,8 @@ public class Townsfolk {
     private int alarm;                          // >0: lagi panik
     private double threatX, threatY;            // posisi bahaya terakhir yang terlihat
     private boolean running;
+    private Entity refuge;                      // pahlawan tempat berlindung
+    private int joyCooldown;
     private static List<List<double[]>> doors;
 
     private Townsfolk(GamePanel gp, Kind kind, long seed) {
@@ -113,6 +124,7 @@ public class Townsfolk {
         int ts = gp.tileSize;
         doors = new ArrayList<>();
         for (int v = 0; v < VILLAGES.length; v++) doors.add(bahan.Village.homeDoors(gp.tileM.gen, v));
+        doors.add(java.util.Arrays.asList(new double[] {699, 121.3}, new double[] {700.5, 121}, new double[] {702, 121.3}));
         for (int i = 0; i < ROAD_WALKERS; i++) {
             Townsfolk t = new Townsfolk(gp, Kind.ROAD, list.size());
             int a = i % 8, b = LINKS[a][LINKS[a].length > 1 ? 1 : 0];     // disebar rata di 8 ruas keliling
@@ -126,6 +138,20 @@ public class Townsfolk {
             t.node = b;
             t.x = px(NODES[a][0] + (NODES[b][0] - NODES[a][0]) * f, ts) + t.offX;
             t.y = py(NODES[a][1] + (NODES[b][1] - NODES[a][1]) * f, ts) + t.offY;
+            t.aimNode();
+            list.add(t);
+        }
+        for (int i = 0; i < CASTLE_VISITORS; i++) {
+            Townsfolk t = new Townsfolk(gp, Kind.ROAD, list.size());
+            int[][] edges = { {8, 10}, {10, 11}, {11, 12}, {12, 13}, {10, 14}, {14, 15} };
+            int[] e = edges[i % edges.length];
+            t.offX = (t.rnd.nextDouble() - 0.5) * 3 * ts;
+            t.offY = (t.rnd.nextDouble() - 0.5) * 3 * ts;
+            double f = t.rnd.nextDouble();
+            t.prevNode = e[i / edges.length % 2];
+            t.node = e[1 - i / edges.length % 2];
+            t.x = px(NODES[e[0]][0] + (NODES[e[1]][0] - NODES[e[0]][0]) * f, ts) + t.offX * 0.3;
+            t.y = py(NODES[e[0]][1] + (NODES[e[1]][1] - NODES[e[0]][1]) * f, ts) + t.offY * 0.3;
             t.aimNode();
             list.add(t);
         }
@@ -199,8 +225,9 @@ public class Townsfolk {
     }
 
     private void aimNode() {
-        tx = px(NODES[node][0], gp.tileSize) + offX;
-        ty = py(NODES[node][1], gp.tileSize) + offY;
+        double k = node >= 10 ? 0.3 : 1;            // di dalam istana jalurnya lebih sempit
+        tx = px(NODES[node][0], gp.tileSize) + offX * k;
+        ty = py(NODES[node][1], gp.tileSize) + offY * k;
     }
 
     // ================================================================== logika
@@ -220,9 +247,12 @@ public class Townsfolk {
         wasNear = near;
         if ((tick % 6) == 0 && Math.abs(x - gp.player.x) < gp.screenWidth * 2 && Math.abs(y - gp.player.y) < gp.screenHeight * 2)
             lookForDanger();
+        if (joyCooldown > 0) joyCooldown--;
+        if (near && alarm == 0 && joyCooldown == 0 && (tick % 6) == 0) greetHero();
         if (alarm > 0) {
-            alarm--;
-            if (flee()) return;
+            if (--alarm == 0) refuge = null;
+            else if (refuge != null && shelter()) return;
+            else if (flee()) return;
         }
         if (phase != Phase.OUT) {
             followWay(near);
@@ -269,7 +299,10 @@ public class Townsfolk {
         if (seen == null) return;
         threatX = seen.x + seen.solidArea.x + seen.solidArea.width / 2;
         threatY = seen.y + seen.solidArea.y + seen.solidArea.height / 2;
-        if (alarm == 0 && bubbleTicks == 0) say(PANIC[rnd.nextInt(PANIC.length)], 60);
+        Entity hero = nearestHero(HERO_RADIUS);
+        if (hero != null && hero != refuge) say(HERO_HELP[rnd.nextInt(HERO_HELP.length)], 90);
+        else if (alarm == 0 && bubbleTicks == 0) say(PANIC[rnd.nextInt(PANIC.length)], 60);
+        refuge = hero;
         alarm = ALARM_TICKS;
         timer = 0;
         int hour = gp.world.hour;
@@ -278,6 +311,60 @@ public class Townsfolk {
             if (phase == Phase.OUT || phase == Phase.COMING_OUT) goHome();
         }
     }
+
+    // ================================================================== pahlawan
+
+    private Entity nearestHero(double radius) {
+        Entity found = null;
+        double best = radius * radius;
+        for (Entity h : new Entity[] { gp.juggernaut, gp.nyx, gp.hellflame, gp.swordTaoist, gp.elf, gp.knifeThrower, gp.pendekar }) {
+            if (!Tamed.MinionTargeting.heroTargetable(gp, h)) continue;
+            double dx = Tamed.MinionTargeting.centerX(h) - centerX(), dy = Tamed.MinionTargeting.centerY(h) - centerY();
+            if (dx * dx + dy * dy < best) {
+                best = dx * dx + dy * dy;
+                found = h;
+            }
+        }
+        return found;
+    }
+
+    /** Lagi aman dan melihat pahlawan: berhenti sebentar, menoleh, kelihatan senang. */
+    private void greetHero() {
+        if (kind == Kind.CHAT || phase != Phase.OUT) return;
+        Entity h = nearestHero(5 * gp.tileSize);
+        if (h == null) return;
+        joyCooldown = 900 + rnd.nextInt(900);
+        if (rnd.nextInt(3) != 0) return;            // tidak semua orang sekaligus
+        face(h);
+        timer = 70;
+        say(HERO_JOY[rnd.nextInt(HERO_JOY.length)], 90);
+    }
+
+    private void face(Entity e) {
+        double dx = Tamed.MinionTargeting.centerX(e) - centerX(), dy = Tamed.MinionTargeting.centerY(e) - centerY();
+        dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
+    }
+
+    /** Lari ke pahlawan, berdiri di belakangnya (sisi yang jauh dari bahaya). false = pahlawannya sudah tidak ada. */
+    private boolean shelter() {
+        if (!Tamed.MinionTargeting.heroTargetable(gp, refuge)) {
+            refuge = null;
+            return false;
+        }
+        double hx = Tamed.MinionTargeting.centerX(refuge), hy = Tamed.MinionTargeting.centerY(refuge);
+        double ax = hx - threatX, ay = hy - threatY, d = Math.max(1, Math.hypot(ax, ay));
+        double gx = hx + ax / d * 56 + offsetSpread(0), gy = hy + ay / d * 56 + offsetSpread(1);
+        double dx = gx - centerX(), dy = gy - centerY(), left = Math.hypot(dx, dy);
+        if (left > 14) step(dx / left * FLEE_SPEED, dy / left * FLEE_SPEED, true);
+        else {
+            walking = false;
+            face(refuge);
+        }
+        return true;
+    }
+
+    /** Geseran tetap per orang biar yang berlindung tidak menumpuk di satu titik. */
+    private double offsetSpread(int axis) { return ((curfew * (axis == 0 ? 37 : 91) + wake) % 61) - 30; }
 
     /**
      * Lari menjauh. Kalau lagi pulang: menjauh sambil tetap condong ke arah rumah, dan kalau bahayanya sudah agak jauh
@@ -329,6 +416,7 @@ public class Townsfolk {
         downTicks = 0;
         ghost = 0;
         alarm = 0;
+        refuge = null;
         bubbleTicks = 0;
         walking = false;
         wasNear = false;
@@ -392,7 +480,7 @@ public class Townsfolk {
             int start = -1;
             double best = Double.MAX_VALUE;
             for (int n = 0; n < NODES.length; n++) {
-                for (int v = 0; v < VILLAGES.length; v++) {
+                for (int v = 0; v < VILLAGE_NODE.length; v++) {
                     double cost = Math.hypot(NODES[n][0] - col, NODES[n][1] - row) + dist[n][VILLAGE_NODE[v]];
                     if (cost < best && clearLine(col, row, NODES[n][0], NODES[n][1])) {
                         best = cost;
@@ -422,7 +510,8 @@ public class Townsfolk {
 
     private void addNode(int n) {
         int ts = gp.tileSize;
-        way.add(new double[] { px(NODES[n][0], ts) + offX * 0.5, py(NODES[n][1], ts) + offY * 0.5 });
+        double k = n >= 10 ? 0.2 : 0.5;
+        way.add(new double[] { px(NODES[n][0], ts) + offX * k, py(NODES[n][1], ts) + offY * k });
     }
 
     private static double length(int a, int b) { return Math.hypot(NODES[a][0] - NODES[b][0], NODES[a][1] - NODES[b][1]); }

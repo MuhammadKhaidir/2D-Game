@@ -14,13 +14,16 @@ import Main.GamePanel;
 /**
  * Pedagang & pembeli di pasar Istana Kerajaan. Sama seperti ElfVillager: cuma sprite, tanpa stat, bisa ditembus.
  * Pedagang berdiri rapi di sudut depan kanan kios; pembeli datang dari lorong lalu berhadapan dengannya di depan meja.
- * Posisi (fx, fy) = titik kaki dalam satuan tile.
+ * Posisi (fx, fy) = titik kaki dalam satuan tile. Menjelang malam pembeli bergegas pulang, lalu pedagang menutup kios
+ * (papan CLOSED) dan ikut masuk; pagi mereka keluar lagi.
  */
 public class MarketFolk {
 
     // ---- angka gampang diubah di sini (40 tick = 1 detik)
     private static final int BUYERS = 10, LINE_TICKS = 80;
     private static final double SPEED = 1.6 / 48;               // tile per tick
+    private static final double RUSH = 2.5 / 48;                // bergegas pulang
+    private static final double KEEP_X = 700.5, KEEP_Y = 121.2; // pintu istana tempat mereka masuk
     private static final int[] OPEN_STALLS = { 0, 2, 4, 5, 7, 9, 11, 13, 16, 18 };   // nomor kios yang ada pedagangnya (0..19)
 
     // tata letak pasar, harus sama dengan RoyalCastle.LAYOUT
@@ -54,7 +57,7 @@ public class MarketFolk {
         MarketFolk seller, customer;
     }
 
-    private enum State { STROLL, GOING, DEAL, SELL }
+    private enum State { STROLL, GOING, DEAL, SELL, LEAVING, AWAY, RETURNING }
 
     private final GamePanel gp;
     private final Random rnd;
@@ -72,6 +75,8 @@ public class MarketFolk {
     private int bagColor = -1, coinTicks, coinAmount;
     private String bubble;
     private int bubbleTicks;
+    private int closeAt, openAt, lastMinute = -1;       // menit game
+    private double postX, postY;                        // tempat semula, dituju lagi besok
 
     private MarketFolk(GamePanel gp, List<Stall> stalls, boolean seller, PlayerLook look, long seed) {
         this.gp = gp;
@@ -80,6 +85,8 @@ public class MarketFolk {
         this.look = look;
         rnd = new Random(seed);
         tick = rnd.nextInt(400);
+        closeAt = seller ? 18 * 60 + rnd.nextInt(20) : 17 * 60 + 30 + rnd.nextInt(30);
+        openAt = seller ? 6 * 60 + rnd.nextInt(20) : 6 * 60 + 25 + rnd.nextInt(60);
     }
 
     public static List<MarketFolk> spawnAll(GamePanel gp) {
@@ -120,7 +127,91 @@ public class MarketFolk {
         tick++;
         if (bubbleTicks > 0) bubbleTicks--;
         if (coinTicks > 0) coinTicks--;
-        if (seller) updateSeller(); else updateBuyer();
+        schedule();
+        switch (state) {
+            case AWAY: return;
+            case LEAVING:
+                if (walk(RUSH)) state = State.AWAY;
+                return;
+            case RETURNING:
+                if (walk(SPEED)) {
+                    state = seller ? State.SELL : State.STROLL;
+                    timer = 60 + rnd.nextInt(120);
+                    dir = "down";
+                }
+                return;
+            default:
+                if (seller) updateSeller(); else updateBuyer();
+        }
+    }
+
+    private void schedule() {
+        int now = gp.world.hour * 60 + gp.world.minute;
+        boolean jumped = lastMinute < 0 || Math.floorMod(now - lastMinute, 1440) > 20;
+        lastMinute = now;
+        boolean closed = now >= closeAt || now < openAt;
+        boolean gone = state == State.LEAVING || state == State.AWAY;
+        if (jumped) {
+            if (closed == gone) return;
+            if (closed) {
+                leaveStall();
+                state = State.AWAY;
+            } else {
+                fx = postX;
+                fy = postY;
+                state = seller ? State.SELL : State.STROLL;
+            }
+            path.clear();
+            walking = false;
+            bubbleTicks = 0;
+        } else if (closed && !gone) goHome();
+        else if (!closed && state == State.AWAY) comeBack();
+    }
+
+    /** Lepas kios & belanjaan, ingat tempat semula. */
+    private void leaveStall() {
+        if (state == State.RETURNING) return;           // tujuan semula masih sama
+        if (!seller && stall != null) {
+            stall.customer = null;
+            stall = null;
+        }
+        coinTicks = 0;
+        postX = seller || Math.abs(fx - LANE) < 1 ? fx : Math.min(fx, LANE - 1);
+        postY = seller ? fy : aisleBelow(fy);
+    }
+
+    private double aisleBelow(double y) {
+        for (int row : STALL_ROWS)
+            if (row + AISLE_Y + lane >= y - 0.2) return row + AISLE_Y + lane;
+        return STALL_ROWS[STALL_ROWS.length - 1] + AISLE_Y + lane;
+    }
+
+    private void goHome() {
+        leaveStall();
+        path.clear();
+        if (Math.abs(fx - LANE) > 0.6) {                        // turun ke lorong dulu, baru ke timur
+            double aisle = aisleBelow(fy);
+            path.add(new double[] { fx, aisle });
+            path.add(new double[] { LANE, aisle });
+        }
+        path.add(new double[] { LANE, 123 });
+        path.add(new double[] { 696, 122 });
+        path.add(new double[] { KEEP_X, KEEP_Y });
+        state = State.LEAVING;
+        say(seller ? "Closing time! See you tomorrow." : "It's getting late, I must go!", 110);
+    }
+
+    private void comeBack() {
+        fx = KEEP_X;
+        fy = KEEP_Y;
+        double aisle = seller ? aisleBelow(postY) : postY;
+        path.clear();
+        path.add(new double[] { 696, 122 });
+        path.add(new double[] { LANE, 123 });
+        path.add(new double[] { LANE, aisle });
+        path.add(new double[] { postX, aisle });
+        path.add(new double[] { postX, postY });
+        state = State.RETURNING;
     }
 
     private void updateSeller() {
@@ -133,12 +224,12 @@ public class MarketFolk {
     private void updateBuyer() {
         switch (state) {
             case STROLL:
-                if (!walk()) return;
+                if (!walk(SPEED)) return;
                 if (--timer > 0) return;
                 chooseStall();
                 break;
             case GOING:
-                if (!walk()) return;
+                if (!walk(SPEED)) return;
                 state = State.DEAL;
                 line = -1;
                 timer = 20;
@@ -153,7 +244,7 @@ public class MarketFolk {
     private void chooseStall() {
         List<Stall> free = new ArrayList<>();
         for (Stall s : stalls)
-            if (s.seller != null && s.customer == null) free.add(s);
+            if (s.seller != null && s.seller.state == State.SELL && s.customer == null) free.add(s);
         if (free.isEmpty() || rnd.nextInt(4) == 0) {                // jalan-jalan dulu
             path.add(new double[] { 649 + rnd.nextInt(33), fy });
             timer = 60 + rnd.nextInt(160);
@@ -202,18 +293,18 @@ public class MarketFolk {
     }
 
     /** Jalan mengikuti path. true kalau sudah sampai. */
-    private boolean walk() {
+    private boolean walk(double speed) {
         double[] p = path.peek();
         walking = p != null;
         if (p == null) return true;
         double dx = p[0] - fx, dy = p[1] - fy, d = Math.hypot(dx, dy);
-        if (d <= SPEED) {
+        if (d <= speed) {
             fx = p[0];
             fy = p[1];
             path.poll();
         } else {
-            fx += dx / d * SPEED;
-            fy += dy / d * SPEED;
+            fx += dx / d * speed;
+            fy += dy / d * speed;
             dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
         }
         walking = !path.isEmpty();
@@ -236,6 +327,7 @@ public class MarketFolk {
     }
 
     public boolean isOnScreen() {
+        if (state == State.AWAY) return false;
         int m = gp.tileSize * 5;
         return Math.abs(fx * gp.tileSize - gp.player.x) < gp.screenWidth / 2 + m
                 && Math.abs(fy * gp.tileSize - gp.player.y) < gp.screenHeight / 2 + m;
@@ -247,10 +339,28 @@ public class MarketFolk {
         int sx = screenX(), sy = screenY(), ts = gp.tileSize;
         String anim = walking ? "walk" : "idle";
         int frame = walking ? tick / 6 % 6 : 0;
+        if (walking && state == State.LEAVING) {
+            anim = "run";
+            frame = tick / 6 % 3;
+        }
         g2.setColor(new Color(0, 0, 0, 100));
         Gfx.Fx.oval(g2, sx + 10, sy + 44, ts - 20, ts / 4);
         look.draw(g2, gp, sx, sy, anim, dir, frame);
         if (bagColor >= 0) drawGoods(g2, "left".equals(dir) ? sx + 6 : sx + 30, sy + 30);
+    }
+
+    /** Papan CLOSED di meja kios yang sudah tutup. */
+    private void drawClosed(Graphics2D g2) {
+        int ts = gp.tileSize;
+        int x = (stall.col + 2) * ts - gp.player.x + gp.player.screenX, y = (stall.row + 3) * ts - gp.player.y + gp.player.screenY;
+        if (x < -80 || y < -40 || x > gp.screenWidth + 80 || y > gp.screenHeight + 40) return;
+        g2.setColor(new Color(0x2A1A10));
+        g2.fillRect(x - 33, y - 11, 66, 22);
+        g2.setColor(new Color(0x8A5A2E));
+        g2.fillRect(x - 30, y - 8, 60, 16);
+        g2.setFont(new Font("Dialog", Font.BOLD, 11));
+        g2.setColor(new Color(0xFFE9B0));
+        g2.drawString("CLOSED", x - g2.getFontMetrics().stringWidth("CLOSED") / 2, y + 4);
     }
 
     /** Buntelan belanjaan / peti stok kecil di tangan. */
@@ -265,6 +375,7 @@ public class MarketFolk {
 
     /** Balon bicara & koin, digambar di atas semua karakter. */
     public void drawOverlay(Graphics2D g2) {
+        if (seller && (state == State.LEAVING || state == State.AWAY)) drawClosed(g2);
         if (!isOnScreen()) return;
         int sx = screenX() + gp.tileSize / 2, sy = screenY();
         if (coinTicks > 0) {
