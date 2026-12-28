@@ -30,7 +30,7 @@ import World.DomainManager;
 public class AreaBanner {
 
     /** Area di dunia luar. Dipakai juga buat memilih musik. */
-    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT, CASTLE, ENEMY, ELF }
+    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT, CASTLE, ENEMY, ELF, ELECTRO }
 
     // ── Deteksi ──
     private static final int   CHECK_EVERY   = 10;      // game jalan 40 FPS -> cek posisi 4x per detik
@@ -131,6 +131,7 @@ public class AreaBanner {
     private static Object[] describe(String key) {
         switch (key) {
             case "PLAINS":           return new Object[] { "GREEN PLAINS", new Color(160, 220, 90) };
+            case "ELECTRO":          return new Object[] { "ELECTRO ISLAND", new Color(120, 230, 255) };
             case "ELF":              return new Object[] { "ELVEN FOREST", new Color(110, 255, 210) };
             case "SEA":              return new Object[] { "OPEN SEA",     new Color(90, 190, 240) };
             case "ICE":              return new Object[] { "ICE LAND",     new Color(200, 238, 255) };
@@ -162,7 +163,7 @@ public class AreaBanner {
         float curseLimit = (outdoor == Area.CURSED) ? CURSE_LEAVE : CURSE_ENTER;
         if (g.isLand(col, row) && g.curse(tx, ty) >= curseLimit) return Area.CURSED;
 
-        if (col >= WorldGen.LAND_COLS && g.isLand(col, row)) return Area.ELF;
+        if (col >= WorldGen.LAND_COLS && g.isLand(col, row)) return WorldGen.isElectro(col, row) ? Area.ELECTRO : Area.ELF;
 
         if (bahan.RoyalCastle.inGrounds(tx, ty)) return Area.CASTLE;
         if (bahan.EnemyCastle.inGrounds(tx, ty)) return Area.ENEMY;

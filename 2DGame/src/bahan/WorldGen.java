@@ -29,7 +29,16 @@ public final class WorldGen {
     public static final float ELF_CX = 2720f, ELF_CY = 430f, ELF_RX = 140f, ELF_RY = 120f;
     public static final int TILE_ELF = 163;
     public static final int K_EMUSH = 31, K_EFLOWER = 32, K_EGLOW = 33;
+    /** Pulau Electro: samudra timur, di selatan muara sungai (berlayar dari pantai Cursed Land, sama kayak Hutan Elf). */
+    public static final float ELECTRO_CX = 2720f, ELECTRO_CY = 1400f, ELECTRO_RX = 140f, ELECTRO_RY = 120f;
+    public static final int TILE_ELECTRO = 164;
+    public static final int K_ZCRYSTAL = 34, K_ZROCK = 35, K_ZSPARK = 38, K_ZGLOW = 39;
     public static final int WORLD_ROWS = 2800;
+
+    /** Sel di timur daratan lama yang termasuk wilayah Electro (separuh selatan); separuh utara milik Hutan Elf. */
+    public static boolean isElectro(int c, int r) {
+        return c >= LAND_COLS && r > (ELF_CY + ELECTRO_CY) / 2f;
+    }
     /** Ukuran dunia sebelum diperluas. Dipakai supaya bentuk area lama (sungai, peta intro) tidak ikut berubah. */
     public static final int OLD_COLS = 980;
     public static final int OLD_ROWS = 1180;
@@ -349,8 +358,12 @@ public final class WorldGen {
 
         float x = c + 0.5f, y = r + 0.5f;
         // Istana Kerajaan: pulau + parit keliling + jembatan (menimpa aturan di bawah)
-        if (c >= LAND_COLS) return organicEllipseDistance(x, y, ELF_CX, ELF_CY, ELF_RX, ELF_RY, S + 191, 55f)
-                + (fbm(x * 0.03f, y * 0.03f, S + 192, 3) - 0.5f) * 80f < 0f;
+        if (c >= LAND_COLS) {
+            float d = isElectro(c, r)
+                    ? organicEllipseDistance(x, y, ELECTRO_CX, ELECTRO_CY, ELECTRO_RX, ELECTRO_RY, S + 201, 55f)
+                    : organicEllipseDistance(x, y, ELF_CX, ELF_CY, ELF_RX, ELF_RY, S + 191, 55f);
+            return d + (fbm(x * 0.03f, y * 0.03f, S + 192, 3) - 0.5f) * 80f < 0f;
+        }
         int castle = RoyalCastle.land(x, y);
         if (castle >= 0) return castle == 1;
         int enemy = EnemyCastle.land(x, y);
@@ -702,7 +715,7 @@ public final class WorldGen {
         if (WaterCollision.isWaterTile(base) || base >= SNOW_SHORE_FIRST) return base;
         boolean grassLike = isGrassLike(base);
         if (!grassLike) return base;
-        if (c >= LAND_COLS) return TILE_ELF;
+        if (c >= LAND_COLS) return isElectro(c, r) ? TILE_ELECTRO : TILE_ELF;
         if (curse(c + 0.5f, r + 0.5f) > 0.5f) return TILE_CURSED;
         if (desert(c + 0.5f, r + 0.5f) > 0.5f) return TILE_SAND;
         float i = ice(c + 0.5f, r + 0.5f);
@@ -776,10 +789,28 @@ public final class WorldGen {
         }
     }
 
+    /** Electro Island: kristal & batu bermuatan, urat listrik di tanah. Bagian tengah dibiarkan lapang. */
+    private void placeElectro(List<Spawn> out, int sx, int sy, float fx, float fy, int ts) {
+        if (Math.hypot(fx - ELECTRO_CX, fy - ELECTRO_CY) < 14) return;
+        float roll = rnd(sx, sy, S + 203), size = rnd(sx, sy, S + 204);
+        int px = (int) (fx * ts), py = (int) (fy * ts), v = (int) (rnd(sx, sy, S + 205) * 3f);
+        if (roll < 0.03f) {                       // sengaja jarang: kristal ~3%, batu ~2.5%, tunas ~5%
+            int w = 132 + (int) (size * 24);
+            out.add(new Spawn(K_ZGLOW, px - w, py - w / 2 - 8, w * 2, w, 0, 0));
+            out.add(new Spawn(K_ZCRYSTAL, px - w / 2, py - w + 20, w, w, 900, v));
+        } else if (roll < 0.055f) {
+            int w = 108 + (int) (size * 24);
+            out.add(new Spawn(K_ZROCK, px - w / 2, py - w + 20, w, w, 900, v));
+        } else if (roll < 0.105f) {
+            out.add(new Spawn(K_ZSPARK, px - 30, py - 30, 60, 60, 0, v));
+        }
+    }
+
     private void placeSlot(List<Spawn> out, int sx, int sy, float fx, float fy, int c, int r, int ts) {
         if (!buildableLand(c, r)) return;
         if (c >= LAND_COLS) {
-            placeElf(out, sx, sy, fx, fy, ts);
+            if (isElectro(c, r)) placeElectro(out, sx, sy, fx, fy, ts);
+            else placeElf(out, sx, sy, fx, fy, ts);
             return;
         }
         float ice = ice(fx, fy);

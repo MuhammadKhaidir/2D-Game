@@ -69,7 +69,8 @@ public class MonsterBatu extends Entity {
 
         state = MonsterState.DEAD;
         isDead = true;
-        gp.player.givePotionReward(this); // small 50% / medium 20%
+        if (gp.player.earnsReward(this)) gp.player.givePotionReward(this); // small 50% / medium 20%
+        gp.player.clearKillCredit(this);
 
         Main.Log.d("Monster Batu Mati");
     }

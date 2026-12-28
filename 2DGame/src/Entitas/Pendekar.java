@@ -247,7 +247,7 @@ public class Pendekar extends Entity {
     private void hit(int damage) {
         if (!valid(foe) || Math.hypot(dxTo(foe), dyTo(foe)) > REACH + 16) return;
         // sama kayak Royal Wizard: kill dari sekutu gak ngasih koin / bounty ke player
-        if (foe.life <= damage) foe.noRewardKill = true;
+        foe.noRewardKill = true;
         foe.takeDamageFromGuardian(damage, null);
         if (foe.life > 0 && !foe.isDead) foe.noRewardKill = false;
     }

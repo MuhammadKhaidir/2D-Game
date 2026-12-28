@@ -75,7 +75,11 @@ final class ExplosiveDagger {
             smoke[i] = new double[] { Math.random() * 40 - 20, Math.random() * 30 - 15,
                     10 + Math.random() * 10, (int) (Math.random() * 8) };
         gp.playSEAt((int) x, (int) y, "FireExplosion.wav");
-        if (RoyalWizard.isLive(target)) target.takeDamageFromGuardian(damage, null);   // SATU target saja
+        if (RoyalWizard.isLive(target)) {                                              // SATU target saja
+            target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.KNIFE);
+            target.takeDamageFromGuardian(damage, null);
+            if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+        }
     }
 
     void draw(Graphics2D g2) {

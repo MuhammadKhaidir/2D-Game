@@ -1,0 +1,13 @@
+diff --git a/2DGame/src/Entitas/MonsterLevel.java b/2DGame/src/Entitas/MonsterLevel.java
+index 967a6e6..13f3fd0 100644
+--- a/2DGame/src/Entitas/MonsterLevel.java
++++ b/2DGame/src/Entitas/MonsterLevel.java
+@@ -10,7 +10,7 @@ import Main.GamePanel;
+ public final class MonsterLevel {
+     // ---- angka gampang diubah di sini
+     public static final int DOMAIN_MAX = 5;                // level acak di domain (bukan berdasar jarak)
+-    public static final int PIXELS_PER_LEVEL = 100;         // tiap 100 px (jarak X + jarak Y) dari rumah, naik 1 level
++    public static final int PIXELS_PER_LEVEL = 1000;         // tiap 1000 px (jarak X + jarak Y) dari rumah, naik 1 level
+     public static final int HOME_X = 1100, HOME_Y = 900;    // depan pintu rumah utama
+     private static final double HP_PER_LEVEL = 0.01;       // +1% per level
+     private static final double DAMAGE_PER_LEVEL = 0.01;   // +1% per level

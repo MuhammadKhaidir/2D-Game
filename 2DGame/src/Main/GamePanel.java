@@ -243,6 +243,7 @@ public class GamePanel extends JPanel implements Runnable{
 	public World.Rowboat rowboat;
 	public World.Horse horse;
 	public bahan.SnowAtmosphere snow = new bahan.SnowAtmosphere(this); // hujan salju + kabut + warna dingin di biome es
+	public bahan.ElectroAtmosphere electro = new bahan.ElectroAtmosphere(this); // percikan + petir di Electro Island
 	public bahan.CurseAtmosphere curse = new bahan.CurseAtmosphere(this); // kabut ungu + abu melayang di biome terkutuk (tepi dunia)
 	
 	public MobIndexUI mobIndexUI = new MobIndexUI(this);
@@ -1468,6 +1469,7 @@ public class GamePanel extends JPanel implements Runnable{
 		    snow.setHeavy(world.isRaining);        // hujan di biome es = badai salju
 		    snow.update();
 		    curse.update();
+		    electro.update();
 		    if (miniMap != null) miniMap.update();  // buka area peta di sekitar player (penjelajahan)
 		}
 		if (hotbar != null) hotbar.update(); // efek kedip slot hotbar
@@ -2343,6 +2345,7 @@ private void renderGame(Graphics g) {
         if (!gfx.enabled() && totemUI != null && totemUI.visible) totemUI.draw(g2);
         snow.draw(g2);
         curse.draw(g2);
+        electro.draw(g2);
         if (gfx.enabled()) {
             gfx.end();                      // pencahayaan + bloom + blur kedalaman + warna
             g2 = screen;

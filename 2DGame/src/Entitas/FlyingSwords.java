@@ -158,7 +158,7 @@ final class FlyingSwords {
         int damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).scaleDamage(DAMAGE);
         damage = intent.damage(t, damage);
         gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).struck = t;
-        if (t.life <= damage) t.noRewardKill = true;        // sama seperti hero lain: kill-nya bukan punya player
+        t.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.SWORD_TAOIST);
         t.takeDamageFromGuardian(damage, null);
         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
         if (t.life > 0 && !t.isDead) t.noRewardKill = false;

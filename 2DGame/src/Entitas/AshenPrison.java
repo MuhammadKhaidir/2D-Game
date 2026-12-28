@@ -219,7 +219,7 @@ public class AshenPrison {
         double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
         if (Math.hypot(mx, my) > blastR) return;
         int blast = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).scaleDamage(BLAST_DAMAGE);
-        if (m.life <= blast) m.noRewardKill = true;
+        m.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.HELLFLAME);
         m.takeDamageFromGuardian(blast, null);
         if (m.life > 0 && !m.isDead) m.noRewardKill = false;
     }

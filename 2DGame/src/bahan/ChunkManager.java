@@ -47,6 +47,7 @@ public final class ChunkManager {
     private final IceSprites spr;
     private final CursedSprites csp;
     private final ElfSprites esp = new ElfSprites();
+    private final ElectroSprites zsp = new ElectroSprites();
     private final DesertSprites dsp;
     private final CastleArt cas;
     private final int ts;
@@ -93,7 +94,7 @@ public final class ChunkManager {
     /** Hasil bake satu chunk: kulit salju / es, pasir gurun, dan tanah terkutuk (masing-masing boleh null). */
     private static final class Baked {
         final IceGround.Result grass, road, ice, desert, cursed, castle;
-        IceGround.Result elf;
+        IceGround.Result elf, electro;
         Baked(IceGround.Result grass, IceGround.Result road, IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed, IceGround.Result castle) {
             this.grass = grass; this.road = road; this.ice = ice; this.desert = desert; this.cursed = cursed; this.castle = castle;
         }
@@ -229,9 +230,11 @@ public final class ChunkManager {
                 IceGround.Result cursed = CursedGround.bake(gen, col0, row0, CH);
                 IceGround.Result castle = CastleGround.bake(gen, col0, row0, CH);
                 IceGround.Result elf = ElfGround.bake(gen, col0, row0, CH);
-                if (grass == null && road == null && ice == null && desert == null && cursed == null && castle == null && elf == null) return null;
+                IceGround.Result electro = ElectroGround.bake(gen, col0, row0, CH);
+                if (grass == null && road == null && ice == null && desert == null && cursed == null && castle == null && elf == null && electro == null) return null;
                 Baked out = new Baked(grass, road, ice, desert, cursed, castle);
                 out.elf = elf;
+                out.electro = electro;
                 return out;
             } catch (Throwable t) {
                 t.printStackTrace();
@@ -261,7 +264,8 @@ public final class ChunkManager {
                 tm.breakables[slot] = b;
                 boolean rocky = s.kind == WorldGen.K_ICE_ROCK || s.kind == WorldGen.K_CRYSTAL || s.kind == WorldGen.K_ROCK
                              || s.kind == WorldGen.K_COBSIDIAN || s.kind == WorldGen.K_CCRYSTAL || s.kind == WorldGen.K_TOMB
-                             || s.kind == WorldGen.K_SANDROCK;
+                             || s.kind == WorldGen.K_SANDROCK
+                             || s.kind == WorldGen.K_ZCRYSTAL || s.kind == WorldGen.K_ZROCK;
                 tm.breakableTile[slot] = rocky ? 71 : 55;
                 c.slots[usedBreak++] = slot;
             }
@@ -323,7 +327,8 @@ public final class ChunkManager {
             || (kind >= WorldGen.K_TUFT && kind <= WorldGen.K_DRIFT)
             || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES
             || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
-            || kind == WorldGen.K_TEMPLE || (kind >= WorldGen.K_EMUSH && kind <= WorldGen.K_EGLOW) || RoyalCastle.isKind(kind) || EnemyCastle.isKind(kind) || Village.isKind(kind);
+            || kind == WorldGen.K_TEMPLE || (kind >= WorldGen.K_EMUSH && kind <= WorldGen.K_EGLOW)
+            || kind == WorldGen.K_ZSPARK || kind == WorldGen.K_ZGLOW || RoyalCastle.isKind(kind) || EnemyCastle.isKind(kind) || Village.isKind(kind);
     }
 
     /** hiasan datar di tanah (digambar rata, selalu di bawah objek berdiri) */
@@ -334,7 +339,8 @@ public final class ChunkManager {
 
     /** hiasan datar yang bersinar (digambar di tanah, di bawah semua objek, dengan denyut pelan) */
     private static boolean isGlow(int kind) {
-        return kind == WorldGen.K_GLOW || kind == WorldGen.K_CGLOW || kind == WorldGen.K_EGLOW;
+        return kind == WorldGen.K_GLOW || kind == WorldGen.K_CGLOW || kind == WorldGen.K_EGLOW
+            || kind == WorldGen.K_ZGLOW;
     }
 
     private BufferedImage decorImage(WorldGen.Spawn s) {
@@ -343,6 +349,8 @@ public final class ChunkManager {
         if (RoyalCastle.isKind(s.kind)) return cas.image(s.kind, s.variant);
         switch (s.kind) {
             case WorldGen.K_EGLOW: return esp.glow;
+            case WorldGen.K_ZGLOW: return zsp.glow;
+            case WorldGen.K_ZSPARK: return zsp.spark[s.variant % 3];
             case WorldGen.K_EMUSH: return esp.mushroom[s.variant % 3];
             case WorldGen.K_EFLOWER: return esp.flower[s.variant % 3];
             case WorldGen.K_CGLOW: return csp.glow;
@@ -402,6 +410,11 @@ public final class ChunkManager {
                 img = csp.crystal[v % csp.crystal.length]; col = new double[] {0.18, 0.62, 0.64, 0.26}; break;
             case WorldGen.K_TOMB:
                 img = csp.tomb[v % csp.tomb.length]; drop = ItemManager.get().BONE; col = new double[] {0.12, 0.55, 0.76, 0.38}; break;
+            // ---- Electro Island
+            case WorldGen.K_ZCRYSTAL:
+                img = zsp.crystal[v % 3]; col = new double[] {0.18, 0.62, 0.64, 0.26}; break;
+            case WorldGen.K_ZROCK:
+                img = zsp.rock[v % 3]; col = new double[] {0.14, 0.62, 0.72, 0.30}; break;
             // ---- biome gurun
             case WorldGen.K_CACTUS:
                 img = dsp.cactus[v % dsp.cactus.length]; drop = ItemManager.get().LOG; col = new double[] {0.30, 0.68, 0.40, 0.26}; break;
@@ -459,6 +472,7 @@ public final class ChunkManager {
             if (b.cursed != null) g2.drawImage(b.cursed.image, sx, sy, size, size, null);
             if (b.castle != null) g2.drawImage(b.castle.image, sx, sy, size, size, null);
             if (b.elf != null) g2.drawImage(b.elf.image, sx, sy, size, size, null);
+            if (b.electro != null) g2.drawImage(b.electro.image, sx, sy, size, size, null);
         }
         // cahaya kristal berdenyut pelan
         Composite old = null;

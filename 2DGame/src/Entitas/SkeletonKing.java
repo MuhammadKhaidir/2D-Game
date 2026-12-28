@@ -705,6 +705,7 @@ public class SkeletonKing extends Entity {
      * Chance: Death Totem (rare drop).
      */
     private void dropItems() {
+        if (!gp.player.earnsReward(this)) return;
         if (dropped) return;
         dropped = true;
         ItemManager im = ItemManager.get();

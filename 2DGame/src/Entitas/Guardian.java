@@ -773,7 +773,10 @@ public class Guardian extends Entity {
         boolean fresh = !attacking && monsterTarget == null;   // lagi ngelawan: berdiri mantap, nggak terpental
         applyDamage(dmg);
         if (isDead) {
-            if (hostile && wasAlive && attacker != null) attacker.killMonster(this);
+            if (hostile && wasAlive && attacker != null) {
+                attacker.clearKillCredit(this);
+                attacker.killMonster(this);
+            }
             return;
         }
         if (hostile && !isHired() && attacker != null) aggroOn(attacker);
@@ -817,7 +820,9 @@ public class Guardian extends Entity {
     /** Damage antar-Guardian hanya berlaku saat perang dan langsung membuat pihak yang diserang membalas. */
     @Override
     public void takeDamageFromGuardian(int dmg, Guardian attacker) {
+        boolean wasAlive = !isDead && life > 0;
         applyDamage(dmg);
+        if (attacker == null && hostile && wasAlive && isDead && !noRewardKill) gp.player.killMonster(this);
         if (!kingdomWar || isDead || attacker == null || !attacker.kingdomWar
                 || attacker.hostile == hostile || isLockValid(monsterTarget)) return;
         monsterTarget = attacker;

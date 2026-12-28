@@ -330,11 +330,15 @@ public class Orc extends Entity {
         if (state == OrcState.DEAD) return;
         state  = OrcState.DEAD;
         isDead = true;
-        drop();
-        gp.player.exp += getExpValue;
-        gp.player.checkLevelUp();
+        boolean earned = gp.player.earnsReward(this);
+        if (earned) {
+            drop();
+            gp.player.exp += getExpValue;
+            gp.player.checkLevelUp();
+        }
         gp.player.giveCoinReward(this); // koin pasti drop
-        gp.player.givePotionReward(this); // small 50% / medium 20%
+        if (earned) gp.player.givePotionReward(this); // small 50% / medium 20%
+        gp.player.clearKillCredit(this);
         Main.Log.d("Orc mati!");
     }
 

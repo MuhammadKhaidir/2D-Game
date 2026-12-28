@@ -683,6 +683,7 @@ public class DrownedSoldier extends Entity {
 
     // ═══════════ DROP ═══════════
     private void dropItems() {
+        if (!gp.player.earnsReward(this)) return;
         ItemManager im = ItemManager.get();
         if (RNG.nextDouble() < BONE_CHANCE) {
             int n = 1 + RNG.nextInt(4);

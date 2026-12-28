@@ -501,7 +501,7 @@ public class Hellflame extends Entity {
                 target.solidArea.width, target.solidArea.height);
         if (!attackBox().intersects(box)) return;
         int hit = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).scaleDamage(HIT_DAMAGE);
-        if (target.life <= hit) target.noRewardKill = true;
+        target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.HELLFLAME);
         target.takeDamageFromGuardian(hit, null);
         gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).struck = target;
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
@@ -600,7 +600,7 @@ public class Hellflame extends Entity {
                 double mx = wx - centerX(m), my = wy - centerY(m);
                 moveEntityBy(m, Math.max(-6, Math.min(6, mx)), Math.max(-6, Math.min(6, my)));
                 if (TORNADO_BURN_DAMAGE > 0 && tornadoTick % 10 == 0) {
-                    if (m.life <= TORNADO_BURN_DAMAGE) m.noRewardKill = true;
+                    m.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.HELLFLAME);
                     m.takeDamageFromGuardian(TORNADO_BURN_DAMAGE, null);
                     if (m.life > 0 && !m.isDead) m.noRewardKill = false;
                 }

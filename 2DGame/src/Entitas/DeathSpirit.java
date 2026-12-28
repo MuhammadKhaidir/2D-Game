@@ -15,6 +15,7 @@ import Main.GamePanel;
  * gaib yang tertinggal jadi ekor waktu bergerak.
  */
 public class DeathSpirit {
+    public boolean ownerFollows;   // diisi HeroGear: pemiliknya lagi ngikutin player?
     private static final int S = 192, WAIST = 124;
     private static final int[] TICKS = { 6, 14, 4, 5, 14 };  // lama tiap frame ayunan
     private static final int HIT = 4;                        // frame kapak menghantam
@@ -137,7 +138,7 @@ public class DeathSpirit {
             if (fromPlayer) {
                 target.takeDamage(damage);             // 100% damage player
             } else {                                   // 100% damage pahlawan, hadiah diatur sama kayak pukulan pahlawan
-                if (target.life <= damage) target.noRewardKill = true;
+                target.noRewardKill = !ownerFollows;
                 target.takeDamageFromGuardian(damage, null);
                 if (target.life > 0 && !target.isDead) target.noRewardKill = false;
             }

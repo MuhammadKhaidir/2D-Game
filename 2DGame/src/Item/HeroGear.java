@@ -125,6 +125,9 @@ public class HeroGear {
         }
         if (amulet()) {
             if (spirit == null) spirit = new DeathSpirit(gp);
+            spirit.ownerFollows = hero == gp.juggernaut && gp.juggernaut.isFollowing() || hero == gp.nyx && gp.nyx.isFollowing()
+                    || hero == gp.hellflame && gp.hellflame.isFollowing() || hero == gp.swordTaoist && gp.swordTaoist.isFollowing()
+                    || hero == gp.elf && gp.elf.isFollowing() || hero == gp.knifeThrower && gp.knifeThrower.isFollowing();
             spirit.update(hero.x, hero.y, dir, scaleDamage(damage), sideGap, waistY, false, struck);
         }
     }

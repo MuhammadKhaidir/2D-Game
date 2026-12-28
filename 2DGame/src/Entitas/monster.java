@@ -639,10 +639,14 @@ public class monster extends Entity {
         respawnTick = 0;
         isDead = true;
 
-        gp.player.exp += this.getExpValue;
-        gp.player.checkLevelUp();
+        boolean earned = gp.player.earnsReward(this);
+        if (earned) {
+            gp.player.exp += this.getExpValue;
+            gp.player.checkLevelUp();
+        }
         gp.player.giveCoinReward(this);
-        gp.player.givePotionReward(this);
+        if (earned) gp.player.givePotionReward(this);
+        gp.player.clearKillCredit(this);
         Main.Log.d("Slime mati");
     }
 

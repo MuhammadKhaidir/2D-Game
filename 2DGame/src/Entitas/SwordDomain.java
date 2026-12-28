@@ -150,7 +150,7 @@ final class SwordDomain {
         Item.HeroGear gear = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST);
         int damage = intent.damage(t, gear.scaleDamage(DAMAGE));
         gear.struck = t;
-        if (t.life <= damage) t.noRewardKill = true;
+        t.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.SWORD_TAOIST);
         t.takeDamageFromGuardian(damage, null);
         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
     }

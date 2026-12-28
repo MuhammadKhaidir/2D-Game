@@ -271,7 +271,9 @@ public class KnifeThrower extends Entity {
     private void hit(Entity t) {
         int damage = gp.heroRoster.gear(Hero.KNIFE).scaleDamage(DAMAGE);
         gp.heroRoster.gear(Hero.KNIFE).struck = t;
+        t.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.KNIFE);
         t.takeDamageFromGuardian(damage, null);
+        if (t.life > 0 && !t.isDead) t.noRewardKill = false;
     }
 
     private Entity findEnemy() {

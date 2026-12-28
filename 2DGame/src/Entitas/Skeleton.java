@@ -592,6 +592,7 @@ public class Skeleton extends Entity {
     }
 
     private void dropItems() {
+        if (!gp.player.earnsReward(this)) return;
     	if (noDrop) return;
         ItemManager im = ItemManager.get();
         double roll;

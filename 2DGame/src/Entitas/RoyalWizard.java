@@ -819,8 +819,7 @@ public class RoyalWizard extends Entity {
      */
     private void hurt(Entity m, int dmg) {
         dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).scaleDamage(dmg);
-        boolean lethal = m.life <= dmg;
-        if (lethal) m.noRewardKill = true;
+        m.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.ELDRIN);
         m.takeDamageFromGuardian(dmg, null);
         gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).struck = m;
         if (m.life > 0 && !m.isDead) m.noRewardKill = false;

@@ -962,11 +962,8 @@ public class player extends Entity {
      * Jumlahnya diatur lewat Entity.coinDrop (default 1).
      */
     public void giveCoinReward(Entity target) {
-        // kill oleh Royal Wizard (penyihir baik istana): nggak ada koin / bounty buat player
-        if (target.noRewardKill) {
-            target.noRewardKill = false;
-            return;
-        }
+        // dibunuh sekutu yang nggak lagi ngikutin player (hero di pos, Ex-Guard, dll): nggak ada apa-apa
+        if (target.noRewardKill) return;
 
         // pion summonan boss (noDrop) nggak ngasih koin, biar gak bisa di-farm
         if (target instanceof Skeleton && ((Skeleton) target).noDrop) {
@@ -983,14 +980,10 @@ public class player extends Entity {
                 boolean wasHired = target.guardianKillWasHired;
                 target.guardianKillCredit = null;
                 target.guardianKillWasHired = false;
-                if (wasHired) {
-                    if (gp.armorEffects != null) gp.armorEffects.onKill(target);
-                    if (gp.quests != null) gp.quests.onKill(target);
+                if (wasHired) {                      // upah sewa: koin masuk backpack Guardian
                     killer.recordKillReward(target);
                 }
             } else if (gp.guardianRewardSource.isHired()) {
-                if (gp.armorEffects != null) gp.armorEffects.onKill(target);
-                if (gp.quests != null) gp.quests.onKill(target);
                 gp.guardianRewardSource.recordKillReward(target);
             }
             return;
@@ -1018,7 +1011,24 @@ public class player extends Entity {
         Item.ItemManager.get().rollPotionDrops(gp);
     }
 
+    /** Hadiah (XP, koin, item, bounty) cuma buat kill player, minion, atau hero yang lagi ngikutin player. */
+    public boolean earnsReward(Entity target) {
+        return !target.noRewardKill && target.guardianKillCredit == null && gp.guardianRewardSource == null;
+    }
+
+    /** Dipanggil setelah urusan hadiah selesai, supaya monster yang respawn mulai bersih. */
+    public void clearKillCredit(Entity target) {
+        target.noRewardKill = false;
+        target.guardianKillCredit = null;
+        target.guardianKillWasHired = false;
+    }
+
     public void killMonster(Entity target) {
+        if (!earnsReward(target)) {
+            giveCoinReward(target);          // cuma mengurus upah Guardian sewaan
+            clearKillCredit(target);
+            return;
+        }
         if (race == Race.GOLEMITE && target instanceof Golem && !golemiteEvolved) {
             golemsKilled++;
             updateGolemiteEvolution();

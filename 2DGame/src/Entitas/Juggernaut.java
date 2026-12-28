@@ -859,7 +859,7 @@ public class Juggernaut extends Entity {
     private void hurt(Entity e, int damage) {
         damage = gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).scaleDamage(damage);
         if (e == sparPartner && e != null) return;           // latihan: nggak ada damage
-        if (e.life <= damage) e.noRewardKill = true;
+        e.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.JUGGERNAUT);
         e.takeDamageFromGuardian(damage, null);
         gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).struck = e;
         if (e.life > 0 && !e.isDead) e.noRewardKill = false;

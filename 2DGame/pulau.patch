@@ -1,0 +1,912 @@
+diff --git a/2DGame/src/Main/DevMode.java b/2DGame/src/Main/DevMode.java
+index b3c2373..8c2ffab 100644
+--- a/2DGame/src/Main/DevMode.java
++++ b/2DGame/src/Main/DevMode.java
+@@ -204,7 +204,7 @@ public class DevMode {
+ 
+     /** Biome yang bisa dicari lewat menu. */
+     public enum Biome {
+-        ICE("Ice Land"), DESERT("Sand Desert"), CURSED("Cursed Land"), SEA("Open Sea"), CASTLE("Royal Castle");
++        ICE("Ice Land"), DESERT("Sand Desert"), CURSED("Cursed Land"), SEA("Open Sea"), CASTLE("Royal Castle"), ELECTRO("Electro Island");
+         public final String label;
+         Biome(String label) { this.label = label; }
+     }
+@@ -499,6 +499,7 @@ public class DevMode {
+             case ICE:    return gen.isLand(c, r) && gen.ice(x, y) >= 0.8f;
+             case DESERT: return gen.isLand(c, r) && gen.desert(x, y) >= 0.8f;
+             case CASTLE: return Math.abs(c - 700) <= 2 && Math.abs(r - 222) <= 2;   // jalan di depan jembatan istana
++            case ELECTRO: return WorldGen.isElectro(c, r) && gen.isLand(c, r);
+             case CURSED: return gen.isLand(c, r) && !gen.isVoid(c, r) && gen.curse(x, y) >= 0.8f;
+             case SEA:
+                 for (int dy = -4; dy <= 4; dy += 2)
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 33a11c2..2cb2878 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -243,6 +243,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	public World.Rowboat rowboat;
+ 	public World.Horse horse;
+ 	public bahan.SnowAtmosphere snow = new bahan.SnowAtmosphere(this); // hujan salju + kabut + warna dingin di biome es
++	public bahan.ElectroAtmosphere electro = new bahan.ElectroAtmosphere(this); // percikan + petir di Electro Island
+ 	public bahan.CurseAtmosphere curse = new bahan.CurseAtmosphere(this); // kabut ungu + abu melayang di biome terkutuk (tepi dunia)
+ 	
+ 	public MobIndexUI mobIndexUI = new MobIndexUI(this);
+@@ -1468,6 +1469,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 		    snow.setHeavy(world.isRaining);        // hujan di biome es = badai salju
+ 		    snow.update();
+ 		    curse.update();
++		    electro.update();
+ 		    if (miniMap != null) miniMap.update();  // buka area peta di sekitar player (penjelajahan)
+ 		}
+ 		if (hotbar != null) hotbar.update(); // efek kedip slot hotbar
+@@ -2343,6 +2345,7 @@ private void renderGame(Graphics g) {
+         if (!gfx.enabled() && totemUI != null && totemUI.visible) totemUI.draw(g2);
+         snow.draw(g2);
+         curse.draw(g2);
++        electro.draw(g2);
+         if (gfx.enabled()) {
+             gfx.end();                      // pencahayaan + bloom + blur kedalaman + warna
+             g2 = screen;
+diff --git a/2DGame/src/UI/AreaBanner.java b/2DGame/src/UI/AreaBanner.java
+index 65724fe..3ec84e1 100644
+--- a/2DGame/src/UI/AreaBanner.java
++++ b/2DGame/src/UI/AreaBanner.java
+@@ -30,7 +30,7 @@ import World.DomainManager;
+ public class AreaBanner {
+ 
+     /** Area di dunia luar. Dipakai juga buat memilih musik. */
+-    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT, CASTLE, ENEMY, ELF }
++    public enum Area { PLAINS, SEA, ICE, CURSED, DESERT, CASTLE, ENEMY, ELF, ELECTRO }
+ 
+     // ── Deteksi ──
+     private static final int   CHECK_EVERY   = 10;      // game jalan 40 FPS -> cek posisi 4x per detik
+@@ -131,6 +131,7 @@ public class AreaBanner {
+     private static Object[] describe(String key) {
+         switch (key) {
+             case "PLAINS":           return new Object[] { "GREEN PLAINS", new Color(160, 220, 90) };
++            case "ELECTRO":          return new Object[] { "ELECTRO ISLAND", new Color(120, 230, 255) };
+             case "ELF":              return new Object[] { "ELVEN FOREST", new Color(110, 255, 210) };
+             case "SEA":              return new Object[] { "OPEN SEA",     new Color(90, 190, 240) };
+             case "ICE":              return new Object[] { "ICE LAND",     new Color(200, 238, 255) };
+@@ -162,7 +163,7 @@ public class AreaBanner {
+         float curseLimit = (outdoor == Area.CURSED) ? CURSE_LEAVE : CURSE_ENTER;
+         if (g.isLand(col, row) && g.curse(tx, ty) >= curseLimit) return Area.CURSED;
+ 
+-        if (col >= WorldGen.LAND_COLS && g.isLand(col, row)) return Area.ELF;
++        if (col >= WorldGen.LAND_COLS && g.isLand(col, row)) return WorldGen.isElectro(col, row) ? Area.ELECTRO : Area.ELF;
+ 
+         if (bahan.RoyalCastle.inGrounds(tx, ty)) return Area.CASTLE;
+         if (bahan.EnemyCastle.inGrounds(tx, ty)) return Area.ENEMY;
+diff --git a/2DGame/src/bahan/ChunkManager.java b/2DGame/src/bahan/ChunkManager.java
+index dce1437..3894c3b 100644
+--- a/2DGame/src/bahan/ChunkManager.java
++++ b/2DGame/src/bahan/ChunkManager.java
+@@ -47,6 +47,7 @@ public final class ChunkManager {
+     private final IceSprites spr;
+     private final CursedSprites csp;
+     private final ElfSprites esp = new ElfSprites();
++    private final ElectroSprites zsp = new ElectroSprites();
+     private final DesertSprites dsp;
+     private final CastleArt cas;
+     private final int ts;
+@@ -93,7 +94,7 @@ public final class ChunkManager {
+     /** Hasil bake satu chunk: kulit salju / es, pasir gurun, dan tanah terkutuk (masing-masing boleh null). */
+     private static final class Baked {
+         final IceGround.Result grass, road, ice, desert, cursed, castle;
+-        IceGround.Result elf;
++        IceGround.Result elf, electro;
+         Baked(IceGround.Result grass, IceGround.Result road, IceGround.Result ice, IceGround.Result desert, IceGround.Result cursed, IceGround.Result castle) {
+             this.grass = grass; this.road = road; this.ice = ice; this.desert = desert; this.cursed = cursed; this.castle = castle;
+         }
+@@ -229,9 +230,11 @@ public final class ChunkManager {
+                 IceGround.Result cursed = CursedGround.bake(gen, col0, row0, CH);
+                 IceGround.Result castle = CastleGround.bake(gen, col0, row0, CH);
+                 IceGround.Result elf = ElfGround.bake(gen, col0, row0, CH);
+-                if (grass == null && road == null && ice == null && desert == null && cursed == null && castle == null && elf == null) return null;
++                IceGround.Result electro = ElectroGround.bake(gen, col0, row0, CH);
++                if (grass == null && road == null && ice == null && desert == null && cursed == null && castle == null && elf == null && electro == null) return null;
+                 Baked out = new Baked(grass, road, ice, desert, cursed, castle);
+                 out.elf = elf;
++                out.electro = electro;
+                 return out;
+             } catch (Throwable t) {
+                 t.printStackTrace();
+@@ -261,7 +264,8 @@ public final class ChunkManager {
+                 tm.breakables[slot] = b;
+                 boolean rocky = s.kind == WorldGen.K_ICE_ROCK || s.kind == WorldGen.K_CRYSTAL || s.kind == WorldGen.K_ROCK
+                              || s.kind == WorldGen.K_COBSIDIAN || s.kind == WorldGen.K_CCRYSTAL || s.kind == WorldGen.K_TOMB
+-                             || s.kind == WorldGen.K_SANDROCK;
++                             || s.kind == WorldGen.K_SANDROCK
++                             || s.kind == WorldGen.K_ZCRYSTAL || s.kind == WorldGen.K_ZROCK;
+                 tm.breakableTile[slot] = rocky ? 71 : 55;
+                 c.slots[usedBreak++] = slot;
+             }
+@@ -323,7 +327,8 @@ public final class ChunkManager {
+             || (kind >= WorldGen.K_TUFT && kind <= WorldGen.K_DRIFT)
+             || kind == WorldGen.K_CGLOW || kind == WorldGen.K_THORN || kind == WorldGen.K_BONES
+             || kind == WorldGen.K_DBUSH || kind == WorldGen.K_DUNE || kind == WorldGen.K_SKULL
+-            || kind == WorldGen.K_TEMPLE || (kind >= WorldGen.K_EMUSH && kind <= WorldGen.K_EGLOW) || RoyalCastle.isKind(kind) || EnemyCastle.isKind(kind) || Village.isKind(kind);
++            || kind == WorldGen.K_TEMPLE || (kind >= WorldGen.K_EMUSH && kind <= WorldGen.K_EGLOW)
++            || kind == WorldGen.K_ZSPARK || kind == WorldGen.K_ZGLOW || RoyalCastle.isKind(kind) || EnemyCastle.isKind(kind) || Village.isKind(kind);
+     }
+ 
+     /** hiasan datar di tanah (digambar rata, selalu di bawah objek berdiri) */
+@@ -334,7 +339,8 @@ public final class ChunkManager {
+ 
+     /** hiasan datar yang bersinar (digambar di tanah, di bawah semua objek, dengan denyut pelan) */
+     private static boolean isGlow(int kind) {
+-        return kind == WorldGen.K_GLOW || kind == WorldGen.K_CGLOW || kind == WorldGen.K_EGLOW;
++        return kind == WorldGen.K_GLOW || kind == WorldGen.K_CGLOW || kind == WorldGen.K_EGLOW
++            || kind == WorldGen.K_ZGLOW;
+     }
+ 
+     private BufferedImage decorImage(WorldGen.Spawn s) {
+@@ -343,6 +349,8 @@ public final class ChunkManager {
+         if (RoyalCastle.isKind(s.kind)) return cas.image(s.kind, s.variant);
+         switch (s.kind) {
+             case WorldGen.K_EGLOW: return esp.glow;
++            case WorldGen.K_ZGLOW: return zsp.glow;
++            case WorldGen.K_ZSPARK: return zsp.spark[s.variant % 3];
+             case WorldGen.K_EMUSH: return esp.mushroom[s.variant % 3];
+             case WorldGen.K_EFLOWER: return esp.flower[s.variant % 3];
+             case WorldGen.K_CGLOW: return csp.glow;
+@@ -402,6 +410,11 @@ public final class ChunkManager {
+                 img = csp.crystal[v % csp.crystal.length]; col = new double[] {0.18, 0.62, 0.64, 0.26}; break;
+             case WorldGen.K_TOMB:
+                 img = csp.tomb[v % csp.tomb.length]; drop = ItemManager.get().BONE; col = new double[] {0.12, 0.55, 0.76, 0.38}; break;
++            // ---- Electro Island
++            case WorldGen.K_ZCRYSTAL:
++                img = zsp.crystal[v % 3]; col = new double[] {0.18, 0.62, 0.64, 0.26}; break;
++            case WorldGen.K_ZROCK:
++                img = zsp.rock[v % 3]; col = new double[] {0.14, 0.62, 0.72, 0.30}; break;
+             // ---- biome gurun
+             case WorldGen.K_CACTUS:
+                 img = dsp.cactus[v % dsp.cactus.length]; drop = ItemManager.get().LOG; col = new double[] {0.30, 0.68, 0.40, 0.26}; break;
+@@ -459,6 +472,7 @@ public final class ChunkManager {
+             if (b.cursed != null) g2.drawImage(b.cursed.image, sx, sy, size, size, null);
+             if (b.castle != null) g2.drawImage(b.castle.image, sx, sy, size, size, null);
+             if (b.elf != null) g2.drawImage(b.elf.image, sx, sy, size, size, null);
++            if (b.electro != null) g2.drawImage(b.electro.image, sx, sy, size, size, null);
+         }
+         // cahaya kristal berdenyut pelan
+         Composite old = null;
+diff --git a/2DGame/src/bahan/ElectroAtmosphere.java b/2DGame/src/bahan/ElectroAtmosphere.java
+new file mode 100644
+index 0000000..01963fc
+--- /dev/null
++++ b/2DGame/src/bahan/ElectroAtmosphere.java
+@@ -0,0 +1,263 @@
++package bahan;
++
++import java.awt.AlphaComposite;
++import java.awt.BasicStroke;
++import java.awt.Color;
++import java.awt.Composite;
++import java.awt.Graphics2D;
++import java.awt.geom.AffineTransform;
++import java.awt.Stroke;
++import java.awt.image.BufferedImage;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Random;
++
++import Main.GamePanel;
++
++/** Suasana Electro Island: langit agak gelap, percikan melayang, dan sesekali petir menyambar. */
++public final class ElectroAtmosphere {
++
++    private static final int SPARKS = 46;
++    private static final int STRIKE_TICKS = 26;
++    private static final int SCORCH_TICKS = 90;          // bekas gosong yang masih membara
++    private static final int LW = 165, LH = 120, CELL = 4; // peta cahaya: LW x LH sel, tiap sel CELL piksel layar
++
++    private final GamePanel gp;
++    private final Random rng = new Random();
++    private float intensity, time;
++    private int wait = 40, strike;            // strike > 0 = petir sedang tampil
++    private final List<Bolt> bolts = new ArrayList<>();
++    private BufferedImage light;                 // cahaya petir yang jatuh ke tanah (dihitung sekali per sambaran)
++    private int scorch;
++    private final float[][] debris = new float[26][4];   // serpihan pijar: x, y, vx, vy
++
++    private static final class Bolt {
++        final int[] x, y;
++        final float width;
++        Bolt(int[] x, int[] y, float width) { this.x = x; this.y = y; this.width = width; }
++    }
++    private int hitWorldX, hitWorldY;         // titik sambar (dunia), jadi petirnya tidak ikut geser saat kamera jalan
++
++    public ElectroAtmosphere(GamePanel gp) { this.gp = gp; }
++
++    public void update() {
++        WorldGen gen = gp.tileM.gen;
++        boolean on = false;
++        if (gen != null && gp.player != null) {
++            int c = (gp.player.x + gp.tileSize / 2) / gp.tileSize, r = (gp.player.y + gp.tileSize / 2) / gp.tileSize;
++            on = WorldGen.isElectro(c, r) && gen.isLand(c, r);
++        }
++        intensity += ((on ? 1f : 0f) - intensity) * 0.04f;
++        time += 1f / gp.FPS;
++        if (scorch > 0) scorch--;
++        if (strike > 0) {
++            strike--;
++            int age = STRIKE_TICKS - strike;
++            if (age == 6 || age == 12) buildBolts();      // sambaran susulan: jalurnya pecah ulang
++            for (float[] d : debris) { d[0] += d[2]; d[1] += d[3]; d[3] += 0.55f; if (d[1] > 0 && d[3] > 0) { d[3] *= -0.4f; d[2] *= 0.7f; d[1] = 0; } }
++        } else if (on && --wait <= 0) newStrike();
++    }
++
++    private void newStrike() {
++        wait = 50 + rng.nextInt(150);
++        strike = STRIKE_TICKS;
++        scorch = SCORCH_TICKS;
++        hitWorldX = gp.player.x + rng.nextInt(gp.screenWidth * 2 / 3) - gp.screenWidth / 3;
++        hitWorldY = gp.player.y + rng.nextInt(gp.screenHeight / 2) - gp.screenHeight / 8;
++        buildBolts();
++        light = bakeLight(hitWorldX, hitWorldY);
++        for (float[] d : debris) {
++            double a = rng.nextDouble() * Math.PI * 2;
++            float v = 2f + rng.nextFloat() * 5f;
++            d[0] = 0; d[1] = -2; d[2] = (float) Math.cos(a) * v; d[3] = -2f - rng.nextFloat() * 6f;
++        }
++    }
++
++    /** Petir fraktal: batang utama + cabang-cabang, ujung bawahnya di (0,0). */
++    private void buildBolts() {
++        bolts.clear();
++        List<float[]> main = jag(rng.nextInt(120) - 60, -430, 0, 0, 90);
++        bolts.add(toBolt(main, 1f));
++        for (int i = 0; i < 4; i++) {
++            float[] from = main.get(4 + rng.nextInt(main.size() - 9));
++            float side = rng.nextBoolean() ? 1 : -1;
++            float ex = from[0] + side * (45 + rng.nextInt(100)), ey = Math.min(-12, from[1] + 40 + rng.nextInt(100));
++            List<float[]> branch = jag(from[0], from[1], ex, ey, 36);
++            bolts.add(toBolt(branch, 0.45f));
++            float[] twig = branch.get(branch.size() / 2);
++            bolts.add(toBolt(jag(twig[0], twig[1], twig[0] + side * (15 + rng.nextInt(40)), twig[1] + 25 + rng.nextInt(35), 14), 0.22f));
++        }
++        // arus yang merambat di tanah dari titik sambar
++        for (int i = 0; i < 5; i++) {
++            double a = i * Math.PI * 2 / 5 + rng.nextDouble();
++            float len = 45 + rng.nextInt(70);
++            bolts.add(toBolt(jag(0, 0, (float) Math.cos(a) * len, (float) Math.sin(a) * len * 0.45f, 16), 0.2f));
++        }
++    }
++
++    /** Pecah garis lurus jadi zig-zag (midpoint displacement). */
++    private List<float[]> jag(float x0, float y0, float x1, float y1, float offset) {
++        List<float[]> pts = new ArrayList<>();
++        pts.add(new float[] { x0, y0 });
++        pts.add(new float[] { x1, y1 });
++        for (int depth = 0; depth < 5; depth++, offset *= 0.52f) {
++            for (int i = pts.size() - 1; i > 0; i--) {
++                float[] p = pts.get(i - 1), q = pts.get(i);
++                pts.add(i, new float[] { (p[0] + q[0]) / 2 + (rng.nextFloat() - 0.5f) * offset,
++                        (p[1] + q[1]) / 2 + (rng.nextFloat() - 0.5f) * offset * 0.4f });
++            }
++        }
++        return pts;
++    }
++
++    private static Bolt toBolt(List<float[]> pts, float width) {
++        int[] x = new int[pts.size()], y = new int[pts.size()];
++        for (int i = 0; i < x.length; i++) { x[i] = Math.round(pts.get(i)[0]); y[i] = Math.round(pts.get(i)[1]); }
++        return new Bolt(x, y, width);
++    }
++
++    /**
++     * Cahaya petir di tanah, gaya material PBR: tinggi batu jadi normal map, sumber cahaya menggantung di atas titik
++     * sambar. Batu: difus kasar (sisi yang menghadap petir terang, sisi belakang gelap). Urat listrik: licin, mantulannya tajam.
++     */
++    private BufferedImage bakeLight(int wx, int wy) {
++        BufferedImage img = new BufferedImage(LW, LH, BufferedImage.TYPE_INT_ARGB);
++        WorldGen gen = gp.tileM.gen;
++        float art = IceGround.PPT / (float) gp.tileSize;          // piksel dunia -> piksel seni
++        float cx = wx + gp.tileSize / 2f, cy = wy + gp.tileSize / 2f;
++        final float lz = 110f;
++        ElectroGround.Point here = new ElectroGround.Point(), next = new ElectroGround.Point();
++        for (int j = 0; j < LH; j++) {
++            float dy = (j - LH / 2) * CELL;
++            for (int i = 0; i < LW; i++) {
++                float dx = (i - LW / 2) * CELL;
++                float edge = (dx * dx) / (LW * LW * CELL * CELL / 4f) + (dy * dy) / (LH * LH * CELL * CELL / 4f);
++                if (edge >= 1f) continue;
++                float px = cx + dx, py = cy + dy;
++                if (!gen.isLand((int) (px / gp.tileSize), (int) (py / gp.tileSize))) continue;
++                float gx = px * art, gy = py * art;
++                ElectroGround.sample(gx, gy, here);
++                ElectroGround.sample(gx + 2, gy, next);
++                float nx = (here.height - next.height) / 2f;
++                float ny;
++                ElectroGround.sample(gx, gy + 2, next);
++                ny = (here.height - next.height) / 2f;
++                float nl = (float) Math.sqrt(nx * nx + ny * ny + 1);
++                float ly = -dy * 1.6f, lx = -dx;                       // y diregang: tanah dilihat miring
++                float ll = (float) Math.sqrt(lx * lx + ly * ly + lz * lz);
++                float ndl = Math.max(0, (nx * lx + ny * ly + lz) / (nl * ll));
++                float fall = (1f - edge) * (1f - edge) / (1f + (lx * lx + ly * ly) / (190f * 190f));
++                // setengah vektor antara arah cahaya dan arah kamera (tegak lurus)
++                float hx = lx / ll, hy = ly / ll, hz = lz / ll + 1f;
++                float hl = (float) Math.sqrt(hx * hx + hy * hy + hz * hz);
++                float ndh = Math.max(0, (nx * hx + ny * hy + hz) / (nl * hl));
++                boolean wet = here.metal || here.edge < 2.5f && ElectroGround.charge(gx, gy) > 0f;   // logam & celah berarus
++                float diffuse = ndl * ndl * fall * 1.5f;
++                float spec = (float) Math.pow(ndh, wet ? 24 : 60) * fall * (wet ? 1.6f : 0.35f);
++                float a = Math.min(1f, diffuse * 0.85f + spec);
++                if (a < 0.02f) continue;
++                float white = Math.min(1f, spec);
++                int r = (int) (90 + 165 * white), g = (int) (160 + 95 * white);
++                img.setRGB(i, j, (int) (a * 235) << 24 | r << 16 | g << 8 | 255);
++            }
++        }
++        return img;
++    }
++
++    public void draw(Graphics2D g2) {
++        if (intensity < 0.02f) return;
++        Composite old = g2.getComposite();
++        Stroke oldStroke = g2.getStroke();
++        int W = gp.screenWidth, H = gp.screenHeight;
++
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.16f * intensity));
++        g2.setColor(new Color(18, 20, 70));
++        g2.fillRect(0, 0, W, H);
++
++        drawSparks(g2, W, H);
++
++        if (strike > 0 || scorch > 0) {
++            AffineTransform base = g2.getTransform();
++            gp.applyWorldZoom(g2);                       // petir nempel di dunia, jadi ikut zoom
++            g2.translate(hitWorldX + gp.tileSize / 2 - gp.player.x + gp.player.screenX,
++                    hitWorldY + gp.tileSize / 2 - gp.player.y + gp.player.screenY);
++            drawScorch(g2);
++            if (strike > 0) drawStrike(g2);
++            g2.setTransform(base);
++        }
++        g2.setStroke(oldStroke);
++        g2.setComposite(old);
++    }
++
++    private void drawSparks(Graphics2D g2, int W, int H) {
++        // percikan melayang (posisi dihitung dari waktu, tanpa state)
++        for (int i = 0; i < SPARKS; i++) {
++            float blink = (float) Math.sin(time * (3f + i % 5) + i * 1.7f);
++            if (blink < 0.35f) continue;
++            float x = i * 131.7f + time * (8 + i % 7) - gp.player.x * 0.6f, y = i * 89.3f - time * (6 + i % 4) - gp.player.y * 0.6f;
++            int sx = (int) ((x % W + W) % W), sy = (int) ((y % H + H) % H);
++            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, intensity * blink));
++            g2.setColor(i % 4 == 0 ? new Color(255, 232, 110) : new Color(150, 240, 255));
++            g2.fillRect(sx, sy, 3, 3);
++            if (i % 3 == 0) { g2.fillRect(sx - 3, sy + 1, 9, 1); g2.fillRect(sx + 1, sy - 3, 1, 9); }
++        }
++    }
++
++    private void drawScorch(Graphics2D g2) {
++        float left = scorch / (float) SCORCH_TICKS;
++        alpha(g2, 0.55f * Math.min(1f, left * 2f) * intensity);
++        g2.setColor(new Color(6, 6, 12));
++        g2.fillOval(-26, -11, 52, 22);
++        alpha(g2, left * left * intensity);
++        g2.setColor(new Color(255, 170, 80));
++        for (int i = 0; i < 9; i++) g2.fillRect((i * 37) % 41 - 21, (i * 23) % 15 - 7, 3, 3);
++    }
++
++    private void drawStrike(Graphics2D g2) {
++        int age = STRIKE_TICKS - strike;
++        // tiga sambaran balik: terang - redup - terang - redup - terang, lalu memudar
++        float flick = age < 3 ? 1f : age < 6 ? 0.3f : age < 9 ? 0.95f : age < 12 ? 0.25f : age < 15 ? 0.8f
++                : 0.7f * strike / (float) (STRIKE_TICKS - 15);
++        float a = Math.min(1f, flick * intensity);
++
++        alpha(g2, a);
++        if (light != null) g2.drawImage(light, -LW * CELL / 2, -LH * CELL / 2, LW * CELL, LH * CELL, null);
++
++        for (Bolt b : bolts) stroke(g2, b, 13f * b.width, new Color(60, 110, 255), a * 0.22f);
++        for (Bolt b : bolts) stroke(g2, b, 6f * b.width, new Color(110, 200, 255), a * 0.55f);
++        for (Bolt b : bolts) stroke(g2, b, Math.max(1f, 2.6f * b.width), new Color(235, 250, 255), a);
++
++        // inti ledakan di titik sambar
++        for (int i = 3; i >= 1; i--) {
++            alpha(g2, a * (i == 1 ? 0.9f : 0.22f));
++            g2.setColor(i == 1 ? Color.WHITE : new Color(120, 200, 255));
++            int rx = 9 * i + (age < 3 ? 6 : 0);
++            g2.fillOval(-rx, -rx / 2, rx * 2, rx);
++        }
++        // gelombang kejut pipih di tanah
++        alpha(g2, Math.max(0f, 1f - age / 14f) * intensity * 0.7f);
++        g2.setColor(new Color(170, 230, 255));
++        g2.setStroke(new BasicStroke(3f));
++        int rad = 14 + age * 9;
++        g2.drawOval(-rad, -rad * 2 / 5, rad * 2, rad * 4 / 5);
++        // serpihan pijar terpental
++        alpha(g2, Math.min(1f, strike / 12f) * intensity);
++        for (int i = 0; i < debris.length; i++) {
++            float[] d = debris[i];
++            g2.setColor(i % 3 == 0 ? new Color(255, 224, 120) : new Color(170, 240, 255));
++            g2.setStroke(new BasicStroke(2f));
++            g2.drawLine((int) d[0], (int) d[1], (int) (d[0] - d[2] * 1.5f), (int) (d[1] - d[3] * 1.5f));
++        }
++    }
++
++    private static void alpha(Graphics2D g2, float a) {
++        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, Math.min(1f, a))));
++    }
++
++    private static void stroke(Graphics2D g2, Bolt b, float width, Color color, float a) {
++        alpha(g2, a);
++        g2.setColor(color);
++        g2.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_MITER));
++        g2.drawPolyline(b.x, b.y, b.x.length);
++    }
++}
+diff --git a/2DGame/src/bahan/ElectroGround.java b/2DGame/src/bahan/ElectroGround.java
+new file mode 100644
+index 0000000..e0d8b58
+--- /dev/null
++++ b/2DGame/src/bahan/ElectroGround.java
+@@ -0,0 +1,117 @@
++package bahan;
++
++import java.awt.image.BufferedImage;
++
++/**
++ * Tanah Electro Island: lempengan basalt retak, arus listrik mengalir di celahnya. Digambar gaya material PBR:
++ * satu peta tinggi jadi normal map, lalu tiap bahan punya kekasaran sendiri (basalt kusam, lempeng logam mengkilap,
++ * celah berarus memancarkan cahaya ke bibir batu di sekitarnya). Di-bake per chunk.
++ */
++public final class ElectroGround {
++
++    private static final int SLAB = 38;                 // jarak rata-rata antar lempeng (piksel seni)
++    private static final float BEVEL = 5f;              // lebar bibir lempeng yang membulat
++    private static final float LX = -0.48f, LY = -0.62f, LZ = 0.62f;     // cahaya dari kiri atas
++    private static final int[] BASALT = { 0x171926, 0x1F2233, 0x262A3E, 0x2D3249, 0x353B54, 0x414964, 0x4F5976 };
++    private static final int[] METAL = { 0x1E2A36, 0x2A3B4A, 0x36505F, 0x476876, 0x5C8590, 0x7FA9AE, 0xA9CDCB };
++
++    private ElectroGround() {}
++
++    /** Hasil satu titik: jarak ke celah, tinggi, dan jenis lempengnya. */
++    static final class Point {
++        float edge, height, tone;
++        boolean metal;
++    }
++
++    /** Isi {@code p} untuk piksel seni (gx, gy). Fungsi murni koordinat dunia, jadi antar chunk nyambung. */
++    static void sample(float gx, float gy, Point p) {
++        float wx = gx + (WorldGen.fbm(gx * 0.045f, gy * 0.045f, 0x51A7, 2) - 0.5f) * 20f;   // retakan tidak lurus
++        float wy = gy + (WorldGen.fbm(gx * 0.045f, gy * 0.045f, 0x7C2B, 2) - 0.5f) * 20f;
++        int cx = (int) Math.floor(wx / SLAB), cy = (int) Math.floor(wy / SLAB);
++        float d1 = 1e9f, d2 = 1e9f, ox = 0, oy = 0;
++        int bx = 0, by = 0;
++        for (int j = cy - 1; j <= cy + 1; j++) {
++            for (int i = cx - 1; i <= cx + 1; i++) {
++                float sx = (i + 0.15f + 0.7f * WorldGen.rnd(i, j, 0x1A2B)) * SLAB;
++                float sy = (j + 0.15f + 0.7f * WorldGen.rnd(i, j, 0x3C4D)) * SLAB;
++                float d = (wx - sx) * (wx - sx) + (wy - sy) * (wy - sy);
++                if (d < d1) { d2 = d1; d1 = d; ox = wx - sx; oy = wy - sy; bx = i; by = j; }
++                else if (d < d2) d2 = d;
++            }
++        }
++        p.edge = (float) (Math.sqrt(d2) - Math.sqrt(d1));
++        float t = Math.min(1f, Math.max(0f, (p.edge - 1.2f) / BEVEL));
++        float tiltX = WorldGen.rnd(bx, by, 0x5E6F) - 0.5f, tiltY = WorldGen.rnd(bx, by, 0x7081) - 0.5f;
++        float grain = WorldGen.fbm(gx * 0.11f, gy * 0.11f, 0x2D91, 2);
++        p.height = 3.2f * (float) Math.sqrt(t * (2 - t)) + (ox * tiltX + oy * tiltY) * 0.14f * t + grain * 1.5f * t;
++        p.tone = WorldGen.rnd(bx, by, 0x0F1E);
++        p.metal = WorldGen.rnd(bx, by, 0x2E3F) > 0.90f;
++    }
++
++    /** Kekuatan arus di celah sekitar titik ini, 0 = celah mati. */
++    static float charge(float gx, float gy) {
++        float z = WorldGen.fbm(gx * 0.0085f, gy * 0.0085f, 0x1D47, 2);
++        return Math.max(0f, Math.min(1f, (z - 0.53f) * 9f));
++    }
++
++    private static int mix(int a, int b, float k) {
++        int r = (int) (((a >> 16) & 255) * (1 - k) + ((b >> 16) & 255) * k);
++        int g = (int) (((a >> 8) & 255) * (1 - k) + ((b >> 8) & 255) * k);
++        int bl = (int) ((a & 255) * (1 - k) + (b & 255) * k);
++        return r << 16 | g << 8 | bl;
++    }
++
++    public static IceGround.Result bake(WorldGen gen, int col0, int row0, int size) {
++        if (col0 + size <= WorldGen.LAND_COLS) return null;
++        final int ppt = IceGround.PPT, w = size * ppt;
++        int[] out = new int[w * w];
++        boolean[] covered = new boolean[size * size];
++        boolean any = false;
++        Point[] grid = new Point[(ppt + 1) * (ppt + 1)];            // tiap titik dihitung sekali, dipakai bertiga
++        for (int i = 0; i < grid.length; i++) grid[i] = new Point();
++        for (int tr = 0; tr < size; tr++) {
++            for (int tc = 0; tc < size; tc++) {
++                int c = col0 + tc, r = row0 + tr;
++                if (!WorldGen.isElectro(c, r) || !gen.isLand(c, r) || !WorldGen.isGrassLike(gen.baseTile(c, r))) continue;
++                any = covered[tr * size + tc] = true;
++                for (int y = 0; y <= ppt; y++) {
++                    for (int x = 0; x <= ppt; x++) sample(c * ppt + x, r * ppt + y, grid[y * (ppt + 1) + x]);
++                }
++                for (int y = 0; y < ppt; y++) {
++                    for (int x = 0; x < ppt; x++) {
++                        int gx = c * ppt + x, gy = r * ppt + y, at = y * (ppt + 1) + x;
++                        Point p = grid[at];
++                        float nx = p.height - grid[at + 1].height;
++                        float ny = p.height - grid[at + ppt + 1].height;
++                        float len = (float) Math.sqrt(nx * nx + ny * ny + 1);
++                        float light = Math.max(0f, (nx * LX + ny * LY + LZ) / len);           // difus
++                        float hlen = (float) Math.sqrt(LX * LX + LY * LY + (LZ + 1) * (LZ + 1));
++                        float spec = Math.max(0f, (nx * LX + ny * LY + LZ + 1) / (len * hlen));
++                        int color;
++                        if (p.metal) {                       // licin: kilap tajam + pantulan miring di permukaan
++                            float sheen = (float) Math.sin((gx + gy) * 0.11f + p.tone * 6f);
++                            float v = 2.0f + (light - LZ) * 5f + (float) Math.pow(spec, 30) * 2.6f + (sheen > 0.82f ? 1f : 0f);
++                            color = METAL[Math.max(0, Math.min(6, Math.round(v)))];
++                        } else {                             // basalt: kasar, hampir tanpa kilap
++                            float v = 2.4f + (light - LZ) * 4.2f + (p.tone - 0.5f) * 1.3f + (float) Math.pow(spec, 40) * 0.8f;
++                            color = BASALT[Math.max(0, Math.min(6, Math.round(v)))];
++                        }
++                        float power = charge(gx, gy);
++                        if (p.edge < 1.6f) {                 // dasar celah
++                            color = 0x0C0D16;
++                            if (power > 0f) color = mix(color, p.edge < 0.8f ? 0x8FDDF0 : 0x277FAE, power);
++                        } else if (power > 0f && p.edge < 7f) {
++                            float spill = (1f - (p.edge - 1.6f) / 5.4f) * 0.36f * power;       // cahaya tumpah ke bibir batu
++                            color = mix(color, 0x2F93C8, Math.round(spill * 6f) / 6f);
++                        }
++                        out[(tr * ppt + y) * w + tc * ppt + x] = 0xFF000000 | color;
++                    }
++                }
++            }
++        }
++        if (!any) return null;
++        BufferedImage img = new BufferedImage(w, w, BufferedImage.TYPE_INT_ARGB);
++        img.setRGB(0, 0, w, w, out, 0, w);
++        return new IceGround.Result(img, covered);
++    }
++}
+diff --git a/2DGame/src/bahan/ElectroSprites.java b/2DGame/src/bahan/ElectroSprites.java
+new file mode 100644
+index 0000000..5c0752f
+--- /dev/null
++++ b/2DGame/src/bahan/ElectroSprites.java
+@@ -0,0 +1,241 @@
++package bahan;
++
++import java.awt.image.BufferedImage;
++
++/**
++ * Sprite Electro Island, dirender lewat kode gaya material PBR. Tiap pixel punya normal (bentuk) + bahan; noise
++ * prosedural menggores normal map-nya, lalu disinari dari arah yang sama dengan tanah (kiri atas).
++ * Resolusinya sekitar 1/3 ukuran tampil, jadi kerapatan pixelnya sama dengan tanah.
++ */
++public final class ElectroSprites {
++
++    public final BufferedImage[] crystal = new BufferedImage[3], rock = new BufferedImage[3],
++            spark = new BufferedImage[3];
++    public final BufferedImage glow;
++
++    private static final float LX = -0.48f, LY = -0.62f, LZ = 0.62f;
++
++    /** Bahan: 7 tingkat warna (gelap ke terang) + sifat permukaannya. */
++    private static final class Mat {
++        final int[] ramp;
++        final float rough, grain, specPow, specGain, glow;
++        Mat(float rough, float grain, float specPow, float specGain, float glow, int... ramp) {
++            this.rough = rough; this.grain = grain; this.specPow = specPow; this.specGain = specGain; this.glow = glow;
++            this.ramp = ramp;
++        }
++    }
++
++    private static final Mat[] GEM = {
++        new Mat(0.36f, 0.13f, 24, 3.2f, 3.2f, 0x0A2440, 0x0F4068, 0x166594, 0x2291BC, 0x45C3DF, 0x8BE8F5, 0xEFFFFF),
++        new Mat(0.36f, 0.13f, 24, 3.2f, 3.2f, 0x33220A, 0x5E3D08, 0x8F640A, 0xC29012, 0xECC22E, 0xFFE57A, 0xFFFDE8),
++        new Mat(0.36f, 0.13f, 24, 3.2f, 3.2f, 0x1E1240, 0x33206A, 0x4C3496, 0x6C4FC0, 0x957AE2, 0xC6B2FA, 0xF8F3FF),
++    };
++    private static final Mat BASALT = new Mat(1.5f, 0.24f, 30, 0.8f, 0,
++            0x12131E, 0x1C1F30, 0x262A3E, 0x323850, 0x414964, 0x56607F, 0x7480A0);
++    /** Kanvas geometri: tiap pixel menyimpan bahan, normal, dan pancaran; warnanya baru dihitung di akhir. */
++    private static final class Canvas {
++        final int w, h;
++        final Mat[] mat;
++        final float[] nx, ny, nz, emit;
++
++        Canvas(int w, int h) {
++            this.w = w; this.h = h;
++            mat = new Mat[w * h];
++            nx = new float[w * h]; ny = new float[w * h]; nz = new float[w * h]; emit = new float[w * h];
++        }
++
++        void put(int x, int y, Mat m, float ax, float ay, float az, float e) {
++            if (x < 0 || y < 0 || x >= w || y >= h) return;
++            int i = y * w + x;
++            mat[i] = m; nx[i] = ax; ny[i] = ay; nz[i] = az; emit[i] = e;
++        }
++
++        /** Bidang datar (poligon) dengan satu arah hadap; pancaran meredup dari bawah ke atas. */
++        void facet(Mat m, float ax, float ay, float az, float eTop, float eBottom, float... xy) {
++            float minY = h, maxY = 0;
++            for (int i = 1; i < xy.length; i += 2) { minY = Math.min(minY, xy[i]); maxY = Math.max(maxY, xy[i]); }
++            for (int y = (int) minY; y <= (int) maxY; y++) {
++                for (int x = 0; x < w; x++) {
++                    float px = x + 0.5f, py = y + 0.5f;
++                    boolean in = false;
++                    for (int i = 0, j = xy.length - 2; i < xy.length; j = i, i += 2) {
++                        if ((xy[i + 1] > py) != (xy[j + 1] > py)
++                                && px < (xy[j] - xy[i]) * (py - xy[i + 1]) / (xy[j + 1] - xy[i + 1]) + xy[i]) in = !in;
++                    }
++                    if (!in) continue;
++                    float t = (py - minY) / Math.max(1f, maxY - minY);
++                    put(x, y, m, ax, ay, az, eTop + (eBottom - eTop) * t);
++                }
++            }
++        }
++
++        /** Batang bulat dari (x0,y0) ke (x1,y1) dengan jari-jari r0 ke r1. */
++        void rod(Mat m, float x0, float y0, float x1, float y1, float r0, float r1) {
++            float dx = x1 - x0, dy = y1 - y0, len2 = Math.max(0.001f, dx * dx + dy * dy);
++            for (int y = 0; y < h; y++) {
++                for (int x = 0; x < w; x++) {
++                    float t = Math.max(0f, Math.min(1f, ((x + 0.5f - x0) * dx + (y + 0.5f - y0) * dy) / len2));
++                    float r = r0 + (r1 - r0) * t;
++                    float ox = x + 0.5f - x0 - dx * t, oy = y + 0.5f - y0 - dy * t;
++                    float d2 = ox * ox + oy * oy;
++                    if (d2 > r * r) continue;
++                    put(x, y, m, ox / r, oy / r, (float) Math.sqrt(1 - d2 / (r * r)), 0);
++                }
++            }
++        }
++
++        /** Gumpalan elipsoid (bola pepat). */
++        void blob(Mat m, float cx, float cy, float rx, float ry) {
++            for (int y = 0; y < h; y++) {
++                for (int x = 0; x < w; x++) {
++                    float u = (x + 0.5f - cx) / rx, v = (y + 0.5f - cy) / ry, d2 = u * u + v * v;
++                    if (d2 <= 1f) put(x, y, m, u, v, (float) Math.sqrt(1 - d2), 0);
++                }
++            }
++        }
++
++        /** Urat menyala: cuma menempel di bagian yang sudah ada bendanya. */
++        void vein(Mat m, float x0, float y0, float x1, float y1) {
++            int n = (int) Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) + 1;
++            for (int k = 0; k <= n; k++) {
++                int x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n);
++                if (x >= 0 && y >= 0 && x < w && y < h && mat[y * w + x] != null) put(x, y, m, 0, 0, 1, 0.75f);
++            }
++        }
++
++        BufferedImage shade(int seed) {
++            BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++            float hl = (float) Math.sqrt(LX * LX + LY * LY + (LZ + 1) * (LZ + 1));
++            for (int y = 0; y < h; y++) {
++                for (int x = 0; x < w; x++) {
++                    int i = y * w + x;
++                    Mat m = mat[i];
++                    if (m == null) continue;
++                    // normal map prosedural: turunan noise menggoyang arah permukaan
++                    float n0 = WorldGen.fbm(x * m.grain, y * m.grain, seed, 3);
++                    float ax = nx[i] + (n0 - WorldGen.fbm((x + 1) * m.grain, y * m.grain, seed, 3)) * 7f * m.rough;
++                    float ay = ny[i] + (n0 - WorldGen.fbm(x * m.grain, (y + 1) * m.grain, seed, 3)) * 7f * m.rough;
++                    float len = (float) Math.sqrt(ax * ax + ay * ay + nz[i] * nz[i]);
++                    ax /= len; ay /= len;
++                    float az = nz[i] / len;
++                    float diffuse = Math.max(0f, ax * LX + ay * LY + az * LZ);
++                    float spec = (float) Math.pow(Math.max(0f, (ax * LX + ay * LY + az * (LZ + 1)) / hl), m.specPow);
++                    float v = 0.6f + diffuse * 4.0f + spec * m.specGain + emit[i] * m.glow;
++                    if (m.glow > 0) v += (n0 - 0.5f) * 2f + (float) Math.pow(1 - az, 2) * 1.2f;   // isi keruh + tepi bening
++                    int c = m.ramp[Math.max(0, Math.min(6, Math.round(v)))];
++                    boolean rim = x == 0 || y == 0 || x == w - 1 || y == h - 1;
++                    img.setRGB(x, y, 0xFF000000 | (rim ? m.ramp[0] : c));
++                }
++            }
++            return finish(img);
++        }
++
++        /** Outline gelap + bayangan kontak di kaki benda. */
++        private BufferedImage finish(BufferedImage in) {
++            BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++            int minX = w, maxX = 0, maxY = 0;
++            for (int y = 0; y < h; y++) {
++                for (int x = 0; x < w; x++) {
++                    if ((in.getRGB(x, y) >>> 24) != 0) continue;
++                    if (x > 0 && (in.getRGB(x - 1, y) >>> 24) != 0 || x < w - 1 && (in.getRGB(x + 1, y) >>> 24) != 0
++                            || y > 0 && (in.getRGB(x, y - 1) >>> 24) != 0 || y < h - 1 && (in.getRGB(x, y + 1) >>> 24) != 0) {
++                        out.setRGB(x, y, 0xFF0B0D18);
++                    }
++                }
++            }
++            for (int y = 0; y < h; y++) {
++                for (int x = 0; x < w; x++) {
++                    if ((in.getRGB(x, y) >>> 24) == 0) continue;
++                    out.setRGB(x, y, in.getRGB(x, y));
++                    if (y > maxY) maxY = y;
++                }
++            }
++            for (int y = Math.max(0, maxY - 4); y <= maxY; y++) {
++                for (int x = 0; x < w; x++) if ((in.getRGB(x, y) >>> 24) != 0) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
++            }
++            float cx = (minX + maxX + 1) / 2f + 2, rx = (maxX - minX) / 2f + 4, ry = Math.max(3f, rx * 0.28f);
++            for (int y = 0; y < h; y++) {
++                for (int x = 0; x < w; x++) {
++                    float u = (x + 0.5f - cx) / rx, v = (y + 0.5f - maxY) / ry;
++                    if (u * u + v * v < 1 && (out.getRGB(x, y) >>> 24) == 0) out.setRGB(x, y, 0x66040510);
++                }
++            }
++            return out;
++        }
++    }
++
++    public ElectroSprites() {
++        for (int i = 0; i < 3; i++) {
++            crystal[i] = crystal(GEM[i], i);
++            rock[i] = rock(GEM[i], i);
++            spark[i] = spark(GEM[i], i);
++        }
++        glow = new BufferedImage(32, 16, BufferedImage.TYPE_INT_ARGB);
++        for (int y = 0; y < 16; y++) {
++            for (int x = 0; x < 32; x++) {
++                double d = Math.hypot((x - 15.5) / 16, (y - 7.5) / 8);
++                if (d < 1) glow.setRGB(x, y, ((int) ((1 - d) * 120) << 24) | 0x7FE8FF);
++            }
++        }
++    }
++
++    /** Prisma kristal: tiga sisi badan + tiga sisi ujung, masing-masing menghadap arah berbeda. */
++    private static void prism(Canvas c, Mat m, float bx, float by, float tx, float ty, float half) {
++        float dx = tx - bx, dy = ty - by, len = (float) Math.hypot(dx, dy);
++        float ux = dx / len, uy = dy / len, px = -uy, py = ux;          // px menunjuk ke kanan layar
++        float sx = tx - ux * half * 1.7f, sy = ty - uy * half * 1.7f;   // bahu (awal ujung runcing)
++        float[] side = { -1f, -0.38f, 0.42f, 1f };
++        float[][] face = { { -0.86f, -0.05f, 0.50f }, { -0.14f, -0.10f, 0.98f }, { 0.82f, 0f, 0.57f } };
++        for (int i = 0; i < 3; i++) {
++            float ax = bx + px * half * side[i], ay = by + py * half * side[i];
++            float cx = bx + px * half * side[i + 1], cy = by + py * half * side[i + 1];
++            float ex = sx + px * half * side[i + 1], ey = sy + py * half * side[i + 1];
++            float fx = sx + px * half * side[i], fy = sy + py * half * side[i];
++            float[] n = face[i];
++            c.facet(m, n[0], n[1], n[2], 0f, 0.55f, ax, ay, cx, cy, ex, ey, fx, fy);
++            c.facet(m, n[0] * 0.8f, n[1] - 0.62f, n[2] * 0.7f, 0.15f, 0f, fx, fy, ex, ey, tx, ty);
++        }
++        // rusuk depan yang menangkap cahaya
++        float ex = bx + px * half * side[1], ey = by + py * half * side[1];
++        c.rod(m, ex, ey - 1, sx + px * half * side[1], sy + py * half * side[1], 0.6f, 0.6f);
++    }
++
++    private static BufferedImage crystal(Mat gem, int v) {
++        Canvas c = new Canvas(48, 48);
++        prism(c, gem, 15, 41, 5 + v, 20 - v * 2, 4.5f);
++        prism(c, gem, 33, 41, 43 - v, 17 + v * 2, 5f);
++        prism(c, gem, 24, 42, 22 + v * 2, 3, 7.5f);
++        prism(c, gem, 17, 43, 12, 29 + v, 3f);
++        prism(c, gem, 31, 43, 37, 31 - v, 3f);
++        c.blob(BASALT, 12, 43, 8, 4);
++        c.blob(BASALT, 36, 43, 8, 4);
++        c.blob(BASALT, 24, 45, 10, 3);
++        return c.shade(0x311 + v);
++    }
++
++    private static BufferedImage rock(Mat gem, int v) {
++        Canvas c = new Canvas(40, 40);
++        c.blob(BASALT, 18 + v, 23, 14, 12);
++        c.blob(BASALT, 27, 28 - v, 10, 9);
++        c.blob(BASALT, 10, 30, 8, 7);
++        c.blob(BASALT, 20 + v * 2, 15, 8, 7);
++        c.vein(gem, 20, 9, 23, 17);
++        c.vein(gem, 23, 17, 17, 24);
++        c.vein(gem, 17, 24, 22, 30);
++        c.vein(gem, 22, 30, 20, 36);
++        c.vein(gem, 23, 17, 32, 23);
++        c.vein(gem, 32, 23, 34, 31);
++        c.vein(gem, 17, 24, 8, 27);
++        prism(c, gem, 30, 24, 35, 9 + v * 2, 2.5f);
++        return c.shade(0x522 + v);
++    }
++
++    /** Tunas kristal kecil di tanah (hiasan). */
++    private static BufferedImage spark(Mat gem, int v) {
++        Canvas c = new Canvas(20, 20);
++        prism(c, gem, 7, 17, 3 + v, 8, 2.2f);
++        prism(c, gem, 13, 17, 17 - v, 9 + v, 2.2f);
++        prism(c, gem, 10, 18, 10 + v, 3, 3f);
++        return c.shade(0xB55 + v);
++    }
++}
+diff --git a/2DGame/src/bahan/ElfGround.java b/2DGame/src/bahan/ElfGround.java
+index 9ac22ef..d9b5d1a 100644
+--- a/2DGame/src/bahan/ElfGround.java
++++ b/2DGame/src/bahan/ElfGround.java
+@@ -16,7 +16,7 @@ public final class ElfGround {
+         for (int tr = 0; tr < size; tr++) {
+             for (int tc = 0; tc < size; tc++) {
+                 int c = col0 + tc, r = row0 + tr;
+-                if (c < WorldGen.LAND_COLS || !gen.isLand(c, r) || !WorldGen.isGrassLike(gen.baseTile(c, r))) continue;
++                if (c < WorldGen.LAND_COLS || WorldGen.isElectro(c, r) || !gen.isLand(c, r) || !WorldGen.isGrassLike(gen.baseTile(c, r))) continue;
+                 any = covered[tr * size + tc] = true;
+                 for (int y = 0; y < ppt; y++) {
+                     for (int x = 0; x < ppt; x++) {
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index a9f785a..1c227f6 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -339,6 +339,8 @@ public TileM(GamePanel gp) {
+ 		// biome gurun: 162 = pasir (polos; cuma dipakai minimap)
+ 		tile[WorldGen.TILE_ELF] = new Tile();
+ 		tile[WorldGen.TILE_ELF].image = IceSprites.flat(0x1F6B63);
++		tile[WorldGen.TILE_ELECTRO] = new Tile();
++		tile[WorldGen.TILE_ELECTRO].image = IceSprites.flat(0x2F5C86);
+ 		tile[WorldGen.TILE_SAND] = new Tile();
+ 		tile[WorldGen.TILE_SAND].image = IceSprites.flat(0xE0C07A);
+ 		for (int id = RoyalCastle.TILE_FIRST; id <= RoyalCastle.TILE_LAST; id++) { // lantai Istana Kerajaan
+diff --git a/2DGame/src/bahan/WorldGen.java b/2DGame/src/bahan/WorldGen.java
+index 3b9ab3f..cbe84bc 100644
+--- a/2DGame/src/bahan/WorldGen.java
++++ b/2DGame/src/bahan/WorldGen.java
+@@ -29,7 +29,16 @@ public final class WorldGen {
+     public static final float ELF_CX = 2720f, ELF_CY = 430f, ELF_RX = 140f, ELF_RY = 120f;
+     public static final int TILE_ELF = 163;
+     public static final int K_EMUSH = 31, K_EFLOWER = 32, K_EGLOW = 33;
++    /** Pulau Electro: samudra timur, di selatan muara sungai (berlayar dari pantai Cursed Land, sama kayak Hutan Elf). */
++    public static final float ELECTRO_CX = 2720f, ELECTRO_CY = 1400f, ELECTRO_RX = 140f, ELECTRO_RY = 120f;
++    public static final int TILE_ELECTRO = 164;
++    public static final int K_ZCRYSTAL = 34, K_ZROCK = 35, K_ZSPARK = 38, K_ZGLOW = 39;
+     public static final int WORLD_ROWS = 2800;
++
++    /** Sel di timur daratan lama yang termasuk wilayah Electro (separuh selatan); separuh utara milik Hutan Elf. */
++    public static boolean isElectro(int c, int r) {
++        return c >= LAND_COLS && r > (ELF_CY + ELECTRO_CY) / 2f;
++    }
+     /** Ukuran dunia sebelum diperluas. Dipakai supaya bentuk area lama (sungai, peta intro) tidak ikut berubah. */
+     public static final int OLD_COLS = 980;
+     public static final int OLD_ROWS = 1180;
+@@ -349,8 +358,12 @@ public final class WorldGen {
+ 
+         float x = c + 0.5f, y = r + 0.5f;
+         // Istana Kerajaan: pulau + parit keliling + jembatan (menimpa aturan di bawah)
+-        if (c >= LAND_COLS) return organicEllipseDistance(x, y, ELF_CX, ELF_CY, ELF_RX, ELF_RY, S + 191, 55f)
+-                + (fbm(x * 0.03f, y * 0.03f, S + 192, 3) - 0.5f) * 80f < 0f;
++        if (c >= LAND_COLS) {
++            float d = isElectro(c, r)
++                    ? organicEllipseDistance(x, y, ELECTRO_CX, ELECTRO_CY, ELECTRO_RX, ELECTRO_RY, S + 201, 55f)
++                    : organicEllipseDistance(x, y, ELF_CX, ELF_CY, ELF_RX, ELF_RY, S + 191, 55f);
++            return d + (fbm(x * 0.03f, y * 0.03f, S + 192, 3) - 0.5f) * 80f < 0f;
++        }
+         int castle = RoyalCastle.land(x, y);
+         if (castle >= 0) return castle == 1;
+         int enemy = EnemyCastle.land(x, y);
+@@ -702,7 +715,7 @@ public final class WorldGen {
+         if (WaterCollision.isWaterTile(base) || base >= SNOW_SHORE_FIRST) return base;
+         boolean grassLike = isGrassLike(base);
+         if (!grassLike) return base;
+-        if (c >= LAND_COLS) return TILE_ELF;
++        if (c >= LAND_COLS) return isElectro(c, r) ? TILE_ELECTRO : TILE_ELF;
+         if (curse(c + 0.5f, r + 0.5f) > 0.5f) return TILE_CURSED;
+         if (desert(c + 0.5f, r + 0.5f) > 0.5f) return TILE_SAND;
+         float i = ice(c + 0.5f, r + 0.5f);
+@@ -776,10 +789,28 @@ public final class WorldGen {
+         }
+     }
+ 
++    /** Electro Island: kristal & batu bermuatan, urat listrik di tanah. Bagian tengah dibiarkan lapang. */
++    private void placeElectro(List<Spawn> out, int sx, int sy, float fx, float fy, int ts) {
++        if (Math.hypot(fx - ELECTRO_CX, fy - ELECTRO_CY) < 14) return;
++        float roll = rnd(sx, sy, S + 203), size = rnd(sx, sy, S + 204);
++        int px = (int) (fx * ts), py = (int) (fy * ts), v = (int) (rnd(sx, sy, S + 205) * 3f);
++        if (roll >= 0.14f && roll < 0.26f) {
++            int w = 132 + (int) (size * 24);
++            out.add(new Spawn(K_ZGLOW, px - w, py - w / 2 - 8, w * 2, w, 0, 0));
++            out.add(new Spawn(K_ZCRYSTAL, px - w / 2, py - w + 20, w, w, 900, v));
++        } else if (roll >= 0.26f && roll < 0.37f) {
++            int w = 108 + (int) (size * 24);
++            out.add(new Spawn(K_ZROCK, px - w / 2, py - w + 20, w, w, 900, v));
++        } else if (roll >= 0.41f && roll < 0.58f) {
++            out.add(new Spawn(K_ZSPARK, px - 30, py - 30, 60, 60, 0, v));
++        }
++    }
++
+     private void placeSlot(List<Spawn> out, int sx, int sy, float fx, float fy, int c, int r, int ts) {
+         if (!buildableLand(c, r)) return;
+         if (c >= LAND_COLS) {
+-            placeElf(out, sx, sy, fx, fy, ts);
++            if (isElectro(c, r)) placeElectro(out, sx, sy, fx, fy, ts);
++            else placeElf(out, sx, sy, fx, fy, ts);
+             return;
+         }
+         float ice = ice(fx, fy);

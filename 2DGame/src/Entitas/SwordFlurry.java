@@ -269,7 +269,7 @@ final class SwordFlurry {
         Item.HeroGear gear = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST);
         int damage = intent.damage(target, gear.scaleDamage(finisher() ? FINISH_DAMAGE : DAMAGE));   // + bonus Sword Intent
         gear.struck = target;
-        if (target.life <= damage) target.noRewardKill = true;
+        target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.SWORD_TAOIST);
         target.takeDamageFromGuardian(damage, null);
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }

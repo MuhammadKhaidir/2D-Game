@@ -1,0 +1,707 @@
+diff --git a/2DGame/src/Entitas/AshenPrison.java b/2DGame/src/Entitas/AshenPrison.java
+index a3f144f..67989f0 100644
+--- a/2DGame/src/Entitas/AshenPrison.java
++++ b/2DGame/src/Entitas/AshenPrison.java
+@@ -219,7 +219,7 @@ public class AshenPrison {
+         double my = Math.max(Math.max(by - (cy - gp.tileSize / 2.0), 0), (cy - gp.tileSize / 2.0) - (by + m.solidArea.height));
+         if (Math.hypot(mx, my) > blastR) return;
+         int blast = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).scaleDamage(BLAST_DAMAGE);
+-        if (m.life <= blast) m.noRewardKill = true;
++        m.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.HELLFLAME);
+         m.takeDamageFromGuardian(blast, null);
+         if (m.life > 0 && !m.isDead) m.noRewardKill = false;
+     }
+diff --git a/2DGame/src/Entitas/DeathSpirit.java b/2DGame/src/Entitas/DeathSpirit.java
+index 988df6b..b669019 100644
+--- a/2DGame/src/Entitas/DeathSpirit.java
++++ b/2DGame/src/Entitas/DeathSpirit.java
+@@ -15,6 +15,7 @@ import Main.GamePanel;
+  * gaib yang tertinggal jadi ekor waktu bergerak.
+  */
+ public class DeathSpirit {
++    public boolean ownerFollows;   // diisi HeroGear: pemiliknya lagi ngikutin player?
+     private static final int S = 192, WAIST = 124;
+     private static final int[] TICKS = { 6, 14, 4, 5, 14 };  // lama tiap frame ayunan
+     private static final int HIT = 4;                        // frame kapak menghantam
+@@ -137,7 +138,7 @@ public class DeathSpirit {
+             if (fromPlayer) {
+                 target.takeDamage(damage);             // 100% damage player
+             } else {                                   // 100% damage pahlawan, hadiah diatur sama kayak pukulan pahlawan
+-                if (target.life <= damage) target.noRewardKill = true;
++                target.noRewardKill = !ownerFollows;
+                 target.takeDamageFromGuardian(damage, null);
+                 if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+             }
+diff --git a/2DGame/src/Entitas/DrownedSoldier.java b/2DGame/src/Entitas/DrownedSoldier.java
+index 06fbd2e..cbb3688 100644
+--- a/2DGame/src/Entitas/DrownedSoldier.java
++++ b/2DGame/src/Entitas/DrownedSoldier.java
+@@ -683,6 +683,7 @@ public class DrownedSoldier extends Entity {
+ 
+     // ═══════════ DROP ═══════════
+     private void dropItems() {
++        if (!gp.player.earnsReward(this)) return;
+         ItemManager im = ItemManager.get();
+         if (RNG.nextDouble() < BONE_CHANCE) {
+             int n = 1 + RNG.nextInt(4);
+diff --git a/2DGame/src/Entitas/ExplosiveDagger.java b/2DGame/src/Entitas/ExplosiveDagger.java
+index abeed4c..b8af241 100644
+--- a/2DGame/src/Entitas/ExplosiveDagger.java
++++ b/2DGame/src/Entitas/ExplosiveDagger.java
+@@ -75,7 +75,11 @@ final class ExplosiveDagger {
+             smoke[i] = new double[] { Math.random() * 40 - 20, Math.random() * 30 - 15,
+                     10 + Math.random() * 10, (int) (Math.random() * 8) };
+         gp.playSEAt((int) x, (int) y, "FireExplosion.wav");
+-        if (RoyalWizard.isLive(target)) target.takeDamageFromGuardian(damage, null);   // SATU target saja
++        if (RoyalWizard.isLive(target)) {                                              // SATU target saja
++            target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.KNIFE);
++            target.takeDamageFromGuardian(damage, null);
++            if (target.life > 0 && !target.isDead) target.noRewardKill = false;
++        }
+     }
+ 
+     void draw(Graphics2D g2) {
+diff --git a/2DGame/src/Entitas/FlyingSwords.java b/2DGame/src/Entitas/FlyingSwords.java
+index 9341cc1..bb87d02 100644
+--- a/2DGame/src/Entitas/FlyingSwords.java
++++ b/2DGame/src/Entitas/FlyingSwords.java
+@@ -158,7 +158,7 @@ final class FlyingSwords {
+         int damage = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).scaleDamage(DAMAGE);
+         damage = intent.damage(t, damage);
+         gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).struck = t;
+-        if (t.life <= damage) t.noRewardKill = true;        // sama seperti hero lain: kill-nya bukan punya player
++        t.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.SWORD_TAOIST);
+         t.takeDamageFromGuardian(damage, null);
+         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
+         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index e606415..99cd420 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -773,7 +773,10 @@ public class Guardian extends Entity {
+         boolean fresh = !attacking && monsterTarget == null;   // lagi ngelawan: berdiri mantap, nggak terpental
+         applyDamage(dmg);
+         if (isDead) {
+-            if (hostile && wasAlive && attacker != null) attacker.killMonster(this);
++            if (hostile && wasAlive && attacker != null) {
++                attacker.clearKillCredit(this);
++                attacker.killMonster(this);
++            }
+             return;
+         }
+         if (hostile && !isHired() && attacker != null) aggroOn(attacker);
+@@ -817,7 +820,9 @@ public class Guardian extends Entity {
+     /** Damage antar-Guardian hanya berlaku saat perang dan langsung membuat pihak yang diserang membalas. */
+     @Override
+     public void takeDamageFromGuardian(int dmg, Guardian attacker) {
++        boolean wasAlive = !isDead && life > 0;
+         applyDamage(dmg);
++        if (attacker == null && hostile && wasAlive && isDead && !noRewardKill) gp.player.killMonster(this);
+         if (!kingdomWar || isDead || attacker == null || !attacker.kingdomWar
+                 || attacker.hostile == hostile || isLockValid(monsterTarget)) return;
+         monsterTarget = attacker;
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index a03a886..1422912 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -501,7 +501,7 @@ public class Hellflame extends Entity {
+                 target.solidArea.width, target.solidArea.height);
+         if (!attackBox().intersects(box)) return;
+         int hit = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).scaleDamage(HIT_DAMAGE);
+-        if (target.life <= hit) target.noRewardKill = true;
++        target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.HELLFLAME);
+         target.takeDamageFromGuardian(hit, null);
+         gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).struck = target;
+         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+@@ -600,7 +600,7 @@ public class Hellflame extends Entity {
+                 double mx = wx - centerX(m), my = wy - centerY(m);
+                 moveEntityBy(m, Math.max(-6, Math.min(6, mx)), Math.max(-6, Math.min(6, my)));
+                 if (TORNADO_BURN_DAMAGE > 0 && tornadoTick % 10 == 0) {
+-                    if (m.life <= TORNADO_BURN_DAMAGE) m.noRewardKill = true;
++                    m.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.HELLFLAME);
+                     m.takeDamageFromGuardian(TORNADO_BURN_DAMAGE, null);
+                     if (m.life > 0 && !m.isDead) m.noRewardKill = false;
+                 }
+diff --git a/2DGame/src/Entitas/Juggernaut.java b/2DGame/src/Entitas/Juggernaut.java
+index ecb8457..57758f9 100644
+--- a/2DGame/src/Entitas/Juggernaut.java
++++ b/2DGame/src/Entitas/Juggernaut.java
+@@ -859,7 +859,7 @@ public class Juggernaut extends Entity {
+     private void hurt(Entity e, int damage) {
+         damage = gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).scaleDamage(damage);
+         if (e == sparPartner && e != null) return;           // latihan: nggak ada damage
+-        if (e.life <= damage) e.noRewardKill = true;
++        e.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.JUGGERNAUT);
+         e.takeDamageFromGuardian(damage, null);
+         gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).struck = e;
+         if (e.life > 0 && !e.isDead) e.noRewardKill = false;
+diff --git a/2DGame/src/Entitas/KnifeThrower.java b/2DGame/src/Entitas/KnifeThrower.java
+index cb9e7b7..1bf0a14 100644
+--- a/2DGame/src/Entitas/KnifeThrower.java
++++ b/2DGame/src/Entitas/KnifeThrower.java
+@@ -271,7 +271,9 @@ public class KnifeThrower extends Entity {
+     private void hit(Entity t) {
+         int damage = gp.heroRoster.gear(Hero.KNIFE).scaleDamage(DAMAGE);
+         gp.heroRoster.gear(Hero.KNIFE).struck = t;
++        t.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.KNIFE);
+         t.takeDamageFromGuardian(damage, null);
++        if (t.life > 0 && !t.isDead) t.noRewardKill = false;
+     }
+ 
+     private Entity findEnemy() {
+diff --git a/2DGame/src/Entitas/MonsterBatu.java b/2DGame/src/Entitas/MonsterBatu.java
+index b40936c..c8c5b86 100644
+--- a/2DGame/src/Entitas/MonsterBatu.java
++++ b/2DGame/src/Entitas/MonsterBatu.java
+@@ -69,7 +69,8 @@ public class MonsterBatu extends Entity {
+ 
+         state = MonsterState.DEAD;
+         isDead = true;
+-        gp.player.givePotionReward(this); // small 50% / medium 20%
++        if (gp.player.earnsReward(this)) gp.player.givePotionReward(this); // small 50% / medium 20%
++        gp.player.clearKillCredit(this);
+ 
+         Main.Log.d("Monster Batu Mati");
+     }
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index f650914..623dfc6 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -890,7 +890,7 @@ public class Nyx extends Entity {
+         damage = gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).scaleDamage(damage);
+         if (target == null || !RoyalWizard.isLive(target)) return;
+         if (target == sparPartner) return;                   // latihan: nggak ada damage
+-        if (target.life <= damage) target.noRewardKill = true;
++        target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.NYX);
+         target.takeDamageFromGuardian(damage, null);
+         gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).struck = target;
+         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+diff --git a/2DGame/src/Entitas/Orc.java b/2DGame/src/Entitas/Orc.java
+index ea64fda..0ac98d2 100644
+--- a/2DGame/src/Entitas/Orc.java
++++ b/2DGame/src/Entitas/Orc.java
+@@ -330,11 +330,15 @@ public class Orc extends Entity {
+         if (state == OrcState.DEAD) return;
+         state  = OrcState.DEAD;
+         isDead = true;
+-        drop();
+-        gp.player.exp += getExpValue;
+-        gp.player.checkLevelUp();
++        boolean earned = gp.player.earnsReward(this);
++        if (earned) {
++            drop();
++            gp.player.exp += getExpValue;
++            gp.player.checkLevelUp();
++        }
+         gp.player.giveCoinReward(this); // koin pasti drop
+-        gp.player.givePotionReward(this); // small 50% / medium 20%
++        if (earned) gp.player.givePotionReward(this); // small 50% / medium 20%
++        gp.player.clearKillCredit(this);
+         Main.Log.d("Orc mati!");
+     }
+ 
+diff --git a/2DGame/src/Entitas/Pendekar.java b/2DGame/src/Entitas/Pendekar.java
+index 2150851..a8f6a16 100644
+--- a/2DGame/src/Entitas/Pendekar.java
++++ b/2DGame/src/Entitas/Pendekar.java
+@@ -247,7 +247,7 @@ public class Pendekar extends Entity {
+     private void hit(int damage) {
+         if (!valid(foe) || Math.hypot(dxTo(foe), dyTo(foe)) > REACH + 16) return;
+         // sama kayak Royal Wizard: kill dari sekutu gak ngasih koin / bounty ke player
+-        if (foe.life <= damage) foe.noRewardKill = true;
++        foe.noRewardKill = true;
+         foe.takeDamageFromGuardian(damage, null);
+         if (foe.life > 0 && !foe.isDead) foe.noRewardKill = false;
+     }
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 539b118..ba0ef9c 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -819,8 +819,7 @@ public class RoyalWizard extends Entity {
+      */
+     private void hurt(Entity m, int dmg) {
+         dmg = gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).scaleDamage(dmg);
+-        boolean lethal = m.life <= dmg;
+-        if (lethal) m.noRewardKill = true;
++        m.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.ELDRIN);
+         m.takeDamageFromGuardian(dmg, null);
+         gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).struck = m;
+         if (m.life > 0 && !m.isDead) m.noRewardKill = false;
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+index 9630847..7921d48 100644
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -592,6 +592,7 @@ public class Skeleton extends Entity {
+     }
+ 
+     private void dropItems() {
++        if (!gp.player.earnsReward(this)) return;
+     	if (noDrop) return;
+         ItemManager im = ItemManager.get();
+         double roll;
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+index 80afc50..960098e 100644
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -705,6 +705,7 @@ public class SkeletonKing extends Entity {
+      * Chance: Death Totem (rare drop).
+      */
+     private void dropItems() {
++        if (!gp.player.earnsReward(this)) return;
+         if (dropped) return;
+         dropped = true;
+         ItemManager im = ItemManager.get();
+diff --git a/2DGame/src/Entitas/SwordDomain.java b/2DGame/src/Entitas/SwordDomain.java
+index 469fe05..147a518 100644
+--- a/2DGame/src/Entitas/SwordDomain.java
++++ b/2DGame/src/Entitas/SwordDomain.java
+@@ -150,7 +150,7 @@ final class SwordDomain {
+         Item.HeroGear gear = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST);
+         int damage = intent.damage(t, gear.scaleDamage(DAMAGE));
+         gear.struck = t;
+-        if (t.life <= damage) t.noRewardKill = true;
++        t.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.SWORD_TAOIST);
+         t.takeDamageFromGuardian(damage, null);
+         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
+     }
+diff --git a/2DGame/src/Entitas/SwordFlurry.java b/2DGame/src/Entitas/SwordFlurry.java
+index bee4fbb..afb6087 100644
+--- a/2DGame/src/Entitas/SwordFlurry.java
++++ b/2DGame/src/Entitas/SwordFlurry.java
+@@ -269,7 +269,7 @@ final class SwordFlurry {
+         Item.HeroGear gear = gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST);
+         int damage = intent.damage(target, gear.scaleDamage(finisher() ? FINISH_DAMAGE : DAMAGE));   // + bonus Sword Intent
+         gear.struck = target;
+-        if (target.life <= damage) target.noRewardKill = true;
++        target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.SWORD_TAOIST);
+         target.takeDamageFromGuardian(damage, null);
+         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
+     }
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 344d2f4..0effec5 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -110,12 +110,13 @@ public class Townsfolk {
+     static List<List<double[]>> doors;
+     private boolean armed;                      // punya pedang (beli di pasar)
+     private int attackCooldown, swing;
+-    private Zombie swingTarget;
++    private Entity swingTarget;
+     /** Warga anomali: mestinya jadi penjaga istana, tapi memilih hidup sebagai warga. */
+     private enum Role { NONE, MAGE, BLADE, TANK }
+     private Role role = Role.NONE;
+     private static final int ANOMALY_PERCENT = 4;       // sekitar 4 dari 100 warga
+-    private Zombie duel, orbTarget;
++    private Entity duel, orbTarget;
++    private boolean retreat;                    // anomali sekarat: satu-satunya alasan dia masuk rumah
+     private double orbX, orbY;
+     private java.awt.image.BufferedImage shieldSheet;
+     private int commit;                         // sisa tick memegang arah kabur
+@@ -273,14 +274,13 @@ public class Townsfolk {
+         if (bubbleTicks > 0) bubbleTicks--;
+         if (attackCooldown > 0) attackCooldown--;
+         if (swing > 0) swing--;
++        if (role != Role.NONE) recover();
+         schedule();
+         if (phase == Phase.INSIDE) {
+             orbTarget = null;
+             return;
+         }
+         flyOrb();
+-        if (role != Role.NONE && alarm == 0 && phase != Phase.DOWN && tick % 20 == 0)
+-            hp = Math.min(maxHp, hp + maxHp / 100);
+         if (swing > 0 && phase != Phase.DOWN) {       // lagi menebas: diam di tempat sampai ayunan selesai
+             walking = false;
+             if (swing == SWING_TICKS / 2 && swingTarget != null) strike();
+@@ -296,12 +296,13 @@ public class Townsfolk {
+         wasNear = near;
+         if ((tick % 6) == 0 && Math.abs(x - gp.player.x) < gp.screenWidth * 2 && Math.abs(y - gp.player.y) < gp.screenHeight * 2)
+             lookForDanger();
++        // anomali yang masih kuat tidak pernah kabur: ketemu musuh langsung diserang
++        if (role != Role.NONE && !retreat && phase != Phase.GOING_HOME && combat()) return;
+         if (joyCooldown > 0) joyCooldown--;
+         if (near && alarm == 0 && joyCooldown == 0 && (tick % 6) == 0) greetHero();
+         if (alarm > 0) {
+             if (--alarm == 0) refuge = null;
+-            else if (role != Role.NONE && hp > maxHp / 4 && combat()) return;
+-            else if (escape()) return;
++            else if ((role == Role.NONE || retreat) && escape()) return;
+         }
+         if (near && kind != Kind.CHAT) spreadOut();
+         if (phase == Phase.OUT && near && awe()) return;
+@@ -349,7 +350,7 @@ public class Townsfolk {
+                 seen = m;
+             }
+         }
+-        if (seen == null) return;
++        if (seen == null || (role != Role.NONE && !retreat)) return;     // anomali: urusannya combat()
+         threatX = seen.x + seen.solidArea.x + seen.solidArea.width / 2;
+         threatY = seen.y + seen.solidArea.y + seen.solidArea.height / 2;
+         if (alarm == 0 && bubbleTicks == 0) say(PANIC[rnd.nextInt(PANIC.length)], 60);
+@@ -445,66 +446,99 @@ public class Townsfolk {
+         return true;
+     }
+ 
+-    /** Anomali tidak kabur: mendatangi zombie terdekat dan melawan. false = tidak ada zombie di sekitar. */
+-    private boolean combat() {
+-        if (duel == null || duel.isDead || duel.life <= 0 || distanceTo(duel) > 8 * 48) {
+-            duel = null;
+-            double best = 7 * 48;
+-            for (Entity m : gp.monsters) {
+-                if (!(m instanceof Zombie) || m.isDead || m.life <= 0 || m.solidArea == null) continue;
+-                double d = distanceTo(m);
+-                if (d < best) {
+-                    best = d;
+-                    duel = (Zombie) m;
+-                }
++    private boolean dying() { return hp <= maxHp / 4; }
++
++    /** Sekarat = mundur ke rumah; di sana pulih sampai 80% baru keluar lagi. */
++    private void recover() {
++        if (phase == Phase.DOWN || hp <= 0) return;
++        if (tick % 20 == 0 && (phase == Phase.INSIDE || (!retreat && alarm == 0))) hp = Math.min(maxHp, hp + maxHp / 100);
++        if (dying()) retreat = true;
++        else if (phase == Phase.INSIDE && hp >= maxHp * 8 / 10) retreat = false;
++    }
++
++    private static boolean alive(Entity e) { return e != null && RoyalWizard.isLive(e); }
++
++    /** Musuh terdekat (monster atau penjaga musuh) dalam radius, atau null. */
++    private Entity nearestFoe(double radius) {
++        Entity best = null;
++        double bestD = radius;
++        for (Entity m : gp.monsters)
++            if (alive(m) && distanceTo(m) < bestD) {
++                best = m;
++                bestD = distanceTo(m);
+             }
+-        }
++        for (Entity g : gp.guardians)
++            if (alive(g) && ((Guardian) g).isHostile() && distanceTo(g) < bestD) {
++                best = g;
++                bestD = distanceTo(g);
++            }
++        return best;
++    }
++
++    /** Anomali tidak kabur: mendatangi musuh terdekat dan melawan. false = tidak ada musuh di sekitar. */
++    private boolean combat() {
++        if (duel != null && (!alive(duel) || distanceTo(duel) > 8 * 48)) duel = null;
++        if (duel == null && tick % 6 == 0) duel = nearestFoe(7 * 48);
+         if (duel == null) return false;
+         double dx = Tamed.MinionTargeting.centerX(duel) - centerX(), dy = Tamed.MinionTargeting.centerY(duel) - centerY();
+         double d = Math.max(1, Math.hypot(dx, dy));
+         boolean mage = role == Role.MAGE;
+         if (d <= (mage ? 5 * 48 : 70)) {
+             walking = false;
+-            if (attackCooldown == 0 && orbTarget == null) {
+-                face(duel);
+-                attackCooldown = attackDelay;
+-                swing = SWING_TICKS;
+-                swingTarget = duel;
+-            }
++            if (attackCooldown == 0 && orbTarget == null) attack(duel);
+             return true;
+         }
+-        double nx = x + dx / d * FLEE_SPEED, ny = y + dy / d * FLEE_SPEED;
+-        if (!free(nx, ny)) return false;
+-        move(nx, ny);
++        double mx = dx / d * FLEE_SPEED, my = dy / d * FLEE_SPEED;
++        if (free(x + mx, y + my)) move(x + mx, y + my);
++        else if (Math.abs(mx) > 0.3 && free(x + mx, y)) move(x + mx, y);     // susur tembok, jangan mundur
++        else if (Math.abs(my) > 0.3 && free(x, y + my)) move(x, y + my);
++        else walking = false;
+         return true;
+     }
+ 
++    private void attack(Entity foe) {
++        face(foe);
++        attackCooldown = attackDelay;
++        swing = SWING_TICKS;
++        swingTarget = foe;
++    }
++
+     private double distanceTo(Entity m) {
+         return Math.hypot(Tamed.MinionTargeting.centerX(m) - centerX(), Tamed.MinionTargeting.centerY(m) - centerY());
+     }
+ 
++    private void damage(Entity foe) {
++        foe.noRewardKill = true;                    // warga bukan pengikut: kill-nya nggak ngasih apa-apa
++        if (foe instanceof Zombie) ((Zombie) foe).hurtByVillager(power);
++        else foe.takeDamageFromGuardian(power, null);
++        if (foe.life > 0 && !foe.isDead) foe.noRewardKill = false;
++    }
++
+     /** Pukulan kena di tengah ayunan: penyihir melepas bola sihir, ahli pedang menyapu semua yang dekat. */
+     private void strike() {
++        if (!alive(swingTarget)) return;
+         if (role == Role.MAGE) {
+             orbTarget = swingTarget;
+             orbX = centerX();
+             orbY = centerY() - 16;
+         } else if (role == Role.BLADE) {
+-            for (Entity m : gp.monsters)
+-                if (m instanceof Zombie && !m.isDead && m.solidArea != null && distanceTo(m) < 90) ((Zombie) m).hurtByVillager(power);
+-        } else swingTarget.hurtByVillager(power);
++            List<Entity> near = new ArrayList<>();
++            for (Entity m : gp.monsters) if (alive(m) && distanceTo(m) < 90) near.add(m);
++            for (Entity g : gp.guardians) if (alive(g) && ((Guardian) g).isHostile() && distanceTo(g) < 90) near.add(g);
++            for (Entity e : near) damage(e);
++        } else damage(swingTarget);
+     }
+ 
+     private void flyOrb() {
+         if (orbTarget == null) return;
+-        if (orbTarget.isDead) {
++        if (!alive(orbTarget)) {
+             orbTarget = null;
+             return;
+         }
+         double dx = Tamed.MinionTargeting.centerX(orbTarget) - orbX, dy = Tamed.MinionTargeting.centerY(orbTarget) - orbY;
+         double d = Math.hypot(dx, dy);
+         if (d < 14) {
+-            orbTarget.hurtByVillager(power);
++            damage(orbTarget);
+             orbTarget = null;
+         } else {
+             orbX += dx / d * 9;
+@@ -521,19 +555,53 @@ public class Townsfolk {
+         }
+     }
+ 
+-    /** Perisai: satu sel lembar shield per arah hadap (sel 64x64), ditaruh di sisi badan. */
+-    private void drawShield(Graphics2D g2, int wx, int wy, int size, int bob) {
+-        int col = "down".equals(dir) ? 0 : "up".equals(dir) ? 0 : "left".equals(dir) ? 1 : 6;
+-        int row = "up".equals(dir) ? 1 : 0;
+-        java.awt.image.BufferedImage cell = shieldSheet.getSubimage(col * 64, row * 64, 64, 64);
+-        java.awt.Rectangle b = "down".equals(dir) ? new Rectangle(26, 26, 17, 17)
+-                : "up".equals(dir) ? new Rectangle(25, 25, 17, 17)
+-                : "left".equals(dir) ? new Rectangle(16, 26, 12, 18) : new Rectangle(30, 28, 14, 16);
+-        int cx = "down".equals(dir) ? 38 : "up".equals(dir) ? 26 : "left".equals(dir) ? 27 : 37, cy = 34 + bob;
++    /** Perisai saat diam / jalan / lari: digenggam di tangan kanan, mengikuti ayunan tangan frame badannya. */
++    private void drawShield(Graphics2D g2, String state, int frame, int wx, int wy, int size) {
++        // sel lembar shield {kolom, baris}: depan = muka perisai, belakang = sisi dalam, kiri = tampak tepi, kanan = muka miring
++        int[] c = "down".equals(dir) ? new int[] { 0, 0 } : "up".equals(dir) ? new int[] { 2, 0 }
++                : "left".equals(dir) ? new int[] { 1, 0 } : new int[] { 6, 0 };
++        java.awt.image.BufferedImage cell = shieldSheet.getSubimage(c[0] * 64, c[1] * 64, 64, 64);
++        Rectangle b = opaque(cell);
++        int[] h = hand(look.frame(state, dir, frame));
+         double k = size / 64.0;
+-        java.awt.image.BufferedImage part = cell.getSubimage(b.x, b.y, b.width, b.height);
+-        g2.drawImage(part, wx + (int) ((cx - b.width / 2.0) * k), wy + (int) ((cy - b.height / 2.0) * k),
+-                (int) (b.width * k), (int) (b.height * k), null);
++        g2.drawImage(cell.getSubimage(b.x, b.y, b.width, b.height), wx + (int) ((h[0] - b.width / 2.0) * k),
++                wy + (int) ((h[1] - b.height / 2.0) * k), (int) (b.width * k), (int) (b.height * k), null);
++    }
++
++    private static Rectangle opaque(java.awt.image.BufferedImage img) {
++        Rectangle r = null;
++        for (int y = 0; y < img.getHeight(); y++)
++            for (int x = 0; x < img.getWidth(); x++)
++                if ((img.getRGB(x, y) >>> 24) > 100) {
++                    if (r == null) r = new Rectangle(x, y, 1, 1);
++                    else r.add(new Rectangle(x, y, 1, 1));
++                }
++        return r;
++    }
++
++    /** Titik genggam di frame 64x64: piksel kulit setinggi pinggang di sisi tangan yang memegang. */
++    private int[] hand(java.awt.image.BufferedImage body) {
++        int top = opaque(body).y;
++        int sumX = 0, sumY = 0, n = 0, edge = "up".equals(dir) || "right".equals(dir) ? -1 : 99;
++        boolean rightSide = "up".equals(dir);
++        boolean side = "left".equals(dir) || "right".equals(dir);
++        for (int y = top + 14; y <= top + 21 && y < 64; y++)
++            for (int x = 16; x < 48; x++) {
++                int p = body.getRGB(x, y), r = p >> 16 & 255, gr = p >> 8 & 255, bl = p & 255;
++                boolean skin = (p >>> 24) > 200 && r > 170 && gr > 110 && r - bl > 40 && gr - bl < 75 && r - gr > 25;
++                if (!skin) continue;
++                if (!side && (rightSide ? x < 34 : x > 30)) continue;
++                sumX += x;
++                sumY += y;
++                n++;
++            }
++        if (n == 0)                                                 // tangan tertutup badan: posisi istirahat
++            return new int[] { "down".equals(dir) ? 25 : "up".equals(dir) ? 39 : "left".equals(dir) ? 28 : 35, top + 18 };
++        int hx = sumX / n, hy = sumY / n;
++        if ("down".equals(dir)) hx -= 1;                            // perisai di depan kepalan, sedikit ke luar
++        else if ("up".equals(dir)) hx += 1;
++        else hx = "left".equals(dir) ? Math.min(hx - 4, 25) : hx + 2;  // menghadap samping: menonjol ke depan
++        return new int[] { hx, hy };
+     }
+ 
+     /** Coba 16 arah, pilih yang jalurnya (3 tile ke depan) paling jauh dari semua bahaya. */
+@@ -581,12 +649,7 @@ public class Townsfolk {
+         }
+         if (foe == null) return false;
+         walking = false;
+-        if (attackCooldown == 0) {
+-            face(foe);
+-            attackCooldown = attackDelay;
+-            swing = SWING_TICKS;
+-            swingTarget = foe;
+-        }
++        if (attackCooldown == 0) attack(foe);
+         return true;
+     }
+ 
+@@ -625,13 +688,14 @@ public class Townsfolk {
+         boolean jumped = lastMinute < 0 || Math.floorMod(now - lastMinute, 1440) > 20;   // game baru / load / jam diloncat
+         lastMinute = now;
+         if (now >= wake && now < CURFEW_FIRST) scared = false;
+-        boolean home = scared || shouldBeHome(now) || (inPalace() && now >= CURFEW_FIRST + 30);
++        boolean home = role != Role.NONE ? retreat || (scared && hp <= 0)
++                : scared || shouldBeHome(now) || (inPalace() && now >= CURFEW_FIRST + 30);
+         if (jumped) {
+             snap(home);
+             return;
+         }
+         if (home && phase == Phase.OUT) goHome();
+-        else if (home && phase == Phase.COMING_OUT && now >= curfew) goHome();
++        else if (home && phase == Phase.COMING_OUT && (role != Role.NONE || now >= curfew)) goHome();
+         else if (!home && phase == Phase.INSIDE) comeOut();
+     }
+ 
+@@ -645,6 +709,7 @@ public class Townsfolk {
+             way.clear();
+         }
+         hp = maxHp;
++        retreat = false;
+         downTicks = 0;
+         ghost = 0;
+         alarm = 0;
+@@ -846,11 +911,17 @@ public class Townsfolk {
+         scared = true;
+         if (hp <= 0) {
+             phase = Phase.DOWN;
++            retreat = false;
+             downTicks = 0;
+             walking = false;
+             bubbleTicks = 0;
+             return;
+         }
++        if (role != Role.NONE) {
++            if (!dying()) return;                                   // masih kuat: tetap melawan
++            retreat = true;
++            alarm = ALARM_TICKS;
++        }
+         say(PANIC[rnd.nextInt(PANIC.length)], 60);
+         if (phase != Phase.GOING_HOME) goHome();
+     }
+@@ -1064,7 +1135,7 @@ public class Townsfolk {
+         if (holding && sword == null) sword = new Weapon("Town Sword", "Sword");
+         int size = ts * 2, wx = sx - ts / 2, wy = sy - ts / 3;
+         boolean shielded = shieldSheet != null;
+-        int bob = walking && frame % 2 == 1 ? -1 : 0;
++        boolean behind = "up".equals(dir) || "left".equals(dir);      // tangan kanan ada di sisi jauh
+         if (swing > 0 && role == Role.MAGE) {
+             look.draw(g2, gp, sx, sy, "punch", dir, Math.min(3, (SWING_TICKS - swing) / 5));
+             return;
+@@ -1085,10 +1156,10 @@ public class Townsfolk {
+             return;
+         }
+         if (holding) HeldWeapon.draw(g2, sword, true, state, dir, frame, look.frame(state, dir, frame), wx, wy, size);
+-        if (shielded && "up".equals(dir)) drawShield(g2, wx, wy, size, bob);
++        if (shielded && behind) drawShield(g2, state, frame, wx, wy, size);
+         look.draw(g2, gp, sx, sy, state, dir, frame);
+         if (holding) HeldWeapon.draw(g2, sword, false, state, dir, frame, look.frame(state, dir, frame), wx, wy, size);
+-        if (shielded && !"up".equals(dir)) drawShield(g2, wx, wy, size, bob);
++        if (shielded && !behind) drawShield(g2, state, frame, wx, wy, size);
+     }
+ 
+     /** Penanda anomali: nama peran (kalau dekat), bar nyawa (kalau terluka), dan bola sihir. */
+diff --git a/2DGame/src/Entitas/monster.java b/2DGame/src/Entitas/monster.java
+index 976e821..42f431b 100644
+--- a/2DGame/src/Entitas/monster.java
++++ b/2DGame/src/Entitas/monster.java
+@@ -639,10 +639,14 @@ public class monster extends Entity {
+         respawnTick = 0;
+         isDead = true;
+ 
+-        gp.player.exp += this.getExpValue;
+-        gp.player.checkLevelUp();
++        boolean earned = gp.player.earnsReward(this);
++        if (earned) {
++            gp.player.exp += this.getExpValue;
++            gp.player.checkLevelUp();
++        }
+         gp.player.giveCoinReward(this);
+-        gp.player.givePotionReward(this);
++        if (earned) gp.player.givePotionReward(this);
++        gp.player.clearKillCredit(this);
+         Main.Log.d("Slime mati");
+     }
+ 
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index cb4e58c..e1779fa 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -962,11 +962,8 @@ public class player extends Entity {
+      * Jumlahnya diatur lewat Entity.coinDrop (default 1).
+      */
+     public void giveCoinReward(Entity target) {
+-        // kill oleh Royal Wizard (penyihir baik istana): nggak ada koin / bounty buat player
+-        if (target.noRewardKill) {
+-            target.noRewardKill = false;
+-            return;
+-        }
++        // dibunuh sekutu yang nggak lagi ngikutin player (hero di pos, Ex-Guard, dll): nggak ada apa-apa
++        if (target.noRewardKill) return;
+ 
+         // pion summonan boss (noDrop) nggak ngasih koin, biar gak bisa di-farm
+         if (target instanceof Skeleton && ((Skeleton) target).noDrop) {
+@@ -983,14 +980,10 @@ public class player extends Entity {
+                 boolean wasHired = target.guardianKillWasHired;
+                 target.guardianKillCredit = null;
+                 target.guardianKillWasHired = false;
+-                if (wasHired) {
+-                    if (gp.armorEffects != null) gp.armorEffects.onKill(target);
+-                    if (gp.quests != null) gp.quests.onKill(target);
++                if (wasHired) {                      // upah sewa: koin masuk backpack Guardian
+                     killer.recordKillReward(target);
+                 }
+             } else if (gp.guardianRewardSource.isHired()) {
+-                if (gp.armorEffects != null) gp.armorEffects.onKill(target);
+-                if (gp.quests != null) gp.quests.onKill(target);
+                 gp.guardianRewardSource.recordKillReward(target);
+             }
+             return;
+@@ -1018,7 +1011,24 @@ public class player extends Entity {
+         Item.ItemManager.get().rollPotionDrops(gp);
+     }
+ 
++    /** Hadiah (XP, koin, item, bounty) cuma buat kill player, minion, atau hero yang lagi ngikutin player. */
++    public boolean earnsReward(Entity target) {
++        return !target.noRewardKill && target.guardianKillCredit == null && gp.guardianRewardSource == null;
++    }
++
++    /** Dipanggil setelah urusan hadiah selesai, supaya monster yang respawn mulai bersih. */
++    public void clearKillCredit(Entity target) {
++        target.noRewardKill = false;
++        target.guardianKillCredit = null;
++        target.guardianKillWasHired = false;
++    }
++
+     public void killMonster(Entity target) {
++        if (!earnsReward(target)) {
++            giveCoinReward(target);          // cuma mengurus upah Guardian sewaan
++            clearKillCredit(target);
++            return;
++        }
+         if (race == Race.GOLEMITE && target instanceof Golem && !golemiteEvolved) {
+             golemsKilled++;
+             updateGolemiteEvolution();
+diff --git a/2DGame/src/Item/HeroGear.java b/2DGame/src/Item/HeroGear.java
+index 3b9a004..15f4402 100644
+--- a/2DGame/src/Item/HeroGear.java
++++ b/2DGame/src/Item/HeroGear.java
+@@ -125,6 +125,9 @@ public class HeroGear {
+         }
+         if (amulet()) {
+             if (spirit == null) spirit = new DeathSpirit(gp);
++            spirit.ownerFollows = hero == gp.juggernaut && gp.juggernaut.isFollowing() || hero == gp.nyx && gp.nyx.isFollowing()
++                    || hero == gp.hellflame && gp.hellflame.isFollowing() || hero == gp.swordTaoist && gp.swordTaoist.isFollowing()
++                    || hero == gp.elf && gp.elf.isFollowing() || hero == gp.knifeThrower && gp.knifeThrower.isFollowing();
+             spirit.update(hero.x, hero.y, dir, scaleDamage(damage), sideGap, waistY, false, struck);
+         }
+     }

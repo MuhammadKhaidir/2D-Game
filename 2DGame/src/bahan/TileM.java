@@ -339,6 +339,8 @@ public TileM(GamePanel gp) {
 		// biome gurun: 162 = pasir (polos; cuma dipakai minimap)
 		tile[WorldGen.TILE_ELF] = new Tile();
 		tile[WorldGen.TILE_ELF].image = IceSprites.flat(0x1F6B63);
+		tile[WorldGen.TILE_ELECTRO] = new Tile();
+		tile[WorldGen.TILE_ELECTRO].image = IceSprites.flat(0x2F5C86);
 		tile[WorldGen.TILE_SAND] = new Tile();
 		tile[WorldGen.TILE_SAND].image = IceSprites.flat(0xE0C07A);
 		for (int id = RoyalCastle.TILE_FIRST; id <= RoyalCastle.TILE_LAST; id++) { // lantai Istana Kerajaan

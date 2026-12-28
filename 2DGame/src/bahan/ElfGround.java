@@ -16,7 +16,7 @@ public final class ElfGround {
         for (int tr = 0; tr < size; tr++) {
             for (int tc = 0; tc < size; tc++) {
                 int c = col0 + tc, r = row0 + tr;
-                if (c < WorldGen.LAND_COLS || !gen.isLand(c, r) || !WorldGen.isGrassLike(gen.baseTile(c, r))) continue;
+                if (c < WorldGen.LAND_COLS || WorldGen.isElectro(c, r) || !gen.isLand(c, r) || !WorldGen.isGrassLike(gen.baseTile(c, r))) continue;
                 any = covered[tr * size + tc] = true;
                 for (int y = 0; y < ppt; y++) {
                     for (int x = 0; x < ppt; x++) {
