@@ -159,7 +159,7 @@ final class FlyingSwords {
         damage = intent.damage(t, damage);
         gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).struck = t;
         t.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.SWORD_TAOIST);
-        t.takeDamageFromGuardian(damage, null);
+        gp.heroRoster.gear(Main.HeroRoster.Hero.SWORD_TAOIST).grave().strike(t, damage, true, d -> t.takeDamageFromGuardian(d, null));
         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
         if (t.life > 0 && !t.isDead) t.noRewardKill = false;
     }

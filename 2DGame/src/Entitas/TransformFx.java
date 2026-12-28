@@ -523,7 +523,7 @@ public final class TransformFx {
         }
     }
 
-    private void bone(Graphics2D g, float x, float y, double rot, float scale, float a) {
+    private static void bone(Graphics2D g, float x, float y, double rot, float scale, float a) {
         Graphics2D b = (Graphics2D) g.create();
         b.translate(x, y);
         b.rotate(rot);
@@ -541,6 +541,26 @@ public final class TransformFx {
         }
         b.setColor(new Color(0xB4A88A));
         b.fillRect(-5, 1, 10, 1);
+        b.dispose();
+    }
+
+    /** Ledakan tulang Grave Rupture: kilat, cincin kejut, lalu potongan tulang terpental. k = 0..1. */
+    public static void boneBurst(Graphics2D g, int x, int y, float k) {
+        Graphics2D b = (Graphics2D) g.create();
+        flash(b, x, y, 48, 0xF4EBCB, 1 - k * 3);
+        float spread = 1 - (1 - k) * (1 - k);
+        alpha(b, 1 - k);
+        b.setColor(new Color(0xEDE6CC));
+        b.setStroke(new BasicStroke(1.5f + 4 * (1 - k)));
+        float rx = 14 + spread * 82;                    // tepi cincin = radius ledakan (2 tile)
+        b.draw(new Ellipse2D.Float(x - rx, y - rx * 0.42f, rx * 2, rx * 0.84f));
+        for (int i = 0; i < 12; i++) {
+            double a = i * Math.PI / 6 + rnd(i, 61);
+            float far = spread * (46 + rnd(i, 62) * 46);
+            float hop = (float) Math.sin(Math.PI * k) * (14 + rnd(i, 63) * 28);
+            bone(b, x + (float) Math.cos(a) * far, y + (float) Math.sin(a) * far * 0.55f - hop,
+                    a + k * 9 * (i % 2 == 0 ? 1 : -1), 0.9f + rnd(i, 64) * 0.6f, 1 - k * k);
+        }
         b.dispose();
     }
 

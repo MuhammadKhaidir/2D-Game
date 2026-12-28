@@ -58,6 +58,24 @@ public class HeroGear {
             if (e != null && DreadGuardian.isAlive(e) && e.life > 0 && Math.hypot(e.x - hero.x, e.y - hero.y) <= range) watched.add(e);
     }
     public Entity struck;   // musuh terakhir yang dipukul pahlawan ini
+    private Entity wearer;
+    private GraveHunt grave;
+
+    /** Grave Hunt milik pahlawan ini. */
+    public GraveHunt grave() {
+        if (grave == null) grave = new GraveHunt(gp, () -> scaleDamage(damage), (e, d) -> {
+            e.noRewardKill = wearer == null || !following(wearer);
+            e.takeDamageFromGuardian(d, null);
+            if (e.life > 0 && !e.isDead) e.noRewardKill = false;
+        });
+        return grave;
+    }
+
+    private boolean following(Entity hero) {
+        return hero == gp.juggernaut && gp.juggernaut.isFollowing() || hero == gp.nyx && gp.nyx.isFollowing()
+                || hero == gp.hellflame && gp.hellflame.isFollowing() || hero == gp.swordTaoist && gp.swordTaoist.isFollowing()
+                || hero == gp.elf && gp.elf.isFollowing() || hero == gp.knifeThrower && gp.knifeThrower.isFollowing();
+    }
 
     public HeroGear(GamePanel gp, int damage, int sideGap, int waistY) {
         this.gp = gp;
@@ -104,6 +122,7 @@ public class HeroGear {
         if (shield > 0) {
             dmg = Math.max(0, dmg - shield);
             shield = 0;
+            grave().addFracture(Tamed.MinionTargeting.lastAttacker);
         }
         return dmg;
     }
@@ -111,6 +130,9 @@ public class HeroGear {
     /** dir: 0 bawah, 1 atas, 2 kiri, 3 kanan. */
     public void update(Entity hero, boolean alive, int dir, String name, boolean fighting) {
         sync(hero);
+        wearer = hero;
+        grave().update(hero.x + gp.tileSize / 2.0, hero.y + gp.tileSize / 2.0, alive,
+                "Fang Necklace".equals(slots[2]), "Spine Bracelet".equals(slots[1]));
         if (alive && fighting) gainXp(hero, name);
         else watched.clear();
         if (!alive) {
@@ -125,6 +147,7 @@ public class HeroGear {
         }
         if (amulet()) {
             if (spirit == null) spirit = new DeathSpirit(gp);
+            spirit.grave = grave();
             spirit.ownerFollows = hero == gp.juggernaut && gp.juggernaut.isFollowing() || hero == gp.nyx && gp.nyx.isFollowing()
                     || hero == gp.hellflame && gp.hellflame.isFollowing() || hero == gp.swordTaoist && gp.swordTaoist.isFollowing()
                     || hero == gp.elf && gp.elf.isFollowing() || hero == gp.knifeThrower && gp.knifeThrower.isFollowing();

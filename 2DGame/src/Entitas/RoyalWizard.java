@@ -895,7 +895,7 @@ public class RoyalWizard extends Entity {
 
         for (Entity e : vs) {
             Rectangle b = boxOf(e);
-            if (Math.hypot(b.getCenterX() - f.bx, b.getCenterY() - f.by) <= f.blastR) hurt(e, f.damage);
+            if (Math.hypot(b.getCenterX() - f.bx, b.getCenterY() - f.by) <= f.blastR) gp.heroRoster.gear(Main.HeroRoster.Hero.ELDRIN).grave().strike(e, f.damage, true, d -> hurt(e, d));
         }
 
         playNear(SFX_IMPACT, 0.6f + 4.4f * f.power);

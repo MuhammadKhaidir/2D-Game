@@ -15,10 +15,11 @@ import Main.GamePanel;
  * gaib yang tertinggal jadi ekor waktu bergerak.
  */
 public class DeathSpirit {
+    public Item.GraveHunt grave;   // Fracture tiap serangan roh yang kena (Spine Bracelet)
     public boolean ownerFollows;   // diisi HeroGear: pemiliknya lagi ngikutin player?
     private static final int S = 192, WAIST = 124;
-    private static final int[] TICKS = { 6, 14, 4, 5, 14 };  // lama tiap frame ayunan
-    private static final int HIT = 4;                        // frame kapak menghantam
+    private static final int[] TICKS = { 3, 3, 8, 4, 2, 9, 4, 4 };  // sama dengan PUNCH_HOLD Juggernaut
+    private static final int HIT = 5;                        // frame kapak kena
     private static final int COOLDOWN = 30;
     private static final double RANGE_TILES = 6;             // radius cari musuh dari tuannya
     private static final double LEASH_TILES = 9;             // tuan / target lebih jauh dari ini = roh balik
@@ -135,6 +136,7 @@ public class DeathSpirit {
         frame++;
         if (frame == HIT && target != null && Item.DreadGuardian.isAlive(target)
                 && gp.dreadGuardian.enemies().contains(target)) {
+            int before = target.life;
             if (fromPlayer) {
                 target.takeDamage(damage);             // 100% damage player
             } else {                                   // 100% damage pahlawan, hadiah diatur sama kayak pukulan pahlawan
@@ -142,6 +144,7 @@ public class DeathSpirit {
                 target.takeDamageFromGuardian(damage, null);
                 if (target.life > 0 && !target.isDead) target.noRewardKill = false;
             }
+            if (grave != null && target.life < before) grave.addFracture(target);
         }
         if (frame >= TICKS.length) { frame = -1; cooldown = COOLDOWN; }   // target tetap dikunci
     }
@@ -262,7 +265,6 @@ public class DeathSpirit {
         int bob = (int) Math.round(Math.sin(age * 0.08) * 2);
         drawSmoke(g2);
         double lean = Math.max(-0.3, Math.min(0.3, velX * 0.05)) + Math.sin(age * 0.045) * 0.025;
-        if (frame >= 2 && frame <= HIT) lean += row == 2 ? -0.14 : row == 3 ? 0.14 : 0;     // menghujam saat mengayun
         double surge = Math.max(-1, Math.min(1, velY / 5));           // ke bawah: merunduk ke depan; ke atas: memanjang
         double squash = 1 - 0.07 * surge + Math.sin(age * 0.08) * 0.012;
         AffineTransform t = new AffineTransform();

@@ -229,7 +229,19 @@ public final class MinionTargeting {
         return Math.hypot(centerX(a) - centerX(b), centerY(a) - centerY(b));
     }
 
+    /** Penyerang yang damage-nya sedang diterapkan (dibaca Rib Ring milik pahlawan). */
+    public static Entity lastAttacker;
+
     public static void applyDamage(GamePanel gp, Entity target, int damage, Entity attacker) {
+        lastAttacker = attacker;
+        try {
+            deliver(gp, target, damage, attacker);
+        } finally {
+            lastAttacker = null;
+        }
+    }
+
+    private static void deliver(GamePanel gp, Entity target, int damage, Entity attacker) {
         if (!(target instanceof player)) damage = Entitas.MonsterLevel.scale(attacker, damage); // player di-scale di takeDamageFrom
         if (target instanceof Guardian) {
             ((Guardian) target).takeDamageFromMonster(damage, attacker);

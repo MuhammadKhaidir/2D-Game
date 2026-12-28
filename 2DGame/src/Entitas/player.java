@@ -213,8 +213,22 @@ public class player extends Entity {
         if (on != ribRingOn) { ribRingOn = on; ribShield = 0; ribTimer = 0; }
     }
 
+    private Item.GraveHunt grave;
+    public Item.GraveHunt grave() {
+        if (grave == null) grave = new Item.GraveHunt(gp, this::getTotalDamage, (e, d) -> e.takeDamage(d));
+        return grave;
+    }
+
+    private boolean wearing(int slot, String name) {
+        Item.ItemStack s = gp.backpack.equippedSlots[slot];
+        return s != null && s.item != null && name.equals(s.item.name);
+    }
+
     private void updateRibRing() {
         syncAccessories();
+        if (gp.backpack != null)
+            grave().update(x + gp.tileSize / 2.0, y + gp.tileSize / 2.0, !isDead,
+                    wearing(UI.BackpackUI.SLOT_NECKLACE, "Fang Necklace"), wearing(UI.BackpackUI.SLOT_BRACELET, "Spine Bracelet"));
         if (!ribRingOn || isDead || ribShield > 0) return;
         if (++ribTimer >= RIB_DELAY_FRAMES) {
             ribShield = (int) Math.round(maxLife * RIB_SHIELD_PERCENT);
@@ -767,7 +781,9 @@ public class player extends Entity {
         if (race == Race.GOLEMITE && raceFormActive) reduction *= golemiteEvolved ? 0.65 : 0.80;
         int actualDmg = Math.max(1, (int) Math.round(flat * reduction));
         if (skillManager != null) actualDmg = skillManager.skillMaw.reduceDamage(actualDmg); // Maw of the Forgotten: damage -50% selama skill aktif
+        boolean shielded = ribShield > 0;
         actualDmg = ribAbsorb(actualDmg);
+        if (shielded) grave().addFracture(attacker);      // perisai tulang pecah: penyerangnya retak
         life -= actualDmg;
         if (gp.damagePopups != null) gp.damagePopups.spawn(this, actualDmg, Main.DamagePopup.Type.PLAYER);
         isHit = true;
@@ -1072,6 +1088,7 @@ public class player extends Entity {
         updateRibRing();
         if (amuletOn) {   // Death Manifestation
             if (deathSpirit == null) deathSpirit = new DeathSpirit(gp);
+            deathSpirit.grave = grave();
             deathSpirit.update();
         }
         updateBurn();
@@ -1320,7 +1337,7 @@ public class player extends Entity {
                             if (attackBox.intersects(mBox)) {
                                 int currentAtk = getTotalDamage();
                                 int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                m.takeDamage(damageDealt);
+                                grave().strike(m, damageDealt, attackType >= 2, m::takeDamage);
                                 struck = m;
                                 if (m instanceof Entitas.Golemite) ((Entitas.Golemite) m).knockbackFrom(this);
                                 hitSomething = true;
@@ -1345,7 +1362,7 @@ public class player extends Entity {
                                 if (attackBox.intersects(skBox)) {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                    sk.takeDamage(damageDealt);
+                                    grave().strike(sk, damageDealt, attackType >= 2, sk::takeDamage);
                                     struck = sk;
                                     sk.knockbackFrom(this);
                                     hitSomething = true;
@@ -1369,7 +1386,7 @@ public class player extends Entity {
                                 if (attackBox.intersects(glBox)) {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                    gl.takeDamage(damageDealt);
+                                    grave().strike(gl, damageDealt, attackType >= 2, gl::takeDamage);
                                     struck = gl;
                                     gl.knockbackFrom(this);
                                     hitSomething = true;
@@ -1390,7 +1407,7 @@ public class player extends Entity {
                                 if (attackBox.intersects(glBox)) {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                    gl.takeDamage(damageDealt);
+                                    grave().strike(gl, damageDealt, attackType >= 2, gl::takeDamage);
                                     struck = gl;
                                     hitSomething = true;
                                     attackHit = true;
@@ -1411,7 +1428,7 @@ public class player extends Entity {
                                 if (attackBox.intersects(dsBox)) {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                    ds.takeDamage(damageDealt);
+                                    grave().strike(ds, damageDealt, attackType >= 2, ds::takeDamage);
                                     struck = ds;
                                     ds.knockbackFrom(this);
                                     hitSomething = true;
@@ -1433,7 +1450,7 @@ public class player extends Entity {
                                 if (attackBox.intersects(skBox)) {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                    sk.takeDamage(damageDealt);
+                                    grave().strike(sk, damageDealt, attackType >= 2, sk::takeDamage);
                                     struck = sk;
                                     sk.knockbackFrom(this);
                                     hitSomething = true;
@@ -1456,7 +1473,7 @@ public class player extends Entity {
                                 if (attackBox.intersects(kingBox)) {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                    king.takeDamage(damageDealt);
+                                    grave().strike(king, damageDealt, attackType >= 2, king::takeDamage);
                                     struck = king;
                                     hitSomething = true;
                                     attackHit = true;
@@ -1477,7 +1494,7 @@ public class player extends Entity {
                                 if (attackBox.intersects(npcBox)) {
                                     int currentAtk = getTotalDamage();
                                     int damageDealt = (attackType >= 2) ? (int)(currentAtk * 1.5) : currentAtk;
-                                    npc.takeDamage(damageDealt);
+                                    grave().strike(npc, damageDealt, attackType >= 2, npc::takeDamage);
                                     struck = npc;
                                     npc.applyKnockback(direction);
                                     hitSomething = true;

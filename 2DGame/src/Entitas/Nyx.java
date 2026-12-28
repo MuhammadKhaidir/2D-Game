@@ -255,7 +255,8 @@ public class Nyx extends Entity {
             int hits = attack.update();
             while (hits-- > 0) {
                 if (attackTarget != null && RoyalWizard.isLive(attackTarget)) {
-                    hurt(attackTarget, HIT_DAMAGE);
+                    Entity hit = attackTarget;
+                    gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).grave().strike(hit, HIT_DAMAGE, true, d -> hurt(hit, d));
                     gp.playSEAt(this, "SwordSfx1.wav");
                 }
             }

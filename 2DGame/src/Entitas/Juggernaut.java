@@ -881,7 +881,8 @@ public class Juggernaut extends Entity {
         // Hit memakai target saat ayunan dimulai, bukan posisi/jarak target sekarang.
         if (punchTick == PUNCH_HIT_TICK
                 && punchTarget != null && RoyalWizard.isLive(punchTarget)) {
-            hurt(punchTarget, PUNCH_DAMAGE);
+            Entity hit = punchTarget;
+            gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).grave().strike(hit, PUNCH_DAMAGE, true, d -> hurt(hit, d));
             gp.playSEAt(this, "AxeSlash.wav");
         }
         if (punchTick > PUNCH_TOTAL) {

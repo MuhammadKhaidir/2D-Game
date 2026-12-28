@@ -7,10 +7,13 @@ import generate_juggernaut as G
 import juggernaut_tengkorak as T
 
 S, OUT = 192, 'src/Aset/RedSkullSpirit/'
+tebasan_biasa = G.poses          # pose asli Juggernaut, sebelum diganti versi tengkorak
 T.pasang(G)
+pose_tengkorak = G.poses
+G.poses = lambda anim: tebasan_biasa(anim) if anim == 'attack' else pose_tengkorak(anim)   # serang = basic attack Juggernaut
 G.EYE = (255, 45, 30)
 G.leg = lambda *a, **k: None
-FRAMES = {'idle': [0], 'attack': [0, 2, 3, 4, 5]}
+FRAMES = {'idle': [0], 'attack': list(range(8))}
 
 def sheet(anim):
     return G.sheet(anim, True).convert('RGBA')

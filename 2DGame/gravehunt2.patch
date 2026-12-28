@@ -1,0 +1,99 @@
+diff --git a/2DGame/src/Entitas/TransformFx.java b/2DGame/src/Entitas/TransformFx.java
+index aa3452e..29bdd95 100644
+--- a/2DGame/src/Entitas/TransformFx.java
++++ b/2DGame/src/Entitas/TransformFx.java
+@@ -523,7 +523,7 @@ public final class TransformFx {
+         }
+     }
+ 
+-    private void bone(Graphics2D g, float x, float y, double rot, float scale, float a) {
++    private static void bone(Graphics2D g, float x, float y, double rot, float scale, float a) {
+         Graphics2D b = (Graphics2D) g.create();
+         b.translate(x, y);
+         b.rotate(rot);
+@@ -544,6 +544,26 @@ public final class TransformFx {
+         b.dispose();
+     }
+ 
++    /** Ledakan tulang Grave Rupture: kilat, cincin kejut, lalu potongan tulang terpental. k = 0..1. */
++    public static void boneBurst(Graphics2D g, int x, int y, float k) {
++        Graphics2D b = (Graphics2D) g.create();
++        flash(b, x, y, 48, 0xF4EBCB, 1 - k * 3);
++        float spread = 1 - (1 - k) * (1 - k);
++        alpha(b, 1 - k);
++        b.setColor(new Color(0xEDE6CC));
++        b.setStroke(new BasicStroke(1.5f + 4 * (1 - k)));
++        float rx = 14 + spread * 82;                    // tepi cincin = radius ledakan (2 tile)
++        b.draw(new Ellipse2D.Float(x - rx, y - rx * 0.42f, rx * 2, rx * 0.84f));
++        for (int i = 0; i < 12; i++) {
++            double a = i * Math.PI / 6 + rnd(i, 61);
++            float far = spread * (46 + rnd(i, 62) * 46);
++            float hop = (float) Math.sin(Math.PI * k) * (14 + rnd(i, 63) * 28);
++            bone(b, x + (float) Math.cos(a) * far, y + (float) Math.sin(a) * far * 0.55f - hop,
++                    a + k * 9 * (i % 2 == 0 ? 1 : -1), 0.9f + rnd(i, 64) * 0.6f, 1 - k * k);
++        }
++        b.dispose();
++    }
++
+     // ------------------------------------------------------------ golemite
+ 
+     private void cracks(Graphics2D g, float grow, float a) {
+diff --git a/2DGame/src/Item/GraveHunt.java b/2DGame/src/Item/GraveHunt.java
+index 00d782a..c8f8e9d 100644
+--- a/2DGame/src/Item/GraveHunt.java
++++ b/2DGame/src/Item/GraveHunt.java
+@@ -20,6 +20,19 @@ public class GraveHunt {
+ 
+     private static final class Marks { int hunt, fracture, points; }
+ 
++    private static final int BURST_FRAMES = 28;
++    private static final java.util.List<int[]> bursts = new java.util.ArrayList<>();   // {x, y, umur} di dunia
++
++    /** Gambar ledakan tulang yang lagi jalan (sekali per frame). */
++    public static void drawBursts(java.awt.Graphics2D g2, GamePanel gp) {
++        for (java.util.Iterator<int[]> it = bursts.iterator(); it.hasNext(); ) {
++            int[] b = it.next();
++            Entitas.TransformFx.boneBurst(g2, b[0] - gp.player.x + gp.player.screenX,
++                    b[1] - gp.player.y + gp.player.screenY, b[2] / (float) BURST_FRAMES);
++            if (++b[2] >= BURST_FRAMES) it.remove();
++        }
++    }
++
+     private final GamePanel gp;
+     private final IntSupplier power;                      // damage pemakai, dasar ledakan
+     private final BiConsumer<Entity, Integer> blast;      // cara pemakai melukai musuh (dipakai ledakan)
+@@ -112,6 +125,7 @@ public class GraveHunt {
+         for (Entity e : gp.dreadGuardian.enemies())      // enemies() = salinan daftar, tiap musuh kena sekali
+             if (e != null && e.solidArea != null && living(e) && distance(e, x, y) <= RUPTURE_TILES * gp.tileSize)
+                 blast.accept(e, damage);
++        bursts.add(new int[] { (int) x, (int) y, 0 });
+         gp.playSE("GolemSmash.wav", 0.8f);
+     }
+ 
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 2cb2878..a8e88c5 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1,5 +1,6 @@
+ package Main;
+ 
++import Item.GraveHunt;
+ import java.awt.*;
+ import java.awt.GradientPaint;
+ import java.awt.geom.AffineTransform;
+@@ -2024,6 +2025,7 @@ private void drawOutsideOverlays(Graphics2D g2) {
+     player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
+     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (dunia luar)
+     if (royalWizard != null) royalWizard.drawSkyFx(g2); // meteor Eldrin
++    GraveHunt.drawBursts(g2, this);
+     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (dunia luar)
+     for (Entity n : npc) {
+         if (n != null) n.drawOverhead(g2);
+@@ -2044,6 +2046,7 @@ private void drawOutsideOverlays(Graphics2D g2) {
+ private void drawDomainOverlays(Graphics2D g2) {
+     player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
+     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (domain)
++    GraveHunt.drawBursts(g2, this);
+     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (domain)
+     if (speechBubble != null) speechBubble.draw(g2);
+     if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur

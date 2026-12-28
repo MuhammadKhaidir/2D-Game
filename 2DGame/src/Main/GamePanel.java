@@ -1,5 +1,6 @@
 package Main;
 
+import Item.GraveHunt;
 import java.awt.*;
 import java.awt.GradientPaint;
 import java.awt.geom.AffineTransform;
@@ -2024,6 +2025,7 @@ private void drawOutsideOverlays(Graphics2D g2) {
     player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (dunia luar)
     if (royalWizard != null) royalWizard.drawSkyFx(g2); // meteor Eldrin
+    GraveHunt.drawBursts(g2, this);
     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (dunia luar)
     for (Entity n : npc) {
         if (n != null) n.drawOverhead(g2);
@@ -2044,6 +2046,7 @@ private void drawOutsideOverlays(Graphics2D g2) {
 private void drawDomainOverlays(Graphics2D g2) {
     player.transformFx.drawGlow(g2);                   // cahaya efek transformasi ras
     if (armorEffects != null) armorEffects.draw(g2);   // Ember Umbral / cincin Iron Will (domain)
+    GraveHunt.drawBursts(g2, this);
     if (damagePopups != null) damagePopups.draw(g2);   // angka damage (domain)
     if (speechBubble != null) speechBubble.draw(g2);
     if (waterPortal != null) waterPortal.drawOverlay(g2);   // percikan + riak saat lompat / nyebur

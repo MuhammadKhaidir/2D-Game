@@ -502,7 +502,8 @@ public class Hellflame extends Entity {
         if (!attackBox().intersects(box)) return;
         int hit = gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).scaleDamage(HIT_DAMAGE);
         target.noRewardKill = !gp.heroRoster.isCalled(Main.HeroRoster.Hero.HELLFLAME);
-        target.takeDamageFromGuardian(hit, null);
+        Entity foe = target;
+        gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).grave().strike(foe, hit, true, d -> foe.takeDamageFromGuardian(d, null));
         gp.heroRoster.gear(Main.HeroRoster.Hero.HELLFLAME).struck = target;
         if (target.life > 0 && !target.isDead) target.noRewardKill = false;
     }
