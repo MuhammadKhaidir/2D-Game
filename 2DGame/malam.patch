@@ -1,0 +1,426 @@
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 796bac8..1f5a652 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -16,12 +16,27 @@ import bahan.RoyalCastle;
+  * Rakyat di lingkar desa (antara parit istana dan parit luar). Sama seperti MarketFolk / ElfVillager: cuma sprite, tanpa stat,
+  * bisa ditembus. Ada yang lalu-lalang di jalan keliling, warga desa, pejalan di padang, dan pasangan yang ngobrol.
+  * Semua tetap bergerak walau jauh dari player (kalau dibekukan, layar lama-lama kosong); collision baru dicek saat dekat.
++ *
++ * Jam malam: sore hari mereka pulang satu per satu lewat jalan keliling ke rumah di desa terdekat, jadi makin malam makin
++ * sepi. Yang telat masih di luar waktu zombie muncul (18:00) dan bisa diserang sampai tumbang. Pagi keluar lagi.
+  */
+ public class Townsfolk {
+ 
+     // ---- angka gampang diubah di sini (40 tick = 1 detik)
+     private static final int ROAD_WALKERS = 280, PER_VILLAGE = 30, STROLLERS = 260, CHAT_PAIRS_PER_VILLAGE = 4;
+     private static final int LINE_TICKS = 120;
++    // jam dalam menit game (1 menit game = 60 tick)
++    private static final int CURFEW_FIRST = 16 * 60 + 30, DARK = 18 * 60;
++    private static final int WAKE_FIRST = 6 * 60, WAKE_SPREAD = 90;
++    private static final int MAX_HP = 60;                        // zombie memukul 15 = 4 pukulan
++    private static final int CORPSE_TICKS = 400, FADE_TICKS = 80;
++    private static final double RUN_SPEED = 1.8;                 // lari kalau sudah gelap
++    private static final int[] VILLAGE_NODE = { 7, 3, 1 };       // simpul jalan terdekat tiap desa (urutan VILLAGES)
++
++    private static final String[] LATE = { "It's getting dark!", "I must get home!", "Hurry, hurry!", "They come at night..." };
++    private static final String[] PANIC = { "Zombie!!", "Help me!", "Aaah!", "Guards!" };
++
++    private enum Phase { OUT, GOING_HOME, INSIDE, COMING_OUT, DOWN }
+ 
+     /** Simpul jalan keliling {kolom, baris}. Juga dipakai patroli penjaga (Guardian.spawnTownPatrol). */
+     static final double[][] NODES = {
+@@ -65,6 +80,14 @@ public class Townsfolk {
+     private int talk, line = -1;
+     private String bubble;
+     private int bubbleTicks;
++    private Phase phase = Phase.OUT;
++    private final int curfew, wake;             // menit game
++    private int hp = MAX_HP, downTicks, ghost, lastMinute = -1;
++    private final List<double[]> way = new ArrayList<>();   // titik-titik menuju pintu rumah (piksel)
++    private int wayAt;
++    private double dayX, dayY;                  // posisi sebelum pulang, dituju lagi besok pagi
++    private boolean scared;                     // habis diserang: nggak keluar lagi sampai pagi
++    private static List<List<double[]>> doors;
+ 
+     private Townsfolk(GamePanel gp, Kind kind, long seed) {
+         this.gp = gp;
+@@ -73,11 +96,17 @@ public class Townsfolk {
+         look = LOOKS[rnd.nextInt(LOOKS.length)];
+         speed = 0.8 + rnd.nextDouble() * 0.6;
+         tick = rnd.nextInt(400);
++        int roll = rnd.nextInt(100);            // kebanyakan pulang sebelum gelap, sebagian telat, sedikit bandel
++        curfew = roll < 75 ? CURFEW_FIRST + rnd.nextInt(DARK - CURFEW_FIRST)
++                : roll < 92 ? DARK + rnd.nextInt(60) : DARK + 60 + rnd.nextInt(120);
++        wake = WAKE_FIRST + rnd.nextInt(WAKE_SPREAD);
+     }
+ 
+     public static List<Townsfolk> spawnAll(GamePanel gp) {
+         List<Townsfolk> list = new ArrayList<>();
+         int ts = gp.tileSize;
++        doors = new ArrayList<>();
++        for (int v = 0; v < VILLAGES.length; v++) doors.add(bahan.Village.homeDoors(gp.tileM.gen, v));
+         for (int i = 0; i < ROAD_WALKERS; i++) {
+             Townsfolk t = new Townsfolk(gp, Kind.ROAD, list.size());
+             int a = i % 8, b = LINKS[a][LINKS[a].length > 1 ? 1 : 0];     // disebar rata di 8 ruas keliling
+@@ -173,11 +202,23 @@ public class Townsfolk {
+     public void update() {
+         tick++;
+         if (bubbleTicks > 0) bubbleTicks--;
++        schedule();
++        if (phase == Phase.INSIDE) return;
++        if (phase == Phase.DOWN) {
++            walking = false;
++            if (++downTicks > CORPSE_TICKS) phase = Phase.INSIDE;      // diurus; keluar lagi besok pagi
++            return;
++        }
+         boolean near = Math.abs(x - gp.player.x) < gp.screenWidth && Math.abs(y - gp.player.y) < gp.screenHeight;
+         if (near && !wasNear) unstick();
+         wasNear = near;
++        if (phase != Phase.OUT) {
++            followWay(near);
++            return;
++        }
+         if (kind == Kind.CHAT) {
+-            if (leader && near) converse();
++            walking = false;
++            if (leader && near && partner.phase == Phase.OUT) converse();
+             return;
+         }
+         if (timer > 0) {
+@@ -199,6 +240,233 @@ public class Townsfolk {
+         }
+     }
+ 
++    // ================================================================== jam malam
++
++    private boolean shouldBeHome(int minute) { return minute >= curfew || minute < wake; }
++
++    private void schedule() {
++        int now = gp.world.hour * 60 + gp.world.minute;
++        boolean jumped = lastMinute < 0 || Math.floorMod(now - lastMinute, 1440) > 20;   // game baru / load / jam diloncat
++        lastMinute = now;
++        if (now >= wake && now < CURFEW_FIRST) scared = false;
++        boolean home = scared || shouldBeHome(now);
++        if (jumped) {
++            snap(home);
++            return;
++        }
++        if (home && phase == Phase.OUT) goHome();
++        else if (home && phase == Phase.COMING_OUT && now >= curfew) goHome();
++        else if (!home && phase == Phase.INSIDE) comeOut();
++    }
++
++    /** Waktu meloncat: langsung taruh di tempat yang semestinya, tanpa jalan dulu. */
++    private void snap(boolean home) {
++        if (phase != Phase.OUT) {
++            if (!way.isEmpty()) {
++                x = dayX;
++                y = dayY;
++            }
++            way.clear();
++        }
++        hp = MAX_HP;
++        downTicks = 0;
++        ghost = 0;
++        bubbleTicks = 0;
++        walking = false;
++        wasNear = false;
++        if (home) {
++            dayX = x;
++            dayY = y;
++            phase = Phase.INSIDE;
++        } else {
++            phase = Phase.OUT;
++            if (kind == Kind.ROAD) aimNode();
++            else {
++                tx = x;
++                ty = y;
++            }
++        }
++    }
++
++    private void goHome() {
++        if (phase == Phase.OUT) {
++            dayX = x;
++            dayY = y;
++        }
++        planWay();
++        phase = Phase.GOING_HOME;
++        timer = 0;
++        detour = 0;
++        blocked = 0;
++    }
++
++    /** Pagi: keluar dari pintu yang sama, jalan balik lewat rute semalam. */
++    private void comeOut() {
++        hp = MAX_HP;
++        downTicks = 0;
++        wasNear = false;
++        if (way.isEmpty()) {                    // dari awal sudah di dalam: muncul di tempatnya
++            phase = Phase.OUT;
++            if (kind == Kind.ROAD) aimNode();
++            return;
++        }
++        double[] door = way.get(way.size() - 1);
++        x = door[0];
++        y = door[1];
++        way.remove(way.size() - 1);
++        java.util.Collections.reverse(way);
++        way.add(new double[] { dayX, dayY });
++        wayAt = 0;
++        phase = Phase.COMING_OUT;
++    }
++
++    /** Rute ke rumah: langsung kalau sudah di desa, kalau tidak lewat jalan keliling (tidak memotong parit). */
++    private void planWay() {
++        int ts = gp.tileSize;
++        way.clear();
++        wayAt = 0;
++        double col = (x + ts / 2) / ts, row = (y + ts * 2 / 3) / ts;
++        int village = -1;
++        for (int v = 0; v < VILLAGES.length; v++)
++            if (Math.hypot((col - VILLAGES[v][0]) / VILLAGES[v][2], (row - VILLAGES[v][1]) / VILLAGES[v][3]) <= 1.3) village = v;
++        if (village < 0) {
++            double[][] dist = graph();
++            int start = -1;
++            double best = Double.MAX_VALUE;
++            for (int n = 0; n < NODES.length; n++) {
++                for (int v = 0; v < VILLAGES.length; v++) {
++                    double cost = Math.hypot(NODES[n][0] - col, NODES[n][1] - row) + dist[n][VILLAGE_NODE[v]];
++                    if (cost < best && clearLine(col, row, NODES[n][0], NODES[n][1])) {
++                        best = cost;
++                        start = n;
++                        village = v;
++                    }
++                }
++            }
++            if (start < 0) village = 0;
++            else {
++                int at = start, end = VILLAGE_NODE[village];
++                addNode(at);
++                while (at != end) {
++                    int next = at;
++                    for (int m : LINKS[at])
++                        if (Math.abs(length(at, m) + dist[m][end] - dist[at][end]) < 0.01) next = m;
++                    if (next == at) break;
++                    at = next;
++                    addNode(at);
++                }
++            }
++        }
++        List<double[]> houses = doors.get(village);
++        double[] door = houses.isEmpty() ? NODES[VILLAGE_NODE[village]] : houses.get(rnd.nextInt(houses.size()));
++        way.add(new double[] { px(door[0], ts), py(door[1], ts) });
++    }
++
++    private void addNode(int n) {
++        int ts = gp.tileSize;
++        way.add(new double[] { px(NODES[n][0], ts) + offX * 0.5, py(NODES[n][1], ts) + offY * 0.5 });
++    }
++
++    private static double length(int a, int b) { return Math.hypot(NODES[a][0] - NODES[b][0], NODES[a][1] - NODES[b][1]); }
++
++    private static double[][] graphCache;
++
++    private static double[][] graph() {
++        if (graphCache != null) return graphCache;
++        int n = NODES.length;
++        double[][] d = new double[n][n];
++        for (double[] row : d) java.util.Arrays.fill(row, 1e9);
++        for (int a = 0; a < n; a++) {
++            d[a][a] = 0;
++            for (int b : LINKS[a]) d[a][b] = length(a, b);
++        }
++        for (int k = 0; k < n; k++)
++            for (int i = 0; i < n; i++)
++                for (int j = 0; j < n; j++) d[i][j] = Math.min(d[i][j], d[i][k] + d[k][j]);
++        return graphCache = d;
++    }
++
++    private boolean clearLine(double c0, double r0, double c1, double r1) {
++        int steps = (int) Math.ceil(Math.hypot(c1 - c0, r1 - r0) / 3);
++        for (int i = 1; i < steps; i++)
++            if (!gp.tileM.gen.isLand((int) (c0 + (c1 - c0) * i / steps), (int) (r0 + (r1 - r0) * i / steps))) return false;
++        return true;
++    }
++
++    /** Jalan menyusuri rute (pulang atau berangkat). */
++    private void followWay(boolean near) {
++        if (wayAt >= way.size()) {
++            finishWay();
++            return;
++        }
++        double[] p = way.get(wayAt);
++        double dx = p[0] - x, dy = p[1] - y, d = Math.hypot(dx, dy);
++        boolean last = wayAt == way.size() - 1;
++        if (d <= (last ? 6 : 40)) {
++            wayAt++;
++            if (wayAt >= way.size()) finishWay();
++            return;
++        }
++        boolean dark = lastMinute >= DARK || lastMinute < WAKE_FIRST;
++        double v = dark ? RUN_SPEED : Math.max(1.0, speed);
++        if (near && dark && rnd.nextInt(500) == 0) say(LATE[rnd.nextInt(LATE.length)], 90);
++        if (ghost > 0) {                        // buntu lama (pagar / sudut rumah): lewati saja
++            ghost--;
++            move(x + dx / d * v, y + dy / d * v);
++        } else step(dx / d * v, dy / d * v, near);
++    }
++
++    private void finishWay() {
++        walking = false;
++        if (phase == Phase.GOING_HOME) phase = Phase.INSIDE;
++        else {
++            phase = Phase.OUT;
++            way.clear();
++            if (kind == Kind.ROAD) aimNode();
++            else {
++                tx = x;
++                ty = y;
++                if (partner != null) dir = leader ? "right" : "left";
++            }
++        }
++    }
++
++    // ================================================================== diserang zombie
++
++    private boolean exposed() { return phase == Phase.OUT || phase == Phase.GOING_HOME || phase == Phase.COMING_OUT; }
++
++    /** Warga di luar rumah yang paling dekat dengan titik (cx, cy), atau null kalau tidak ada dalam radius. */
++    public static Townsfolk nearestPrey(GamePanel gp, double cx, double cy, double radius) {
++        Townsfolk best = null;
++        double bestSq = radius * radius;
++        for (Townsfolk t : gp.townsfolk) {
++            double dx = t.centerX() - cx, dy = t.centerY() - cy, sq = dx * dx + dy * dy;
++            if (sq < bestSq && t.exposed()) {
++                best = t;
++                bestSq = sq;
++            }
++        }
++        return best;
++    }
++
++    public int centerX() { return (int) x + 24; }
++    public int centerY() { return (int) y + 32; }
++
++    public void hurt(int damage) {
++        if (!exposed()) return;
++        hp -= damage;
++        scared = true;
++        if (hp <= 0) {
++            phase = Phase.DOWN;
++            downTicks = 0;
++            walking = false;
++            bubbleTicks = 0;
++            return;
++        }
++        say(PANIC[rnd.nextInt(PANIC.length)], 60);
++        if (phase != Phase.GOING_HOME) goHome();
++    }
++
+     private void arrive() {
+         walking = false;
+         blocked = 0;
+@@ -238,7 +506,7 @@ public class Townsfolk {
+                 move(sx, sy);
+                 if (free(x + mx * 8, y + my * 8)) detour = 0;
+             } else detourSide = -detourSide;
+-            if (++blocked > 320) giveUp();
++            if (++blocked > (phase == Phase.OUT ? 320 : 200)) giveUp();
+             return;
+         }
+         if (!near || free(nx, ny)) {
+@@ -255,6 +523,10 @@ public class Townsfolk {
+     private void giveUp() {
+         blocked = 0;
+         detour = 0;
++        if (phase != Phase.OUT) {
++            ghost = 100;
++            return;
++        }
+         if (kind == Kind.ROAD) {                            // buntu: balik arah
+             int t = node;
+             node = prevNode;
+@@ -328,6 +600,7 @@ public class Townsfolk {
+     // ================================================================== gambar
+ 
+     public boolean isOnScreen() {
++        if (phase == Phase.INSIDE) return false;
+         int m = gp.tileSize * 4;
+         return Math.abs(x - gp.player.x) < gp.screenWidth / 2 + m && Math.abs(y - gp.player.y) < gp.screenHeight / 2 + m;
+     }
+@@ -336,6 +609,14 @@ public class Townsfolk {
+ 
+     public void draw(Graphics2D g2) {
+         int sx = (int) x - gp.player.x + gp.player.screenX, sy = (int) y - gp.player.y + gp.player.screenY, ts = gp.tileSize;
++        if (phase == Phase.DOWN) {                  // tumbang, lalu memudar
++            java.awt.Composite old = g2.getComposite();
++            float alpha = Math.max(0f, Math.min(1f, (CORPSE_TICKS - downTicks) / (float) FADE_TICKS));
++            g2.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, alpha));
++            look.draw(g2, gp, sx, sy, "dead", "down", Math.min(2, downTicks / 8));
++            g2.setComposite(old);
++            return;
++        }
+         g2.setColor(new Color(0, 0, 0, 100));
+         Gfx.Fx.oval(g2, sx + 10, sy + 44, ts - 20, ts / 4);
+         look.draw(g2, gp, sx, sy, walking ? "walk" : "idle", dir, walking ? tick / 7 % 6 : 0);
+diff --git a/2DGame/src/Entitas/Zombie.java b/2DGame/src/Entitas/Zombie.java
+index 7f2a3c3..569c7e5 100644
+--- a/2DGame/src/Entitas/Zombie.java
++++ b/2DGame/src/Entitas/Zombie.java
+@@ -122,6 +122,15 @@ public class Zombie extends Entity {
+             dy = Tamed.MinionTargeting.centerY(target) - Tamed.MinionTargeting.centerY(this);
+             dist = Math.hypot(dx, dy);
+         }
++        // warga yang telat pulang ikut jadi mangsa kalau lebih dekat
++        Townsfolk prey = Townsfolk.nearestPrey(gp, x + solidArea.x + solidArea.width / 2,
++                y + solidArea.y + solidArea.height / 2, target != null ? Math.min(dist, CHASE_RADIUS) : CHASE_RADIUS);
++        if (prey != null) {
++            target = null;
++            dx = prey.centerX() - (x + solidArea.x + solidArea.width / 2);
++            dy = prey.centerY() - (y + solidArea.y + solidArea.height / 2);
++            dist = Math.hypot(dx, dy);
++        }
+ 
+         if (state == State.ATTACK) {
+             if (++tick >= ATTACK_TICKS) {
+@@ -129,6 +138,7 @@ public class Zombie extends Entity {
+                 frame++;
+                 if (frame == HIT_FRAME && target != null && dist <= REACH + 8)
+                     Tamed.MinionTargeting.applyDamage(gp, target, attackDamage, this);
++                if (frame == HIT_FRAME && prey != null && dist <= REACH + 8) prey.hurt(attackDamage);
+                 if (frame >= 4) {
+                     frame = 0;
+                     if (variant == ATK3) variant = ATK4;          // tebasan kedua
+@@ -138,7 +148,7 @@ public class Zombie extends Entity {
+             return;
+         }
+ 
+-        boolean chasing = target != null && dist < CHASE_RADIUS;
++        boolean chasing = (target != null || prey != null) && dist < CHASE_RADIUS;
+         if (chasing && dist <= REACH) {
+             face(dx, dy);
+             frame = 0;
+diff --git a/2DGame/src/bahan/Village.java b/2DGame/src/bahan/Village.java
+index d1dae32..9e45ed6 100644
+--- a/2DGame/src/bahan/Village.java
++++ b/2DGame/src/bahan/Village.java
+@@ -585,6 +585,17 @@ public final class Village {
+     }
+ 
+     /** Pasang collision semua desa dan buang pohon peta lama di dusun-dusun core. Aman dipanggil berulang. */
++    /** Titik depan pintu rumah (tile) di desa lingkar ke-i (0..2), dipakai warga buat pulang. */
++    public static List<double[]> homeDoors(WorldGen gen, int i) {
++        List<double[]> out = new ArrayList<>();
++        for (Placed p : layout(gen).get(FIRST_ROYAL + i)) {
++            if (p.kind != K_COTTAGE && p.kind != K_LONGHOUSE && p.kind != K_INN && p.kind != K_CHAPEL) continue;
++            double[] sb = Builder.solidBox(p.spec);
++            out.add(new double[] { p.col + sb[0] + sb[2] / 2, p.row + sb[1] + sb[3] + 0.5 });
++        }
++        return out;
++    }
++
+     public static void registerCollisions(GamePanel gp) {
+         WorldGen gen = gp.tileM.gen;
+         if (gen == null) return;

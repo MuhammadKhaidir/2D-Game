@@ -122,6 +122,15 @@ public class Zombie extends Entity {
             dy = Tamed.MinionTargeting.centerY(target) - Tamed.MinionTargeting.centerY(this);
             dist = Math.hypot(dx, dy);
         }
+        // warga yang telat pulang ikut jadi mangsa kalau lebih dekat
+        Townsfolk prey = Townsfolk.nearestPrey(gp, x + solidArea.x + solidArea.width / 2,
+                y + solidArea.y + solidArea.height / 2, target != null ? Math.min(dist, CHASE_RADIUS) : CHASE_RADIUS);
+        if (prey != null) {
+            target = null;
+            dx = prey.centerX() - (x + solidArea.x + solidArea.width / 2);
+            dy = prey.centerY() - (y + solidArea.y + solidArea.height / 2);
+            dist = Math.hypot(dx, dy);
+        }
 
         if (state == State.ATTACK) {
             if (++tick >= ATTACK_TICKS) {
@@ -129,6 +138,7 @@ public class Zombie extends Entity {
                 frame++;
                 if (frame == HIT_FRAME && target != null && dist <= REACH + 8)
                     Tamed.MinionTargeting.applyDamage(gp, target, attackDamage, this);
+                if (frame == HIT_FRAME && prey != null && dist <= REACH + 8) prey.hurt(attackDamage);
                 if (frame >= 4) {
                     frame = 0;
                     if (variant == ATK3) variant = ATK4;          // tebasan kedua
@@ -138,7 +148,7 @@ public class Zombie extends Entity {
             return;
         }
 
-        boolean chasing = target != null && dist < CHASE_RADIUS;
+        boolean chasing = (target != null || prey != null) && dist < CHASE_RADIUS;
         if (chasing && dist <= REACH) {
             face(dx, dy);
             frame = 0;

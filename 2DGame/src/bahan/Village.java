@@ -585,6 +585,17 @@ public final class Village {
     }
 
     /** Pasang collision semua desa dan buang pohon peta lama di dusun-dusun core. Aman dipanggil berulang. */
+    /** Titik depan pintu rumah (tile) di desa lingkar ke-i (0..2), dipakai warga buat pulang. */
+    public static List<double[]> homeDoors(WorldGen gen, int i) {
+        List<double[]> out = new ArrayList<>();
+        for (Placed p : layout(gen).get(FIRST_ROYAL + i)) {
+            if (p.kind != K_COTTAGE && p.kind != K_LONGHOUSE && p.kind != K_INN && p.kind != K_CHAPEL) continue;
+            double[] sb = Builder.solidBox(p.spec);
+            out.add(new double[] { p.col + sb[0] + sb[2] / 2, p.row + sb[1] + sb[3] + 0.5 });
+        }
+        return out;
+    }
+
     public static void registerCollisions(GamePanel gp) {
         WorldGen gen = gp.tileM.gen;
         if (gen == null) return;
