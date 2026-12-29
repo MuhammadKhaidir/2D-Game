@@ -1,0 +1,74 @@
+diff --git a/2DGame/src/Entitas/WarLook.java b/2DGame/src/Entitas/WarLook.java
+index fa1fa24..0d13310 100644
+--- a/2DGame/src/Entitas/WarLook.java
++++ b/2DGame/src/Entitas/WarLook.java
+@@ -13,7 +13,7 @@ import Object.Weapon;
+ 
+ /**
+  * Pasukan Perang, dirakit dari sprite yang sudah ada (nggak ada gambar baru), cuma diwarnai warna pasukan:
+- * swordsman = badan player + armor Dread + pedang, shield man = badan player + armor besi + HeavyShield,
++ * swordsman = badan player + armor Dread + IronHelm + pedang, shield man = badan + armor besi + IronHelm + HeavyShield,
+  * mage = badan player + baju player + WizHat. Arah: 0 bawah, 1 atas, 2 kiri, 3 kanan.
+  */
+ final class WarLook {
+@@ -105,12 +105,8 @@ final class WarLook {
+         BufferedImage skin = read(body);
+         BufferedImage out = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+         draw(out, skin, 0, 0);
+-        if (role == SHIELDMAN) {
+-            shieldmanArmor(out, skin, state, d, frame);
+-        } else if (armor != null) {
+-            BufferedImage torso = armor.getBody(state, frame, DIR[d]), head = armor.getHead(state, frame, DIR[d]);
+-            if (torso != null) draw(out, tint(torso, false), 0, 0);
+-            if (head != null) draw(out, tint(head, false), 0, 0);
++        if (armor != null) {
++            armorAndHelm(out, skin, state, d, frame);
+         } else {
+             draw(out, tint(read(cloth), true), 0, 0);
+             if (!"dead".equals(state)) {                  // topi ikut geseran kepala dibanding pose diam
+@@ -174,15 +170,15 @@ final class WarLook {
+         return new int[] { head.x + head.width / 2, top };
+     }
+ 
+-    /** Zirah besi dipotong pas siluet badan (tanpa bagian yang menonjol) + helm terbuka IronHelm. */
+-    private void shieldmanArmor(BufferedImage out, BufferedImage skin, String state, int d, int frame) {
++    /** Zirah dipotong pas siluet badan (tanpa bagian yang menonjol) + helm terbuka IronHelm. */
++    private void armorAndHelm(BufferedImage out, BufferedImage skin, String state, int d, int frame) {
+         BufferedImage torso = armor.getBody(state, frame, DIR[d]);
+         if (torso != null) {
+             BufferedImage fit = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+             for (int y = 0; y < 64; y++)
+                 for (int x = 0; x < 64; x++)
+                     if ((skin.getRGB(x, y) >>> 24) > 128) fit.setRGB(x, y, torso.getRGB(x, y));
+-            draw(out, tint(fit, false), 0, 0);
++            draw(out, steel(fit), 0, 0);
+         }
+         if ("dead".equals(state)) return;
+         String p = PREFIX[d];
+@@ -206,6 +202,26 @@ final class WarLook {
+         return small;                                    // baja asli, nggak diwarnai
+     }
+ 
++    /** Warna zirah disamakan dengan baja helm; bagian yang berwarna (merah / emas) jadi warna pasukan. */
++    private BufferedImage steel(BufferedImage src) {
++        BufferedImage out = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++        float[] c = new float[3];
++        for (int y = 0; y < 64; y++)
++            for (int x = 0; x < 64; x++) {
++                int p = src.getRGB(x, y);
++                if ((p >>> 24) == 0) continue;
++                Color.RGBtoHSB(p >> 16 & 255, p >> 8 & 255, p & 255, c);
++                if (c[2] > 0.18f) {
++                    int rgb = c[1] > 0.45f ? Color.HSBtoRGB(hue, 0.75f, Math.min(1f, c[2] * 1.15f))
++                            // Dread gelap, jadi diterangkan lebih banyak biar setara besi / helm
++                            : Color.HSBtoRGB(0.12f, 0.07f, Math.min(0.92f, c[2] * (role == SWORDSMAN ? 1.55f : 1.05f)));
++                    p = 0xFF000000 | rgb;
++                }
++                out.setRGB(x, y, p);
++            }
++        return out;
++    }
++
+     private static int[] headShift(BufferedImage idle, BufferedImage skin) {
+         int bx = 0, by = 0;
+         long best = Long.MIN_VALUE;
