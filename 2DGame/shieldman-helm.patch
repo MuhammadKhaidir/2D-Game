@@ -1,0 +1,54 @@
+diff --git a/2DGame/src/Entitas/WarLook.java b/2DGame/src/Entitas/WarLook.java
+index 8487dca..fa1fa24 100644
+--- a/2DGame/src/Entitas/WarLook.java
++++ b/2DGame/src/Entitas/WarLook.java
+@@ -105,7 +105,9 @@ final class WarLook {
+         BufferedImage skin = read(body);
+         BufferedImage out = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+         draw(out, skin, 0, 0);
+-        if (armor != null) {
++        if (role == SHIELDMAN) {
++            shieldmanArmor(out, skin, state, d, frame);
++        } else if (armor != null) {
+             BufferedImage torso = armor.getBody(state, frame, DIR[d]), head = armor.getHead(state, frame, DIR[d]);
+             if (torso != null) draw(out, tint(torso, false), 0, 0);
+             if (head != null) draw(out, tint(head, false), 0, 0);
+@@ -172,6 +174,38 @@ final class WarLook {
+         return new int[] { head.x + head.width / 2, top };
+     }
+ 
++    /** Zirah besi dipotong pas siluet badan (tanpa bagian yang menonjol) + helm terbuka IronHelm. */
++    private void shieldmanArmor(BufferedImage out, BufferedImage skin, String state, int d, int frame) {
++        BufferedImage torso = armor.getBody(state, frame, DIR[d]);
++        if (torso != null) {
++            BufferedImage fit = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++            for (int y = 0; y < 64; y++)
++                for (int x = 0; x < 64; x++)
++                    if ((skin.getRGB(x, y) >>> 24) > 128) fit.setRGB(x, y, torso.getRGB(x, y));
++            draw(out, tint(fit, false), 0, 0);
++        }
++        if ("dead".equals(state)) return;
++        String p = PREFIX[d];
++        if ("walk".equals(state)) {                      // jalan punya gambar helm per frame
++            draw(out, helm(p + "Walk (" + (frame + 1) + ")"), 0, 0);
++        } else {                                         // diam / serang: helm diam ikut geseran kepala
++            int[] o = headShift(read(p + "Idle1"), skin);
++            draw(out, helm(p + "Idle (1)"), o[0], o[1]);
++        }
++    }
++
++    /** IronHelm itu 128x128 (2x sprite badan) dan bawa gambar muka sendiri: dikecilkan, mukanya dibuang. */
++    private BufferedImage helm(String name) {
++        BufferedImage big = read("IronHelm" + name);
++        BufferedImage small = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++        for (int y = 0; y < 64; y++)
++            for (int x = 0; x < 64; x++) {
++                int p = big.getRGB(x * 2, y * 2), r = p >> 16 & 255, b = p & 255;
++                if ((p >>> 24) > 128 && r - b <= 28) small.setRGB(x, y, p | 0xFF000000);
++            }
++        return small;                                    // baja asli, nggak diwarnai
++    }
++
+     private static int[] headShift(BufferedImage idle, BufferedImage skin) {
+         int bx = 0, by = 0;
+         long best = Long.MIN_VALUE;

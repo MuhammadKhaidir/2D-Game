@@ -1,0 +1,435 @@
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 0effec5..9fa4456 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -562,13 +562,13 @@ public class Townsfolk {
+                 : "left".equals(dir) ? new int[] { 1, 0 } : new int[] { 6, 0 };
+         java.awt.image.BufferedImage cell = shieldSheet.getSubimage(c[0] * 64, c[1] * 64, 64, 64);
+         Rectangle b = opaque(cell);
+-        int[] h = hand(look.frame(state, dir, frame));
++        int[] h = hand(look.frame(state, dir, frame), dir);
+         double k = size / 64.0;
+         g2.drawImage(cell.getSubimage(b.x, b.y, b.width, b.height), wx + (int) ((h[0] - b.width / 2.0) * k),
+                 wy + (int) ((h[1] - b.height / 2.0) * k), (int) (b.width * k), (int) (b.height * k), null);
+     }
+ 
+-    private static Rectangle opaque(java.awt.image.BufferedImage img) {
++    static Rectangle opaque(java.awt.image.BufferedImage img) {
+         Rectangle r = null;
+         for (int y = 0; y < img.getHeight(); y++)
+             for (int x = 0; x < img.getWidth(); x++)
+@@ -580,7 +580,7 @@ public class Townsfolk {
+     }
+ 
+     /** Titik genggam di frame 64x64: piksel kulit setinggi pinggang di sisi tangan yang memegang. */
+-    private int[] hand(java.awt.image.BufferedImage body) {
++    static int[] hand(java.awt.image.BufferedImage body, String dir) {
+         int top = opaque(body).y;
+         int sumX = 0, sumY = 0, n = 0, edge = "up".equals(dir) || "right".equals(dir) ? -1 : 99;
+         boolean rightSide = "up".equals(dir);
+diff --git a/2DGame/src/Entitas/WarLook.java b/2DGame/src/Entitas/WarLook.java
+new file mode 100644
+index 0000000..8487dca
+--- /dev/null
++++ b/2DGame/src/Entitas/WarLook.java
+@@ -0,0 +1,229 @@
++package Entitas;
++
++import java.awt.Color;
++import java.awt.Graphics2D;
++import java.awt.image.BufferedImage;
++import java.io.IOException;
++import java.io.InputStream;
++import javax.imageio.ImageIO;
++
++import Item.ArmorSet;
++import Object.PlayerArmor;
++import Object.Weapon;
++
++/**
++ * Pasukan Perang, dirakit dari sprite yang sudah ada (nggak ada gambar baru), cuma diwarnai warna pasukan:
++ * swordsman = badan player + armor Dread + pedang, shield man = badan player + armor besi + HeavyShield,
++ * mage = badan player + baju player + WizHat. Arah: 0 bawah, 1 atas, 2 kiri, 3 kanan.
++ */
++final class WarLook {
++
++    static final int SWORDSMAN = 0, SHIELDMAN = 1, MAGE = 2;
++
++    final BufferedImage[][] walk = new BufferedImage[4][6];
++    final BufferedImage[] idle = new BufferedImage[4];
++    final BufferedImage[][][] attack = new BufferedImage[4][2][4];
++    final BufferedImage[][][] swordFx = new BufferedImage[4][2][4];
++    final BufferedImage[][] dead = new BufferedImage[4][3];
++
++    private static final WarLook[][] CACHE = new WarLook[3][2];
++
++    static synchronized WarLook get(int role, boolean evil) {
++        int s = evil ? 1 : 0;
++        if (CACHE[role][s] == null) CACHE[role][s] = new WarLook(role, evil);
++        return CACHE[role][s];
++    }
++
++    private static final String[] PREFIX = { "Front", "Back", "Left", "Right" };
++    private static final String[] DIR = { "down", "up", "left", "right" };
++
++    private final int role;
++    private final float hue;
++    private final PlayerArmor armor;
++    private final Weapon sword;
++    private final BufferedImage shield;
++    private final BufferedImage[] hat = new BufferedImage[4];   // per arah, sudah dipotong rapat
++
++    private WarLook(int role, boolean evil) {
++        this.role = role;
++        hue = evil ? 0.99f : 0.61f;          // hue dipakai tint() di bawah
++        armor = role == MAGE ? null : PlayerArmor.of(role == SWORDSMAN ? ArmorSet.DREAD : ArmorSet.IRON);
++        sword = role == SWORDSMAN ? new Weapon("Town Sword", "Sword") : null;
++        shield = role == SHIELDMAN ? tint(read("HeavyShield"), true) : null;
++        if (role == MAGE) loadHat();
++
++        for (int d = 0; d < 4; d++) {
++            String p = PREFIX[d];
++            for (int i = 0; i < 6; i++)
++                walk[d][i] = stand("walk", d, i, p + "Walk" + (i + 1), "Cloth" + p + "Walk (" + (i + 1) + ")");
++            idle[d] = stand("idle", d, 0, p + "Idle1", "Cloth" + p + "Idle");
++            for (int st = 0; st < 2; st++)
++                for (int i = 0; i < 4; i++) {
++                    if (role == MAGE) {                  // dorong tangan = serangan tanpa senjata
++                        attack[d][st][i] = compose("atk3", d, i, p + " (" + (i + 1) + ")", "BaseCloth" + p + " (" + (i + 1) + ")");
++                    } else if (role == SHIELDMAN) {      // hantam perisai: sel perisai pas dengan frame serangan 2
++                        BufferedImage out = compose("atk2", d, i, p + "Swing (" + (i + 1) + ")", null);
++                        int row = d == 1 ? 5 : d == 3 ? 6 : d == 2 ? 7 : 4;
++                        draw(out, shield.getSubimage((4 + i) * 64, row * 64, 64, 64), 0, 0);
++                        attack[d][st][i] = out;
++                    } else {
++                        attack[d][st][i] = compose(st == 0 ? "atk1" : "atk2", d, i,
++                                p + (st == 0 ? "Attack" : "Swing") + " (" + (i + 1) + ")", null);
++                        swordFx[d][st][i] = read((st == 0 ? "Sword" + p : "Swing" + p) + " (" + (i + 1) + ")");
++                    }
++                }
++            for (int i = 0; i < 3; i++)
++                dead[d][i] = compose("dead", d, i, "Char" + p + "Dead (" + (i + 1) + ")", "CharDead" + p + "Cloth (" + (i + 1) + ")");
++        }
++    }
++
++    /** Diam / jalan: badan + pakaian, plus pedang atau perisai di tangan. */
++    private BufferedImage stand(String state, int d, int frame, String body, String cloth) {
++        BufferedImage skin = read(body);
++        BufferedImage worn = compose(state, d, frame, body, cloth);
++        BufferedImage out = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++        Graphics2D g = out.createGraphics();
++        boolean behind = d == 1 || d == 2;               // tangan kanan ada di sisi jauh
++        if (sword != null) HeldWeapon.draw(g, sword, true, state, DIR[d], frame, skin, 0, 0, 64);
++        if (shield != null && behind) shieldInHand(g, skin, d);
++        g.drawImage(worn, 0, 0, null);
++        if (sword != null) HeldWeapon.draw(g, sword, false, state, DIR[d], frame, skin, 0, 0, 64);
++        if (shield != null && !behind) shieldInHand(g, skin, d);
++        g.dispose();
++        return out;
++    }
++
++    private void shieldInHand(Graphics2D g, BufferedImage skin, int d) {
++        int[] col = { 0, 2, 1, 6 };
++        BufferedImage cell = shield.getSubimage(col[d] * 64, 0, 64, 64);
++        java.awt.Rectangle b = Townsfolk.opaque(cell);
++        int[] h = Townsfolk.hand(skin, DIR[d]);
++        g.drawImage(cell.getSubimage(b.x, b.y, b.width, b.height), h[0] - b.width / 2, h[1] - b.height / 2, null);
++    }
++
++    private BufferedImage compose(String state, int d, int frame, String body, String cloth) {
++        BufferedImage skin = read(body);
++        BufferedImage out = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++        draw(out, skin, 0, 0);
++        if (armor != null) {
++            BufferedImage torso = armor.getBody(state, frame, DIR[d]), head = armor.getHead(state, frame, DIR[d]);
++            if (torso != null) draw(out, tint(torso, false), 0, 0);
++            if (head != null) draw(out, tint(head, false), 0, 0);
++        } else {
++            draw(out, tint(read(cloth), true), 0, 0);
++            if (!"dead".equals(state)) {                  // topi ikut geseran kepala dibanding pose diam
++                int[] o = headShift(read(PREFIX[d] + "Idle1"), skin);
++                // pinggiran topi duduk di dahi (6 baris di bawah ubun-ubun), mata tetap kelihatan
++                int[] head = headTop(read(PREFIX[d] + "Idle1"));
++                draw(out, hat[d], head[0] - hat[d].getWidth() / 2 + o[0], head[1] + 7 - hat[d].getHeight() + o[1]);
++            }
++        }
++        return out;
++    }
++
++    /**
++     * Sel WizHat.png (64x64) yang dipakai: depan / belakang = kerucut tegak simetris (kolom 0 baris 4),
++     * samping = ujungnya rebah ke belakang (kolom 6 baris 0, dicermin buat hadap kiri).
++     */
++    private void loadHat() {
++        BufferedImage sheet = read("WizHat");
++        BufferedImage upright = trim(sheet.getSubimage(0, 4 * 64, 64, 64));
++        BufferedImage side = trim(sheet.getSubimage(6 * 64, 0, 64, 64));
++        BufferedImage mirror = new BufferedImage(side.getWidth(), side.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        Graphics2D g = mirror.createGraphics();
++        g.drawImage(side, side.getWidth(), 0, -side.getWidth(), side.getHeight(), null);
++        g.dispose();
++        hat[0] = hat[1] = tintHat(upright);
++        hat[2] = tintHat(mirror);
++        hat[3] = tintHat(side);
++    }
++
++    /** Buang bayangan tembus pandang di bawah topi, lalu potong rapat. */
++    private static BufferedImage trim(BufferedImage cell) {
++        BufferedImage clean = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++        for (int y = 0; y < 64; y++)
++            for (int x = 0; x < 64; x++)
++                if ((cell.getRGB(x, y) >>> 24) > 240) clean.setRGB(x, y, cell.getRGB(x, y));
++        java.awt.Rectangle b = Townsfolk.opaque(clean);
++        return clean.getSubimage(b.x, b.y, b.width, b.height);
++    }
++
++    /** Kain topi ikut warna pasukan (digelapkan dikit), pita merahnya jadi emas. */
++    private BufferedImage tintHat(BufferedImage src) {
++        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        float[] c = new float[3];
++        for (int y = 0; y < src.getHeight(); y++)
++            for (int x = 0; x < src.getWidth(); x++) {
++                int p = src.getRGB(x, y);
++                if ((p >>> 24) == 0) continue;
++                Color.RGBtoHSB(p >> 16 & 255, p >> 8 & 255, p & 255, c);
++                boolean band = c[1] > 0.4f && (c[0] > 0.85f || c[0] < 0.05f);
++                int rgb = band ? Color.HSBtoRGB(0.12f, 0.8f, Math.min(1f, c[2] * 1.25f))
++                        : Color.HSBtoRGB(hue, Math.max(0.7f, c[1]), c[2] * 0.78f);
++                out.setRGB(x, y, c[2] < 0.3f ? 0xFF161420 : rgb);
++            }
++        return out;
++    }
++
++    /** {tengah x, baris teratas} kepala di frame diam. */
++    private static int[] headTop(BufferedImage idle) {
++        int top = Townsfolk.opaque(idle).y;
++        java.awt.Rectangle head = Townsfolk.opaque(idle.getSubimage(0, top, 64, 8));
++        return new int[] { head.x + head.width / 2, top };
++    }
++
++    private static int[] headShift(BufferedImage idle, BufferedImage skin) {
++        int bx = 0, by = 0;
++        long best = Long.MIN_VALUE;
++        for (int dy = -8; dy <= 20; dy++)
++            for (int dx = -14; dx <= 14; dx++) {
++                long score = 0;
++                for (int y = 15; y <= 25; y++)
++                    for (int x = 25; x <= 39; x++) {
++                        int p = idle.getRGB(x, y);
++                        if ((p >>> 24) < 128) continue;
++                        score += skin.getRGB(x + dx, y + dy) == p ? 300 : (skin.getRGB(x + dx, y + dy) >>> 24) < 128 ? -100 : 0;
++                    }
++                score -= Math.abs(dx) + Math.abs(dy);
++                if (score > best) { best = score; bx = dx; by = dy; }
++            }
++        return new int[] { bx, by };
++    }
++
++    /**
++     * Ganti warna ke warna pasukan, terang-gelapnya tetap. Piksel berwarna dipindah hue-nya; abu-abu dikasih semburat.
++     * cloth = kain / topi: abu-abunya diwarnai penuh.
++     */
++    private BufferedImage tint(BufferedImage src, boolean cloth) {
++        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        float[] c = new float[3];
++        for (int y = 0; y < src.getHeight(); y++)
++            for (int x = 0; x < src.getWidth(); x++) {
++                int p = src.getRGB(x, y);
++                if ((p >>> 24) == 0) continue;
++                Color.RGBtoHSB(p >> 16 & 255, p >> 8 & 255, p & 255, c);
++                if (c[2] > 0.18f && !(c[2] > 0.95f && c[1] < 0.05f)) {   // putih polos = efek tebasan, dibiarkan
++                    float sat = c[1] > 0.3f ? c[1] : cloth ? 0.65f : 0.28f;
++                    p = (p & 0xFF000000) | (Color.HSBtoRGB(hue, sat, c[2]) & 0xFFFFFF);
++                }
++                out.setRGB(x, y, p);
++            }
++        return out;
++    }
++
++    private static void draw(BufferedImage on, BufferedImage img, int x, int y) {
++        Graphics2D g = on.createGraphics();
++        g.drawImage(img, x, y, null);
++        g.dispose();
++    }
++
++    private static BufferedImage read(String name) {
++        try (InputStream in = WarLook.class.getResourceAsStream("/Aset/" + name + ".png")) {
++            if (in != null) return ImageIO.read(in);
++        } catch (IOException e) {
++            e.printStackTrace();
++        }
++        System.err.println("[WarLook] sprite nggak ketemu: " + name);
++        return new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
++    }
++}
+diff --git a/2DGame/src/Entitas/WarSprites.java b/2DGame/src/Entitas/WarSprites.java
+index 000ebf0..9d0f847 100644
+--- a/2DGame/src/Entitas/WarSprites.java
++++ b/2DGame/src/Entitas/WarSprites.java
+@@ -19,6 +19,9 @@ public final class WarSprites {
+     public static final int JUGGERNAUT = 4;    // Juggernaut (jagoan Kerajaan Baik): zirah baja + kapak, animasi pukul dari JuggernautLook
+     public static final int PANGLIMA = 5;      // Panglima Merah (jagoan Kerajaan Musuh): Guardian merah yang lebih besar
+ 
++    public static final int SHIELD_GOOD = 6;   // shield man biru
++    public static final int SHIELD_EVIL = 7;   // shield man merah
++
+     public static final int WALK_FRAMES = 6;
+     public static final int ATTACK_FRAMES = 4;
+     public static final int JUGGERNAUT_ATTACK_FRAMES = JuggernautLook.PUNCH_FRAMES;   // 8 (ayunan kapak)
+@@ -39,15 +42,19 @@ public final class WarSprites {
+         return kind == JUGGERNAUT ? JUGGERNAUT_ATTACK_FRAMES : ATTACK_FRAMES;
+     }
+ 
++    /** Tampilan pasukan biasa (lihat WarLook). */
++    private static WarLook look(int kind) {
++        boolean evil = kind == KNIGHT_EVIL || kind == WIZARD_EVIL || kind == SHIELD_EVIL;
++        int role = isWizard(kind) ? WarLook.MAGE : kind >= SHIELD_GOOD ? WarLook.SHIELDMAN : WarLook.SWORDSMAN;
++        return WarLook.get(role, evil);
++    }
++
+     public static BufferedImage walk(int kind, int dir, int frame) {
+         int f = Math.floorMod(frame, WALK_FRAMES);
+         switch (kind) {
+-            case KNIGHT_GOOD: return GuardianLook.get().walk[dir][f];
+-            case KNIGHT_EVIL:
+             case PANGLIMA:    return GuardianLook.getHostile().walk[dir][f];
+             case JUGGERNAUT:  return JuggernautLook.get().walk[dir][f];
+-            case WIZARD_GOOD: return RoyalWizardLook.get().walk[dir][f];
+-            default:          return WizardLook.get().walk[dir][f];
++            default:          return look(kind).walk[dir][f];
+         }
+     }
+ 
+@@ -58,36 +65,30 @@ public final class WarSprites {
+ 
+     public static BufferedImage idle(int kind, int dir) {
+         switch (kind) {
+-            case KNIGHT_GOOD: return GuardianLook.get().idle[dir][0];
+-            case KNIGHT_EVIL:
+             case PANGLIMA:    return GuardianLook.getHostile().idle[dir][0];
+             case JUGGERNAUT:  return JuggernautLook.get().idle[dir];
+-            case WIZARD_GOOD: return RoyalWizardLook.get().idle[dir];
+-            default:          return WizardLook.get().idle[dir][0];
++            default:          return look(kind).idle[dir];
+         }
+     }
+ 
+-    /** Frame serang (ksatria: tusuk / tebas lewat style 0..1) atau frame cast (wizard, style diabaikan). frame 0..3 (Juggernaut 0..7). */
++    /** Frame serang (swordsman / Panglima: tusuk atau tebas lewat style 0..1). frame 0..3 (Juggernaut 0..7). */
+     public static BufferedImage attack(int kind, int dir, int style, int frame) {
+         int f = Math.max(0, Math.min(attackFrames(kind) - 1, frame));
+         int s = style & 1;
+         switch (kind) {
+-            case KNIGHT_GOOD: return GuardianLook.get().attack[dir][s][f];
+-            case KNIGHT_EVIL:
+             case PANGLIMA:    return GuardianLook.getHostile().attack[dir][s][f];
+             case JUGGERNAUT:  return JuggernautLook.get().punch[dir][f];
+-            case WIZARD_GOOD: return RoyalWizardLook.get().cast[dir][f];
+-            default:          return WizardLook.get().cast[dir][f];
++            default:          return look(kind).attack[dir][s][f];
+         }
+     }
+ 
+-    /** Pedang + efek tebasan yang digambar di atas badan ksatria / Panglima. Wizard dan Juggernaut (kapaknya sudah menyatu di frame): null. */
++    /** Pedang + efek tebasan di atas badan swordsman / Panglima. Lainnya null. */
+     public static BufferedImage blade(int kind, int dir, int style, int frame) {
+         int f = Math.max(0, Math.min(ATTACK_FRAMES - 1, frame));
+         int s = style & 1;
+         switch (kind) {
+-            case KNIGHT_GOOD: return GuardianLook.get().swordFx[dir][s][f];
+-            case KNIGHT_EVIL:
++            case KNIGHT_GOOD:
++            case KNIGHT_EVIL: return look(kind).swordFx[dir][s][f];
+             case PANGLIMA:    return GuardianLook.getHostile().swordFx[dir][s][f];
+             default:          return null;
+         }
+@@ -124,14 +125,10 @@ public final class WarSprites {
+         public void drawAir(Graphics2D g2, int cx, int cy, int ts) { fx.drawAir(g2, cx, cy, ts); }
+     }
+ 
+-    /** Frame mati wizard (frame 0..2). Ksatria nggak punya frame mati: dikembalikan frame diam (arena memutarnya sendiri). */
++    /** Frame mati pasukan biasa (frame 0..2). Jagoan: frame diam (arena memutarnya sendiri). */
+     public static BufferedImage dead(int kind, int dir, int frame) {
+-        int f = Math.max(0, Math.min(DEAD_FRAMES - 1, frame));
+-        switch (kind) {
+-            case WIZARD_GOOD: return RoyalWizardLook.get().dead[dir][f];
+-            case WIZARD_EVIL: return WizardLook.get().dead[dir][f];
+-            default:          return idle(kind, dir);
+-        }
++        if (isHero(kind)) return idle(kind, dir);
++        return look(kind).dead[dir][Math.max(0, Math.min(DEAD_FRAMES - 1, frame))];
+     }
+ 
+     /** Versi putih frame (kilat kena pukul), sama kayak yang dipakai Guardian / Wizard. */
+diff --git a/2DGame/src/World/WarArena.java b/2DGame/src/World/WarArena.java
+index 092fb0c..b65cb1a 100644
+--- a/2DGame/src/World/WarArena.java
++++ b/2DGame/src/World/WarArena.java
+@@ -27,13 +27,13 @@ import Main.GamePanel;
+ /**
+  * PERANG: Kerajaan Baik lawan Kerajaan Musuh, di arena.
+  *
+- * Tiap pasukan 50 prajurit: 40 ksatria (Guardian biru / merah) + 10 wizard (Royal Wizard / Wizard api), ditambah 1 jagoan:
++ * Tiap pasukan 50 prajurit: 20 swordsman + 20 shield man + 10 mage (biru / merah, lihat WarLook), ditambah 1 jagoan:
+  * Juggernaut di Kerajaan Baik, Panglima Merah di Kerajaan Musuh. Perang cuma dimulai
+  * kalau player menyetujui lewat dialog (tekan [K] di dunia luar, lalu [Enter] atau klik "Mulai Perang"). Player
+  * jadi penonton: dunia berhenti selama perang, lalu balik persis seperti sebelumnya.
+  *
+  * Perang ini simulasi mandiri di arena (bukan Guardian / Wizard dunia asli), jadi nggak ngubah isi dunia, quest, atau save.
+- * Sprite-nya sama dengan yang dipakai Guardian dan Wizard asli (lihat {@link WarSprites}).
++ * Sprite pasukan dirakit dari sprite yang sudah ada (WarLook) (lihat {@link WarSprites}).
+  *
+  * Alur: CONFIRM (minta persetujuan) -> COUNTDOWN (3 detik, pasukan berbaris) -> BATTLE -> RESULT.
+  * Selama COUNTDOWN / BATTLE, [ESC] membuka konfirmasi "hentikan perang?", [SPASI] ditahan = 3x lebih cepat.
+@@ -185,7 +185,8 @@ public final class WarArena {
+     private enum Phase { OFF, CONFIRM, COUNTDOWN, BATTLE, STOP_CONFIRM, RESULT }
+ 
+     private static final class Unit {
+-        final int id, side, kind;
++        final int id, side;
++        int kind;
+         final boolean wizard, hero;
+         final double speedMul;
+         final int bias;                    // sisi belok kalau jalannya penuh (-1 / +1)
+@@ -402,6 +403,11 @@ public final class WarArena {
+         double edge = side == 0 ? playL : playR;
+         double fieldH = playB - playT;
+         double px, py;
++        if (!wizard && !u.hero) {   // shield man di barisan depan (20), swordsman di belakangnya (20)
++            int k = i - WIZARDS_PER_TEAM;
++            if (k / 8 > 2 || (k / 8 == 2 && k % 2 == 0))
++                u.kind = side == 0 ? WarSprites.SHIELD_GOOD : WarSprites.SHIELD_EVIL;
++        }
+         if (wizard) {
+             int col = i / 5, row = i % 5;
+             px = edge + sign * (34 + col * 34);
+@@ -1076,7 +1082,7 @@ public final class WarArena {
+             g2.fillRect(0, 0, W, H);
+             drawModal(g2, "PERANG DUA KERAJAAN", COL_ACCENT, new String[] {
+                     "Kerajaan Baik melawan Kerajaan Musuh di arena.",
+-                    "Tiap pasukan: " + TEAM_SIZE + " prajurit (" + KNIGHTS_PER_TEAM + " ksatria + " + WIZARDS_PER_TEAM + " wizard) + 1 jagoan.",
++                    "Tiap pasukan: " + TEAM_SIZE + " prajurit (" + KNIGHTS_PER_TEAM + " swordsman & shield man + " + WIZARDS_PER_TEAM + " mage) + 1 jagoan.",
+                     "Juggernaut (Baik) vs Panglima Merah (Musuh).",
+                     "Kamu menonton; dunia berhenti sampai perang selesai.",
+                     "",
+@@ -1282,9 +1288,9 @@ public final class WarArena {
+ 
+         BufferedImage img, blade = null;
+         if (u.dead) {
+-            if (u.wizard) {
++            if (!u.hero) {
+                 img = WarSprites.dead(u.kind, u.dir, u.deadTimer / 8);
+-            } else {   // ksatria nggak punya frame mati: rebah ke samping
++            } else {   // jagoan nggak punya frame mati: rebah ke samping
+                 img = WarSprites.idle(u.kind, u.dir);
+                 double ang = Math.toRadians((u.side == 0 ? 82 : -82) * Math.min(1.0, u.deadTimer / 8.0));
+                 g2.rotate(ang, cx, fy);
+@@ -1423,7 +1429,7 @@ public final class WarArena {
+         g2.drawRect(x, 24, bw, bh);
+         g2.setFont(FONT_SMALL);
+         g2.setColor(COL_TEXT);
+-        String info = "Hidup " + alive + "/" + TEAM_TOTAL + "  Ksatria " + knights + "  Wizard " + wizards + "  Jagoan " + heroes;
++        String info = "Hidup " + alive + "/" + TEAM_TOTAL + "  Prajurit " + knights + "  Mage " + wizards + "  Jagoan " + heroes;
+         fm = g2.getFontMetrics();
+         g2.drawString(info, rightAligned ? edge - fm.stringWidth(info) : edge, 52);
+     }

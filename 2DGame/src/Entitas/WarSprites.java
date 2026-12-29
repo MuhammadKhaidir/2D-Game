@@ -19,6 +19,9 @@ public final class WarSprites {
     public static final int JUGGERNAUT = 4;    // Juggernaut (jagoan Kerajaan Baik): zirah baja + kapak, animasi pukul dari JuggernautLook
     public static final int PANGLIMA = 5;      // Panglima Merah (jagoan Kerajaan Musuh): Guardian merah yang lebih besar
 
+    public static final int SHIELD_GOOD = 6;   // shield man biru
+    public static final int SHIELD_EVIL = 7;   // shield man merah
+
     public static final int WALK_FRAMES = 6;
     public static final int ATTACK_FRAMES = 4;
     public static final int JUGGERNAUT_ATTACK_FRAMES = JuggernautLook.PUNCH_FRAMES;   // 8 (ayunan kapak)
@@ -39,15 +42,19 @@ public final class WarSprites {
         return kind == JUGGERNAUT ? JUGGERNAUT_ATTACK_FRAMES : ATTACK_FRAMES;
     }
 
+    /** Tampilan pasukan biasa (lihat WarLook). */
+    private static WarLook look(int kind) {
+        boolean evil = kind == KNIGHT_EVIL || kind == WIZARD_EVIL || kind == SHIELD_EVIL;
+        int role = isWizard(kind) ? WarLook.MAGE : kind >= SHIELD_GOOD ? WarLook.SHIELDMAN : WarLook.SWORDSMAN;
+        return WarLook.get(role, evil);
+    }
+
     public static BufferedImage walk(int kind, int dir, int frame) {
         int f = Math.floorMod(frame, WALK_FRAMES);
         switch (kind) {
-            case KNIGHT_GOOD: return GuardianLook.get().walk[dir][f];
-            case KNIGHT_EVIL:
             case PANGLIMA:    return GuardianLook.getHostile().walk[dir][f];
             case JUGGERNAUT:  return JuggernautLook.get().walk[dir][f];
-            case WIZARD_GOOD: return RoyalWizardLook.get().walk[dir][f];
-            default:          return WizardLook.get().walk[dir][f];
+            default:          return look(kind).walk[dir][f];
         }
     }
 
@@ -58,36 +65,30 @@ public final class WarSprites {
 
     public static BufferedImage idle(int kind, int dir) {
         switch (kind) {
-            case KNIGHT_GOOD: return GuardianLook.get().idle[dir][0];
-            case KNIGHT_EVIL:
             case PANGLIMA:    return GuardianLook.getHostile().idle[dir][0];
             case JUGGERNAUT:  return JuggernautLook.get().idle[dir];
-            case WIZARD_GOOD: return RoyalWizardLook.get().idle[dir];
-            default:          return WizardLook.get().idle[dir][0];
+            default:          return look(kind).idle[dir];
         }
     }
 
-    /** Frame serang (ksatria: tusuk / tebas lewat style 0..1) atau frame cast (wizard, style diabaikan). frame 0..3 (Juggernaut 0..7). */
+    /** Frame serang (swordsman / Panglima: tusuk atau tebas lewat style 0..1). frame 0..3 (Juggernaut 0..7). */
     public static BufferedImage attack(int kind, int dir, int style, int frame) {
         int f = Math.max(0, Math.min(attackFrames(kind) - 1, frame));
         int s = style & 1;
         switch (kind) {
-            case KNIGHT_GOOD: return GuardianLook.get().attack[dir][s][f];
-            case KNIGHT_EVIL:
             case PANGLIMA:    return GuardianLook.getHostile().attack[dir][s][f];
             case JUGGERNAUT:  return JuggernautLook.get().punch[dir][f];
-            case WIZARD_GOOD: return RoyalWizardLook.get().cast[dir][f];
-            default:          return WizardLook.get().cast[dir][f];
+            default:          return look(kind).attack[dir][s][f];
         }
     }
 
-    /** Pedang + efek tebasan yang digambar di atas badan ksatria / Panglima. Wizard dan Juggernaut (kapaknya sudah menyatu di frame): null. */
+    /** Pedang + efek tebasan di atas badan swordsman / Panglima. Lainnya null. */
     public static BufferedImage blade(int kind, int dir, int style, int frame) {
         int f = Math.max(0, Math.min(ATTACK_FRAMES - 1, frame));
         int s = style & 1;
         switch (kind) {
-            case KNIGHT_GOOD: return GuardianLook.get().swordFx[dir][s][f];
-            case KNIGHT_EVIL:
+            case KNIGHT_GOOD:
+            case KNIGHT_EVIL: return look(kind).swordFx[dir][s][f];
             case PANGLIMA:    return GuardianLook.getHostile().swordFx[dir][s][f];
             default:          return null;
         }
@@ -124,14 +125,10 @@ public final class WarSprites {
         public void drawAir(Graphics2D g2, int cx, int cy, int ts) { fx.drawAir(g2, cx, cy, ts); }
     }
 
-    /** Frame mati wizard (frame 0..2). Ksatria nggak punya frame mati: dikembalikan frame diam (arena memutarnya sendiri). */
+    /** Frame mati pasukan biasa (frame 0..2). Jagoan: frame diam (arena memutarnya sendiri). */
     public static BufferedImage dead(int kind, int dir, int frame) {
-        int f = Math.max(0, Math.min(DEAD_FRAMES - 1, frame));
-        switch (kind) {
-            case WIZARD_GOOD: return RoyalWizardLook.get().dead[dir][f];
-            case WIZARD_EVIL: return WizardLook.get().dead[dir][f];
-            default:          return idle(kind, dir);
-        }
+        if (isHero(kind)) return idle(kind, dir);
+        return look(kind).dead[dir][Math.max(0, Math.min(DEAD_FRAMES - 1, frame))];
     }
 
     /** Versi putih frame (kilat kena pukul), sama kayak yang dipakai Guardian / Wizard. */

@@ -27,13 +27,13 @@ import Main.GamePanel;
 /**
  * PERANG: Kerajaan Baik lawan Kerajaan Musuh, di arena.
  *
- * Tiap pasukan 50 prajurit: 40 ksatria (Guardian biru / merah) + 10 wizard (Royal Wizard / Wizard api), ditambah 1 jagoan:
+ * Tiap pasukan 50 prajurit: 20 swordsman + 20 shield man + 10 mage (biru / merah, lihat WarLook), ditambah 1 jagoan:
  * Juggernaut di Kerajaan Baik, Panglima Merah di Kerajaan Musuh. Perang cuma dimulai
  * kalau player menyetujui lewat dialog (tekan [K] di dunia luar, lalu [Enter] atau klik "Mulai Perang"). Player
  * jadi penonton: dunia berhenti selama perang, lalu balik persis seperti sebelumnya.
  *
  * Perang ini simulasi mandiri di arena (bukan Guardian / Wizard dunia asli), jadi nggak ngubah isi dunia, quest, atau save.
- * Sprite-nya sama dengan yang dipakai Guardian dan Wizard asli (lihat {@link WarSprites}).
+ * Sprite pasukan dirakit dari sprite yang sudah ada (WarLook) (lihat {@link WarSprites}).
  *
  * Alur: CONFIRM (minta persetujuan) -> COUNTDOWN (3 detik, pasukan berbaris) -> BATTLE -> RESULT.
  * Selama COUNTDOWN / BATTLE, [ESC] membuka konfirmasi "hentikan perang?", [SPASI] ditahan = 3x lebih cepat.
@@ -185,7 +185,8 @@ public final class WarArena {
     private enum Phase { OFF, CONFIRM, COUNTDOWN, BATTLE, STOP_CONFIRM, RESULT }
 
     private static final class Unit {
-        final int id, side, kind;
+        final int id, side;
+        int kind;
         final boolean wizard, hero;
         final double speedMul;
         final int bias;                    // sisi belok kalau jalannya penuh (-1 / +1)
@@ -402,6 +403,11 @@ public final class WarArena {
         double edge = side == 0 ? playL : playR;
         double fieldH = playB - playT;
         double px, py;
+        if (!wizard && !u.hero) {   // shield man di barisan depan (20), swordsman di belakangnya (20)
+            int k = i - WIZARDS_PER_TEAM;
+            if (k / 8 > 2 || (k / 8 == 2 && k % 2 == 0))
+                u.kind = side == 0 ? WarSprites.SHIELD_GOOD : WarSprites.SHIELD_EVIL;
+        }
         if (wizard) {
             int col = i / 5, row = i % 5;
             px = edge + sign * (34 + col * 34);
@@ -1076,7 +1082,7 @@ public final class WarArena {
             g2.fillRect(0, 0, W, H);
             drawModal(g2, "PERANG DUA KERAJAAN", COL_ACCENT, new String[] {
                     "Kerajaan Baik melawan Kerajaan Musuh di arena.",
-                    "Tiap pasukan: " + TEAM_SIZE + " prajurit (" + KNIGHTS_PER_TEAM + " ksatria + " + WIZARDS_PER_TEAM + " wizard) + 1 jagoan.",
+                    "Tiap pasukan: " + TEAM_SIZE + " prajurit (" + KNIGHTS_PER_TEAM + " swordsman & shield man + " + WIZARDS_PER_TEAM + " mage) + 1 jagoan.",
                     "Juggernaut (Baik) vs Panglima Merah (Musuh).",
                     "Kamu menonton; dunia berhenti sampai perang selesai.",
                     "",
@@ -1282,9 +1288,9 @@ public final class WarArena {
 
         BufferedImage img, blade = null;
         if (u.dead) {
-            if (u.wizard) {
+            if (!u.hero) {
                 img = WarSprites.dead(u.kind, u.dir, u.deadTimer / 8);
-            } else {   // ksatria nggak punya frame mati: rebah ke samping
+            } else {   // jagoan nggak punya frame mati: rebah ke samping
                 img = WarSprites.idle(u.kind, u.dir);
                 double ang = Math.toRadians((u.side == 0 ? 82 : -82) * Math.min(1.0, u.deadTimer / 8.0));
                 g2.rotate(ang, cx, fy);
@@ -1423,7 +1429,7 @@ public final class WarArena {
         g2.drawRect(x, 24, bw, bh);
         g2.setFont(FONT_SMALL);
         g2.setColor(COL_TEXT);
-        String info = "Hidup " + alive + "/" + TEAM_TOTAL + "  Ksatria " + knights + "  Wizard " + wizards + "  Jagoan " + heroes;
+        String info = "Hidup " + alive + "/" + TEAM_TOTAL + "  Prajurit " + knights + "  Mage " + wizards + "  Jagoan " + heroes;
         fm = g2.getFontMetrics();
         g2.drawString(info, rightAligned ? edge - fm.stringWidth(info) : edge, 52);
     }

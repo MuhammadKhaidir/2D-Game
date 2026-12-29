@@ -562,13 +562,13 @@ public class Townsfolk {
                 : "left".equals(dir) ? new int[] { 1, 0 } : new int[] { 6, 0 };
         java.awt.image.BufferedImage cell = shieldSheet.getSubimage(c[0] * 64, c[1] * 64, 64, 64);
         Rectangle b = opaque(cell);
-        int[] h = hand(look.frame(state, dir, frame));
+        int[] h = hand(look.frame(state, dir, frame), dir);
         double k = size / 64.0;
         g2.drawImage(cell.getSubimage(b.x, b.y, b.width, b.height), wx + (int) ((h[0] - b.width / 2.0) * k),
                 wy + (int) ((h[1] - b.height / 2.0) * k), (int) (b.width * k), (int) (b.height * k), null);
     }
 
-    private static Rectangle opaque(java.awt.image.BufferedImage img) {
+    static Rectangle opaque(java.awt.image.BufferedImage img) {
         Rectangle r = null;
         for (int y = 0; y < img.getHeight(); y++)
             for (int x = 0; x < img.getWidth(); x++)
@@ -580,7 +580,7 @@ public class Townsfolk {
     }
 
     /** Titik genggam di frame 64x64: piksel kulit setinggi pinggang di sisi tangan yang memegang. */
-    private int[] hand(java.awt.image.BufferedImage body) {
+    static int[] hand(java.awt.image.BufferedImage body, String dir) {
         int top = opaque(body).y;
         int sumX = 0, sumY = 0, n = 0, edge = "up".equals(dir) || "right".equals(dir) ? -1 : 99;
         boolean rightSide = "up".equals(dir);
