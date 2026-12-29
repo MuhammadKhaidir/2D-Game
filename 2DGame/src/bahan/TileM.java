@@ -152,6 +152,7 @@ public TileM(GamePanel gp) {
     loadAnimatedTile(62, "/Aset/GrassGiff.gif");
 
     loadMap("/Aset/map01.txt");
+    BaseCamp.layGround(mapTileNum);
     prepareWorld();            // peta lama -> dunia yang diperluas (lihat WorldGen)
     loadObjectCollision();
     releaseGeneratedArea();    // sel area baru dikosongkan lagi; ChunkManager mengisinya waktu chunk dimuat
@@ -883,6 +884,7 @@ public TileM(GamePanel gp) {
         frostIdle = frostAll(treeIdleFrames); frostHit = frostAll(treeHitFrames); frostDown = frostAll(treeDownFrames);
 
         for (int i = 0; i < data.length; i++) {
+            if (BaseCamp.inArea(data[i][0], data[i][1])) continue;   // base sudah ditata ulang
             int tileIndex = data[i][4];
             int hp        = data[i][5];
 
@@ -1389,35 +1391,8 @@ public TileM(GamePanel gp) {
 	public void loadObjectCollision() {
 	    // CATATAN PETA BARU: rectangle manual untuk air / tembok gaib yang lama sudah di-comment (tanda //AIR-LAMA).
 	    // Collision air sekarang DIHITUNG OTOMATIS dari tile peta, lihat WaterCollision.build() di akhir method ini.
-//base player
-	    // PLING ATAS RUIINS
-		gp.objCol.add(590, 675, 35, 26);
-	    gp.objCol.add(530, 725, 140, 110);//col ruins
-	    gp.objCol.add(740, 855, 140, 50);
-	    gp.objCol.add(830, 825, 266, 170); // colisin pohon depan rumah belah kiri
-	    gp.objCol.add(1040,1100,552,75); //col pohon depan rumah belah kanan
-	    gp.objCol.add(680, 840, 60, 50);
-	    gp.objCol.add(480, 900, 40, 300);
-	    gp.objCol.add(540, 880, 60, 80);
-	    gp.objCol.add(990, 850,240,70);//col rumah
-	    gp.objCol.add(1160,930,10,45);//collision batu dpn rumah
-	    //AIR-LAMA gp.objCol.add(1170,1400,30,105);
-	    //AIR-LAMA gp.objCol.add(1220,1255,5000,135);
-	    
-	    gp.objCol.add(1040,1100,75,310);
-	    gp.objCol.add(500,1100,45,75);
-	    gp.objCol.add(545,1175,65,80);
-	    
-	    //collision rock gede dpn rumh
-	    gp.objCol.add(1140,1210, 60, 70);
-	    
-	    //collsion air dpn jembatan
-	    //AIR-LAMA gp.objCol.add(690, 2025, 350,150);
-	    //AIR-LAMA gp.objCol.add(930, 1975, 100,40);
-	    //AIR-LAMA gp.objCol.add(830, 2190, 50,50);
-	    //AIR-LAMA gp.objCol.add(880, 2240, 140,30);
-	    //AIR-LAMA gp.objCol.add(990, 2160, 50,110);
-	    
+// base utama: hanya badan rumah; collision hiasan dihitung otomatis di BaseCamp
+	    gp.objCol.add(1010, 850, 225, 85);
 	    
 	    // coliision monestry
 	    gp.objCol.add(1700, 630, 150 , 80);
@@ -1428,7 +1403,6 @@ public TileM(GamePanel gp) {
 	    
 	    //objek di air
 	   // gp.objCol.add();   
-	    gp.objCol.add(1200, 920, 60,80);
 	    //AIR-LAMA gp.objCol.add(340,900,20,300);
 	    //AIR-LAMA gp.objCol.add(340,1100,120,20); //colisiion samping ruins pembatas aer
 	    //AIR-LAMA gp.objCol.add(340,10,20,1000); // colisiion samping ruins pembatas aer
@@ -1463,76 +1437,21 @@ public TileM(GamePanel gp) {
 	    
 	    //AIR-LAMA gp.objCol.add(1050, 100, 550, 80); // collision pohon di depan air
 	    
-	    // semakin kecil semkin kiri, semakin besar smkin ke kanan
-	    // collision di luar base player
-	    gp.objCol.add(1160, 1990, 130, 100); gp.objCol.add(1300, 1930, 105, 110); gp.objCol.add(1160, 2090, 70, 65);
-	    gp.objCol.add(720, 1910, 80, 80); gp.objCol.add(795, 1910, 20, 20);
-	    gp.objCol.add(1570, 2155, 200, 100); gp.objCol.add(1340, 2170, 50 , 40 );
-	    gp.objCol.add(1400, 2200, 40 , 40 ); gp.objCol.add(1510, 2035, 100 , 100 );
-	    
-
-	    worldObjects = new int[][] {
+	    	    worldObjects = new int[][] {
 	        // FORMAT: {x, y, width, height, tileIndex, isFlat, shadow}
 	        // shadow: 1 = ada bayangan oval di bawah, 0 = tidak
-
-	        // ── FLAT OBJECTS ──
-	        {475,1200,100,100,58,1, 0},
-	        {535,1390,60,60,47,1,  0},
-
-	        // ── BATU KECIL (flat) ──
-	        {910,1330,60,60,65,1,   0},
-	        {710,830,60,60,65,1,    0},
-	        {1060,930,60,60,65,1,   0},
-	        {1060,960,60,60,65,1,   0},
-	        {1135,930,60,60,65,1,   0},
-	        {1135,960,60,60,65,1,   0},
-	        {680,830,60,60,65,1,    0},
-	        {660,857,60,60,65,1,    0},
-	        {695,857,60,60,65,1,    0},
-	        {710,830,140,140,65,1,  0},
-	        {1100,1180,140,140,65,1,0},
-
-	        // ── RERUNTUHAN (flat) ──
-	        {510,680,200,200,50,1,  0},
 
 	        // ── JEMBATAN (flat) ──
 	        {800,1500,100,100,25,1, 0},{800,1600,100,100,26,1, 0},{800,1700,100,100,27,1, 0},
 	        {600,1500,100,100,25,1, 0},{600,1600,100,100,26,1, 0},{600,1700,100,100,27,1, 0},
 	        {1000,1500,100,100,25,1,0},{1000,1600,100,100,26,1,0},{1000,1700,100,100,27,1,0},
 
-	        // ── BATU PUTIH KECIL (flat) ──
-	        {1200,2000,100,100,40,1,0},{1130,1980,100,100,41,1,0},{1170,2040,50,50,40,1,0},
-	        {780,1910,50,50,40,1,   0},{700,1910,100,100,40,1, 0},
-
-	        // ── BATU KREM (flat/medium) ──
-	        {1160,2110,70,70,48,1, 0},
-	        {1380,2200,70,70,46,1, 0},
-
-	        // ── STANDING OBJECTS — ikut Y-sort ──
-
-	        // ── RUMAH-RUMAH (tidak perlu bayangan oval, punya shadow sendiri) ──
+	        // ── RUMAH-RUMAH ──
 	        {995, 700, 250, 250, 11, 0,  0},
-	        {1205, 800, 200, 200, 62, 0, 0},
 	        {1680, 360, 200, 400, 63, 0, 0},
 	        {3960, 3660, 380, 360, 70, 0, 0},
 	        {4300, 4600, 300, 300, 72, 0, 0},
 
-	        // ── POHON-POHON (bayangan aktif) ──
-	        {740,780,240,240,10,0,    0},
-	        {780,855,200,200,5,0,     0},{845,863,200,200,5,0,  0},{930,855,200,200,5,0,  0},{1130,863,200,200,5,0,0},
-	        {470,840,200,200,5,0,     0},{390,850,200,200,5,0,  0},{390,900,200,200,5,0,  0},{390,950,200,200,5,0, 0},
-	        {390,1000,200,200,5,0,    0},{410,1050,200,200,5,0, 0},
-	        {480,1130,200,200,5,0,    0},
-	        {980,1050,200,200,5,0,    0},{1060,1050,200,200,5,0,0},{1140,1050,200,200,5,0,0},
-	        {1220,1050,200,200,5,0,   0},{1300,1050,200,200,5,0,0},{1380,1050,200,200,5,0,0},{1460,1050,200,200,5,0,0},
-	        {1680,1050,200,200,5,0,   0},
-	        {980,1130,200,200,5,0,    0},{980,1210,200,200,5,0, 0},{980,1290,200,200,5,0, 0},
-	      
-
-	        // ── RUINS BESAR ──
-	        {1300,2100,200,200,49,0,  0},
-	        {1400,110000,200,200,50,0,  0},
-	        
 	        // semak/Bush
 	        {1005,3175,100,100,66,0,  1},{1305,3110,100,100,66,0,  1},
 	        {985,3185,100,100,66,0,  1},{1325,3035,100,100,66,0,  1},
@@ -1738,6 +1657,9 @@ public TileM(GamePanel gp) {
 	    };
 
 	    worldObjects = adaptWorldObjectsToIce(worldObjects);
+	    List<int[]> semua = new ArrayList<>(java.util.Arrays.asList(worldObjects));
+	    semua.addAll(BaseCamp.build(gp, this));
+	    worldObjects = semua.toArray(new int[0][]);
 
 	    // ── COLLISION AIR OTOMATIS (dari tile peta, lihat WaterCollision.java) ──
 	    // Dek jembatan (objek flat tile 25/26/27 = vertikal, 73/74/75 = horizontal) boleh diinjak walau tile di

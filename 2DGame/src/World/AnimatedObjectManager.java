@@ -92,6 +92,7 @@ public class AnimatedObjectManager {
     }
 
     private void add(String[] paths, int x, int y, int w, int h, int delay) {
+        if (x >= 300 && x < 1700 && y >= 300 && y < 1600) return;   // base utama sudah ditata ulang (BaseCamp)
         objects.add(new AnimatedObject(paths, x, y, w, h, delay, loader));
     }
 

@@ -321,6 +321,7 @@ public class SaveManager {
             case "Colossus Soul": return im.COLOSSUS_SOUL; // DROP GIANT SKELETON
             case "Rib Ring":         return im.RIB_RING;         // DROP RED GIANT SKELETON
             case "Fang Necklace":    return im.FANG_NECKLACE;    // DROP RED GIANT SKELETON
+            case "Bone Belt":        return im.BONE_BELT;
             case "Spine Bracelet":   return im.SPINE_BRACELET;   // DROP RED GIANT SKELETON
             case "Red Skull Amulet": return im.RED_SKULL_AMULET; // DROP RED GIANT SKELETON
             case "Dread Armor":  return im.DREAD_ARMOR;   // DARK MERCHANT (set armor utuh)

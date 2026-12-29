@@ -35,7 +35,7 @@ public class ItemManager {
     // ITEM DARI DARK MERCHANT
     public Item BONE_SWORD;
     // EQUIPMENT (armor = satu set utuh per item, data-nya di ArmorSet)
-    public Item RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET; // drop Red Giant Skeleton
+    public Item RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET, BONE_BELT; // drop Red Giant Skeleton
     public Item DREAD_ARMOR;      // dijual Dark Merchant (Tomb Domain)
     public Item IRON_ARMOR;       // dijual Armor Merchant (dekat rumah spawn), bayar Coin
     public Item UMBRAL_ARMOR;     // dijual Dark Merchant (Tomb Domain)
@@ -107,6 +107,7 @@ public class ItemManager {
             FANG_NECKLACE    = new Item("Fang Necklace",    loadAccessoryIcon("/drop/FangNecklace.png"));
             SPINE_BRACELET   = new Item("Spine Bracelet",   loadAccessoryIcon("/drop/SpineBracelet.png"));
             RED_SKULL_AMULET = new Item("Red Skull Amulet", loadAccessoryIcon("/drop/RedSkullAmulet.png"));
+            BONE_BELT        = new Item("Bone Belt",        loadAccessoryIcon("/drop/BoneBelt.png"));
             COIN       = new Item("Coin",       safeLoad("/drop/Coin.png",      "/drop/Ore.png"));
             // MANCING: ikonnya digambar lewat kode (gak butuh file gambar). Mau pakai gambar sendiri? ganti icon-nya di sini.
             FISHING_ROD = new Item("Fishing Rod", createRodIcon());
@@ -209,6 +210,8 @@ public class ItemManager {
     public static final double SPINE_BRACELET_DROP_CHANCE   = 0.05;  // Legendary 5%
     public static final double RED_SKULL_AMULET_DROP_CHANCE = 0.005; // Mythic 0,5%
 
+    public static final double BONE_BELT_DROP_CHANCE        = 0.10;  // Epic 10%
+
     private final java.util.Random accessoryDropRng = new java.util.Random();
 
     /**
@@ -221,6 +224,7 @@ public class ItemManager {
         rollAccessory(FANG_NECKLACE,    FANG_NECKLACE_DROP_CHANCE,    got);
         rollAccessory(SPINE_BRACELET,   SPINE_BRACELET_DROP_CHANCE,   got);
         rollAccessory(RED_SKULL_AMULET, RED_SKULL_AMULET_DROP_CHANCE, got);
+        rollAccessory(BONE_BELT,        BONE_BELT_DROP_CHANCE,        got);
         if (!got.isEmpty()) say(gp, "Obtained " + String.join(", ", got) + "!");
     }
 
@@ -461,7 +465,7 @@ public class ItemManager {
 
     /** Item aksesori dari namanya (buat slot pahlawan). */
     public Item accessory(String name) {
-        for (Item i : new Item[] { RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET })
+        for (Item i : new Item[] { RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET, BONE_BELT })
             if (i != null && i.name.equals(name)) return i;
         return null;
     }

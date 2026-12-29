@@ -61,15 +61,6 @@ public class HouseManager {
             .addGif("/Aset/CampFire.gif", ts*2, ts*2, 64);
         houses.add(rumahUtama);
 
-        // ── Kedai Herbal ──────────────────────────────────────────────────
-        HouseData kedaiHerbal = new HouseData("kastil", 1205, 800, 200, 160, 200, 150)
-            .setFloor(8, 6, 13)
-            .setExit(1300, 850)
-            .addFurniture("/Aset/Box.png",   ts*1, ts*1, ts, ts, true)
-            .addFurniture("/Aset/Box.png",   ts*3, ts*1, ts, ts, true)
-            .addFurniture("/Aset/Box.png",   ts*5, ts*1, ts, ts, true)
-            .addFurniture("/Aset/Anvil.png", ts*3, ts*4, ts, ts, true);
-        houses.add(kedaiHerbal);
 
      // ── Rumah Blacksmith (Monastery) ──────────────────────────────────
         HouseData blacksmith = new HouseData(

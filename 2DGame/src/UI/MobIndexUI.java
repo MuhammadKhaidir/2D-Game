@@ -117,7 +117,7 @@ public class MobIndexUI {
         mobList.add(new MobData("M. JUGGERNAUT", "EPIC", "A colossus wrapped head to toe in bandages that roams the desert day and night. It carries no weapon and crushes intruders with its fists.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/MummyJuggernaut/walk.png", 192)));
         mobList.add(new MobData("GIANT SKELETON", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%), Colossus Soul (8%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
         mobList.add(new MobData("TROLL", "EPIC", "A hulking moss-green troll swinging a heavy wooden club across the open lands.", 5000, 40, 1.6, "Coin (100%), Troll Heart (10%)", sheetIcon("/Aset/Troll/walk.png", 192)));
-        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%), Colossus Soul (8%), Rib Ring (60%), Fang Necklace (20%), Spine Bracelet (5%), Red Skull Amulet (0,5%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
+        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%), Colossus Soul (8%), Rib Ring (60%), Fang Necklace (20%), Spine Bracelet (5%), Red Skull Amulet (0,5%), Bone Belt (10%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
     }
 
     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.
@@ -1001,7 +1001,7 @@ public class MobIndexUI {
             Item.ItemManager im = Item.ItemManager.get();
             for (Item.Item item : new Item.Item[] { im.COIN, im.BONE, im.SKULL, im.SKELETON_KEY, im.DEATH_TOTEM,
                     im.DROWNED_EMBLEM, im.PUTRID_HEART, im.TROLL_HEART, im.COLOSSUS_SOUL,
-                    im.RIB_RING, im.FANG_NECKLACE, im.SPINE_BRACELET, im.RED_SKULL_AMULET })
+                    im.RIB_RING, im.FANG_NECKLACE, im.SPINE_BRACELET, im.RED_SKULL_AMULET, im.BONE_BELT })
                 if (item != null && item.name.equals(n)) return squareIcon(item.icon);
             return null;
         });

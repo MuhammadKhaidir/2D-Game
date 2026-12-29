@@ -191,6 +191,10 @@ public class player extends Entity {
     private static final double RIB_SHIELD_PERCENT = 0.10;
     public static final int AMULET_HP = 300, AMULET_DEF = 20;
     private boolean amuletOn;
+    public static final int BELT_HP = 80, BELT_DEF = 8;          // Bone Belt — Marrow Surge
+    public static final int BELT_COOLDOWN = 60 * 60;            // 60 detik
+    private boolean beltOn;
+    private int beltCooldown;
     private DeathSpirit deathSpirit;
     public Entity struck;   // musuh terakhir yang dipukul (dikunci roh Red Skull)
     private boolean ribRingOn;
@@ -205,8 +209,9 @@ public class player extends Entity {
         boolean on = ring != null && ring.item != null && "Rib Ring".equals(ring.item.name);
         Item.ItemStack neck = gp.backpack.equippedSlots[UI.BackpackUI.SLOT_NECKLACE];
         amuletOn = neck != null && neck.item != null && "Red Skull Amulet".equals(neck.item.name);
+        beltOn = wearing(UI.BackpackUI.SLOT_BELT, "Bone Belt");
         if (!amuletOn && deathSpirit != null) deathSpirit.reset();
-        int hp = (on ? RIB_RING_HP : 0) + (amuletOn ? AMULET_HP : 0);
+        int hp = (on ? RIB_RING_HP : 0) + (amuletOn ? AMULET_HP : 0) + (beltOn ? BELT_HP : 0);
         maxLife += hp - accessoryHp;
         accessoryHp = hp;
         if (life > maxLife) life = maxLife;
@@ -229,6 +234,12 @@ public class player extends Entity {
         if (gp.backpack != null)
             grave().update(x + gp.tileSize / 2.0, y + gp.tileSize / 2.0, !isDead,
                     wearing(UI.BackpackUI.SLOT_NECKLACE, "Fang Necklace"), wearing(UI.BackpackUI.SLOT_BRACELET, "Spine Bracelet"));
+        // Marrow Surge: HP di bawah 30% -> pulih 20% Max HP
+        if (beltCooldown > 0) beltCooldown--;
+        else if (beltOn && !isDead && life > 0 && life < maxLife * 0.30) {
+            life = Math.min(maxLife, life + (int) Math.round(maxLife * 0.20));
+            beltCooldown = BELT_COOLDOWN;
+        }
         if (!ribRingOn || isDead || ribShield > 0) return;
         if (++ribTimer >= RIB_DELAY_FRAMES) {
             ribShield = (int) Math.round(maxLife * RIB_SHIELD_PERCENT);
@@ -563,7 +574,7 @@ public class player extends Entity {
 
     /** Bonus defense flat dari armor yang dipakai (0 kalau gak pakai armor). */
     public int getArmorDefense() {
-        return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0) + (amuletOn ? AMULET_DEF : 0);
+        return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0) + (amuletOn ? AMULET_DEF : 0) + (beltOn ? BELT_DEF : 0);
     }
 
     /** Pengurang damage persen dari armor yang dipakai (0 kalau gak pakai armor). */
@@ -593,8 +604,8 @@ public class player extends Entity {
     }
 
     public void setDefaultValues() {
-        x = gp.tileSize * 13;
-        y = gp.tileSize * 20;
+        x = gp.tileSize * 17;
+        y = gp.tileSize * 21;
         speed = baseSpeed;
         direction = "down";
     }
@@ -917,8 +928,8 @@ public class player extends Entity {
 
     public void onDeath() {
         Main.Log.d("PLAYER DEAD");
-        x = gp.tileSize * 13;
-        y = gp.tileSize * 20;
+        x = gp.tileSize * 17;
+        y = gp.tileSize * 21;
         life = maxLife;
         ribShield = 0;
         ribTimer = 0;

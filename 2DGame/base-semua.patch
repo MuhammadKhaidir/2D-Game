@@ -1,0 +1,638 @@
+diff --git a/2DGame/src/Entitas/player.java b/2DGame/src/Entitas/player.java
+index af3e6e2..17b8d92 100644
+--- a/2DGame/src/Entitas/player.java
++++ b/2DGame/src/Entitas/player.java
+@@ -191,6 +191,10 @@ public class player extends Entity {
+     private static final double RIB_SHIELD_PERCENT = 0.10;
+     public static final int AMULET_HP = 300, AMULET_DEF = 20;
+     private boolean amuletOn;
++    public static final int BELT_HP = 80, BELT_DEF = 8;          // Bone Belt — Marrow Surge
++    public static final int BELT_COOLDOWN = 60 * 60;            // 60 detik
++    private boolean beltOn;
++    private int beltCooldown;
+     private DeathSpirit deathSpirit;
+     public Entity struck;   // musuh terakhir yang dipukul (dikunci roh Red Skull)
+     private boolean ribRingOn;
+@@ -205,8 +209,9 @@ public class player extends Entity {
+         boolean on = ring != null && ring.item != null && "Rib Ring".equals(ring.item.name);
+         Item.ItemStack neck = gp.backpack.equippedSlots[UI.BackpackUI.SLOT_NECKLACE];
+         amuletOn = neck != null && neck.item != null && "Red Skull Amulet".equals(neck.item.name);
++        beltOn = wearing(UI.BackpackUI.SLOT_BELT, "Bone Belt");
+         if (!amuletOn && deathSpirit != null) deathSpirit.reset();
+-        int hp = (on ? RIB_RING_HP : 0) + (amuletOn ? AMULET_HP : 0);
++        int hp = (on ? RIB_RING_HP : 0) + (amuletOn ? AMULET_HP : 0) + (beltOn ? BELT_HP : 0);
+         maxLife += hp - accessoryHp;
+         accessoryHp = hp;
+         if (life > maxLife) life = maxLife;
+@@ -229,6 +234,12 @@ public class player extends Entity {
+         if (gp.backpack != null)
+             grave().update(x + gp.tileSize / 2.0, y + gp.tileSize / 2.0, !isDead,
+                     wearing(UI.BackpackUI.SLOT_NECKLACE, "Fang Necklace"), wearing(UI.BackpackUI.SLOT_BRACELET, "Spine Bracelet"));
++        // Marrow Surge: HP di bawah 30% -> pulih 20% Max HP
++        if (beltCooldown > 0) beltCooldown--;
++        else if (beltOn && !isDead && life > 0 && life < maxLife * 0.30) {
++            life = Math.min(maxLife, life + (int) Math.round(maxLife * 0.20));
++            beltCooldown = BELT_COOLDOWN;
++        }
+         if (!ribRingOn || isDead || ribShield > 0) return;
+         if (++ribTimer >= RIB_DELAY_FRAMES) {
+             ribShield = (int) Math.round(maxLife * RIB_SHIELD_PERCENT);
+@@ -563,7 +574,7 @@ public class player extends Entity {
+ 
+     /** Bonus defense flat dari armor yang dipakai (0 kalau gak pakai armor). */
+     public int getArmorDefense() {
+-        return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0) + (amuletOn ? AMULET_DEF : 0);
++        return (currentArmor != null ? currentArmor.set.defense : 0) + (ribRingOn ? RIB_RING_DEF : 0) + (amuletOn ? AMULET_DEF : 0) + (beltOn ? BELT_DEF : 0);
+     }
+ 
+     /** Pengurang damage persen dari armor yang dipakai (0 kalau gak pakai armor). */
+@@ -593,8 +604,8 @@ public class player extends Entity {
+     }
+ 
+     public void setDefaultValues() {
+-        x = gp.tileSize * 13;
+-        y = gp.tileSize * 20;
++        x = gp.tileSize * 17;
++        y = gp.tileSize * 21;
+         speed = baseSpeed;
+         direction = "down";
+     }
+@@ -917,8 +928,8 @@ public class player extends Entity {
+ 
+     public void onDeath() {
+         Main.Log.d("PLAYER DEAD");
+-        x = gp.tileSize * 13;
+-        y = gp.tileSize * 20;
++        x = gp.tileSize * 17;
++        y = gp.tileSize * 21;
+         life = maxLife;
+         ribShield = 0;
+         ribTimer = 0;
+diff --git a/2DGame/src/Item/HeroGear.java b/2DGame/src/Item/HeroGear.java
+index 8a38a60..44aece0 100644
+--- a/2DGame/src/Item/HeroGear.java
++++ b/2DGame/src/Item/HeroGear.java
+@@ -12,12 +12,13 @@ import Main.GamePanel;
+ public class HeroGear {
+     public static final String[] SLOT_NAMES = { "Ring", "Bracelet", "Necklace", "Belt" };
+     public static final String[][] OPTIONS = {
+-        { "Rib Ring" }, { "Spine Bracelet" }, { "Fang Necklace", "Red Skull Amulet" }, {} };
++        { "Rib Ring" }, { "Spine Bracelet" }, { "Fang Necklace", "Red Skull Amulet" }, { "Bone Belt" } };
+ 
+     private final GamePanel gp;
+     private final int damage, sideGap, waistY;   // damage pahlawan & posisi roh
+     private final String[] slots = new String[4];
+-    private int bonusHp, shield, timer;
++    private int bonusHp, shield, timer, beltCooldown;
++    private boolean belt() { return "Bone Belt".equals(slots[3]); }
+     private DeathSpirit spirit;
+ 
+     // ───────────────────────── level pahlawan ─────────────────────────
+@@ -89,7 +90,7 @@ public class HeroGear {
+ 
+     private boolean ring()   { return "Rib Ring".equals(slots[0]); }
+     private boolean amulet() { return "Red Skull Amulet".equals(slots[2]); }
+-    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + defenseBonus(); }
++    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + (belt() ? player.BELT_DEF : 0) + defenseBonus(); }
+ 
+     // ───────────────────────── stat naik otomatis tiap level ─────────────────────────
+     private static final double STAT_PER_LEVEL = 0.01;   // HP & damage +1% dari stat dasar per level
+@@ -101,7 +102,7 @@ public class HeroGear {
+ 
+     /** Samain Max HP dengan isi slot. Gak nambah darah (biar gak bisa dipakai buat heal gratis). */
+     public void sync(Entity hero) {
+-        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + hpBonus(hero.maxLife - bonusHp);
++        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + (belt() ? player.BELT_HP : 0) + hpBonus(hero.maxLife - bonusHp);
+         hero.maxLife += hp - bonusHp;
+         bonusHp = hp;
+         if (hero.life > hero.maxLife) hero.life = hero.maxLife;
+@@ -141,6 +142,11 @@ public class HeroGear {
+             if (spirit != null) spirit.reset();
+             return;
+         }
++        if (beltCooldown > 0) beltCooldown--;
++        else if (belt() && hero.life > 0 && hero.life < hero.maxLife * 0.30) {
++            hero.life = Math.min(hero.maxLife, hero.life + (int) Math.round(hero.maxLife * 0.20));
++            beltCooldown = player.BELT_COOLDOWN;
++        }
+         if (ring() && shield == 0 && ++timer >= 6 * 60) {
+             shield = (int) Math.round(hero.maxLife * 0.10);
+             timer = 0;
+diff --git a/2DGame/src/Item/ItemManager.java b/2DGame/src/Item/ItemManager.java
+index 02ba6ed..6762f16 100644
+--- a/2DGame/src/Item/ItemManager.java
++++ b/2DGame/src/Item/ItemManager.java
+@@ -35,7 +35,7 @@ public class ItemManager {
+     // ITEM DARI DARK MERCHANT
+     public Item BONE_SWORD;
+     // EQUIPMENT (armor = satu set utuh per item, data-nya di ArmorSet)
+-    public Item RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET; // drop Red Giant Skeleton
++    public Item RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET, BONE_BELT; // drop Red Giant Skeleton
+     public Item DREAD_ARMOR;      // dijual Dark Merchant (Tomb Domain)
+     public Item IRON_ARMOR;       // dijual Armor Merchant (dekat rumah spawn), bayar Coin
+     public Item UMBRAL_ARMOR;     // dijual Dark Merchant (Tomb Domain)
+@@ -107,6 +107,7 @@ public class ItemManager {
+             FANG_NECKLACE    = new Item("Fang Necklace",    loadAccessoryIcon("/drop/FangNecklace.png"));
+             SPINE_BRACELET   = new Item("Spine Bracelet",   loadAccessoryIcon("/drop/SpineBracelet.png"));
+             RED_SKULL_AMULET = new Item("Red Skull Amulet", loadAccessoryIcon("/drop/RedSkullAmulet.png"));
++            BONE_BELT        = new Item("Bone Belt",        loadAccessoryIcon("/drop/BoneBelt.png"));
+             COIN       = new Item("Coin",       safeLoad("/drop/Coin.png",      "/drop/Ore.png"));
+             // MANCING: ikonnya digambar lewat kode (gak butuh file gambar). Mau pakai gambar sendiri? ganti icon-nya di sini.
+             FISHING_ROD = new Item("Fishing Rod", createRodIcon());
+@@ -209,6 +210,8 @@ public class ItemManager {
+     public static final double SPINE_BRACELET_DROP_CHANCE   = 0.05;  // Legendary 5%
+     public static final double RED_SKULL_AMULET_DROP_CHANCE = 0.005; // Mythic 0,5%
+ 
++    public static final double BONE_BELT_DROP_CHANCE        = 0.10;  // Epic 10%
++
+     private final java.util.Random accessoryDropRng = new java.util.Random();
+ 
+     /**
+@@ -221,6 +224,7 @@ public class ItemManager {
+         rollAccessory(FANG_NECKLACE,    FANG_NECKLACE_DROP_CHANCE,    got);
+         rollAccessory(SPINE_BRACELET,   SPINE_BRACELET_DROP_CHANCE,   got);
+         rollAccessory(RED_SKULL_AMULET, RED_SKULL_AMULET_DROP_CHANCE, got);
++        rollAccessory(BONE_BELT,        BONE_BELT_DROP_CHANCE,        got);
+         if (!got.isEmpty()) say(gp, "Obtained " + String.join(", ", got) + "!");
+     }
+ 
+@@ -461,7 +465,7 @@ public class ItemManager {
+ 
+     /** Item aksesori dari namanya (buat slot pahlawan). */
+     public Item accessory(String name) {
+-        for (Item i : new Item[] { RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET })
++        for (Item i : new Item[] { RIB_RING, FANG_NECKLACE, SPINE_BRACELET, RED_SKULL_AMULET, BONE_BELT })
+             if (i != null && i.name.equals(name)) return i;
+         return null;
+     }
+diff --git a/2DGame/src/Main/SaveManager.java b/2DGame/src/Main/SaveManager.java
+index 28bfbf6..50ffe26 100644
+--- a/2DGame/src/Main/SaveManager.java
++++ b/2DGame/src/Main/SaveManager.java
+@@ -321,6 +321,7 @@ public class SaveManager {
+             case "Colossus Soul": return im.COLOSSUS_SOUL; // DROP GIANT SKELETON
+             case "Rib Ring":         return im.RIB_RING;         // DROP RED GIANT SKELETON
+             case "Fang Necklace":    return im.FANG_NECKLACE;    // DROP RED GIANT SKELETON
++            case "Bone Belt":        return im.BONE_BELT;
+             case "Spine Bracelet":   return im.SPINE_BRACELET;   // DROP RED GIANT SKELETON
+             case "Red Skull Amulet": return im.RED_SKULL_AMULET; // DROP RED GIANT SKELETON
+             case "Dread Armor":  return im.DREAD_ARMOR;   // DARK MERCHANT (set armor utuh)
+diff --git a/2DGame/src/UI/BackpackUI.java b/2DGame/src/UI/BackpackUI.java
+index d6ed1aa..a9c507d 100644
+--- a/2DGame/src/UI/BackpackUI.java
++++ b/2DGame/src/UI/BackpackUI.java
+@@ -455,6 +455,9 @@ public class BackpackUI implements MouseWheelListener {
+         if (itemName.equals("Rib Ring"))
+             return "Grave Shelter: after 6s without damage, gain a bone shield (10% Max HP) that absorbs the next hit.";
+ 
++        if (itemName.equals("Bone Belt"))
++            return "Marrow Surge: below 30% HP, restore 20% Max HP (60s cooldown).";
++
+         if (itemName.equals("Red Skull Amulet"))
+             return "Death Manifestation: an untouchable Red Skull floats behind you and strikes for 100% of your damage.";
+ 
+@@ -941,6 +944,12 @@ public class BackpackUI implements MouseWheelListener {
+                 stats.defense = Entitas.player.AMULET_DEF;
+                 break;
+ 
++            case "bone belt":
++                stats = new ItemStats("BELT");
++                stats.hp = Entitas.player.BELT_HP;
++                stats.defense = Entitas.player.BELT_DEF;
++                break;
++
+             case "rib ring":
+                 stats = new ItemStats("RING");
+                 stats.hp = Entitas.player.RIB_RING_HP;
+diff --git a/2DGame/src/UI/DevMenu.java b/2DGame/src/UI/DevMenu.java
+index 5785d76..fcb8676 100644
+--- a/2DGame/src/UI/DevMenu.java
++++ b/2DGame/src/UI/DevMenu.java
+@@ -376,6 +376,7 @@ public class DevMenu {
+         l.add(Node.act("Umbral Armor", () -> dev.giveItem(im.UMBRAL_ARMOR, 1), false));
+         l.add(Node.act("Rib Ring", () -> dev.giveItem(im.RIB_RING, 1), false));
+         l.add(Node.act("Fang Necklace", () -> dev.giveItem(im.FANG_NECKLACE, 1), false));
++        l.add(Node.act("Bone Belt", () -> dev.giveItem(im.BONE_BELT, 1), false));
+         l.add(Node.act("Spine Bracelet", () -> dev.giveItem(im.SPINE_BRACELET, 1), false));
+         l.add(Node.act("Red Skull Amulet", () -> dev.giveItem(im.RED_SKULL_AMULET, 1), false));
+         return l;
+diff --git a/2DGame/src/UI/MobIndexUI.java b/2DGame/src/UI/MobIndexUI.java
+index 7d94a86..e845cd6 100644
+--- a/2DGame/src/UI/MobIndexUI.java
++++ b/2DGame/src/UI/MobIndexUI.java
+@@ -117,7 +117,7 @@ public class MobIndexUI {
+         mobList.add(new MobData("M. JUGGERNAUT", "EPIC", "A colossus wrapped head to toe in bandages that roams the desert day and night. It carries no weapon and crushes intruders with its fists.", 5000, 40, 1.6, "Coin (100%)", sheetIcon("/Aset/MummyJuggernaut/walk.png", 192)));
+         mobList.add(new MobData("GIANT SKELETON", "EPIC", "A towering skeleton with a double-bladed axe that haunts the Tomb. Bare ribs, hollow eyes, no mercy.", 5000, 40, 1.6, "Coin (100%), Colossus Soul (8%)", sheetIcon("/Aset/SkullJuggernaut/walk.png", 192)));
+         mobList.add(new MobData("TROLL", "EPIC", "A hulking moss-green troll swinging a heavy wooden club across the open lands.", 5000, 40, 1.6, "Coin (100%), Troll Heart (10%)", sheetIcon("/Aset/Troll/walk.png", 192)));
+-        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%), Colossus Soul (8%), Rib Ring (60%), Fang Necklace (20%), Spine Bracelet (5%), Red Skull Amulet (0,5%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
++        mobList.add(new MobData("RED GIANT SKELETON", "MYTHIC", "A towering skeleton with a double-bladed axe that haunts the Cursed Lands day and night. Burning red eyes, no mercy.", 100000, 400, 1.6, "Coin (100%), Colossus Soul (8%), Rib Ring (60%), Fang Necklace (20%), Spine Bracelet (5%), Red Skull Amulet (0,5%), Bone Belt (10%)", sheetIcon("/Aset/SkullJuggernautRed/walk.png", 192)));
+     }
+ 
+     // Ikon dari frame pertama (hadap depan) sebuah sprite sheet.
+@@ -1001,7 +1001,7 @@ public class MobIndexUI {
+             Item.ItemManager im = Item.ItemManager.get();
+             for (Item.Item item : new Item.Item[] { im.COIN, im.BONE, im.SKULL, im.SKELETON_KEY, im.DEATH_TOTEM,
+                     im.DROWNED_EMBLEM, im.PUTRID_HEART, im.TROLL_HEART, im.COLOSSUS_SOUL,
+-                    im.RIB_RING, im.FANG_NECKLACE, im.SPINE_BRACELET, im.RED_SKULL_AMULET })
++                    im.RIB_RING, im.FANG_NECKLACE, im.SPINE_BRACELET, im.RED_SKULL_AMULET, im.BONE_BELT })
+                 if (item != null && item.name.equals(n)) return squareIcon(item.icon);
+             return null;
+         });
+diff --git a/2DGame/src/World/AnimatedObjectManager.java b/2DGame/src/World/AnimatedObjectManager.java
+index 33ed122..3fad8e7 100644
+--- a/2DGame/src/World/AnimatedObjectManager.java
++++ b/2DGame/src/World/AnimatedObjectManager.java
+@@ -92,6 +92,7 @@ public class AnimatedObjectManager {
+     }
+ 
+     private void add(String[] paths, int x, int y, int w, int h, int delay) {
++        if (x >= 300 && x < 1700 && y >= 300 && y < 1600) return;   // base utama sudah ditata ulang (BaseCamp)
+         objects.add(new AnimatedObject(paths, x, y, w, h, delay, loader));
+     }
+ 
+diff --git a/2DGame/src/World/HouseManager.java b/2DGame/src/World/HouseManager.java
+index 94f954b..95763d9 100644
+--- a/2DGame/src/World/HouseManager.java
++++ b/2DGame/src/World/HouseManager.java
+@@ -61,15 +61,6 @@ public class HouseManager {
+             .addGif("/Aset/CampFire.gif", ts*2, ts*2, 64);
+         houses.add(rumahUtama);
+ 
+-        // ── Kedai Herbal ──────────────────────────────────────────────────
+-        HouseData kedaiHerbal = new HouseData("kastil", 1205, 800, 200, 160, 200, 150)
+-            .setFloor(8, 6, 13)
+-            .setExit(1300, 850)
+-            .addFurniture("/Aset/Box.png",   ts*1, ts*1, ts, ts, true)
+-            .addFurniture("/Aset/Box.png",   ts*3, ts*1, ts, ts, true)
+-            .addFurniture("/Aset/Box.png",   ts*5, ts*1, ts, ts, true)
+-            .addFurniture("/Aset/Anvil.png", ts*3, ts*4, ts, ts, true);
+-        houses.add(kedaiHerbal);
+ 
+      // ── Rumah Blacksmith (Monastery) ──────────────────────────────────
+         HouseData blacksmith = new HouseData(
+diff --git a/2DGame/src/World/RaceAltar.java b/2DGame/src/World/RaceAltar.java
+index 8b88f62..fa1b495 100644
+--- a/2DGame/src/World/RaceAltar.java
++++ b/2DGame/src/World/RaceAltar.java
+@@ -21,8 +21,8 @@ import Main.GamePanel;
+ public class RaceAltar {
+ 
+     /** Koordinat dunia (pojok kiri-atas altar). Ruin dekat spawn ada di (510, 680) - (710, 880). */
+-    public static final int WORLD_X = 650;
+-    public static final int WORLD_Y = 866;
++    public static final int WORLD_X = 836;
++    public static final int WORLD_Y = 790;
+ 
+     public static final int DRAW_W = 72;
+     public static final int DRAW_H = 64;
+diff --git a/2DGame/src/bahan/BaseCamp.java b/2DGame/src/bahan/BaseCamp.java
+new file mode 100644
+index 0000000..8591618
+--- /dev/null
++++ b/2DGame/src/bahan/BaseCamp.java
+@@ -0,0 +1,170 @@
++package bahan;
++
++import java.awt.image.BufferedImage;
++import java.util.ArrayList;
++import java.util.List;
++
++import Main.GamePanel;
++
++/**
++ * Susunan base utama (tempat player spawn). Semua tata letaknya ada di sini:
++ * alun-alun, jalan, hiasan desa, dan collision yang dihitung dari bentuk tiap benda (bukan kotak manual).
++ */
++final class BaseCamp {
++
++    private BaseCamp() {}
++
++    /** area base (px dunia): pohon / batu lama di dalamnya dibuang */
++    static boolean inArea(int x, int y) { return x >= 300 && x < 1700 && y >= 300 && y < 1450; }
++
++    private static final int ROAD = 3, GRASS = 0, FIRST_TILE = 900;
++
++    /** Tata ulang tanah base: air dibiarkan, sisanya rumput rapi + alun-alun + jalan. */
++    static void layGround(int[][] map) {
++        for (int c = 8; c <= 30; c++) {
++            for (int r = 9; r <= 31; r++) {
++                if (WaterCollision.isWaterTile(map[c][r])) continue;
++                double px = (c + 0.5 - 18.2) / 6.2, py = (r + 0.5 - 21.5) / 3.3;
++                boolean road = px * px + py * py <= 1.0                       // alun-alun
++                        || (r >= 21 && r <= 22 && c >= 10)                    // jalan utama ke timur
++                        || (c >= 17 && c <= 18 && r >= 13 && r <= 27)         // jalan utara - selatan
++                        || ((c == 22 || c == 23) && r >= 19 && r <= 21)   // ke pintu rumah
++                        || (r == 12 && c >= 10 && c <= 18)                    // ke Kael
++                        || (r >= 26 && r <= 27 && c >= 10 && c <= 22)         // jalan selatan
++                        || (c >= 10 && c <= 24 && r >= 21 && r <= 31)          // tengah (quest board, peti, lampu) + sela jalan jembatan
++                        || (c >= 16 && c <= 19 && r >= 17 && r <= 20)          // bawah dua lampu atas
++                        || ((c == 13 || c == 17 || c == 18 || c == 21 || c == 22) && r >= 26);   // ke tiga jembatan
++                map[c][r] = road ? ROAD : GRASS;
++            }
++        }
++        for (int c = 31; c <= 42; c++) {                                      // sambungan jalan utama ke jalan lama
++            for (int r = 21; r <= 22; r++) if (!WaterCollision.isWaterTile(map[c][r])) map[c][r] = ROAD;
++        }
++    }
++
++    /** {jenis, x, y, varian} */
++    private static final int[][] PROPS = {
++        // pagar utara (celah di tengah buat jalan)
++        {Village.K_FENCE_H, 432, 530, 0}, {Village.K_FENCE_H, 624, 530, 1},
++        {Village.K_FENCE_H, 912, 530, 2}, {Village.K_FENCE_H, 1104, 530, 3},
++        // lampu jalan
++        {Village.K_LAMPPOST, 762, 790, 0}, {Village.K_LAMPPOST, 934, 790, 0},
++        {Village.K_LAMPPOST, 576, 1090, 0}, {Village.K_LAMPPOST, 1150, 1090, 0},
++        {Village.K_LAMPPOST, 762, 1230, 0}, {Village.K_LAMPPOST, 934, 1230, 0},
++        // satu toko
++        {Village.K_STALL, 1262, 790, 1}, {Village.K_CRATES, 1240, 900, 1},
++        // bunga
++        {Village.K_FLOWERS, 528, 960, 0}, {Village.K_FLOWERS, 690, 900, 1}, {Village.K_FLOWERS, 990, 930, 2},
++        {Village.K_FLOWERS, 1240, 960, 1}, {Village.K_FLOWERS, 640, 1160, 2}, {Village.K_FLOWERS, 1000, 1160, 0},
++        {Village.K_FLOWERS, 700, 700, 0}, {Village.K_FLOWERS, 950, 690, 1},
++    };
++
++    /** pohon bawaan game (tile 5): {x, y} gambar 200 x 200; kaki batang ada di (x + 100, y + 155) */
++    private static final int[][] TREES = {
++        {420, 610}, {540, 660}, {440, 770}, {580, 800},
++        {480, 360}, {1040, 360}, {1400, 600},
++    };
++
++    /** Daftarkan gambar + collision hiasan base, kembalikan entri worldObjects-nya. */
++    static List<int[]> build(GamePanel gp, TileM tm) {
++        List<int[]> out = new ArrayList<>();
++        int ts = gp.tileSize, slot = FIRST_TILE;
++        for (int[] p : PROPS) {
++            VillageArt.Spec sp = VillageArt.spec(p[0]);
++            tm.tile[slot] = new Tile();
++            boolean pagar = p[0] == Village.K_FENCE_H;
++            tm.tile[slot].image = pagar ? fence(p[3]) : VillageArt.get().image(p[0], p[3]);
++            out.add(new int[] {p[1], p[2], sp.wt * ts, sp.ht * ts, slot, sp.flat ? 1 : 0, 0});
++            if (pagar) gp.objCol.add(p[1], p[2] + 72, sp.wt * ts, 12);
++            else for (float[] s : sp.solids) {
++                gp.objCol.add(p[1] + Math.round(s[0] * ts), p[2] + Math.round(s[1] * ts),
++                        Math.round(s[2] * ts), Math.round(s[3] * ts));
++            }
++            slot++;
++        }
++        for (int[] t : TREES) {
++            out.add(new int[] {t[0], t[1], 200, 200, 5, 0, 1});
++            gp.objCol.add(t[0] + 84, t[1] + 134, 32, 22);
++        }
++        return out;
++    }
++
++    // ------------------------------------------------------------------ pagar kayu: material PBR prosedural
++
++    /** 64 x 32 piksel seni. Bentuk = peta tinggi; serat kayu = noise; lalu diterangi dari kiri atas. */
++    private static BufferedImage fence(int seed) {
++        final int w = 64, h = 32;
++        float[] z = new float[w * h];       // 0 = kosong
++        boolean[] post = new boolean[w * h];
++        for (int y = 0; y < h; y++) {
++            for (int x = 0; x < w; x++) {
++                int u = x % 16 - 5, i = y * w + x;                 // tiang lebar 6, tiap 16 piksel
++                int top = 6 + (u == 0 || u == 5 ? 2 : u == 1 || u == 4 ? 1 : 0);     // ujung tiang runcing tumpul
++                if (u >= 0 && u < 6 && y >= top && y < 29) {
++                    z[i] = 3f + 2f * (float) Math.sin((u + 0.5) / 6 * Math.PI);
++                    post[i] = true;
++                } else if ((y >= 12 && y < 16) || (y >= 20 && y < 24)) {
++                    z[i] = 1f + 1.4f * (float) Math.sin(((y % 4) + 0.5) / 4 * Math.PI);
++                }
++            }
++        }
++        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
++        for (int y = 0; y < h; y++) {
++            for (int x = 0; x < w; x++) {
++                int i = y * w + x;
++                if (z[i] == 0) {
++                    boolean edge = at(z, x - 1, y) > 0 || at(z, x + 1, y) > 0 || at(z, x, y - 1) > 0 || at(z, x, y + 1) > 0;
++                    if (edge) img.setRGB(x, y, 0xFF2A160C);
++                    else if (y >= 28 && x % 16 >= 4 && x % 16 < 14) img.setRGB(x, y, 0x50000000);   // bayangan di tanah
++                    continue;
++                }
++                boolean p = post[i];
++                // serat: noise ditarik searah kayu (tiang tegak, palang mendatar)
++                float gx = p ? x * 0.9f : x * 0.14f, gy = p ? y * 0.14f : y * 0.9f;
++                float grain = noise(gx + seed * 19, gy), fine = noise(gx * 2.3f, gy * 2.3f + seed * 7);
++                float ring = (float) Math.abs(Math.sin(grain * 11));
++                float nx = (height(z, x - 1, y, z[i]) - height(z, x + 1, y, z[i])) * 0.45f
++                         + (p ? (noise(gx - 0.5f, gy) - noise(gx + 0.5f, gy)) * 0.7f : 0);
++                float ny = (height(z, x, y - 1, z[i]) - height(z, x, y + 1, z[i])) * 0.45f
++                         + (p ? 0 : (noise(gx, gy - 0.5f) - noise(gx, gy + 0.5f)) * 0.7f);
++                float len = (float) Math.sqrt(nx * nx + ny * ny + 1);
++                float diff = Math.max(0, (-0.5f * nx - 0.6f * ny + 0.62f) / len);
++                float ao = !p && (at(post, x - 1, y) || at(post, x + 1, y)) ? 0.65f : 1f;        // palang terhalang tiang
++                if (y > 25) ao *= 0.8f;
++                float light = (0.45f + 0.85f * diff) * ao * (0.82f + 0.22f * ring + 0.14f * fine);
++                light = Math.round(light * 10) / 10f;                                            // bertingkat ala pixel art
++                float spec = diff > 0.9f && fine > 0.55f ? 40 : 0;
++                int r = Math.min(255, (int) (150 * light + spec)), g = Math.min(255, (int) (100 * light + spec * 0.8f)),
++                    b = Math.min(255, (int) (58 * light + spec * 0.5f));
++                img.setRGB(x, y, 0xFF000000 | (r << 16) | (g << 8) | b);
++            }
++        }
++        return img;
++    }
++
++    private static float at(float[] z, int x, int y) { return x < 0 || y < 0 || x >= 64 || y >= 32 ? 0 : z[y * 64 + x]; }
++
++    private static boolean at(boolean[] m, int x, int y) { return x >= 0 && y >= 0 && x < 64 && y < 32 && m[y * 64 + x]; }
++
++    private static float height(float[] z, int x, int y, float self) {
++        if (x < 0 || x >= 64) return self;                 // sambungan antar potongan pagar tetap rata
++        float v = at(z, x, y);
++        return v == 0 ? self - 1.5f : v;
++    }
++
++    private static float noise(float x, float y) {
++        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
++        float tx = x - x0, ty = y - y0;
++        tx = tx * tx * (3 - 2 * tx);
++        ty = ty * ty * (3 - 2 * ty);
++        float top = rnd(x0, y0) + (rnd(x0 + 1, y0) - rnd(x0, y0)) * tx;
++        float bot = rnd(x0, y0 + 1) + (rnd(x0 + 1, y0 + 1) - rnd(x0, y0 + 1)) * tx;
++        return top + (bot - top) * ty;
++    }
++
++    private static float rnd(int x, int y) {
++        int n = x * 374761393 + y * 668265263;
++        n = (n ^ (n >>> 13)) * 1274126177;
++        return ((n ^ (n >>> 16)) & 0xFFFF) / 65535f;
++    }
++}
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 1c227f6..ebf4ae8 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -152,6 +152,7 @@ public TileM(GamePanel gp) {
+     loadAnimatedTile(62, "/Aset/GrassGiff.gif");
+ 
+     loadMap("/Aset/map01.txt");
++    BaseCamp.layGround(mapTileNum);
+     prepareWorld();            // peta lama -> dunia yang diperluas (lihat WorldGen)
+     loadObjectCollision();
+     releaseGeneratedArea();    // sel area baru dikosongkan lagi; ChunkManager mengisinya waktu chunk dimuat
+@@ -883,6 +884,7 @@ public TileM(GamePanel gp) {
+         frostIdle = frostAll(treeIdleFrames); frostHit = frostAll(treeHitFrames); frostDown = frostAll(treeDownFrames);
+ 
+         for (int i = 0; i < data.length; i++) {
++            if (BaseCamp.inArea(data[i][0], data[i][1])) continue;   // base sudah ditata ulang
+             int tileIndex = data[i][4];
+             int hp        = data[i][5];
+ 
+@@ -1389,35 +1391,8 @@ public TileM(GamePanel gp) {
+ 	public void loadObjectCollision() {
+ 	    // CATATAN PETA BARU: rectangle manual untuk air / tembok gaib yang lama sudah di-comment (tanda //AIR-LAMA).
+ 	    // Collision air sekarang DIHITUNG OTOMATIS dari tile peta, lihat WaterCollision.build() di akhir method ini.
+-//base player
+-	    // PLING ATAS RUIINS
+-		gp.objCol.add(590, 675, 35, 26);
+-	    gp.objCol.add(530, 725, 140, 110);//col ruins
+-	    gp.objCol.add(740, 855, 140, 50);
+-	    gp.objCol.add(830, 825, 266, 170); // colisin pohon depan rumah belah kiri
+-	    gp.objCol.add(1040,1100,552,75); //col pohon depan rumah belah kanan
+-	    gp.objCol.add(680, 840, 60, 50);
+-	    gp.objCol.add(480, 900, 40, 300);
+-	    gp.objCol.add(540, 880, 60, 80);
+-	    gp.objCol.add(990, 850,240,70);//col rumah
+-	    gp.objCol.add(1160,930,10,45);//collision batu dpn rumah
+-	    //AIR-LAMA gp.objCol.add(1170,1400,30,105);
+-	    //AIR-LAMA gp.objCol.add(1220,1255,5000,135);
+-	    
+-	    gp.objCol.add(1040,1100,75,310);
+-	    gp.objCol.add(500,1100,45,75);
+-	    gp.objCol.add(545,1175,65,80);
+-	    
+-	    //collision rock gede dpn rumh
+-	    gp.objCol.add(1140,1210, 60, 70);
+-	    
+-	    //collsion air dpn jembatan
+-	    //AIR-LAMA gp.objCol.add(690, 2025, 350,150);
+-	    //AIR-LAMA gp.objCol.add(930, 1975, 100,40);
+-	    //AIR-LAMA gp.objCol.add(830, 2190, 50,50);
+-	    //AIR-LAMA gp.objCol.add(880, 2240, 140,30);
+-	    //AIR-LAMA gp.objCol.add(990, 2160, 50,110);
+-	    
++// base utama: hanya badan rumah; collision hiasan dihitung otomatis di BaseCamp
++	    gp.objCol.add(1010, 850, 225, 85);
+ 	    
+ 	    // coliision monestry
+ 	    gp.objCol.add(1700, 630, 150 , 80);
+@@ -1428,7 +1403,6 @@ public TileM(GamePanel gp) {
+ 	    
+ 	    //objek di air
+ 	   // gp.objCol.add();   
+-	    gp.objCol.add(1200, 920, 60,80);
+ 	    //AIR-LAMA gp.objCol.add(340,900,20,300);
+ 	    //AIR-LAMA gp.objCol.add(340,1100,120,20); //colisiion samping ruins pembatas aer
+ 	    //AIR-LAMA gp.objCol.add(340,10,20,1000); // colisiion samping ruins pembatas aer
+@@ -1463,76 +1437,21 @@ public TileM(GamePanel gp) {
+ 	    
+ 	    //AIR-LAMA gp.objCol.add(1050, 100, 550, 80); // collision pohon di depan air
+ 	    
+-	    // semakin kecil semkin kiri, semakin besar smkin ke kanan
+-	    // collision di luar base player
+-	    gp.objCol.add(1160, 1990, 130, 100); gp.objCol.add(1300, 1930, 105, 110); gp.objCol.add(1160, 2090, 70, 65);
+-	    gp.objCol.add(720, 1910, 80, 80); gp.objCol.add(795, 1910, 20, 20);
+-	    gp.objCol.add(1570, 2155, 200, 100); gp.objCol.add(1340, 2170, 50 , 40 );
+-	    gp.objCol.add(1400, 2200, 40 , 40 ); gp.objCol.add(1510, 2035, 100 , 100 );
+-	    
+-
+-	    worldObjects = new int[][] {
++	    	    worldObjects = new int[][] {
+ 	        // FORMAT: {x, y, width, height, tileIndex, isFlat, shadow}
+ 	        // shadow: 1 = ada bayangan oval di bawah, 0 = tidak
+ 
+-	        // ── FLAT OBJECTS ──
+-	        {475,1200,100,100,58,1, 0},
+-	        {535,1390,60,60,47,1,  0},
+-
+-	        // ── BATU KECIL (flat) ──
+-	        {910,1330,60,60,65,1,   0},
+-	        {710,830,60,60,65,1,    0},
+-	        {1060,930,60,60,65,1,   0},
+-	        {1060,960,60,60,65,1,   0},
+-	        {1135,930,60,60,65,1,   0},
+-	        {1135,960,60,60,65,1,   0},
+-	        {680,830,60,60,65,1,    0},
+-	        {660,857,60,60,65,1,    0},
+-	        {695,857,60,60,65,1,    0},
+-	        {710,830,140,140,65,1,  0},
+-	        {1100,1180,140,140,65,1,0},
+-
+-	        // ── RERUNTUHAN (flat) ──
+-	        {510,680,200,200,50,1,  0},
+-
+ 	        // ── JEMBATAN (flat) ──
+ 	        {800,1500,100,100,25,1, 0},{800,1600,100,100,26,1, 0},{800,1700,100,100,27,1, 0},
+ 	        {600,1500,100,100,25,1, 0},{600,1600,100,100,26,1, 0},{600,1700,100,100,27,1, 0},
+ 	        {1000,1500,100,100,25,1,0},{1000,1600,100,100,26,1,0},{1000,1700,100,100,27,1,0},
+ 
+-	        // ── BATU PUTIH KECIL (flat) ──
+-	        {1200,2000,100,100,40,1,0},{1130,1980,100,100,41,1,0},{1170,2040,50,50,40,1,0},
+-	        {780,1910,50,50,40,1,   0},{700,1910,100,100,40,1, 0},
+-
+-	        // ── BATU KREM (flat/medium) ──
+-	        {1160,2110,70,70,48,1, 0},
+-	        {1380,2200,70,70,46,1, 0},
+-
+-	        // ── STANDING OBJECTS — ikut Y-sort ──
+-
+-	        // ── RUMAH-RUMAH (tidak perlu bayangan oval, punya shadow sendiri) ──
++	        // ── RUMAH-RUMAH ──
+ 	        {995, 700, 250, 250, 11, 0,  0},
+-	        {1205, 800, 200, 200, 62, 0, 0},
+ 	        {1680, 360, 200, 400, 63, 0, 0},
+ 	        {3960, 3660, 380, 360, 70, 0, 0},
+ 	        {4300, 4600, 300, 300, 72, 0, 0},
+ 
+-	        // ── POHON-POHON (bayangan aktif) ──
+-	        {740,780,240,240,10,0,    0},
+-	        {780,855,200,200,5,0,     0},{845,863,200,200,5,0,  0},{930,855,200,200,5,0,  0},{1130,863,200,200,5,0,0},
+-	        {470,840,200,200,5,0,     0},{390,850,200,200,5,0,  0},{390,900,200,200,5,0,  0},{390,950,200,200,5,0, 0},
+-	        {390,1000,200,200,5,0,    0},{410,1050,200,200,5,0, 0},
+-	        {480,1130,200,200,5,0,    0},
+-	        {980,1050,200,200,5,0,    0},{1060,1050,200,200,5,0,0},{1140,1050,200,200,5,0,0},
+-	        {1220,1050,200,200,5,0,   0},{1300,1050,200,200,5,0,0},{1380,1050,200,200,5,0,0},{1460,1050,200,200,5,0,0},
+-	        {1680,1050,200,200,5,0,   0},
+-	        {980,1130,200,200,5,0,    0},{980,1210,200,200,5,0, 0},{980,1290,200,200,5,0, 0},
+-	      
+-
+-	        // ── RUINS BESAR ──
+-	        {1300,2100,200,200,49,0,  0},
+-	        {1400,110000,200,200,50,0,  0},
+-	        
+ 	        // semak/Bush
+ 	        {1005,3175,100,100,66,0,  1},{1305,3110,100,100,66,0,  1},
+ 	        {985,3185,100,100,66,0,  1},{1325,3035,100,100,66,0,  1},
+@@ -1738,6 +1657,9 @@ public TileM(GamePanel gp) {
+ 	    };
+ 
+ 	    worldObjects = adaptWorldObjectsToIce(worldObjects);
++	    List<int[]> semua = new ArrayList<>(java.util.Arrays.asList(worldObjects));
++	    semua.addAll(BaseCamp.build(gp, this));
++	    worldObjects = semua.toArray(new int[0][]);
+ 
+ 	    // ── COLLISION AIR OTOMATIS (dari tile peta, lihat WaterCollision.java) ──
+ 	    // Dek jembatan (objek flat tile 25/26/27 = vertikal, 73/74/75 = horizontal) boleh diinjak walau tile di
+diff --git a/2DGame/src/drop/BoneBelt.png b/2DGame/src/drop/BoneBelt.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6ce2fc6f13f6e5eee9965d05b3895835db63601
+GIT binary patch
+literal 523
+zcmV+m0`&cfP)<h;3K|Lk000e1NJLTq002M$002M;1^@s6s%dfF0005fNkl<Zc%1E-
+zF;2rk5Jf+T1E4e@3XoD$q==|;1_~<$=g2`g2L*D$8B(DXE~q0xfuM=F0aPPk;$e2|
+zbt1I?b+ISAqy2wpJvKlHA%qY@2qA=!(l{7u;PcV(XU_3nHXnoJdN{<O|B0i%16WE|
+zlheLK|DtZtI!|9`&;ijuXvHn1C*x7alwxRSL>)l~qy~!eT5(J1X1(c?*A}Uc5=W#u
+zfe!EjwDMYs+)7(m^H|PEbpjn=-LRBTRlIKAdMEc2>$K7NXh(QXDBb~Es}fb-Qabmu
+zd-RD@=Ph~ayoz^#dkT2U>lGEHa(9D*o=^6;c0y{cq655uuGRc;^#A}kIU9HSzwrLL
+z1^`@5um6m*^7Oh=Iv_Q0xx51a%w{(LzE{@j(*;p57gjea4$yge&;j~_R9R2i)Y@R}
+zU8xb#xM&{MX(iAB)(u%P*>l#OO5JnM(@Oxr#p)?boHeih&2G@aJq5HAbk$A8Q#2Z<
+z(RuNWP$J=uE%h1StKPcmN8>H{RyaubyMWdGMe!8xnopGC9gzKttL2FL{x&pDHD9z|
+z&;6#Ucn9o!0jl|;RbA`)(9i+<PGH{@zW_Ts1#-btfDl3mA%u`Dd;y=5*z=nX)g%A_
+N002ovPDHLkV1mY6@oxYC
+
+literal 0
+HcmV?d00001
+

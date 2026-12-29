@@ -455,6 +455,9 @@ public class BackpackUI implements MouseWheelListener {
         if (itemName.equals("Rib Ring"))
             return "Grave Shelter: after 6s without damage, gain a bone shield (10% Max HP) that absorbs the next hit.";
 
+        if (itemName.equals("Bone Belt"))
+            return "Marrow Surge: below 30% HP, restore 20% Max HP (60s cooldown).";
+
         if (itemName.equals("Red Skull Amulet"))
             return "Death Manifestation: an untouchable Red Skull floats behind you and strikes for 100% of your damage.";
 
@@ -939,6 +942,12 @@ public class BackpackUI implements MouseWheelListener {
                 stats = new ItemStats("NECKLACE");
                 stats.hp = Entitas.player.AMULET_HP;
                 stats.defense = Entitas.player.AMULET_DEF;
+                break;
+
+            case "bone belt":
+                stats = new ItemStats("BELT");
+                stats.hp = Entitas.player.BELT_HP;
+                stats.defense = Entitas.player.BELT_DEF;
                 break;
 
             case "rib ring":

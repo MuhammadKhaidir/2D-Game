@@ -21,8 +21,8 @@ import Main.GamePanel;
 public class RaceAltar {
 
     /** Koordinat dunia (pojok kiri-atas altar). Ruin dekat spawn ada di (510, 680) - (710, 880). */
-    public static final int WORLD_X = 650;
-    public static final int WORLD_Y = 866;
+    public static final int WORLD_X = 836;
+    public static final int WORLD_Y = 790;
 
     public static final int DRAW_W = 72;
     public static final int DRAW_H = 64;

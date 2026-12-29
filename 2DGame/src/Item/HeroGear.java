@@ -12,12 +12,13 @@ import Main.GamePanel;
 public class HeroGear {
     public static final String[] SLOT_NAMES = { "Ring", "Bracelet", "Necklace", "Belt" };
     public static final String[][] OPTIONS = {
-        { "Rib Ring" }, { "Spine Bracelet" }, { "Fang Necklace", "Red Skull Amulet" }, {} };
+        { "Rib Ring" }, { "Spine Bracelet" }, { "Fang Necklace", "Red Skull Amulet" }, { "Bone Belt" } };
 
     private final GamePanel gp;
     private final int damage, sideGap, waistY;   // damage pahlawan & posisi roh
     private final String[] slots = new String[4];
-    private int bonusHp, shield, timer;
+    private int bonusHp, shield, timer, beltCooldown;
+    private boolean belt() { return "Bone Belt".equals(slots[3]); }
     private DeathSpirit spirit;
 
     // ───────────────────────── level pahlawan ─────────────────────────
@@ -89,7 +90,7 @@ public class HeroGear {
 
     private boolean ring()   { return "Rib Ring".equals(slots[0]); }
     private boolean amulet() { return "Red Skull Amulet".equals(slots[2]); }
-    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + defenseBonus(); }
+    private int defense()    { return (ring() ? player.RIB_RING_DEF : 0) + (amulet() ? player.AMULET_DEF : 0) + (belt() ? player.BELT_DEF : 0) + defenseBonus(); }
 
     // ───────────────────────── stat naik otomatis tiap level ─────────────────────────
     private static final double STAT_PER_LEVEL = 0.01;   // HP & damage +1% dari stat dasar per level
@@ -101,7 +102,7 @@ public class HeroGear {
 
     /** Samain Max HP dengan isi slot. Gak nambah darah (biar gak bisa dipakai buat heal gratis). */
     public void sync(Entity hero) {
-        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + hpBonus(hero.maxLife - bonusHp);
+        int hp = (ring() ? player.RIB_RING_HP : 0) + (amulet() ? player.AMULET_HP : 0) + (belt() ? player.BELT_HP : 0) + hpBonus(hero.maxLife - bonusHp);
         hero.maxLife += hp - bonusHp;
         bonusHp = hp;
         if (hero.life > hero.maxLife) hero.life = hero.maxLife;
@@ -140,6 +141,11 @@ public class HeroGear {
             timer = 0;
             if (spirit != null) spirit.reset();
             return;
+        }
+        if (beltCooldown > 0) beltCooldown--;
+        else if (belt() && hero.life > 0 && hero.life < hero.maxLife * 0.30) {
+            hero.life = Math.min(hero.maxLife, hero.life + (int) Math.round(hero.maxLife * 0.20));
+            beltCooldown = player.BELT_COOLDOWN;
         }
         if (ring() && shield == 0 && ++timer >= 6 * 60) {
             shield = (int) Math.round(hero.maxLife * 0.10);
