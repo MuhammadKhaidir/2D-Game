@@ -1,0 +1,835 @@
+diff --git a/2DGame/src/Entitas/ArmorMerchant.java b/2DGame/src/Entitas/ArmorMerchant.java
+index c95adca..036c106 100644
+--- a/2DGame/src/Entitas/ArmorMerchant.java
++++ b/2DGame/src/Entitas/ArmorMerchant.java
+@@ -73,6 +73,7 @@ public class ArmorMerchant extends Entity {
+           + "And if you fancy a quiet afternoon by the water, I've got fishing rods too."
+         );
+         root.addOption("Show me your wares.", null, () -> gp.armorShop.open());
++        root.addOption("Forge something for me.", null, () -> gp.forge.open());
+         root.addOption("Nevermind.", null);
+ 
+         gp.dialogMap.put(DIALOG_ID, root);
+diff --git a/2DGame/src/Item/Forge.java b/2DGame/src/Item/Forge.java
+new file mode 100644
+index 0000000..53ab311
+--- /dev/null
++++ b/2DGame/src/Item/Forge.java
+@@ -0,0 +1,103 @@
++package Item;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++
++import Main.SaveManager;
++
++/** Aturan crafting. Atomik: semua biaya kepotong dan hasilnya masuk backpack, atau gak ada yang berubah. */
++public final class Forge {
++
++    /** Slot backpack = grid BackpackUI (5 x 10). */
++    public static final int BACKPACK_SLOTS = 50;
++
++    public enum Result {
++        OK("Forged!"),
++        MISSING_MATERIALS("Not enough materials."),
++        MISSING_COINS("Not enough coins."),
++        BACKPACK_FULL("Your backpack is full."),
++        UNKNOWN_ITEM("This recipe is broken.");
++
++        public final String message;
++        Result(String message) { this.message = message; }
++    }
++
++    private Forge() {}
++
++    public static Item item(String name) {
++        return SaveManager.getItemByName(ItemManager.get(), name);
++    }
++
++    public static Result check(Recipe r) {
++        ItemManager im = ItemManager.get();
++        Item out = item(r.outputName);
++        if (out == null) return Result.UNKNOWN_ITEM;
++        for (Map.Entry<String, Integer> e : r.ingredients().entrySet()) {
++            Item in = item(e.getKey());
++            if (in == null) return Result.UNKNOWN_ITEM;
++            if (im.count(in) < cost(r, in, e.getValue())) return Result.MISSING_MATERIALS;
++        }
++        if (im.count(im.COIN) < cost(r, im.COIN, 0)) return Result.MISSING_COINS;
++        if (!hasRoom(r, out)) return Result.BACKPACK_FULL;
++        return Result.OK;
++    }
++
++    /** Total item ini yang dipotong resep (Coin bisa datang dari coinCost dan/atau daftar bahan). */
++    private static int cost(Recipe r, Item item, int fallback) {
++        ItemManager im = ItemManager.get();
++        int total = 0;
++        for (Map.Entry<String, Integer> e : r.ingredients().entrySet()) {
++            Item in = item(e.getKey());
++            if (in != null && in.name.equals(item.name)) total += e.getValue();
++        }
++        if (im.COIN != null && item.name.equals(im.COIN.name)) total += r.coinCost();
++        return total > 0 ? total : fallback;
++    }
++
++    /** Muat gak hasilnya, dihitung setelah stack bahan yang habis dibuang. */
++    private static boolean hasRoom(Recipe r, Item out) {
++        int slots = 0;
++        boolean stacks = false;
++        for (ItemStack s : ItemManager.inventory) {
++            if (s == null || s.item == null) continue;
++            if (s.amount - cost(r, s.item, 0) <= 0) continue;
++            slots++;
++            if (s.isSame(out) && s.amount + r.outputQty <= out.maxStack) stacks = true;
++        }
++        if (stacks) return true;
++        // item yang sudah ada tapi stack-nya penuh: ItemManager.add gak bikin stack kedua
++        for (ItemStack s : ItemManager.inventory) if (s != null && s.isSame(out) && s.amount - cost(r, s.item, 0) > 0) return false;
++        return r.outputQty <= out.maxStack && slots < BACKPACK_SLOTS;
++    }
++
++    public static Result craft(Recipe r) {
++        Result result = check(r);
++        if (result != Result.OK) return result;
++
++        ItemManager im = ItemManager.get();
++        // cadangan buat rollback
++        List<ItemStack> before = new ArrayList<>(ItemManager.inventory);
++        int[] amounts = new int[before.size()];
++        for (int i = 0; i < amounts.length; i++) amounts[i] = before.get(i) == null ? 0 : before.get(i).amount;
++
++        boolean done = false;
++        try {
++            for (Map.Entry<String, Integer> e : r.ingredients().entrySet()) {
++                if (!im.remove(item(e.getKey()), e.getValue())) return Result.MISSING_MATERIALS;
++            }
++            if (!im.remove(im.COIN, r.coinCost())) return Result.MISSING_COINS;
++            im.add(item(r.outputName), r.outputQty);
++            done = true;
++            return Result.OK;
++        } finally {
++            if (!done) {
++                ItemManager.inventory.clear();
++                for (int i = 0; i < amounts.length; i++) {
++                    if (before.get(i) != null) before.get(i).amount = amounts[i];
++                    ItemManager.inventory.add(before.get(i));
++                }
++            }
++        }
++    }
++}
+diff --git a/2DGame/src/Item/Recipe.java b/2DGame/src/Item/Recipe.java
+new file mode 100644
+index 0000000..030d8a4
+--- /dev/null
++++ b/2DGame/src/Item/Recipe.java
+@@ -0,0 +1,52 @@
++package Item;
++
++import java.util.Collections;
++import java.util.LinkedHashMap;
++import java.util.Map;
++
++/**
++ * Satu resep forge. Item ditulis pakai NAMA (sama dengan yang di-resolve SaveManager.getItemByName),
++ * jadi output resep otomatis ikut tersimpan. Daftar resep ada di {@link RecipeRegistry}.
++ */
++public class Recipe {
++
++    public enum Category {
++        WEAPONS("Weapons"), ARMOR("Armor"), ACCESSORIES("Accessories");
++
++        public final String label;
++        Category(String label) { this.label = label; }
++    }
++
++    public final String name;
++    public final Category category;
++    public final String outputName;
++    public final int outputQty;
++    public final String description;
++    private final Map<String, Integer> ingredients = new LinkedHashMap<>();
++    private int coinCost;
++
++    public Recipe(String name, Category category, String outputName, int outputQty, String description) {
++        if (outputQty <= 0) throw new IllegalArgumentException("outputQty harus > 0: " + name);
++        this.name = name;
++        this.category = category;
++        this.outputName = outputName;
++        this.outputQty = outputQty;
++        this.description = description;
++    }
++
++    /** Tambah bahan. Bahan yang sama ditulis dua kali = jumlahnya dijumlah. */
++    public Recipe need(String itemName, int qty) {
++        if (qty <= 0) throw new IllegalArgumentException("qty harus > 0: " + itemName);
++        ingredients.merge(itemName, qty, Integer::sum);
++        return this;
++    }
++
++    /** Biaya Coin (opsional). */
++    public Recipe coins(int cost) {
++        this.coinCost = Math.max(0, cost);
++        return this;
++    }
++
++    public Map<String, Integer> ingredients() { return Collections.unmodifiableMap(ingredients); }
++    public int coinCost() { return coinCost; }
++}
+diff --git a/2DGame/src/Item/RecipeRegistry.java b/2DGame/src/Item/RecipeRegistry.java
+new file mode 100644
+index 0000000..8c54210
+--- /dev/null
++++ b/2DGame/src/Item/RecipeRegistry.java
+@@ -0,0 +1,44 @@
++package Item;
++
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.List;
++
++import Item.Recipe.Category;
++
++/**
++ * Daftar semua resep forge. Nambah resep = tambah satu blok add(...) di bawah; UI & crafting gak perlu diubah.
++ * Kalau output-nya item BARU: daftarkan item-nya di ItemManager dan SaveManager.getItemByName.
++ */
++public final class RecipeRegistry {
++
++    private static final List<Recipe> RECIPES = new ArrayList<>();
++
++    static {
++        add(new Recipe("Rib Ring", Category.ACCESSORIES, "Rib Ring", 1,
++                "A ring bent from crypt ribs. Grants Grave Shelter, a bone shield.")
++                .need("Bone", 15).need("Putrid Heart", 3).coins(20));
++        add(new Recipe("Fang Necklace", Category.ACCESSORIES, "Fang Necklace", 1,
++                "Fangs strung on black cord and quenched in troll blood.")
++                .need("Bone", 10).need("Putrid Heart", 8).need("Troll Heart", 3).coins(60));
++        add(new Recipe("Spine Bracelet", Category.ACCESSORIES, "Spine Bracelet", 1,
++                "Vertebrae bound around a shard of colossal soul.")
++                .need("Bone", 40).need("Troll Heart", 5).need("Colossus Soul", 3).coins(200));
++        add(new Recipe("Red Skull Amulet", Category.ACCESSORIES, "Red Skull Amulet", 1,
++                "Death made manifest. Its wearer is followed by a red skull.")
++                .need("Skull", 20).need("Troll Heart", 10).need("Colossus Soul", 8)
++                .need("Soul of Skeleton", 1).coins(500));
++    }
++
++    private RecipeRegistry() {}
++
++    public static void add(Recipe recipe) { RECIPES.add(recipe); }
++
++    public static List<Recipe> byCategory(Category category) {
++        List<Recipe> out = new ArrayList<>();
++        for (Recipe r : RECIPES) if (r.category == category) out.add(r);
++        return out;
++    }
++
++    public static List<Recipe> all() { return Collections.unmodifiableList(RECIPES); }
++}
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index a8e88c5..1fcc131 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -112,6 +112,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	// toko potion + ikon buff aktif
+ 	public UI.PotionShopUI potionShop;
+ 	public UI.ArmorShopUI armorShop;
++	public UI.ForgeUI forge;
+ 	public World.StorageChest chest;   // peti penyimpanan di (800, 1110)
+ 	public UI.ChestUI chestUI;
+ 	public QuestManager quests;           // Quest & Bounty Board: misi aktif + progress (disimpan lewat SaveManager)
+@@ -310,6 +311,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 		areaBanner = new UI.AreaBanner(this);
+ 		potionShop = new UI.PotionShopUI(this);
+ 		armorShop = new UI.ArmorShopUI(this);
++		forge = new UI.ForgeUI(this);
+ 		heroGacha = new UI.HeroGachaUI(this);
+ 		heroSkillCommand = new UI.HeroSkillCommandUI(this);
+ 		chest = new World.StorageChest(this);
+@@ -327,6 +329,10 @@ public class GamePanel extends JPanel implements Runnable{
+ 		    if (chestUI != null && chestUI.visible) chestUI.handleMouseWheel(e.getWheelRotation());
+ 		});
+ 
++		this.addMouseWheelListener(e -> {
++		    if (forge != null && forge.visible) forge.handleMouseWheel(e.getWheelRotation());
++		});
++
+ 		// ZOOM pakai scroll mouse (scroll naik = zoom in, scroll turun = zoom out).
+ 		// Cuma jalan kalau gak ada UI yang kebuka, jadi gak bentrok sama scroll backpack/shop.
+ 		this.addMouseWheelListener(e -> {
+@@ -472,6 +478,12 @@ public class GamePanel extends JPanel implements Runnable{
+                     return;
+                 }
+ 
++                // ── FORGE ──
++                if (forge != null && forge.visible) {
++                    forge.handleMouseClick(e);
++                    return;
++                }
++
+                 // ── ARMOR MERCHANT SHOP ──
+                 if (armorShop != null && armorShop.visible) {
+                     armorShop.handleMouseClick(e);
+@@ -687,6 +699,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 	    if (totemUI != null && totemUI.visible) return false;
+ 	    if (potionShop != null && potionShop.visible) return false;
+ 	    if (armorShop != null && armorShop.visible) return false;
++	    if (forge != null && forge.visible) return false;
+ 	    if (heroGacha != null && heroGacha.visible) return false;
+ 	    if (chestUI != null && chestUI.visible) return false;
+ 	    if (bountyUI != null && bountyUI.visible) return false;
+@@ -1438,6 +1451,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 		            && (bountyUI == null || !bountyUI.visible)
+ 		            && (potionShop == null || !potionShop.visible)
+ 		            && (armorShop == null || !armorShop.visible)
++		            && (forge == null || !forge.visible)
+ 		            && (heroGacha == null || !heroGacha.visible)
+ 		            && (deathScreenUI == null || !deathScreenUI.visible)) {
+ 		        rowboat.requestSummon();
+@@ -1457,6 +1471,7 @@ public class GamePanel extends JPanel implements Runnable{
+ 		            && (bountyUI == null || !bountyUI.visible)
+ 		            && (potionShop == null || !potionShop.visible)
+ 		            && (armorShop == null || !armorShop.visible)
++		            && (forge == null || !forge.visible)
+ 		            && (heroGacha == null || !heroGacha.visible)
+ 		            && (deathScreenUI == null || !deathScreenUI.visible)) {
+ 		        kingdomWar.openMenu();
+@@ -1501,6 +1516,15 @@ public class GamePanel extends JPanel implements Runnable{
+ 		    return;
+ 		}
+ 
++		// FORGE KEBUKA → sama kayak toko
++		if (forge != null && forge.visible) {
++		    forge.update();
++		    KeyH.yPressed = false;
++		    KeyH.tabPressed = false;
++		    KeyH.mPressed = false;
++		    return;
++		}
++
+ 		// TOKO ARMOR KEBUKA → sama: dunia berhenti, cuma ESC yang diproses
+ 		if (armorShop != null && armorShop.visible) {
+ 		    armorShop.update();
+@@ -2401,6 +2425,7 @@ private void renderGame(Graphics g) {
+         if (bountyUI != null) bountyUI.draw(g2);     // panel papan bounty
+         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
+         if (armorShop != null) armorShop.draw(g2);
++        if (forge != null) forge.draw(g2);
+         if (heroGacha != null) heroGacha.draw(g2);
+     }
+     // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
+@@ -2507,6 +2532,12 @@ private void renderGame(Graphics g) {
+ 	        return;
+ 	    }
+ 
++	    // ── FORGE HOVER ──
++	    if (forge != null && forge.visible) {
++	        forge.handleMouseMove(e);
++	        return;
++	    }
++
+ 	    // ── ARMOR MERCHANT SHOP HOVER ──
+ 	    if (armorShop != null && armorShop.visible) {
+ 	        armorShop.handleMouseMove(e);
+diff --git a/2DGame/src/Main/SaveManager.java b/2DGame/src/Main/SaveManager.java
+index d6ebf4c..28bfbf6 100644
+--- a/2DGame/src/Main/SaveManager.java
++++ b/2DGame/src/Main/SaveManager.java
+@@ -300,7 +300,7 @@ public class SaveManager {
+         return slots;
+     }
+ 
+-    private static Item.Item getItemByName(Item.ItemManager im, String name) {
++    public static Item.Item getItemByName(Item.ItemManager im, String name) {
+         switch (name) {
+             case "Log":       return im.LOG;
+             case "Ore":       return im.ORE;
+diff --git a/2DGame/src/UI/DevMenu.java b/2DGame/src/UI/DevMenu.java
+index 454bc0e..5785d76 100644
+--- a/2DGame/src/UI/DevMenu.java
++++ b/2DGame/src/UI/DevMenu.java
+@@ -183,6 +183,7 @@ public class DevMenu {
+     private void closeBlockingPanels() {
+         if (gp.potionShop != null && gp.potionShop.visible) gp.potionShop.close();
+         if (gp.armorShop != null && gp.armorShop.visible) gp.armorShop.close();
++        if (gp.forge != null && gp.forge.visible) gp.forge.close();
+         if (gp.heroGacha != null && gp.heroGacha.visible) gp.heroGacha.close();
+         if (gp.chestUI != null && gp.chestUI.visible) gp.chestUI.close();
+         if (gp.bountyUI != null && gp.bountyUI.visible) gp.bountyUI.close();
+diff --git a/2DGame/src/UI/ForgeArt.java b/2DGame/src/UI/ForgeArt.java
+new file mode 100644
+index 0000000..432584f
+--- /dev/null
++++ b/2DGame/src/UI/ForgeArt.java
+@@ -0,0 +1,105 @@
++package UI;
++
++import java.awt.Color;
++import java.awt.Graphics2D;
++import java.awt.image.BufferedImage;
++
++/**
++ * Tekstur forge bergaya PBR, dibuat sekali lewat kode: heightmap dari value noise (fbm) lalu diberi
++ * cahaya dari kiri atas (diffuse + specular sesuai roughness). Murni BufferedImage, gak butuh file.
++ */
++final class ForgeArt {
++
++    private ForgeArt() {}
++
++    /** Besi tempa gelap: agak kasar, kilap logam, bekas pukulan palu. */
++    static BufferedImage iron(int w, int h)    { return plate(w, h, new Color(58, 54, 54), 0.34, 22, 2.6, 0.55, 11, 1); }
++    /** Batu dapur tempa: matte, butiran kasar. */
++    static BufferedImage stone(int w, int h)   { return plate(w, h, new Color(44, 34, 28), 0.05, 4, 2.0, 0.0, 23, 1); }
++    /** Perunggu tua buat tombol: kilap, serat horizontal. */
++    static BufferedImage bronze(int w, int h)  { return plate(w, h, new Color(168, 108, 42), 0.60, 28, 1.4, 0.0, 37, 5); }
++    /** Perunggu mati (tombol nonaktif). */
++    static BufferedImage dull(int w, int h)    { return plate(w, h, new Color(74, 64, 56), 0.10, 6, 1.2, 0.0, 41, 3); }
++
++    private static BufferedImage plate(int w, int h, Color base, double specular, double shininess,
++                                       double bump, double dents, int seed, int stretch) {
++        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
++        double[][] height = new double[w + 1][h + 1];
++        for (int x = 0; x <= w; x++) {
++            for (int y = 0; y <= h; y++) {
++                double v = fbm(x / (double) stretch, y, seed);
++                if (dents > 0) v -= dents * Math.max(0, noise(x / 17.0, y / 17.0, seed + 5) - 0.6) * 2;
++                height[x][y] = v;
++            }
++        }
++        double lx = -0.5, ly = -0.65, lz = 0.57;            // arah cahaya
++        for (int x = 0; x < w; x++) {
++            for (int y = 0; y < h; y++) {
++                double nx = (height[x][y] - height[x + 1][y]) * bump;
++                double ny = (height[x][y] - height[x][y + 1]) * bump;
++                double len = Math.sqrt(nx * nx + ny * ny + 1);
++                double dot = Math.max(0, (nx * lx + ny * ly + lz) / len);
++                double albedo = 0.86 + 0.28 * noise(x / 40.0, y / 40.0, seed + 9);
++                double light = (0.55 + 0.75 * dot) * albedo;
++                double spec = specular * Math.pow(dot, shininess) * 160;
++                img.setRGB(x, y, rgb(base.getRed() * light + spec,
++                                     base.getGreen() * light + spec * 0.9,
++                                     base.getBlue() * light + spec * 0.75));
++            }
++        }
++        return img;
++    }
++
++    /** Gambar tekstur plus bevel dan bayangan dalam. sunken = cekung (slot), selain itu timbul. */
++    static void bevel(Graphics2D g2, BufferedImage tex, int x, int y, boolean sunken) {
++        int w = tex.getWidth(), h = tex.getHeight();
++        g2.drawImage(tex, x, y, null);
++        Color top    = sunken ? new Color(0, 0, 0, 170) : new Color(255, 225, 180, 90);
++        Color bottom = sunken ? new Color(255, 225, 180, 60) : new Color(0, 0, 0, 170);
++        for (int i = 0; i < 2; i++) {
++            g2.setColor(top);
++            g2.fillRect(x + i, y + i, w - 2 * i, 1);
++            g2.fillRect(x + i, y + i, 1, h - 2 * i);
++            g2.setColor(bottom);
++            g2.fillRect(x + i, y + h - 1 - i, w - 2 * i, 1);
++            g2.fillRect(x + w - 1 - i, y + i, 1, h - 2 * i);
++        }
++    }
++
++    /** Paku keling besi dengan kilap. */
++    static void rivet(Graphics2D g2, int cx, int cy) {
++        g2.setColor(new Color(0, 0, 0, 150));
++        g2.fillOval(cx - 4, cy - 3, 10, 10);
++        g2.setColor(new Color(92, 84, 80));
++        g2.fillOval(cx - 4, cy - 4, 8, 8);
++        g2.setColor(new Color(215, 200, 180));
++        g2.fillOval(cx - 2, cy - 3, 3, 3);
++    }
++
++    private static double fbm(double x, double y, int seed) {
++        return noise(x / 14, y / 14, seed) * 0.6 + noise(x / 5, y / 5, seed + 1) * 0.28
++             + noise(x / 1.7, y / 1.7, seed + 2) * 0.12;
++    }
++
++    private static double noise(double x, double y, int seed) {
++        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
++        double fx = x - x0, fy = y - y0;
++        fx = fx * fx * (3 - 2 * fx);
++        fy = fy * fy * (3 - 2 * fy);
++        double a = hash(x0, y0, seed) + (hash(x0 + 1, y0, seed) - hash(x0, y0, seed)) * fx;
++        double b = hash(x0, y0 + 1, seed) + (hash(x0 + 1, y0 + 1, seed) - hash(x0, y0 + 1, seed)) * fx;
++        return a + (b - a) * fy;
++    }
++
++    private static double hash(int x, int y, int seed) {
++        int n = x * 374761393 + y * 668265263 + seed * 1274126177;
++        n = (n ^ (n >>> 13)) * 1103515245;
++        return ((n ^ (n >>> 16)) & 0xFFFF) / 65535.0;
++    }
++
++    private static int rgb(double r, double g, double b) {
++        return (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
++    }
++
++    private static int clamp(double v) { return (int) Math.max(0, Math.min(255, v)); }
++}
+diff --git a/2DGame/src/UI/ForgeUI.java b/2DGame/src/UI/ForgeUI.java
+new file mode 100644
+index 0000000..220bad3
+--- /dev/null
++++ b/2DGame/src/UI/ForgeUI.java
+@@ -0,0 +1,335 @@
++package UI;
++
++import java.awt.*;
++import java.awt.event.MouseEvent;
++import java.awt.image.BufferedImage;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++
++import Item.Forge;
++import Item.Item;
++import Item.ItemManager;
++import Item.Recipe;
++import Item.RecipeRegistry;
++import Main.GamePanel;
++
++/**
++ * Jendela forge (dibuka dari dialog Armor Merchant). Dunia berhenti selama terbuka.
++ * Kiri: kategori + daftar resep. Kanan: detail, bahan (punya/butuh), tombol CRAFT.
++ */
++public class ForgeUI {
++
++    public boolean visible = false;
++
++    private static final int W = 700, H = 500;
++    private static final int LIST_W = 250, ROW_H = 44, ROWS = 7;
++    private static final int COOLDOWN_FRAMES = 30;   // jeda anti dobel-craft
++
++    private static final Color BORDER = new Color(220, 190, 150);
++    private static final Color ACCENT = new Color(250, 180, 40);
++    private static final Color TEXT   = new Color(255, 235, 200);
++    private static final Color DIM    = new Color(190, 170, 140);
++    private static final Color GOOD   = new Color(130, 220, 130);
++    private static final Color BAD    = new Color(235, 100, 90);
++
++    private static final Font TITLE = new Font("Monospaced", Font.BOLD, 20);
++    private static final Font NAME  = new Font("Monospaced", Font.BOLD, 13);
++    private static final Font BODY  = new Font("Monospaced", Font.PLAIN, 11);
++
++    private final GamePanel gp;
++    private Recipe.Category category = Recipe.Category.ACCESSORIES;
++    private Recipe selected;
++    private int scroll, cooldown, feedbackTimer;
++    private boolean feedbackGood;
++    private String feedback = "";
++    private Point mouse = new Point();
++
++    // tekstur dibuat sekali pas pertama dibuka
++    private BufferedImage panelTex, listTex, detailTex, rowTex, rowSelTex, tabTex, tabSelTex, slotTex, bigSlotTex, btnTex, btnOffTex;
++
++    public ForgeUI(GamePanel gp) {
++        this.gp = gp;
++    }
++
++    public void open() {
++        if (panelTex == null) {
++            panelTex   = ForgeArt.iron(W, H);
++            listTex    = ForgeArt.stone(LIST_W, ROWS * ROW_H + 12);
++            detailTex  = ForgeArt.stone(W - LIST_W - 52, H - 100);
++            rowTex     = ForgeArt.iron(LIST_W - 12, ROW_H - 4);
++            rowSelTex  = ForgeArt.bronze(LIST_W - 12, ROW_H - 4);
++            tabTex     = ForgeArt.dull(80, 28);
++            tabSelTex  = ForgeArt.bronze(80, 28);
++            slotTex    = ForgeArt.stone(34, 34);
++            bigSlotTex = ForgeArt.iron(72, 72);
++            btnTex     = ForgeArt.bronze(180, 40);
++            btnOffTex  = ForgeArt.dull(180, 40);
++        }
++        visible = true;
++        scroll = 0;
++        cooldown = 0;
++        feedbackTimer = 0;
++        select(category);
++        gp.KeyH.escPressed = false;
++    }
++
++    public void close() { visible = false; }
++
++    public void update() {
++        if (!visible) return;
++        if (gp.KeyH.escPressed) {
++            gp.KeyH.escPressed = false;
++            close();
++            return;
++        }
++        if (cooldown > 0) cooldown--;
++        if (feedbackTimer > 0) feedbackTimer--;
++    }
++
++    private void select(Recipe.Category c) {
++        category = c;
++        scroll = 0;
++        List<Recipe> list = RecipeRegistry.byCategory(c);
++        if (selected == null || selected.category != c) selected = list.isEmpty() ? null : list.get(0);
++    }
++
++    // ── geometri ──
++    private int px() { return (gp.screenWidth - W) / 2; }
++    private int py() { return (gp.screenHeight - H) / 2; }
++    private Rectangle tabRect(int i)  { return new Rectangle(px() + 20 + i * 85, py() + 56, 80, 28); }
++    private Rectangle listRect()      { return new Rectangle(px() + 20, py() + 92, LIST_W, ROWS * ROW_H + 12); }
++    private Rectangle rowRect(int i)  { return new Rectangle(px() + 26, py() + 98 + i * ROW_H, LIST_W - 12, ROW_H - 4); }
++    private Rectangle detailRect()    { return new Rectangle(px() + LIST_W + 32, py() + 56, W - LIST_W - 52, H - 100); }
++    private Rectangle craftRect() {
++        Rectangle d = detailRect();
++        return new Rectangle(d.x + (d.width - 180) / 2, d.y + d.height - 52, 180, 40);
++    }
++
++    // ── input ──
++    public void handleMouseMove(MouseEvent e) {
++        if (visible) mouse = e.getPoint();
++    }
++
++    public void handleMouseWheel(int rotation) {
++        if (!visible) return;
++        int max = Math.max(0, RecipeRegistry.byCategory(category).size() - ROWS);
++        scroll = Math.max(0, Math.min(max, scroll + rotation));
++    }
++
++    public void handleMouseClick(MouseEvent e) {
++        if (!visible || e.getButton() != MouseEvent.BUTTON1) return;
++        Point p = e.getPoint();
++        if (CloseButton.rect(px(), py(), W, 14, 14).contains(p)) {
++            close();
++            return;
++        }
++        Recipe.Category[] cats = Recipe.Category.values();
++        for (int i = 0; i < cats.length; i++) {
++            if (tabRect(i).contains(p)) {
++                select(cats[i]);
++                return;
++            }
++        }
++        List<Recipe> list = RecipeRegistry.byCategory(category);
++        for (int i = 0; i < ROWS && i + scroll < list.size(); i++) {
++            if (rowRect(i).contains(p)) {
++                selected = list.get(i + scroll);
++                feedbackTimer = 0;
++                return;
++            }
++        }
++        if (selected != null && craftRect().contains(p)) craft(e);
++    }
++
++    private void craft(MouseEvent e) {
++        if (cooldown > 0 || e.getClickCount() > 1) return;
++        Forge.Result result = Forge.craft(selected);
++        feedbackGood = result == Forge.Result.OK;
++        feedback = feedbackGood ? "Forged " + selected.outputName + "! Check your backpack." : result.message;
++        feedbackTimer = 120;
++        if (feedbackGood) cooldown = COOLDOWN_FRAMES;
++    }
++
++    // ── gambar ──
++    public void draw(Graphics2D g2) {
++        if (!visible) return;
++        Font oldFont = g2.getFont();
++        Stroke oldStroke = g2.getStroke();
++        int x = px(), y = py();
++
++        g2.setColor(new Color(0, 0, 0, 140));
++        g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
++
++        ForgeArt.bevel(g2, panelTex, x, y, false);
++        g2.setColor(BORDER);
++        g2.setStroke(new BasicStroke(2));
++        g2.drawRect(x + 5, y + 5, W - 11, H - 11);
++        g2.setStroke(new BasicStroke(1));
++        for (int cx : new int[] { x + 14, x + W - 15 })
++            for (int cy : new int[] { y + H - 15, y + H / 2 }) ForgeArt.rivet(g2, cx, cy);
++        ForgeArt.rivet(g2, x + 14, y + 14);
++
++        g2.setFont(TITLE);
++        g2.setColor(ACCENT);
++        center(g2, "THE FORGE", x + W / 2, y + 34);
++        CloseButton.draw(g2, CloseButton.rect(x, y, W, 14, 14));
++
++        drawTabs(g2);
++        drawList(g2);
++        drawDetail(g2);
++
++        g2.setFont(BODY);
++        if (feedbackTimer > 0) {
++            g2.setColor(feedbackGood ? GOOD : BAD);
++            center(g2, feedback, x + W / 2, y + H - 24);
++        } else {
++            g2.setColor(DIM);
++            center(g2, "Select a recipe, then CRAFT    ESC to leave", x + W / 2, y + H - 24);
++        }
++
++        g2.setFont(oldFont);
++        g2.setStroke(oldStroke);
++    }
++
++    private void drawTabs(Graphics2D g2) {
++        Recipe.Category[] cats = Recipe.Category.values();
++        g2.setFont(new Font("Monospaced", Font.BOLD, 10));
++        for (int i = 0; i < cats.length; i++) {
++            Rectangle r = tabRect(i);
++            boolean on = cats[i] == category;
++            ForgeArt.bevel(g2, on ? tabSelTex : tabTex, r.x, r.y, false);
++            shadowed(g2, cats[i].label, r.x + r.width / 2, r.y + 18, on || r.contains(mouse) ? Color.WHITE : DIM);
++        }
++    }
++
++    private void drawList(Graphics2D g2) {
++        Rectangle box = listRect();
++        ForgeArt.bevel(g2, listTex, box.x, box.y, true);
++        List<Recipe> list = RecipeRegistry.byCategory(category);
++        if (list.isEmpty()) {
++            g2.setFont(BODY);
++            g2.setColor(DIM);
++            center(g2, "No recipes yet.", box.x + box.width / 2, box.y + 40);
++            return;
++        }
++        for (int i = 0; i < ROWS && i + scroll < list.size(); i++) {
++            Recipe recipe = list.get(i + scroll);
++            Rectangle r = rowRect(i);
++            boolean on = recipe == selected;
++            ForgeArt.bevel(g2, on ? rowSelTex : rowTex, r.x, r.y, false);
++            if (!on && r.contains(mouse)) {
++                g2.setColor(new Color(255, 200, 120, 35));
++                g2.fillRect(r.x, r.y, r.width, r.height);
++            }
++            slot(g2, Forge.item(recipe.outputName), r.x + 4, r.y + 3);
++            g2.setFont(NAME);
++            g2.setColor(Color.BLACK);
++            g2.drawString(recipe.name, r.x + 47, r.y + 26);
++            g2.setColor(Forge.check(recipe) == Forge.Result.OK ? GOOD : TEXT);
++            g2.drawString(recipe.name, r.x + 46, r.y + 25);
++        }
++    }
++
++    private void drawDetail(Graphics2D g2) {
++        Rectangle d = detailRect();
++        ForgeArt.bevel(g2, detailTex, d.x, d.y, true);
++        if (selected == null) {
++            g2.setFont(BODY);
++            g2.setColor(DIM);
++            center(g2, "Nothing to forge here yet.", d.x + d.width / 2, d.y + d.height / 2);
++            return;
++        }
++        ItemManager im = ItemManager.get();
++        Item out = Forge.item(selected.outputName);
++
++        // preview hasil, dengan pendar bara di belakangnya
++        int ix = d.x + 14, iy = d.y + 14;
++        ForgeArt.bevel(g2, bigSlotTex, ix, iy, true);
++        Paint oldPaint = g2.getPaint();
++        g2.setPaint(new RadialGradientPaint(ix + 36, iy + 36, 34, new float[] { 0f, 1f },
++                new Color[] { new Color(255, 120, 30, 120), new Color(255, 120, 30, 0) }));
++        g2.fillRect(ix + 2, iy + 2, 68, 68);
++        g2.setPaint(oldPaint);
++        if (out != null && out.icon != null) g2.drawImage(out.icon, ix + 6, iy + 6, 60, 60, null);
++
++        g2.setFont(NAME);
++        g2.setColor(ACCENT);
++        g2.drawString(selected.name + (selected.outputQty > 1 ? " x" + selected.outputQty : ""), ix + 84, iy + 16);
++        g2.setFont(BODY);
++        g2.setColor(TEXT);
++        int ty = iy + 34;
++        for (String line : wrap(g2.getFontMetrics(), selected.description, d.width - 112)) {
++            g2.drawString(line, ix + 84, ty);
++            ty += 14;
++        }
++        g2.setColor(DIM);
++        g2.drawString("In backpack: " + (out == null ? 0 : im.count(out)), ix + 84, iy + 76);
++
++        // bahan
++        int y = d.y + 108;
++        g2.setFont(NAME);
++        g2.setColor(BORDER);
++        g2.drawString("Materials", ix, y);
++        y += 8;
++        for (Map.Entry<String, Integer> e : selected.ingredients().entrySet()) {
++            Item in = Forge.item(e.getKey());
++            y = costRow(g2, in, e.getKey(), in == null ? 0 : im.count(in), e.getValue(), d, y);
++        }
++        if (selected.coinCost() > 0)
++            costRow(g2, im.COIN, "Coin", im.count(im.COIN), selected.coinCost(), d, y);
++
++        // tombol
++        Rectangle b = craftRect();
++        boolean ready = Forge.check(selected) == Forge.Result.OK && cooldown == 0;
++        ForgeArt.bevel(g2, ready ? btnTex : btnOffTex, b.x, b.y, false);
++        if (ready && b.contains(mouse)) {
++            g2.setColor(new Color(255, 220, 150, 50));
++            g2.fillRect(b.x, b.y, b.width, b.height);
++        }
++        g2.setFont(TITLE);
++        shadowed(g2, "CRAFT", b.x + b.width / 2, b.y + 27, ready ? Color.WHITE : new Color(130, 118, 108));
++    }
++
++    private int costRow(Graphics2D g2, Item item, String name, int have, int need, Rectangle d, int y) {
++        slot(g2, item, d.x + 14, y);
++        g2.setFont(BODY);
++        g2.setColor(TEXT);
++        g2.drawString(name, d.x + 58, y + 21);
++        String amount = have + " / " + need;
++        g2.setFont(NAME);
++        g2.setColor(have >= need ? GOOD : BAD);
++        g2.drawString(amount, d.x + d.width - 16 - g2.getFontMetrics().stringWidth(amount), y + 22);
++        return y + 38;
++    }
++
++    private void slot(Graphics2D g2, Item item, int x, int y) {
++        ForgeArt.bevel(g2, slotTex, x, y, true);
++        if (item != null && item.icon != null) g2.drawImage(item.icon, x + 3, y + 3, 28, 28, null);
++    }
++
++    private static List<String> wrap(FontMetrics fm, String text, int width) {
++        List<String> lines = new ArrayList<>();
++        String line = "";
++        for (String word : text.split(" ")) {
++            String next = line.isEmpty() ? word : line + " " + word;
++            if (fm.stringWidth(next) > width && !line.isEmpty()) {
++                lines.add(line);
++                line = word;
++            } else line = next;
++        }
++        if (!line.isEmpty()) lines.add(line);
++        return lines;
++    }
++
++    private void shadowed(Graphics2D g2, String s, int cx, int y, Color color) {
++        g2.setColor(Color.BLACK);
++        center(g2, s, cx + 1, y + 1);
++        g2.setColor(color);
++        center(g2, s, cx, y);
++    }
++
++    private void center(Graphics2D g2, String s, int cx, int y) {
++        g2.drawString(s, cx - g2.getFontMetrics().stringWidth(s) / 2, y);
++    }
++}
+diff --git a/2DGame/src/UI/HeroSkillCommandUI.java b/2DGame/src/UI/HeroSkillCommandUI.java
+index 295e5f4..de740f5 100644
+--- a/2DGame/src/UI/HeroSkillCommandUI.java
++++ b/2DGame/src/UI/HeroSkillCommandUI.java
+@@ -159,6 +159,7 @@ public final class HeroSkillCommandUI {
+                 && (gp.bountyUI == null || !gp.bountyUI.visible)
+                 && (gp.potionShop == null || !gp.potionShop.visible)
+                 && (gp.armorShop == null || !gp.armorShop.visible)
++                && (gp.forge == null || !gp.forge.visible)
+                 && (gp.heroGacha == null || !gp.heroGacha.visible)
+                 && (gp.deathScreenUI == null || !gp.deathScreenUI.visible)
+                 && (gp.miniMap == null || !gp.miniMap.isExpanded());
+diff --git a/2DGame/src/UI/Hotbar.java b/2DGame/src/UI/Hotbar.java
+index 9ce4e39..20003a2 100644
+--- a/2DGame/src/UI/Hotbar.java
++++ b/2DGame/src/UI/Hotbar.java
+@@ -148,6 +148,7 @@ public class Hotbar {
+         if (gp.totemUI != null && gp.totemUI.visible) return false;
+         if (gp.potionShop != null && gp.potionShop.visible) return false;
+         if (gp.armorShop != null && gp.armorShop.visible) return false;
++        if (gp.forge != null && gp.forge.visible) return false;
+         if (gp.heroGacha != null && gp.heroGacha.visible) return false;
+         if (gp.bountyUI != null && gp.bountyUI.visible) return false;
+         if (gp.gameState == GamePanel.GameState.DOMAIN && gp.domainManager != null) {

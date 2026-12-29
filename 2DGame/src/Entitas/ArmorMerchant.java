@@ -73,6 +73,7 @@ public class ArmorMerchant extends Entity {
           + "And if you fancy a quiet afternoon by the water, I've got fishing rods too."
         );
         root.addOption("Show me your wares.", null, () -> gp.armorShop.open());
+        root.addOption("Forge something for me.", null, () -> gp.forge.open());
         root.addOption("Nevermind.", null);
 
         gp.dialogMap.put(DIALOG_ID, root);

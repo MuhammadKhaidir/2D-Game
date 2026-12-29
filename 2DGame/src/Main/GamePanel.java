@@ -112,6 +112,7 @@ public class GamePanel extends JPanel implements Runnable{
 	// toko potion + ikon buff aktif
 	public UI.PotionShopUI potionShop;
 	public UI.ArmorShopUI armorShop;
+	public UI.ForgeUI forge;
 	public World.StorageChest chest;   // peti penyimpanan di (800, 1110)
 	public UI.ChestUI chestUI;
 	public QuestManager quests;           // Quest & Bounty Board: misi aktif + progress (disimpan lewat SaveManager)
@@ -310,6 +311,7 @@ public class GamePanel extends JPanel implements Runnable{
 		areaBanner = new UI.AreaBanner(this);
 		potionShop = new UI.PotionShopUI(this);
 		armorShop = new UI.ArmorShopUI(this);
+		forge = new UI.ForgeUI(this);
 		heroGacha = new UI.HeroGachaUI(this);
 		heroSkillCommand = new UI.HeroSkillCommandUI(this);
 		chest = new World.StorageChest(this);
@@ -325,6 +327,10 @@ public class GamePanel extends JPanel implements Runnable{
 		this.addMouseWheelListener(backpack);
 		this.addMouseWheelListener(e -> {
 		    if (chestUI != null && chestUI.visible) chestUI.handleMouseWheel(e.getWheelRotation());
+		});
+
+		this.addMouseWheelListener(e -> {
+		    if (forge != null && forge.visible) forge.handleMouseWheel(e.getWheelRotation());
 		});
 
 		// ZOOM pakai scroll mouse (scroll naik = zoom in, scroll turun = zoom out).
@@ -469,6 +475,12 @@ public class GamePanel extends JPanel implements Runnable{
                 // ── GACHA PAHLAWAN ──
                 if (heroGacha != null && heroGacha.visible) {
                     heroGacha.handleMouseClick(e);
+                    return;
+                }
+
+                // ── FORGE ──
+                if (forge != null && forge.visible) {
+                    forge.handleMouseClick(e);
                     return;
                 }
 
@@ -687,6 +699,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    if (totemUI != null && totemUI.visible) return false;
 	    if (potionShop != null && potionShop.visible) return false;
 	    if (armorShop != null && armorShop.visible) return false;
+	    if (forge != null && forge.visible) return false;
 	    if (heroGacha != null && heroGacha.visible) return false;
 	    if (chestUI != null && chestUI.visible) return false;
 	    if (bountyUI != null && bountyUI.visible) return false;
@@ -1438,6 +1451,7 @@ public class GamePanel extends JPanel implements Runnable{
 		            && (bountyUI == null || !bountyUI.visible)
 		            && (potionShop == null || !potionShop.visible)
 		            && (armorShop == null || !armorShop.visible)
+		            && (forge == null || !forge.visible)
 		            && (heroGacha == null || !heroGacha.visible)
 		            && (deathScreenUI == null || !deathScreenUI.visible)) {
 		        rowboat.requestSummon();
@@ -1457,6 +1471,7 @@ public class GamePanel extends JPanel implements Runnable{
 		            && (bountyUI == null || !bountyUI.visible)
 		            && (potionShop == null || !potionShop.visible)
 		            && (armorShop == null || !armorShop.visible)
+		            && (forge == null || !forge.visible)
 		            && (heroGacha == null || !heroGacha.visible)
 		            && (deathScreenUI == null || !deathScreenUI.visible)) {
 		        kingdomWar.openMenu();
@@ -1495,6 +1510,15 @@ public class GamePanel extends JPanel implements Runnable{
 		// GACHA PAHLAWAN KEBUKA → sama kayak toko
 		if (heroGacha != null && heroGacha.visible) {
 		    heroGacha.update();
+		    KeyH.yPressed = false;
+		    KeyH.tabPressed = false;
+		    KeyH.mPressed = false;
+		    return;
+		}
+
+		// FORGE KEBUKA → sama kayak toko
+		if (forge != null && forge.visible) {
+		    forge.update();
 		    KeyH.yPressed = false;
 		    KeyH.tabPressed = false;
 		    KeyH.mPressed = false;
@@ -2401,6 +2425,7 @@ private void renderGame(Graphics g) {
         if (bountyUI != null) bountyUI.draw(g2);     // panel papan bounty
         if (potionShop != null) potionShop.draw(g2); // paling atas, nutup UI & drop di belakangnya
         if (armorShop != null) armorShop.draw(g2);
+        if (forge != null) forge.draw(g2);
         if (heroGacha != null) heroGacha.draw(g2);
     }
     // Shortcut tetap tampil di rumah dan dungeon meskipun minimap hanya untuk dunia luar.
@@ -2504,6 +2529,12 @@ private void renderGame(Graphics g) {
 	    // ── GACHA PAHLAWAN HOVER ──
 	    if (heroGacha != null && heroGacha.visible) {
 	        heroGacha.handleMouseMove(e);
+	        return;
+	    }
+
+	    // ── FORGE HOVER ──
+	    if (forge != null && forge.visible) {
+	        forge.handleMouseMove(e);
 	        return;
 	    }
 

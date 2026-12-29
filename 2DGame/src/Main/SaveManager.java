@@ -300,7 +300,7 @@ public class SaveManager {
         return slots;
     }
 
-    private static Item.Item getItemByName(Item.ItemManager im, String name) {
+    public static Item.Item getItemByName(Item.ItemManager im, String name) {
         switch (name) {
             case "Log":       return im.LOG;
             case "Ore":       return im.ORE;

@@ -159,6 +159,7 @@ public final class HeroSkillCommandUI {
                 && (gp.bountyUI == null || !gp.bountyUI.visible)
                 && (gp.potionShop == null || !gp.potionShop.visible)
                 && (gp.armorShop == null || !gp.armorShop.visible)
+                && (gp.forge == null || !gp.forge.visible)
                 && (gp.heroGacha == null || !gp.heroGacha.visible)
                 && (gp.deathScreenUI == null || !gp.deathScreenUI.visible)
                 && (gp.miniMap == null || !gp.miniMap.isExpanded());
