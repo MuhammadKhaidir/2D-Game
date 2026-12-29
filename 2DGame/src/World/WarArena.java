@@ -1349,32 +1349,19 @@ public final class WarArena {
 
     private void drawFireball(Graphics2D g2, Fireball f) {
         boolean good = f.side == 0;
-        Color outer = good ? new Color(70, 150, 255) : new Color(255, 120, 25);
-        Color core = good ? new Color(225, 245, 255) : new Color(255, 230, 120);
-        Composite old = g2.getComposite();
-        for (int i = f.hx.length - 1; i >= 0; i--) {   // ekor
-            float a = 0.35f * (1f - i / (float) f.hx.length);
-            int r = 6 - i / 2;
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, a)));
-            g2.setColor(outer);
-            g2.fillOval((int) (f.hx[i] - r), (int) (f.hy[i] - r), r * 2, r * 2);
-        }
-        g2.setComposite(old);
+        Color outer = good ? new Color(255, 140, 30) : new Color(225, 45, 20);
         int gr = 15;
         g2.setPaint(new RadialGradientPaint((float) f.x, (float) f.y, gr, new float[] { 0f, 1f },
                 new Color[] { new Color(outer.getRed(), outer.getGreen(), outer.getBlue(), 170),
                               new Color(outer.getRed(), outer.getGreen(), outer.getBlue(), 0) }));
         g2.fillOval((int) f.x - gr, (int) f.y - gr, gr * 2, gr * 2);
-        g2.setColor(outer);
-        g2.fillOval((int) f.x - 6, (int) f.y - 6, 12, 12);
-        g2.setColor(core);
-        g2.fillOval((int) f.x - 3, (int) f.y - 3, 6, 6);
+        Gfx.FireFx.comet(g2, f.x, f.y, Math.atan2(f.dy, f.dx), 40, !good, (int) (System.currentTimeMillis() / 50));
     }
 
     private void drawBlast(Graphics2D g2, Blast b) {
         boolean good = b.side == 0;
         float t = b.age / (float) BLAST_TICKS;
-        int cr = good ? 70 : 255, cg = good ? 150 : 130, cb = good ? 255 : 30;
+        int cr = good ? 255 : 225, cg = good ? 140 : 45, cb = good ? 30 : 20;   // oranye / merah
         int r = (int) (8 + (BLAST_RADIUS - 8) * Math.min(1f, t * 1.4f));
         if (t < 0.4f) {   // kilat di pusat
             int fr = (int) (BLAST_RADIUS * 0.8f);

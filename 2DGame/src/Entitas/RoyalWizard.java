@@ -1177,9 +1177,7 @@ public class RoyalWizard extends Entity {
                 float fl = 0.9f + rnd.nextFloat() * 0.25f;
                 glow(g2, fx, fy, 34f * fl * fs, FIRE_O, 0.45f);
                 glow(g2, fx, fy, 20f * fl * fs, FIRE_Y, 0.85f);
-                g2.setColor(new Color(255, 250, 220));
-                float r = 5.5f * fl * fs;
-                g2.fill(new Ellipse2D.Float(fx - r, fy - r, r * 2, r * 2));
+                Gfx.FireFx.comet(g2, fx, fy, Math.atan2(f.dy, f.dx), 74f * fs, false, animTicks());
             }
             if (f.blasting) drawBlast(g2, f);
         }
@@ -1211,19 +1209,27 @@ public class RoyalWizard extends Entity {
         float r = (12f + 30f * t * POWER) * f * pulse;
         glow(g2, gx, gy, r * 1.6f, FIRE_R, 0.30f + 0.25f * t);
         glow(g2, gx, gy, r, FIRE_O, 0.65f);
-        glow(g2, gx, gy, r * 0.55f, FIRE_Y, 0.9f);
-        g2.setColor(new Color(255, 250, 220));
-        float core = r * 0.2f;
-        g2.fill(new Ellipse2D.Float(gx - core, gy - core, core * 2, core * 2));
+        Gfx.FireFx.ball(g2, gx, gy, r * 2.4f, false, animTicks(), 1f);
     }
 
-    /** Ledakan: cahaya + ring. */
+    /** Penghitung frame animasi api (~20 frame per detik). */
+    private static int animTicks() { return (int) (System.currentTimeMillis() / 50); }
+
+    /** Ledakan: cahaya + api + ring. */
     private void drawBlast(Graphics2D g2, Fireball f) {
         float t = f.blastTimer / (float) f.blastFrames;       // 0 -> 1
         float bx = scrX(f.bx), by = scrY(f.by);
         glow(g2, bx, by, f.blastR * (0.7f + 0.5f * t), FIRE_O, 0.8f * (1f - t));
         glow(g2, bx, by, f.blastR * 0.45f * (1f - t * 0.5f), Color.WHITE, 0.9f * (1f - t) * (1f - t));
         if (f.power > 0f) glow(g2, bx, by, f.blastR * (0.5f + 0.5f * t), FIRE_R, 0.55f * f.power * (1f - t));
+
+        for (int i = 0; i < 6; i++) {          // lidah api menyebar dari pusat ledakan
+            double a = i * Math.PI / 3 + 0.4;
+            float d = f.blastR * 0.55f * t;
+            Gfx.FireFx.ball(g2, bx + Math.cos(a) * d, by + Math.sin(a) * d * 0.6, f.blastR * (1.1f - 0.5f * t), false,
+                    animTicks() + i * 3, 1f - t);
+        }
+        Gfx.FireFx.ball(g2, bx, by, f.blastR * (1.2f + 0.8f * t), false, animTicks(), 1f - t * t);
 
         float rr = f.blastR * (0.3f + 0.7f * t);
         g2.setStroke(new BasicStroke(Math.max(1f, (5f + 3f * f.power) * (1f - t))));

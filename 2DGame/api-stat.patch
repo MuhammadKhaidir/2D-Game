@@ -1,0 +1,458 @@
+diff --git a/2DGame/src/Entitas/Guardian.java b/2DGame/src/Entitas/Guardian.java
+index 35a82f6..c76c249 100644
+--- a/2DGame/src/Entitas/Guardian.java
++++ b/2DGame/src/Entitas/Guardian.java
+@@ -86,7 +86,7 @@ public class Guardian extends Entity {
+     private static final int RESPAWN_TIME = 1800;    // 30 detik setelah mati, hidup lagi di tempat awalnya
+ 
+     // ---- Guardian merah (tentara musuh): angka gampang diubah di sini
+-    private static final int HOSTILE_LIFE = 2000;
++    private static final int HOSTILE_LIFE = 2500;
+     private static final int HOSTILE_DAMAGE = 30;          // damage pedang ke player (sebelum dikurangi DEF / armor); tebas x1.5
+     private static final int HOSTILE_AGGRO_RADIUS = 360;   // player masuk jarak ini (piksel, sekitar 7 tile) = langsung dikejar
+     private static final int HOSTILE_LEASH_RADIUS = 640;   // player kabur lebih jauh dari ini = dia menyerah dan balik patroli
+@@ -192,7 +192,9 @@ public class Guardian extends Entity {
+     public boolean isHostile() { return hostile; }
+ 
+     // ---- kelas pasukan: ditentukan dari nomor di nama, jadi tetap sama setelah save / load. Panglima selalu swordsman.
+-    private static final int SHIELD_TAKEN_PERCENT = 65;   // shield man: damage masuk tinggal 65%
++    private static final int SHIELD_TAKEN_PERCENT = 50;   // shield man: damage masuk tinggal 50%
++    // Damage penjaga asli ke monster / sesama Guardian. Harus selalu di atas Ex-Guard (lihat Townsfolk).
++    private static final int[] ROLE_DAMAGE = { 100, 70, 90 };   // swordsman (tebas x1.5), shield man, mage
+     private static final int MAGE_RANGE_TILES = 5;        // jarak tembak mage
+     private static final int MAGE_KEEP_TILES = 2;         // musuh sedekat ini = mage mundur sambil nunggu jeda
+     private static final int MAGE_COOLDOWN = 60;
+@@ -1210,7 +1212,7 @@ public class Guardian extends Entity {
+         boltX = x + gp.tileSize / 2.0;
+         boltY = y + gp.tileSize / 2.0;
+         boltLife = BOLT_LIFE;
+-        boltDamage = hostile && target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
++        boltDamage = baseDamage(target);
+         gp.playSEAt(this, "FireWhoosh.wav");
+     }
+ 
+@@ -1236,12 +1238,11 @@ public class Guardian extends Entity {
+     private void drawBolt(Graphics2D g2) {
+         if (boltTarget == null) return;
+         int bx = (int) boltX - gp.player.x + gp.player.screenX, by = (int) boltY - gp.player.y + gp.player.screenY;
+-        g2.setColor(hostile ? new Color(255, 90, 40, 110) : new Color(70, 150, 255, 110));
+-        Gfx.Fx.oval(g2, bx - 9, by - 9, 18, 18);
+-        g2.setColor(hostile ? new Color(255, 170, 60) : new Color(140, 210, 255));
+-        Gfx.Fx.oval(g2, bx - 5, by - 5, 10, 10);
+-        g2.setColor(Color.WHITE);
+-        Gfx.Fx.oval(g2, bx - 2, by - 2, 4, 4);
++        Rectangle box = entityBox(boltTarget);
++        double angle = Math.atan2(box.getCenterY() - boltY, box.getCenterX() - boltX);
++        g2.setColor(hostile ? new Color(230, 45, 20, 60) : new Color(255, 140, 30, 60));
++        Gfx.Fx.oval(g2, bx - 13, by - 13, 26, 26);
++        Gfx.FireFx.comet(g2, bx, by, angle, 40, hostile, animTick / 2);
+     }
+ 
+     /**
+@@ -1427,7 +1428,7 @@ public class Guardian extends Entity {
+                 boolean heavy = role == WarLook.SWORDSMAN && attackStyle == 1;   // tebasan berat cuma punya swordsman
+                 if (target != null && !target.isDead && target.life > 0
+                         && swordBox(heavy).intersects(entityBox(target))) {
+-                    int base = hostile && target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
++                    int base = baseDamage(target);
+                     strike(target, heavy ? base * 3 / 2 : base);
+                 }
+             }
+@@ -1438,6 +1439,12 @@ public class Guardian extends Entity {
+         }
+     }
+ 
++    /** Guardian merah yang memukul player / pahlawan tetap pakai angka lama; lawan monster dan Guardian pakai angka kelas. */
++    private int baseDamage(Entity target) {
++        if (hostile && !(target instanceof Guardian)) return target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
++        return ROLE_DAMAGE[role()];
++    }
++
+     /** Lukai target dan catat jasa bunuhnya ke Guardian ini. */
+     private void strike(Entity target, int damage) {
+         if (target instanceof player) {
+diff --git a/2DGame/src/Entitas/MeteorFx.java b/2DGame/src/Entitas/MeteorFx.java
+index bb2063a..346ea73 100644
+--- a/2DGame/src/Entitas/MeteorFx.java
++++ b/2DGame/src/Entitas/MeteorFx.java
+@@ -8,7 +8,6 @@ import java.awt.Paint;
+ import java.awt.RadialGradientPaint;
+ import java.awt.Stroke;
+ import java.awt.geom.Ellipse2D;
+-import java.awt.geom.Path2D;
+ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Random;
+@@ -221,33 +220,23 @@ class MeteorFx {
+             float x = sx(p.x), y = sy(p.y), r = p.size * (p.kind == 1 ? 0.6f + age : 1f - 0.6f * age);
+             if (p.kind == 2) g2.setColor(new Color(75, 45, 32, age > 0.75f ? (int) (255 * (1f - age) * 4) : 255));
+             else if (p.kind == 1) g2.setColor(new Color(55, 46, 46, (int) (140 * (1f - age))));
+-            else g2.setColor(new Color(255, (int) (230 - 190 * age), (int) (110 - 100 * age), (int) (245 * (1f - age * age))));
++            else {                  // api: gumpalan kecil dari noise, bukan bulatan
++                Gfx.FireFx.ball(g2, x, y, r * 2.6f, age > 0.55f, clock / 2 + p.max, 1f - age * age);
++                continue;
++            }
+             g2.fill(new Ellipse2D.Float(x - r / 2, y - r / 2, r, r));
+         }
+         if (phase == Phase.FALL) {
+             float k = fall(), x = sx(mx(k)), y = sy(my(k));
+             glow(g2, x, y, 95f, new Color(255, 110, 20), 0.75f);
+             glow(g2, x, y, 55f, new Color(255, 210, 80), 0.9f);
+-            double spin = clock * 0.22;
+-            float[] bumps = { 1f, 0.82f, 1.08f, 0.9f, 1.02f, 0.78f, 1f, 0.92f, 1.1f, 0.85f };
+-            Path2D.Float rock = new Path2D.Float();
+-            for (int i = 0; i < bumps.length; i++) {
+-                double a = spin + i * Math.PI * 2 / bumps.length;
+-                float px = x + (float) Math.cos(a) * 30f * bumps[i], py = y + (float) Math.sin(a) * 30f * bumps[i];
+-                if (i == 0) rock.moveTo(px, py); else rock.lineTo(px, py);
+-            }
+-            rock.closePath();
+-            g2.setColor(new Color(78, 40, 28));
+-            g2.fill(rock);
+-            Stroke old = g2.getStroke();
+-            g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+-            g2.setColor(new Color(255, 170, 40));
+-            g2.draw(rock);
+-            for (int i = 0; i < 4; i++) {
+-                double a = spin + i * 1.7;
+-                g2.drawLine((int) x, (int) y, (int) (x + Math.cos(a) * 20), (int) (y + Math.sin(a) * 20));
+-            }
+-            g2.setStroke(old);
++            // ekor api menyala di belakang batu (arah jatuhnya)
++            double dir = Math.atan2(sy(my(k)) - sy(my(Math.max(0f, k - 0.05f))), sx(mx(k)) - sx(mx(Math.max(0f, k - 0.05f))));
++            Gfx.FireFx.comet(g2, x, y, dir, 260, false, clock / 2);
++            Gfx.FireFx.rock(g2, x, y, 76, clock / 2);
++        }
++        if (phase == Phase.BURN && t < 24) {
++            Gfx.FireFx.ball(g2, sx(tx), sy(ty), RADIUS * (1.6f + t / 24f), false, clock / 2, 1f - t / 24f);
+         }
+         if (phase == Phase.BURN && t < 12) {
+             glow(g2, sx(tx), sy(ty), RADIUS * 1.6f, new Color(255, 240, 200), 0.95f * (1f - t / 12f));
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 8a3be97..a2e1008 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -1177,9 +1177,7 @@ public class RoyalWizard extends Entity {
+                 float fl = 0.9f + rnd.nextFloat() * 0.25f;
+                 glow(g2, fx, fy, 34f * fl * fs, FIRE_O, 0.45f);
+                 glow(g2, fx, fy, 20f * fl * fs, FIRE_Y, 0.85f);
+-                g2.setColor(new Color(255, 250, 220));
+-                float r = 5.5f * fl * fs;
+-                g2.fill(new Ellipse2D.Float(fx - r, fy - r, r * 2, r * 2));
++                Gfx.FireFx.comet(g2, fx, fy, Math.atan2(f.dy, f.dx), 74f * fs, false, animTicks());
+             }
+             if (f.blasting) drawBlast(g2, f);
+         }
+@@ -1211,13 +1209,13 @@ public class RoyalWizard extends Entity {
+         float r = (12f + 30f * t * POWER) * f * pulse;
+         glow(g2, gx, gy, r * 1.6f, FIRE_R, 0.30f + 0.25f * t);
+         glow(g2, gx, gy, r, FIRE_O, 0.65f);
+-        glow(g2, gx, gy, r * 0.55f, FIRE_Y, 0.9f);
+-        g2.setColor(new Color(255, 250, 220));
+-        float core = r * 0.2f;
+-        g2.fill(new Ellipse2D.Float(gx - core, gy - core, core * 2, core * 2));
++        Gfx.FireFx.ball(g2, gx, gy, r * 2.4f, false, animTicks(), 1f);
+     }
+ 
+-    /** Ledakan: cahaya + ring. */
++    /** Penghitung frame animasi api (~20 frame per detik). */
++    private static int animTicks() { return (int) (System.currentTimeMillis() / 50); }
++
++    /** Ledakan: cahaya + api + ring. */
+     private void drawBlast(Graphics2D g2, Fireball f) {
+         float t = f.blastTimer / (float) f.blastFrames;       // 0 -> 1
+         float bx = scrX(f.bx), by = scrY(f.by);
+@@ -1225,6 +1223,14 @@ public class RoyalWizard extends Entity {
+         glow(g2, bx, by, f.blastR * 0.45f * (1f - t * 0.5f), Color.WHITE, 0.9f * (1f - t) * (1f - t));
+         if (f.power > 0f) glow(g2, bx, by, f.blastR * (0.5f + 0.5f * t), FIRE_R, 0.55f * f.power * (1f - t));
+ 
++        for (int i = 0; i < 6; i++) {          // lidah api menyebar dari pusat ledakan
++            double a = i * Math.PI / 3 + 0.4;
++            float d = f.blastR * 0.55f * t;
++            Gfx.FireFx.ball(g2, bx + Math.cos(a) * d, by + Math.sin(a) * d * 0.6, f.blastR * (1.1f - 0.5f * t), false,
++                    animTicks() + i * 3, 1f - t);
++        }
++        Gfx.FireFx.ball(g2, bx, by, f.blastR * (1.2f + 0.8f * t), false, animTicks(), 1f - t * t);
++
+         float rr = f.blastR * (0.3f + 0.7f * t);
+         g2.setStroke(new BasicStroke(Math.max(1f, (5f + 3f * f.power) * (1f - t))));
+         g2.setColor(new Color(255, 190, 70, (int) (230 * (1f - t))));
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 250b24f..c8fc1ef 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -148,9 +148,9 @@ public class Townsfolk {
+         if (kind != Kind.CHAT && rnd.nextInt(100) < ANOMALY_PERCENT) {
+             role = Role.values()[1 + rnd.nextInt(3)];
+             armed = role != Role.MAGE;
+-            // nyawa: Guardian 3000; si perisai sedikit lebih tipis
++            // Ex-Guard selalu di bawah penjaga asli: nyawa (Guardian 3000 / merah 2500) dan damage (Guardian 100 / 70 / 90)
+             maxHp = role == Role.TANK ? 2200 : role == Role.BLADE ? 900 : 600;
+-            power = role == Role.TANK ? 70 : role == Role.BLADE ? 120 : 110;
++            power = role == Role.TANK ? 45 : role == Role.BLADE ? 55 : 60;
+             attackDelay = role == Role.BLADE ? 24 : role == Role.MAGE ? 60 : 36;
+             hp = maxHp;
+             if (role == Role.TANK) shieldSheet = shield(rnd.nextBoolean() ? "HeavyShield" : "MediumShield");
+@@ -906,7 +906,7 @@ public class Townsfolk {
+ 
+     public void hurt(int damage) {
+         if (!exposed()) return;
+-        if (role == Role.TANK) damage = Math.max(1, damage / 2);    // tertahan perisai
++        if (role == Role.TANK) damage = Math.max(1, damage * 65 / 100);    // tertahan perisai (penjaga asli 50%)
+         hp -= damage;
+         scared = true;
+         if (hp <= 0) {
+@@ -1167,10 +1167,10 @@ public class Townsfolk {
+         int ox = gp.player.screenX - gp.player.x, oy = gp.player.screenY - gp.player.y;
+         int mid = (int) x + ox + gp.tileSize / 2, top = (int) y + oy - 6;
+         if (orbTarget != null) {
+-            g2.setColor(new Color(90, 170, 255, 110));
++            double angle = Math.atan2(Tamed.MinionTargeting.centerY(orbTarget) - orbY, Tamed.MinionTargeting.centerX(orbTarget) - orbX);
++            g2.setColor(new Color(255, 140, 30, 60));
+             Gfx.Fx.oval(g2, (int) orbX + ox - 11, (int) orbY + oy - 11, 22, 22);
+-            g2.setColor(new Color(220, 245, 255));
+-            Gfx.Fx.oval(g2, (int) orbX + ox - 5, (int) orbY + oy - 5, 10, 10);
++            Gfx.FireFx.comet(g2, orbX + ox, orbY + oy, angle, 34, false, tick / 2);
+         }
+         if (hp < maxHp) {
+             g2.setColor(new Color(0, 0, 0, 170));
+diff --git a/2DGame/src/Gfx/FireFx.java b/2DGame/src/Gfx/FireFx.java
+new file mode 100644
+index 0000000..5b6f997
+--- /dev/null
++++ b/2DGame/src/Gfx/FireFx.java
+@@ -0,0 +1,194 @@
++package Gfx;
++
++import java.awt.AlphaComposite;
++import java.awt.Composite;
++import java.awt.Graphics2D;
++import java.awt.RenderingHints;
++import java.awt.geom.AffineTransform;
++import java.awt.image.BufferedImage;
++
++/**
++ * Api prosedural bergaya material PBR (versi 2D): bentuknya dari noise fraktal yang bergulir, warnanya dari "suhu"
++ * (inti putih -> kuning -> oranye -> merah -> jelaga), jadi terlihat memancar sendiri. Frame dibuat sekali lalu dipakai ulang.
++ */
++public final class FireFx {
++
++    private static final int S = 48, FRAMES = 16, PERIOD = 8;
++
++    // suhu -> warna {suhu, a, r, g, b}
++    private static final int[][] HOT = {
++        { 0, 0, 40, 10, 8 }, { 14, 90, 60, 18, 14 }, { 28, 200, 140, 22, 8 }, { 45, 240, 225, 66, 10 },
++        { 62, 255, 255, 134, 18 }, { 78, 255, 255, 205, 60 }, { 100, 255, 255, 250, 222 } };
++    private static final int[][] RED = {
++        { 0, 0, 30, 4, 6 }, { 14, 90, 52, 8, 10 }, { 28, 200, 112, 8, 8 }, { 45, 240, 184, 18, 10 },
++        { 62, 255, 232, 48, 16 }, { 78, 255, 255, 116, 30 }, { 100, 255, 255, 212, 150 } };
++
++    private static final BufferedImage[][] COMET = new BufferedImage[2][], BALL = new BufferedImage[2][];
++
++    private FireFx() {}
++
++    /** Bola api melesat. (x, y) = pusat kepala api, angle = arah terbang (radian), size = panjang total (piksel). */
++    public static void comet(Graphics2D g2, double x, double y, double angle, double size, boolean red, int tick) {
++        BufferedImage img = frames(COMET, red, true)[Math.floorMod(tick, FRAMES)];
++        AffineTransform at = new AffineTransform();
++        at.translate(x, y);
++        at.rotate(angle);
++        at.scale(size / S, size / S);
++        at.translate(-S * 0.70, -S * 0.5);
++        draw(g2, img, at);
++    }
++
++    /** Gumpalan api diam (lidah api ke atas): ngecas di tangan, ledakan. alpha 0..1. */
++    public static void ball(Graphics2D g2, double x, double y, double size, boolean red, int tick, float alpha) {
++        if (alpha <= 0f || size < 2) return;
++        BufferedImage img = frames(BALL, red, false)[Math.floorMod(tick, FRAMES)];
++        AffineTransform at = new AffineTransform();
++        at.translate(x, y);
++        at.scale(size / S, size / S);
++        at.translate(-S * 0.5, -S * 0.62);
++        Composite old = g2.getComposite();
++        if (alpha < 1f) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
++        draw(g2, img, at);
++        g2.setComposite(old);
++    }
++
++    // ------------------------------------------------------------------ batu meteor: material PBR 2D
++
++    private static final int R = 40;
++    private static BufferedImage[] rocks;
++
++    /** Batu meteor berdiameter `size` piksel. Berputar lewat `tick`, arah cahayanya tetap (kiri atas). */
++    public static void rock(Graphics2D g2, double x, double y, double size, int tick) {
++        AffineTransform at = new AffineTransform();
++        at.translate(x - size / 2, y - size / 2);
++        at.scale(size / R, size / R);
++        draw(g2, rockFrames()[Math.floorMod(tick, FRAMES)], at);
++    }
++
++    private static synchronized BufferedImage[] rockFrames() {
++        if (rocks == null) {
++            rocks = new BufferedImage[FRAMES];
++            for (int f = 0; f < FRAMES; f++) rocks[f] = bakeRock(f * Math.PI * 2 / FRAMES);
++        }
++        return rocks;
++    }
++
++    private static BufferedImage bakeRock(double spin) {
++        BufferedImage img = new BufferedImage(R, R, BufferedImage.TYPE_INT_ARGB);
++        double cos = Math.cos(spin), sin = Math.sin(spin), e = 1.5 / R;
++        for (int py = 0; py < R; py++)
++            for (int px = 0; px < R; px++) {
++                double x = (px + 0.5) * 2 / R - 1, y = (py + 0.5) * 2 / R - 1;
++                double u = x * cos + y * sin, v = -x * sin + y * cos;          // koordinat menempel di batu
++                double edge = 0.80 + 0.28 * (fbm(u / Math.max(0.3, Math.hypot(u, v)) * 2 + 5, v / Math.max(0.3, Math.hypot(u, v)) * 2 + 5, false) - 0.5);
++                double d = Math.hypot(x, y) / edge;
++                if (d > 1) continue;
++                // normal = bentuk bola + tonjolan dari noise
++                double bx = height(x - e, y, cos, sin) - height(x + e, y, cos, sin);
++                double by = height(x, y - e, cos, sin) - height(x, y + e, cos, sin);
++                double nx = x / edge * 0.8 + bx * 3.2, ny = y / edge * 0.8 + by * 3.2, nz = Math.sqrt(Math.max(0.05, 1 - d * d));
++                double len = Math.sqrt(nx * nx + ny * ny + nz * nz);
++                double diff = Math.max(0, (-0.5 * nx - 0.6 * ny + 0.62 * nz) / len);
++                double spec = Math.pow(diff, 14) * 60;
++                double albedo = 0.55 + 0.75 * fbm(u * 5 + 11, v * 5 + 3, false);     // basalt gelap
++                double light = (0.28 + 1.0 * diff) * albedo;
++                double r = 112 * light + spec, g = 74 * light + spec * 0.8, b = 62 * light + spec * 0.7;
++                // retakan membara (emisif) + tepi terpanggang
++                double crack = 1 - Math.abs(fbm(u * 3 + 20, v * 3 + 7, false) - 0.5) * 9;
++                double glow = Math.max(Math.max(0, crack), Math.max(0, d - 0.82) * 3.5);
++                if (glow > 0) {
++                    double k = Math.min(1, glow);
++                    r += (255 - r) * k;
++                    g += (60 + 170 * k * k - g) * k;
++                    b += (20 + 60 * k * k * k - b) * k;
++                }
++                img.setRGB(px, py, 0xFF000000 | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b));
++            }
++        return img;
++    }
++
++    private static double height(double x, double y, double cos, double sin) {
++        return fbm((x * cos + y * sin) * 3.5 + 2, (-x * sin + y * cos) * 3.5 + 8, false) * 0.5;
++    }
++
++    private static int clamp(double v) { return (int) Math.max(0, Math.min(255, v)); }
++
++    private static void draw(Graphics2D g2, BufferedImage img, AffineTransform at) {
++        Object old = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
++        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);   // tetap pixel art
++        g2.drawImage(img, at, null);
++        if (old != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, old);
++    }
++
++    private static synchronized BufferedImage[] frames(BufferedImage[][] cache, boolean red, boolean comet) {
++        int k = red ? 1 : 0;
++        if (cache[k] == null) {
++            cache[k] = new BufferedImage[FRAMES];
++            for (int f = 0; f < FRAMES; f++) cache[k][f] = bake(f, comet, red ? RED : HOT);
++        }
++        return cache[k];
++    }
++
++    private static BufferedImage bake(int f, boolean comet, int[][] ramp) {
++        BufferedImage img = new BufferedImage(S, S, BufferedImage.TYPE_INT_ARGB);
++        double flow = f * (double) PERIOD / FRAMES;   // geser noise; habis FRAMES frame balik ke awal
++        for (int py = 0; py < S; py++)
++            for (int px = 0; px < S; px++) {
++                double u = (px + 0.5) / S, v = (py + 0.5) / S, heat;
++                if (comet) {
++                    double n = fbm(u * 6 + flow, v * 7, true), w = fbm(u * 4 + flow, v * 4 + 9, true) - 0.5;
++                    double head = 0.70, tail = Math.max(0, (head - u) / head);
++                    double r = 0.24 * (1 - tail * 0.85);
++                    double dx = Math.max(0, u - head), dy = v - 0.5 + w * tail * 0.45;
++                    double d = 1 - Math.hypot(dx, dy) / Math.max(0.02, r);
++                    heat = d * 0.95 + (n - 0.5) * (0.6 + 1.6 * tail) + 0.22 - tail * 0.35;
++                    if (u < 0.08) heat *= u / 0.08;
++                } else {
++                    double n = fbm(v * 6 + flow, u * 7, true), w = fbm(v * 4 + flow, u * 4 + 5, true) - 0.5;
++                    double up = Math.max(0, (0.62 - v) / 0.62);
++                    double dx = u - 0.5 + w * up * 0.4, dy = v - 0.62;
++                    double d = 1 - Math.hypot(dx / (1 - up * 0.55), dy < 0 ? dy * 0.55 : dy * 1.15) / 0.30;
++                    heat = d * 0.9 + (n - 0.5) * (0.7 + 1.5 * up) + 0.18;
++                }
++                if (heat > 0.02) img.setRGB(px, py, color(ramp, Math.min(1, heat) * 100));
++            }
++        return img;
++    }
++
++    /** Warna bertingkat (bukan gradasi halus) supaya senada dengan pixel art. */
++    private static int color(int[][] ramp, double t) {
++        t = Math.floor(t / 7) * 7;
++        int i = 1;
++        while (i < ramp.length - 1 && t > ramp[i][0]) i++;
++        int[] a = ramp[i - 1], b = ramp[i];
++        double k = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0])));
++        int[] c = new int[4];
++        for (int j = 0; j < 4; j++) c[j] = (int) Math.round(a[j + 1] + (b[j + 1] - a[j + 1]) * k);
++        return (c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3];
++    }
++
++    /** Noise 3 oktaf; sumbu x berulang tiap PERIOD satuan. */
++    private static double fbm(double x, double y, boolean loop) {
++        double sum = 0, amp = 0.57;
++        for (int o = 0, m = 1; o < 3; o++, m *= 2, amp *= 0.5)
++            sum += amp * noise(x * m, y * m, loop ? PERIOD * m : 1 << 20);
++        return sum;
++    }
++
++    private static double noise(double x, double y, int period) {
++        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
++        double fx = x - x0, fy = y - y0;
++        fx = fx * fx * (3 - 2 * fx);
++        fy = fy * fy * (3 - 2 * fy);
++        int a = Math.floorMod(x0, period), b = Math.floorMod(x0 + 1, period);
++        double top = hash(a, y0) + (hash(b, y0) - hash(a, y0)) * fx;
++        double bot = hash(a, y0 + 1) + (hash(b, y0 + 1) - hash(a, y0 + 1)) * fx;
++        return top + (bot - top) * fy;
++    }
++
++    private static double hash(int x, int y) {
++        int h = x * 374761393 + y * 668265263;
++        h = (h ^ (h >>> 13)) * 1274126177;
++        return ((h ^ (h >>> 16)) & 0xffff) / 65535.0;
++    }
++}
+diff --git a/2DGame/src/World/WarArena.java b/2DGame/src/World/WarArena.java
+index b65cb1a..5c773f9 100644
+--- a/2DGame/src/World/WarArena.java
++++ b/2DGame/src/World/WarArena.java
+@@ -1349,32 +1349,19 @@ public final class WarArena {
+ 
+     private void drawFireball(Graphics2D g2, Fireball f) {
+         boolean good = f.side == 0;
+-        Color outer = good ? new Color(70, 150, 255) : new Color(255, 120, 25);
+-        Color core = good ? new Color(225, 245, 255) : new Color(255, 230, 120);
+-        Composite old = g2.getComposite();
+-        for (int i = f.hx.length - 1; i >= 0; i--) {   // ekor
+-            float a = 0.35f * (1f - i / (float) f.hx.length);
+-            int r = 6 - i / 2;
+-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, a)));
+-            g2.setColor(outer);
+-            g2.fillOval((int) (f.hx[i] - r), (int) (f.hy[i] - r), r * 2, r * 2);
+-        }
+-        g2.setComposite(old);
++        Color outer = good ? new Color(255, 140, 30) : new Color(225, 45, 20);
+         int gr = 15;
+         g2.setPaint(new RadialGradientPaint((float) f.x, (float) f.y, gr, new float[] { 0f, 1f },
+                 new Color[] { new Color(outer.getRed(), outer.getGreen(), outer.getBlue(), 170),
+                               new Color(outer.getRed(), outer.getGreen(), outer.getBlue(), 0) }));
+         g2.fillOval((int) f.x - gr, (int) f.y - gr, gr * 2, gr * 2);
+-        g2.setColor(outer);
+-        g2.fillOval((int) f.x - 6, (int) f.y - 6, 12, 12);
+-        g2.setColor(core);
+-        g2.fillOval((int) f.x - 3, (int) f.y - 3, 6, 6);
++        Gfx.FireFx.comet(g2, f.x, f.y, Math.atan2(f.dy, f.dx), 40, !good, (int) (System.currentTimeMillis() / 50));
+     }
+ 
+     private void drawBlast(Graphics2D g2, Blast b) {
+         boolean good = b.side == 0;
+         float t = b.age / (float) BLAST_TICKS;
+-        int cr = good ? 70 : 255, cg = good ? 150 : 130, cb = good ? 255 : 30;
++        int cr = good ? 255 : 225, cg = good ? 140 : 45, cb = good ? 30 : 20;   // oranye / merah
+         int r = (int) (8 + (BLAST_RADIUS - 8) * Math.min(1f, t * 1.4f));
+         if (t < 0.4f) {   // kilat di pusat
+             int fr = (int) (BLAST_RADIUS * 0.8f);

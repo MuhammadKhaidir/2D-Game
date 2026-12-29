@@ -19,8 +19,8 @@ import bahan.WorldGen;
  * Guardian: penjaga yang keliling peta. Spawn di tempat acak (daratan), jalan patroli dari titik ke titik (lurus, termasuk
  * serong) dan berhenti sebentar di tiap titik. Player lewat di dekatnya nggak mengubah apa-apa: dia nggak berhenti dan nggak menoleh.
  *
- * Tampilan: ksatria berbaju plat biru-baja, helm berjambul merah dengan celah visor menyala, bahu plat, jubah biru,
- * perisai layang dan pedang. Semua frame dibuat dari frame badan polos player lewat kode, lihat {@link GuardianLook}.
+ * Tampilan dan kelas: tiga jenis pasukan arena perang (swordsman, shield man, mage), lihat {@link WarLook}.
+ * Shield man lebih tahan pukul, mage menembak sihir dari jauh.
  *
  * Bukan Entity biasa (nggak masuk monsters[] / npc[]), jadi nggak ikut hitungan quest. Yang bisa mukul dia cuma serangan
  * biasa player (lihat blok "HIT GUARDIAN" di player.java).
@@ -86,7 +86,7 @@ public class Guardian extends Entity {
     private static final int RESPAWN_TIME = 1800;    // 30 detik setelah mati, hidup lagi di tempat awalnya
 
     // ---- Guardian merah (tentara musuh): angka gampang diubah di sini
-    private static final int HOSTILE_LIFE = 2000;
+    private static final int HOSTILE_LIFE = 2500;
     private static final int HOSTILE_DAMAGE = 30;          // damage pedang ke player (sebelum dikurangi DEF / armor); tebas x1.5
     private static final int HOSTILE_AGGRO_RADIUS = 360;   // player masuk jarak ini (piksel, sekitar 7 tile) = langsung dikejar
     private static final int HOSTILE_LEASH_RADIUS = 640;   // player kabur lebih jauh dari ini = dia menyerah dan balik patroli
@@ -102,7 +102,10 @@ public class Guardian extends Entity {
 
     private final Random rnd = new Random();
     private final boolean hostile;           // true = Guardian merah (tentara musuh): targetnya player, bukan monster
-    private final GuardianLook look;
+    // Mage: peluru sihir yang lagi terbang (satu per mage)
+    private Entity boltTarget;               // null = nggak ada peluru
+    private double boltX, boltY;
+    private int boltLife, boltDamage;
     private Entity monsterTarget;            // target lock: dikunci sekali, dipertahankan sampai mati / kabur jauh / nggak bisa dicapai (Guardian merah: player)
     private int stillTicks = 0;              // sudah berapa tick berturut-turut posisinya nggak bergeser sama sekali
     private int detourTicks = 0;             // > 0 = lagi komit memutari objek (lihat chaseStep)
@@ -168,7 +171,6 @@ public class Guardian extends Entity {
     public Guardian(GamePanel gp, int x, int y, boolean hostile) {
         super(gp);
         this.hostile = hostile;
-        this.look = hostile ? GuardianLook.getHostile() : GuardianLook.get();
         this.x = x;
         this.y = y;
         this.maxLife = hostile ? HOSTILE_LIFE : MAX_LIFE;
@@ -188,6 +190,28 @@ public class Guardian extends Entity {
     }
 
     public boolean isHostile() { return hostile; }
+
+    // ---- kelas pasukan: ditentukan dari nomor di nama, jadi tetap sama setelah save / load. Panglima selalu swordsman.
+    private static final int SHIELD_TAKEN_PERCENT = 50;   // shield man: damage masuk tinggal 50%
+    // Damage penjaga asli ke monster / sesama Guardian. Harus selalu di atas Ex-Guard (lihat Townsfolk).
+    private static final int[] ROLE_DAMAGE = { 100, 70, 90 };   // swordsman (tebas x1.5), shield man, mage
+    private static final int MAGE_RANGE_TILES = 5;        // jarak tembak mage
+    private static final int MAGE_KEEP_TILES = 2;         // musuh sedekat ini = mage mundur sambil nunggu jeda
+    private static final int MAGE_COOLDOWN = 60;
+    private static final int BOLT_SPEED = 7;
+    private static final int BOLT_LIFE = 60;
+
+    private int role() {
+        int i = name.lastIndexOf('#');
+        if (commander || i < 0) return WarLook.SWORDSMAN;
+        try {
+            return Math.floorMod(Integer.parseInt(name.substring(i + 1).trim()), 3);
+        } catch (NumberFormatException e) {
+            return WarLook.SWORDSMAN;
+        }
+    }
+
+    private GuardianLook look() { return GuardianLook.of(role(), hostile); }
     public boolean isStationed() { return stationed; }
     public boolean isPatrol() { return patrol; }
     public boolean isYielding() { return yielding; }
@@ -648,6 +672,7 @@ public class Guardian extends Entity {
 
     public void update() {
         int ox = x, oy = y;
+        updateBolt();
         updateLogic();
         // Animasi jalan cuma kalau posisinya benar-benar bergeser. Menabrak / nyangkut / diam di tempat = IDLE, bukan jalan di tempat.
         stillTicks = (x != ox || y != oy) ? 0 : stillTicks + 1;
@@ -834,6 +859,7 @@ public class Guardian extends Entity {
 
     private void applyDamage(int dmg) {
         if (isDead || dmg <= 0) return;
+        if (role() == WarLook.SHIELDMAN) dmg = Math.max(1, dmg * SHIELD_TAKEN_PERCENT / 100);
         life -= dmg;
         if (gp.damagePopups != null)
             gp.damagePopups.spawnAt(x + solidArea.x + solidArea.width / 2, y + solidArea.y, dmg, Main.DamagePopup.Type.ENEMY);
@@ -892,6 +918,7 @@ public class Guardian extends Entity {
         attacking = false;
         attackTimer = 0;
         attackCooldown = 0;
+        boltTarget = null;
         accX = 0;
         accY = 0;
         wasNear = false;
@@ -913,6 +940,7 @@ public class Guardian extends Entity {
 
     private void parkAtPost() {
         monsterTarget = null;
+        boltTarget = null;
         attacking = false;
         isAngry = false;
         moving = false;
@@ -1111,6 +1139,10 @@ public class Guardian extends Entity {
         Rectangle box = entityBox(target);
 
         if (commander && tryGiantSlash(target)) return;   // Panglima Merah: tebasan raksasa didahulukan kalau sudah siap
+        if (role() == WarLook.MAGE) {
+            mageFight(target, near);
+            return;
+        }
 
         // Target sudah kena jangkauan pedang ke arah hadap sekarang: JANGAN menoleh lagi (target yang goyang sedikit nggak boleh
         // bikin hadap kedip-kedip), diam dan ayun kalau sudah siap.
@@ -1147,6 +1179,70 @@ public class Guardian extends Entity {
             monsterTarget = null;
             blockedTicks = 0;
         }
+    }
+
+    /** Mage: tembak dari jauh, mundur kalau didekati waktu sihirnya belum siap. */
+    private void mageFight(Entity target, boolean near) {
+        Rectangle box = entityBox(target);
+        int tx = (int) box.getCenterX() - (x + solidArea.x + solidArea.width / 2);
+        int ty = (int) box.getCenterY() - (y + solidArea.y + solidArea.height / 2);
+        double dist = Math.hypot(tx, ty);
+        faceToward(tx, ty);
+        if (dist <= MAGE_RANGE_TILES * gp.tileSize) {
+            blockedTicks = 0;
+            if (attackCooldown == 0 && boltTarget == null) startAttack();
+            else if (!stationed && dist < MAGE_KEEP_TILES * gp.tileSize) moving = moveToward(-tx, -ty, 1, near, false);
+            else moving = false;
+            return;
+        }
+        moving = chaseStep(tx, ty, near);
+        if (moving) {
+            blockedTicks = 0;
+        } else if (++blockedTicks > LOCK_GIVEUP) {
+            ignoreTarget = target;
+            ignoreTimer = IGNORE_TICKS;
+            monsterTarget = null;
+            blockedTicks = 0;
+        }
+    }
+
+    private void castBolt(Entity target) {
+        if (target == null || target.isDead || target.life <= 0 || target.solidArea == null) return;
+        boltTarget = target;
+        boltX = x + gp.tileSize / 2.0;
+        boltY = y + gp.tileSize / 2.0;
+        boltLife = BOLT_LIFE;
+        boltDamage = baseDamage(target);
+        gp.playSEAt(this, "FireWhoosh.wav");
+    }
+
+    /** Peluru sihir mengejar targetnya; kena = damage, target mati / kelamaan = hilang. */
+    private void updateBolt() {
+        Entity t = boltTarget;
+        if (t == null) return;
+        if (isDead || t.isDead || t.life <= 0 || t.solidArea == null || --boltLife <= 0) {
+            boltTarget = null;
+            return;
+        }
+        Rectangle box = entityBox(t);
+        double dx = box.getCenterX() - boltX, dy = box.getCenterY() - boltY, d = Math.hypot(dx, dy);
+        if (d <= BOLT_SPEED + 8) {
+            boltTarget = null;
+            strike(t, boltDamage);
+            return;
+        }
+        boltX += dx / d * BOLT_SPEED;
+        boltY += dy / d * BOLT_SPEED;
+    }
+
+    private void drawBolt(Graphics2D g2) {
+        if (boltTarget == null) return;
+        int bx = (int) boltX - gp.player.x + gp.player.screenX, by = (int) boltY - gp.player.y + gp.player.screenY;
+        Rectangle box = entityBox(boltTarget);
+        double angle = Math.atan2(box.getCenterY() - boltY, box.getCenterX() - boltX);
+        g2.setColor(hostile ? new Color(230, 45, 20, 60) : new Color(255, 140, 30, 60));
+        Gfx.Fx.oval(g2, bx - 13, by - 13, 26, 26);
+        Gfx.FireFx.comet(g2, bx, by, angle, 40, hostile, animTick / 2);
     }
 
     /**
@@ -1322,38 +1418,55 @@ public class Guardian extends Entity {
     /** Satu ayunan: timing dan animasi tetap sama, tetapi targetnya monster yang sedang dikunci. */
     private void updateAttack(Entity target) {
         attackTimer++;
+        int role = role();
         if (!attackHitDone && attackTimer >= ATTACK_HIT_TICK) {
             attackHitDone = true;
-            gp.playSEAt(this, attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
-            if (target != null && !target.isDead && target.life > 0
-                    && swordBox(attackStyle == 1).intersects(entityBox(target))) {
-                int base = hostile && target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
-                int damage = attackStyle == 1 ? base * 3 / 2 : base;
-                if (target instanceof player) ((player) target).takeDamageFrom(damage, this);   // kena DEF / armor / dodge player seperti monster biasa
-                else {
-                    Entitas.Guardian previous = gp.guardianRewardSource;
-                    Entitas.Guardian previousCredit = target.guardianKillCredit;
-                    boolean previousHiredCredit = target.guardianKillWasHired;
-                    if (target.life <= damage) {
-                        target.guardianKillCredit = this;
-                        target.guardianKillWasHired = isHired();
-                    }
-                    gp.guardianRewardSource = this;
-                    try {
-                        target.takeDamageFromGuardian(damage, this);
-                    } finally {
-                        gp.guardianRewardSource = previous;
-                        if (target.life > 0 && !target.isDead) {
-                            target.guardianKillCredit = previousCredit;
-                            target.guardianKillWasHired = previousHiredCredit;
-                        }
-                    }
+            if (role == WarLook.MAGE) {
+                castBolt(target);
+            } else {
+                gp.playSEAt(this, attackStyle == 0 ? "SwordSfx1.wav" : "SwordSfx2.wav");
+                boolean heavy = role == WarLook.SWORDSMAN && attackStyle == 1;   // tebasan berat cuma punya swordsman
+                if (target != null && !target.isDead && target.life > 0
+                        && swordBox(heavy).intersects(entityBox(target))) {
+                    int base = baseDamage(target);
+                    strike(target, heavy ? base * 3 / 2 : base);
                 }
             }
         }
         if (attackTimer >= ATTACK_TICKS) {
             attacking = false;
-            attackCooldown = ATTACK_COOLDOWN;
+            attackCooldown = role == WarLook.MAGE ? MAGE_COOLDOWN : ATTACK_COOLDOWN;
+        }
+    }
+
+    /** Guardian merah yang memukul player / pahlawan tetap pakai angka lama; lawan monster dan Guardian pakai angka kelas. */
+    private int baseDamage(Entity target) {
+        if (hostile && !(target instanceof Guardian)) return target instanceof player ? HOSTILE_DAMAGE : ATTACK_DAMAGE;
+        return ROLE_DAMAGE[role()];
+    }
+
+    /** Lukai target dan catat jasa bunuhnya ke Guardian ini. */
+    private void strike(Entity target, int damage) {
+        if (target instanceof player) {
+            ((player) target).takeDamageFrom(damage, this);   // kena DEF / armor / dodge player seperti monster biasa
+            return;
+        }
+        Guardian previous = gp.guardianRewardSource;
+        Guardian previousCredit = target.guardianKillCredit;
+        boolean previousHiredCredit = target.guardianKillWasHired;
+        if (target.life <= damage) {
+            target.guardianKillCredit = this;
+            target.guardianKillWasHired = isHired();
+        }
+        gp.guardianRewardSource = this;
+        try {
+            target.takeDamageFromGuardian(damage, this);
+        } finally {
+            gp.guardianRewardSource = previous;
+            if (target.life > 0 && !target.isDead) {
+                target.guardianKillCredit = previousCredit;
+                target.guardianKillWasHired = previousHiredCredit;
+            }
         }
     }
 
@@ -1544,7 +1657,10 @@ public class Guardian extends Entity {
 
         // serang: badan + pedang dari frame serang player (badan dulu, pedang di atasnya, urutan sama kayak player.draw())
         BufferedImage img, blade = null;
-        if (attacking) {
+        GuardianLook look = look();
+        if (isDead) {
+            img = look.dead[dir][Math.min(look.dead[dir].length - 1, deadTimer / 8)];
+        } else if (attacking) {
             int f = giantSlash ? giantFrame() : Math.min(3, attackTimer / 5);
             img = look.attack[dir][attackStyle][f];
             blade = look.swordFx[dir][attackStyle][f];
@@ -1555,6 +1671,7 @@ public class Guardian extends Entity {
         Gfx.Fx.sprite(g2, hitFlashTimer > 0 ? HitFlash.whiteVersion(img) : img, drawX, drawY, size, size);
         if (blade != null) g2.drawImage(blade, drawX, drawY, size, size, null);
         g2.setComposite(oldComp);
+        drawBolt(g2);
         if (isDead) return;
 
         // bar HP (muncul kalau sudah pernah kena)

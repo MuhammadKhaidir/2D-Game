@@ -1,0 +1,16 @@
+diff --git a/2DGame/src/Entitas/Townsfolk.java b/2DGame/src/Entitas/Townsfolk.java
+index 9fa4456..250b24f 100644
+--- a/2DGame/src/Entitas/Townsfolk.java
++++ b/2DGame/src/Entitas/Townsfolk.java
+@@ -26,9 +26,9 @@ import bahan.RoyalCastle;
+ public class Townsfolk {
+ 
+     // ---- angka gampang diubah di sini (40 tick = 1 detik)
+-    private static final int ROAD_WALKERS = 280, PER_VILLAGE = 30, STROLLERS = 260, CHAT_PAIRS_PER_VILLAGE = 4;
++    private static final int ROAD_WALKERS = 64, PER_VILLAGE = 10, STROLLERS = 40, CHAT_PAIRS_PER_VILLAGE = 2;
+     private static final int LINE_TICKS = 120;
+-    private static final int CASTLE_VISITORS = 60;              // yang mulai dari dalam istana
++    private static final int CASTLE_VISITORS = 12;              // yang mulai dari dalam istana
+     private static final int HERO_RADIUS = 9 * 48;
+     private static final String[] HERO_JOY = { "A hero! I feel safe now.", "Look, it's a hero!", "We're lucky you're here!",
+             "Nothing to fear now!" };

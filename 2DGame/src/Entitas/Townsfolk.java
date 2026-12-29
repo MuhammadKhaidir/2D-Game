@@ -26,9 +26,9 @@ import bahan.RoyalCastle;
 public class Townsfolk {
 
     // ---- angka gampang diubah di sini (40 tick = 1 detik)
-    private static final int ROAD_WALKERS = 280, PER_VILLAGE = 30, STROLLERS = 260, CHAT_PAIRS_PER_VILLAGE = 4;
+    private static final int ROAD_WALKERS = 64, PER_VILLAGE = 10, STROLLERS = 40, CHAT_PAIRS_PER_VILLAGE = 2;
     private static final int LINE_TICKS = 120;
-    private static final int CASTLE_VISITORS = 60;              // yang mulai dari dalam istana
+    private static final int CASTLE_VISITORS = 12;              // yang mulai dari dalam istana
     private static final int HERO_RADIUS = 9 * 48;
     private static final String[] HERO_JOY = { "A hero! I feel safe now.", "Look, it's a hero!", "We're lucky you're here!",
             "Nothing to fear now!" };
@@ -148,9 +148,9 @@ public class Townsfolk {
         if (kind != Kind.CHAT && rnd.nextInt(100) < ANOMALY_PERCENT) {
             role = Role.values()[1 + rnd.nextInt(3)];
             armed = role != Role.MAGE;
-            // nyawa: Guardian 3000; si perisai sedikit lebih tipis
+            // Ex-Guard selalu di bawah penjaga asli: nyawa (Guardian 3000 / merah 2500) dan damage (Guardian 100 / 70 / 90)
             maxHp = role == Role.TANK ? 2200 : role == Role.BLADE ? 900 : 600;
-            power = role == Role.TANK ? 70 : role == Role.BLADE ? 120 : 110;
+            power = role == Role.TANK ? 45 : role == Role.BLADE ? 55 : 60;
             attackDelay = role == Role.BLADE ? 24 : role == Role.MAGE ? 60 : 36;
             hp = maxHp;
             if (role == Role.TANK) shieldSheet = shield(rnd.nextBoolean() ? "HeavyShield" : "MediumShield");
@@ -906,7 +906,7 @@ public class Townsfolk {
 
     public void hurt(int damage) {
         if (!exposed()) return;
-        if (role == Role.TANK) damage = Math.max(1, damage / 2);    // tertahan perisai
+        if (role == Role.TANK) damage = Math.max(1, damage * 65 / 100);    // tertahan perisai (penjaga asli 50%)
         hp -= damage;
         scared = true;
         if (hp <= 0) {
@@ -1167,10 +1167,10 @@ public class Townsfolk {
         int ox = gp.player.screenX - gp.player.x, oy = gp.player.screenY - gp.player.y;
         int mid = (int) x + ox + gp.tileSize / 2, top = (int) y + oy - 6;
         if (orbTarget != null) {
-            g2.setColor(new Color(90, 170, 255, 110));
+            double angle = Math.atan2(Tamed.MinionTargeting.centerY(orbTarget) - orbY, Tamed.MinionTargeting.centerX(orbTarget) - orbX);
+            g2.setColor(new Color(255, 140, 30, 60));
             Gfx.Fx.oval(g2, (int) orbX + ox - 11, (int) orbY + oy - 11, 22, 22);
-            g2.setColor(new Color(220, 245, 255));
-            Gfx.Fx.oval(g2, (int) orbX + ox - 5, (int) orbY + oy - 5, 10, 10);
+            Gfx.FireFx.comet(g2, orbX + ox, orbY + oy, angle, 34, false, tick / 2);
         }
         if (hp < maxHp) {
             g2.setColor(new Color(0, 0, 0, 170));

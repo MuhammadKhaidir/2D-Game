@@ -8,7 +8,6 @@ import java.awt.Paint;
 import java.awt.RadialGradientPaint;
 import java.awt.Stroke;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.Path2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -181,23 +180,10 @@ class MeteorFx {
             }
         } else {
             float a = phase == Phase.FADE ? 1f - t / (float) FADE_TICKS : 1f;
-            ring(g2, cx, cy, rx * 0.85f, ry * 0.85f, new Color(30, 14, 8, (int) (170 * a)), true);
-            ring(g2, cx, cy, rx * 0.45f, ry * 0.45f, new Color(12, 5, 3, (int) (200 * a)), true);
-            glow(g2, cx, cy, rx * 0.8f, new Color(255, 100, 20), (0.35f + 0.12f * (float) Math.sin(clock * 0.3)) * a);
-            g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.setColor(new Color(255, 150, 40, (int) (220 * a)));
-            Random crack = new Random(7);           // retakan: bentuknya tetap tiap frame
-            for (int i = 0; i < 11; i++) {
-                double ang = i * Math.PI * 2 / 11 + crack.nextDouble() * 0.4;
-                float px = cx, py = cy;
-                for (int s = 1; s <= 3; s++) {
-                    double aa = ang + crack.nextDouble() * 0.6 - 0.3;
-                    float nx = cx + (float) Math.cos(aa) * rx * 0.3f * s, ny = cy + (float) Math.sin(aa) * ry * 0.3f * s;
-                    g2.drawLine((int) px, (int) py, (int) nx, (int) ny);
-                    px = nx;
-                    py = ny;
-                }
-            }
+            float panas = phase == Phase.FADE ? 0.25f : 1f - 0.75f * t / BURN_TICKS;      // pelan-pelan mendingin
+            float denyut = 0.85f + 0.15f * (float) Math.sin(clock * 0.3);
+            Gfx.FireFx.crater(g2, cx, cy, rx, ry, a, panas * denyut);
+            glow(g2, cx, cy, rx * 0.8f, new Color(255, 100, 20), 0.3f * panas * denyut * a);
             if (phase == Phase.BURN && t < 16) {    // gelombang kejut
                 float k = t / 16f;
                 g2.setStroke(new BasicStroke(10f * (1f - k) + 1f));
@@ -221,33 +207,23 @@ class MeteorFx {
             float x = sx(p.x), y = sy(p.y), r = p.size * (p.kind == 1 ? 0.6f + age : 1f - 0.6f * age);
             if (p.kind == 2) g2.setColor(new Color(75, 45, 32, age > 0.75f ? (int) (255 * (1f - age) * 4) : 255));
             else if (p.kind == 1) g2.setColor(new Color(55, 46, 46, (int) (140 * (1f - age))));
-            else g2.setColor(new Color(255, (int) (230 - 190 * age), (int) (110 - 100 * age), (int) (245 * (1f - age * age))));
+            else {                  // api: gumpalan kecil dari noise, bukan bulatan
+                Gfx.FireFx.ball(g2, x, y, r * 2.6f, age > 0.55f, clock / 2 + p.max, 1f - age * age);
+                continue;
+            }
             g2.fill(new Ellipse2D.Float(x - r / 2, y - r / 2, r, r));
         }
         if (phase == Phase.FALL) {
             float k = fall(), x = sx(mx(k)), y = sy(my(k));
             glow(g2, x, y, 95f, new Color(255, 110, 20), 0.75f);
             glow(g2, x, y, 55f, new Color(255, 210, 80), 0.9f);
-            double spin = clock * 0.22;
-            float[] bumps = { 1f, 0.82f, 1.08f, 0.9f, 1.02f, 0.78f, 1f, 0.92f, 1.1f, 0.85f };
-            Path2D.Float rock = new Path2D.Float();
-            for (int i = 0; i < bumps.length; i++) {
-                double a = spin + i * Math.PI * 2 / bumps.length;
-                float px = x + (float) Math.cos(a) * 30f * bumps[i], py = y + (float) Math.sin(a) * 30f * bumps[i];
-                if (i == 0) rock.moveTo(px, py); else rock.lineTo(px, py);
-            }
-            rock.closePath();
-            g2.setColor(new Color(78, 40, 28));
-            g2.fill(rock);
-            Stroke old = g2.getStroke();
-            g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.setColor(new Color(255, 170, 40));
-            g2.draw(rock);
-            for (int i = 0; i < 4; i++) {
-                double a = spin + i * 1.7;
-                g2.drawLine((int) x, (int) y, (int) (x + Math.cos(a) * 20), (int) (y + Math.sin(a) * 20));
-            }
-            g2.setStroke(old);
+            // ekor api menyala di belakang batu (arah jatuhnya)
+            double dir = Math.atan2(sy(my(k)) - sy(my(Math.max(0f, k - 0.05f))), sx(mx(k)) - sx(mx(Math.max(0f, k - 0.05f))));
+            Gfx.FireFx.comet(g2, x, y, dir, 260, false, clock / 2);
+            Gfx.FireFx.rock(g2, x, y, 76, clock / 2);
+        }
+        if (phase == Phase.BURN && t < 24) {
+            Gfx.FireFx.ball(g2, sx(tx), sy(ty), RADIUS * (1.6f + t / 24f), false, clock / 2, 1f - t / 24f);
         }
         if (phase == Phase.BURN && t < 12) {
             glow(g2, sx(tx), sy(ty), RADIUS * 1.6f, new Color(255, 240, 200), 0.95f * (1f - t / 12f));
