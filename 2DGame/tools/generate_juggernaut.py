@@ -613,7 +613,7 @@ def planted(tw, ln, hp, hand, u, free, blade=(0.75, 0.66, 0.0)):
                 axe=carry(h, R.T @ nz(u), tuple(R.T @ nz(blade))))
 
 
-STRIDE = {"run_short": 0.65, "run": 1.0, "run_long": 1.15}   # harus cocok dengan RUN_PX di Juggernaut.java
+STRIDE = {"run_short": 0.65, "run": 1.0, "run_long": 1.15}   # RUN_PX di Juggernaut.java = skala ini x 10.88 x 1.3 (sengaja lebih lambat, badannya berat)
 
 
 def poses(anim):
@@ -637,11 +637,12 @@ def poses(anim):
         k = STRIDE[anim]
         leg_path = ((20, 0), (4, 0), (-12, 0), (-24, 11), (-16, 23), (0, 20), (16, 14), (22, 6))
         lift = 0.7 + 0.3 * k                                        # langkah pendek = angkat kaki lebih rendah
-        # Lengan cuma mengayun di bidang depan-belakang (sagital): sudut ditulis di koordinat dunia
-        # (+ = ke depan), lalu putaran + condong badan dibatalkan. Lengan kiri (bebas) lawan arah kaki kiri.
-        # Dua lengan ayunannya SAMA (beda setengah siklus), mulus sinus; siku ikut sedikit telat biar luwes.
+        # Tangan kapak DIAM di posisi idle. Cuma lengan bebas yang mengayun di bidang depan-belakang (sagital):
+        # sudut ditulis di koordinat dunia (+ = ke depan), lalu putaran + condong badan dibatalkan.
         swing = [58 * math.cos(i / 8 * 2 * math.pi) for i in range(8)]               # sudut bahu: depan = belakang
-        bend = [38 + 28 * math.cos(i / 8 * 2 * math.pi - 0.5) for i in range(8)]     # siku hampir lurus di belakang, menekuk di depan
+        # siku SELALU menekuk, juga di ayunan belakang: lengan bawah tetap mengarah ke depan,
+        # jadi yang paling belakang itu sikunya, bukan genggaman
+        bend = [80 - 12 * math.cos(i / 8 * 2 * math.pi - 0.5) for i in range(8)]
         amp = 0.85 + 0.15 * k                                                        # lengan tetap ayun penuh di langkah pendek
         lean = 0.29
 
@@ -652,18 +653,6 @@ def poses(anim):
             hand = el + R.T @ (nz((out_fo * side, -math.cos(b), math.sin(b))) * 21)
             return tuple(el), tuple(hand)
 
-        def grip(R, el, hand):
-            """Gagang ikut pergelangan: sudutnya dihitung dari lengan bawah (sebenarnya, di koordinat dunia).
-            Tangan di belakang = gagang serong turun, tangan lurus ke bawah = mendatar, tangan di depan = tegak ke atas."""
-            fo = nz(v(*hand) - v(*el))
-            fist = v(*hand) + fo * 2.5
-            f = R @ fo
-            th = 0.75 * math.atan2(f[2], -f[1]) + math.radians(90)
-            u = nz((-0.42, -math.cos(th), math.sin(th)))              # sedikit serong keluar, biar nggak nembus badan
-            side_on = nz((0.0, math.sin(th), math.cos(th)))           # bilah ikut berputar bareng gagang
-            blade = nz(side_on + v(-0.55, 0.0, 0.0))
-            return carry(fist - nz(R.T @ u) * 3, R.T @ u, tuple(R.T @ blade))
-
         for i in range(8):
             (zr, yr), (zl, yl) = leg_path[i], leg_path[(i + 4) % 8]
             th = i / 8 * 2 * math.pi
@@ -672,12 +661,10 @@ def poses(anim):
             tw = -0.18 * c * k                                      # bahu kiri maju barengan lengan kiri
             R = rot("y", tw) @ rot("x", lean)
             el_l, hl = reach(1, R, swing[i] * amp, bend[i])
-            el_r, r = reach(-1, R, swing[j] * amp, bend[j])
             el_e, he = reach(-1, R, swing[j] * amp, bend[j])
             out.append(pose(hip=(-2.5, -4.5, -1.0, 3.5)[i % 4] * k - max(0.0, k - 1) * 3, lean=lean, twist=tw,
                             foot_r=(-11, yr * lift, zr * k), foot_l=(11, yl * lift, zl * k), roar=True, flat=True,
-                            hand_l=hl, elbow_l=el_l, hand_r=r, elbow_r=el_r, hand_r_empty=he, elbow_r_empty=el_e,
-                            axe=grip(R, el_r, r),
+                            hand_l=hl, elbow_l=el_l, hand_r_empty=he, elbow_r_empty=el_e,   # hand_r & axe = default (sama dengan idle)
                             sway=(2.6 * s, -10 - 2.5 * (i % 4 == 3)), skirt=(max(0, -c) * 6, max(0, c) * 6)))
     elif anim == "jump":
         out.append(pose(hip=-10, lean=0.42, foot_l=(16, 0, 6), foot_r=(-16, 0, -7), hand_l=(27, 45, 22),

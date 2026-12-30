@@ -151,7 +151,7 @@ public class Juggernaut extends Entity {
     private int runHold = 0;                                 // > 0 = pose lari; ditahan sebentar biar nggak kedip di batas jarak berhenti
     private double runPhase = 0;                             // posisi di siklus lari (frame), maju sesuai jarak tempuh
     private int runStride = 1;                               // stride warping: 0 pendek, 1 sedang, 2 panjang
-    private static final double[] RUN_PX = { 7.07, 10.88, 12.51 };   // px tempuh per frame (16 * 0.68 * skala langkah)
+    private static final double[] RUN_PX = { 9.2, 14.1, 16.3 };      // px tempuh per frame (16 * 0.68 * skala langkah * 1.3 biar berat)
     private int animTick = 0;
 
     // ---- keterangan buat halaman PAHLAWAN di backpack
