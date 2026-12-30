@@ -1,0 +1,382 @@
+diff --git a/2DGame/src/Entitas/Goblin.java b/2DGame/src/Entitas/Goblin.java
+index 29046de..1fe5018 100644
+--- a/2DGame/src/Entitas/Goblin.java
++++ b/2DGame/src/Entitas/Goblin.java
+@@ -431,6 +431,7 @@ public class Goblin extends Entity {
+         // frame ayunan: damage masuk SEKALI, cuma kalau target masih dalam jangkauan
+         if (attackFrame == STRIKE_FRAME && !strikeDone) {
+             strikeDone = true;
++            MonsterSlash.spawn(this, target);
+             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 24) {
+                 MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
+             }
+diff --git a/2DGame/src/Entitas/GoblinSprite.java b/2DGame/src/Entitas/GoblinSprite.java
+index 61aa3e1..1f5d519 100644
+--- a/2DGame/src/Entitas/GoblinSprite.java
++++ b/2DGame/src/Entitas/GoblinSprite.java
+@@ -107,7 +107,7 @@ public final class GoblinSprite {
+             // ── attack: serangan player ke-3 (attackType == 3) ──
+             for (int i = 0; i < ATTACK_FRAMES; i++) {
+                 body = load("/Aset/" + p + " (" + (i + 1) + ").png");
+-                attack[d][i] = compose(body, cloth.getFrame(3, i, dir), axe, false, null, dir, i, weaponState3(axe, d, i),
++                attack[d][i] = compose(body, cloth.getFrame(3, i, dir), axe, false, null, dir, i, withoutArc(weaponState3(axe, d, i)),
+                                        d, true, feetX, feetY);
+             }
+ 
+@@ -119,6 +119,19 @@ public final class GoblinSprite {
+         }
+     }
+ 
++    /** Buang busur putih polos bawaan frame kapak: sekarang tebasannya digambar Gfx.SlashFx. */
++    private static BufferedImage withoutArc(BufferedImage src) {
++        if (src == null) return null;
++        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
++        for (int y = 0; y < src.getHeight(); y++)
++            for (int x = 0; x < src.getWidth(); x++) {
++                int p = src.getRGB(x, y);
++                boolean arc = ((p >> 16) & 255) > 236 && ((p >> 8) & 255) > 236 && (p & 255) > 236;
++                out.setRGB(x, y, arc ? 0 : p);
++            }
++        return out;
++    }
++
+     private static BufferedImage weaponState3(Weapon w, int d, int i) {
+         switch (d) {
+             case RIGHT: return w.wpState3Right[i];
+diff --git a/2DGame/src/Entitas/MonsterSlash.java b/2DGame/src/Entitas/MonsterSlash.java
+new file mode 100644
+index 0000000..ab27440
+--- /dev/null
++++ b/2DGame/src/Entitas/MonsterSlash.java
+@@ -0,0 +1,28 @@
++package Entitas;
++
++import Gfx.SlashFx;
++
++/** Memunculkan efek tebasan sesuai jenis monsternya, mengarah ke sasaran. */
++final class MonsterSlash {
++
++    private MonsterSlash() {}
++
++    static void spawn(Entity src, Entity target) {
++        if (target == null) return;
++        SlashFx.Style st;
++        if (src instanceof Troll || src instanceof ZombieJuggernaut || src instanceof TombSkullJuggernaut) st = SlashFx.Style.DOOM;
++        else if (src instanceof SkeletonKing) st = SlashFx.Style.SOUL;
++        else if (src instanceof Skeleton) st = SlashFx.Style.BONE;
++        else if (src instanceof Zombie) st = SlashFx.Style.ROT;
++        else if (src instanceof Goblin) st = SlashFx.Style.STEEL;
++        else if (src instanceof Orc) st = SlashFx.Style.BLOOD;
++        else st = SlashFx.Style.CLAW;                                        // werewolf, wolf
++        double cx = center(src, true), cy = center(src, false);
++        SlashFx.spawn(st, cx, cy, center(target, true) - cx, center(target, false) - cy);
++    }
++
++    private static double center(Entity e, boolean horizontal) {
++        if (e.solidArea == null) return (horizontal ? e.x : e.y) + 24;
++        return horizontal ? e.x + e.solidArea.x + e.solidArea.width / 2.0 : e.y + e.solidArea.y + e.solidArea.height / 2.0;
++    }
++}
+diff --git a/2DGame/src/Entitas/Orc.java b/2DGame/src/Entitas/Orc.java
+index 0ac98d2..4086d01 100644
+--- a/2DGame/src/Entitas/Orc.java
++++ b/2DGame/src/Entitas/Orc.java
+@@ -275,6 +275,7 @@ public class Orc extends Entity {
+             // ── DAMAGE FRAME ──────────────────────────────
+             // Frame ke-5 (index 4): baru kirim damage ke player
+             if (attackFrame == DAMAGE_FRAME && !damageDealt) {
++                MonsterSlash.spawn(this, target);
+                 if (target != null && distanceTo(target) <= ATTACK_RANGE + 10) {
+                     MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
+                 }
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 655fdef..8fe61e6 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -1185,7 +1185,7 @@ public class RoyalWizard extends Entity {
+ 
+         for (Fireball f : balls) {
+             if (f.flying) {
+-                float fs = (1f + SIZE_BOOST * f.power) * grow(f);
++                float fs = (1f + SIZE_BOOST * f.power) * grow(f) * 0.75f;   // tampilan api diperkecil, hitbox tetap
+                 float fx = scrX(f.px), fy = scrY(f.py);
+                 float fl = 0.9f + rnd.nextFloat() * 0.25f;
+                 glow(g2, fx, fy, 34f * fl * fs, FIRE_O, 0.45f);
+diff --git a/2DGame/src/Entitas/Skeleton.java b/2DGame/src/Entitas/Skeleton.java
+index 7921d48..df77bfb 100644
+--- a/2DGame/src/Entitas/Skeleton.java
++++ b/2DGame/src/Entitas/Skeleton.java
+@@ -624,6 +624,7 @@ public class Skeleton extends Entity {
+     }
+ 
+     private void hitTarget(Entity target) {
++        MonsterSlash.spawn(this, target);
+         Rectangle atk = getAttackBox(); 
+         Rectangle tgt = new Rectangle(
+             target.x + target.solidArea.x, 
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+index 960098e..a02a4a0 100644
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -652,6 +652,7 @@ public class SkeletonKing extends Entity {
+ 
+     private void hitTarget() {
+         if (currentTarget == null) return;
++        MonsterSlash.spawn(this, currentTarget);
+         Rectangle atk = getAttackBox();
+         Rectangle tgt = new Rectangle(
+             currentTarget.x + currentTarget.solidArea.x,
+diff --git a/2DGame/src/Entitas/TombSkullJuggernaut.java b/2DGame/src/Entitas/TombSkullJuggernaut.java
+index d7703fb..d557bde 100644
+--- a/2DGame/src/Entitas/TombSkullJuggernaut.java
++++ b/2DGame/src/Entitas/TombSkullJuggernaut.java
+@@ -62,7 +62,10 @@ public class TombSkullJuggernaut extends Skeleton {
+             tick = 0;
+             frame++;
+             if (frame == SkullJuggernaut.SWING_FRAME) gp.playSEAt(this, "AxeSlash.wav");
+-            if (frame == SkullJuggernaut.HIT_FRAME) hit(target, dist, reach);
++            if (frame == SkullJuggernaut.HIT_FRAME) {
++                MonsterSlash.spawn(this, target);
++                hit(target, dist, reach);
++            }
+             if (frame >= SkullJuggernaut.ATTACK_TICKS.length) {
+                 attacking = false;
+                 frame = 0;
+diff --git a/2DGame/src/Entitas/Werewolf.java b/2DGame/src/Entitas/Werewolf.java
+index 148705d..10c0af8 100644
+--- a/2DGame/src/Entitas/Werewolf.java
++++ b/2DGame/src/Entitas/Werewolf.java
+@@ -650,6 +650,7 @@ public class Werewolf extends Entity {
+         // frame cakaran: damage masuk SEKALI, cuma kalau player masih dalam jangkauan
+         if (attackFrame == STRIKE_FRAME && !strikeDone) {
+             strikeDone = true;
++            MonsterSlash.spawn(this, target);
+             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 34) {
+                 int dmg = isNight() ? (int) Math.round(ATTACK_DAMAGE * NIGHT_DAMAGE) : ATTACK_DAMAGE;
+                 MinionTargeting.applyDamage(gp, target, dmg, this);
+diff --git a/2DGame/src/Entitas/Wolf.java b/2DGame/src/Entitas/Wolf.java
+index 9a0cd4f..50cb967 100644
+--- a/2DGame/src/Entitas/Wolf.java
++++ b/2DGame/src/Entitas/Wolf.java
+@@ -492,6 +492,7 @@ public class Wolf extends Entity {
+         // frame gigitan: damage masuk SEKALI, cuma kalau player masih dalam jangkauan
+         if (attackFrame == BITE_FRAME && !biteDone) {
+             biteDone = true;
++            MonsterSlash.spawn(this, target);
+             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 26) {
+                 MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
+             }
+diff --git a/2DGame/src/Entitas/Zombie.java b/2DGame/src/Entitas/Zombie.java
+index 4489d3e..80f609f 100644
+--- a/2DGame/src/Entitas/Zombie.java
++++ b/2DGame/src/Entitas/Zombie.java
+@@ -141,6 +141,8 @@ public class Zombie extends Entity {
+             if (++tick >= ATTACK_TICKS) {
+                 tick = 0;
+                 frame++;
++                if (frame == HIT_FRAME && dist <= REACH + 8)
++                    Gfx.SlashFx.spawn(Gfx.SlashFx.Style.ROT, x + solidArea.x + solidArea.width / 2.0, y + solidArea.y + solidArea.height / 2.0, dx, dy);
+                 if (frame == HIT_FRAME && target != null && dist <= REACH + 8)
+                     Tamed.MinionTargeting.applyDamage(gp, target, attackDamage, this);
+                 if (frame == HIT_FRAME && prey != null && dist <= REACH + 8) prey.hurt(attackDamage);
+diff --git a/2DGame/src/Entitas/ZombieJuggernaut.java b/2DGame/src/Entitas/ZombieJuggernaut.java
+index febb0aa..91830e4 100644
+--- a/2DGame/src/Entitas/ZombieJuggernaut.java
++++ b/2DGame/src/Entitas/ZombieJuggernaut.java
+@@ -223,7 +223,10 @@ public class ZombieJuggernaut extends Entity {
+         tick = 0;
+         frame++;
+         attackFrameStarted(frame);
+-        if (isHitFrame(frame)) swing(target, dist);
++        if (isHitFrame(frame)) {
++            MonsterSlash.spawn(this, target);
++            swing(target, dist);
++        }
+         if (frame >= attackFrames()) {
+             state = State.WALK;
+             frame = 0;
+diff --git a/2DGame/src/Gfx/SlashFx.java b/2DGame/src/Gfx/SlashFx.java
+new file mode 100644
+index 0000000..f235143
+--- /dev/null
++++ b/2DGame/src/Gfx/SlashFx.java
+@@ -0,0 +1,165 @@
++package Gfx;
++
++import java.awt.Graphics2D;
++import java.awt.image.BufferedImage;
++import java.util.HashMap;
++import java.util.Iterator;
++import java.util.Map;
++import java.util.concurrent.CopyOnWriteArrayList;
++
++/**
++ * Efek tebasan / cakaran monster: bentuk bulan sabit dari noise fraktal, diberi material PBR versi 2D
++ * (height map -> normal map -> cahaya dari kiri atas + kilap), lalu dikuantisasi biar tetap pixel art.
++ * Tiap jenis monster punya warna dan bentuk sendiri. Frame dibuat sekali per jenis+arah, lalu dipakai ulang.
++ */
++public final class SlashFx {
++
++    public enum Style {
++        // tepi gelap, tengah, terang, kilap | jumlah guratan | ukuran (piksel dunia) | kekasaran tepi
++        STEEL(0x39465E, 0x8FA6C4, 0xDCE9F7, 0xFFFFFF, 1, 84, 0.05f),   // goblin
++        BONE (0x4A3B52, 0xA8977F, 0xEFE3C2, 0xBFF6FF, 1, 88, 0.14f),   // skeleton
++        SOUL (0x102A55, 0x1F78C8, 0x6FE3F5, 0xFFFFFF, 2, 132, 0.12f),  // skeleton king
++        ROT  (0x1F2A14, 0x4F6B22, 0x9CC23A, 0xE8FF8A, 1, 82, 0.22f),   // zombie, mummy
++        CLAW (0x3A0E16, 0x9E2230, 0xF0E6E2, 0xFFFFFF, 3, 86, 0.06f),   // werewolf, wolf
++        BLOOD(0x2A0705, 0x8C1C10, 0xE0522A, 0xFFD08A, 1, 128, 0.17f),  // orc
++        DOOM (0x1C0B26, 0x6A1E5E, 0xE0437A, 0xFFD6A0, 2, 138, 0.13f);  // juggernaut, troll, tomb skull
++
++        final int[] ramp;
++        final int strokes, size;
++        final float rough;
++
++        Style(int a, int b, int c, int d, int strokes, int size, float rough) {
++            ramp = new int[] { a, b, c, d };
++            this.strokes = strokes;
++            this.size = size;
++            this.rough = rough;
++        }
++    }
++
++    private static final int S = 64, FRAMES = 9, DIRS = 8;
++    private static final long FRAME_NS = 33_000_000L;                  // +- 0,3 detik total
++
++    private static final class Slash {
++        final Style style;
++        final double x, y;
++        final int dir;
++        final long born = System.nanoTime();
++        Slash(Style s, double x, double y, int dir) { style = s; this.x = x; this.y = y; this.dir = dir; }
++    }
++
++    private static final CopyOnWriteArrayList<Slash> ACTIVE = new CopyOnWriteArrayList<>();
++    private static final Map<Integer, BufferedImage[]> CACHE = new HashMap<>();
++
++    private SlashFx() {}
++
++    /** (cx, cy) = tengah badan penyerang di dunia; (dx, dy) = arah ke sasaran. */
++    public static void spawn(Style style, double cx, double cy, double dx, double dy) {
++        double a = Math.atan2(dy, dx);
++        int dir = Math.floorMod((int) Math.round(a / (Math.PI * 2 / DIRS)), DIRS);
++        double reach = style.size * 0.14;
++        ACTIVE.add(new Slash(style, cx + Math.cos(a) * reach, cy + Math.sin(a) * reach, dir));
++    }
++
++    /** camX/camY = posisi dunia yang jatuh di pojok kiri atas layar. */
++    public static void draw(Graphics2D g2, int camX, int camY) {
++        long now = System.nanoTime();
++        for (Slash s : ACTIVE) {
++            int f = (int) ((now - s.born) / FRAME_NS);
++            if (f >= FRAMES) { ACTIVE.remove(s); continue; }
++            int size = s.style.size;
++            g2.drawImage(frames(s.style, s.dir)[f],
++                    (int) Math.round(s.x - camX - size / 2.0), (int) Math.round(s.y - camY - size / 2.0),
++                    size, size, null);
++        }
++    }
++
++    public static synchronized BufferedImage[] frames(Style st, int dir) {
++        return CACHE.computeIfAbsent(st.ordinal() * DIRS + dir, k -> {
++            BufferedImage[] out = new BufferedImage[FRAMES];
++            for (int f = 0; f < FRAMES; f++) out[f] = render(st, dir * Math.PI * 2 / DIRS, f);
++            return out;
++        });
++    }
++
++    private static BufferedImage render(Style st, double angle, int frame) {
++        float t = (frame + 1f) / FRAMES;
++        float sweep = 1f - (float) Math.pow(1f - Math.min(1f, t / 0.55f), 3);     // ayunan cepat lalu tertahan
++        float fade = Math.max(0f, (t - 0.55f) / 0.45f);                          // lalu ekornya terkikis
++        double cos = Math.cos(angle), sin = Math.sin(angle);
++        float[][] h = new float[S][S], along = new float[S][S], across = new float[S][S];
++
++        for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) {
++            double px = (x + 0.5) / S * 2 - 1, py = (y + 0.5) / S * 2 - 1;
++            double lx = px * cos + py * sin, ly = -px * sin + py * cos;          // lokal: +x = arah serang
++            double r = Math.hypot(lx, ly), a = Math.atan2(ly, lx);
++            double span = 1.75;
++            double u = (a + span) / (span * 2);                                  // 0 = ekor, 1 = ujung ayunan
++            if (u < 0 || u > sweep) continue;
++            float tail = (float) (u / Math.max(0.001f, sweep));
++            if (tail < fade) continue;
++            float n = fbm((float) (u * 9), (float) (r * 14) - t * 3f);
++            float taper = (float) Math.pow(Math.sin(Math.PI * Math.min(0.97, 0.06 + 0.91 * tail * (1 - fade * 0.3))), 0.7);
++            for (int k = 0; k < st.strokes; k++) {
++                float outer = 0.90f - k * (st.strokes == 3 ? 0.19f : 0.27f);
++                float width = (st.strokes == 1 ? 0.48f : st.strokes == 2 ? 0.28f : 0.15f) * taper * (0.35f + 0.65f * tail);
++                float edge = outer + (n - 0.5f) * st.rough * 2;
++                float d = (float) ((edge - r) / Math.max(0.001f, width));       // 0 = tepi luar, 1 = tepi dalam
++                if (d < 0 || d > 1) continue;
++                if (d > 0.45f && n < (d - 0.45f) * 0.9f + fade * 0.35f) continue;   // bagian dalam bergerigi
++                h[y][x] = (float) Math.sin(Math.PI * Math.min(1, d * 0.85 + 0.08)) * (0.75f + 0.5f * n);
++                across[y][x] = d;
++                along[y][x] = tail;
++            }
++        }
++
++        BufferedImage img = new BufferedImage(S, S, BufferedImage.TYPE_INT_ARGB);
++        for (int y = 1; y < S - 1; y++) for (int x = 1; x < S - 1; x++) {
++            if (h[y][x] <= 0) {
++                if (h[y][x - 1] > 0 || h[y][x + 1] > 0 || h[y - 1][x] > 0 || h[y + 1][x] > 0)
++                    img.setRGB(x, y, ((int) (190 * (1 - fade)) << 24) | 0x120A14);   // outline gelap
++                continue;
++            }
++            float nx = (h[y][x - 1] - h[y][x + 1]) * 2.2f, ny = (h[y - 1][x] - h[y + 1][x]) * 2.2f, nz = 1f;
++            float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
++            float diff = Math.max(0f, (nx * -0.55f + ny * -0.65f + nz * 0.52f) / len);
++            float spec = (float) Math.pow(diff, 14);
++            float emit = (1 - across[y][x]) * along[y][x];                        // tepi depan memancar
++            float v = 0.22f + 0.50f * diff + 0.65f * emit;
++            int c = v > 0.92f || spec > 0.72f ? st.ramp[3] : v > 0.66f ? st.ramp[2] : v > 0.40f ? st.ramp[1] : st.ramp[0];
++            int alpha = (int) (255 * Math.min(1f, 0.45f + 0.75f * along[y][x]) * (1 - fade * 0.55f));
++            img.setRGB(x, y, (alpha << 24) | c);
++        }
++
++        // serpihan yang terlempar dari ujung ayunan
++        for (int i = 0; i < 9; i++) {
++            double a = angle - 1.2 + 2.6 * hash(i, 7) * sweep;
++            double r = 0.72 + 0.25 * hash(i, 13) + 0.12 * t;
++            int x = (int) ((Math.cos(a) * r + 1) / 2 * S), y = (int) ((Math.sin(a) * r + 1) / 2 * S);
++            if (hash(i, 19) < fade || x < 1 || y < 1 || x >= S - 2 || y >= S - 2) continue;
++            int c = 0xFF000000 | st.ramp[2 + i % 2];
++            img.setRGB(x, y, c);
++            if (i % 3 == 0) { img.setRGB(x + 1, y, c); img.setRGB(x, y + 1, 0xFF000000 | st.ramp[1]); }
++        }
++        return img;
++    }
++
++    private static float hash(int x, int y) {
++        int n = x * 374761393 + y * 668265263;
++        n = (n ^ (n >>> 13)) * 1274126177;
++        return ((n ^ (n >>> 16)) & 0x7fffffff) / (float) 0x7fffffff;
++    }
++
++    private static float noise(float x, float y) {
++        int xi = (int) Math.floor(x), yi = (int) Math.floor(y);
++        float fx = x - xi, fy = y - yi;
++        fx = fx * fx * (3 - 2 * fx);
++        fy = fy * fy * (3 - 2 * fy);
++        float a = hash(xi, yi) + (hash(xi + 1, yi) - hash(xi, yi)) * fx;
++        float b = hash(xi, yi + 1) + (hash(xi + 1, yi + 1) - hash(xi, yi + 1)) * fx;
++        return a + (b - a) * fy;
++    }
++
++    private static float fbm(float x, float y) {
++        return noise(x, y) * 0.6f + noise(x * 2.1f, y * 2.1f) * 0.27f + noise(x * 4.3f, y * 4.3f) * 0.13f;
++    }
++}
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index ebf4ae8..7b634db 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1373,7 +1373,8 @@ public TileM(GamePanel gp) {
+ 			}
+ 			}
+ 			
+-			if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
++			Gfx.SlashFx.draw(g2, fCamX, fCamY);   // tebasan monster
++				if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
+ 			if (gp.knifeThrower != null) gp.knifeThrower.drawKnives(g2);
+ 			if (gp.elf != null) gp.elf.drawEffects(g2);             // efek penyembuhan
+ 			for (Entitas.MarketFolk m : gp.marketFolk) m.drawOverlay(g2);   // balon tawar-menawar + koin

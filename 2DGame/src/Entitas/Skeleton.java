@@ -624,6 +624,7 @@ public class Skeleton extends Entity {
     }
 
     private void hitTarget(Entity target) {
+        MonsterSlash.spawn(this, target);
         Rectangle atk = getAttackBox(); 
         Rectangle tgt = new Rectangle(
             target.x + target.solidArea.x, 

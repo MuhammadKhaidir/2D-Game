@@ -1,0 +1,81 @@
+diff --git a/2DGame/src/Entitas/MonsterSlash.java b/2DGame/src/Entitas/MonsterSlash.java
+index ab27440..583a253 100644
+--- a/2DGame/src/Entitas/MonsterSlash.java
++++ b/2DGame/src/Entitas/MonsterSlash.java
+@@ -15,9 +15,18 @@ final class MonsterSlash {
+         else if (src instanceof Skeleton) st = SlashFx.Style.BONE;
+         else if (src instanceof Zombie) st = SlashFx.Style.ROT;
+         else if (src instanceof Goblin) st = SlashFx.Style.STEEL;
+-        else if (src instanceof Orc) st = SlashFx.Style.BLOOD;
+         else st = SlashFx.Style.CLAW;                                        // werewolf, wolf
+-        double cx = center(src, true), cy = center(src, false);
++        // Titik tumpu = badan yang KELIHATAN, bukan hitbox (hitbox kebanyakan ada di kaki).
++        double cx = src.x + 24, cy = src.y + 24;
++        if (src instanceof SkeletonKing) cy = src.y + 60;
++        else if (src instanceof ZombieJuggernaut || src instanceof TombSkullJuggernaut) cy = src.y + 14;
++        if (src instanceof SkullJuggernaut || src instanceof TombSkullJuggernaut) {
++            // ayunan dari atas ke tanah: arahkan busur ke titik senjata menghantam (hitPoint, relatif kaki = y + 51)
++            int[][] hit = src instanceof SkullJuggernaut ? ((SkullJuggernaut) src).hitPoint() : SkullJuggernaut.HIT_POINT;
++            int row = "up".equals(src.direction) ? 1 : "left".equals(src.direction) ? 2 : "right".equals(src.direction) ? 3 : 0;
++            SlashFx.spawn(st, cx, cy, hit[row][0], hit[row][1] + 37);
++            return;
++        }
+         SlashFx.spawn(st, cx, cy, center(target, true) - cx, center(target, false) - cy);
+     }
+ 
+diff --git a/2DGame/src/Entitas/Orc.java b/2DGame/src/Entitas/Orc.java
+index 4086d01..0ac98d2 100644
+--- a/2DGame/src/Entitas/Orc.java
++++ b/2DGame/src/Entitas/Orc.java
+@@ -275,7 +275,6 @@ public class Orc extends Entity {
+             // ── DAMAGE FRAME ──────────────────────────────
+             // Frame ke-5 (index 4): baru kirim damage ke player
+             if (attackFrame == DAMAGE_FRAME && !damageDealt) {
+-                MonsterSlash.spawn(this, target);
+                 if (target != null && distanceTo(target) <= ATTACK_RANGE + 10) {
+                     MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
+                 }
+diff --git a/2DGame/src/Gfx/SlashFx.java b/2DGame/src/Gfx/SlashFx.java
+index f235143..b8016d0 100644
+--- a/2DGame/src/Gfx/SlashFx.java
++++ b/2DGame/src/Gfx/SlashFx.java
+@@ -21,8 +21,7 @@ public final class SlashFx {
+         SOUL (0x102A55, 0x1F78C8, 0x6FE3F5, 0xFFFFFF, 2, 132, 0.12f),  // skeleton king
+         ROT  (0x1F2A14, 0x4F6B22, 0x9CC23A, 0xE8FF8A, 1, 82, 0.22f),   // zombie, mummy
+         CLAW (0x3A0E16, 0x9E2230, 0xF0E6E2, 0xFFFFFF, 3, 86, 0.06f),   // werewolf, wolf
+-        BLOOD(0x2A0705, 0x8C1C10, 0xE0522A, 0xFFD08A, 1, 128, 0.17f),  // orc
+-        DOOM (0x1C0B26, 0x6A1E5E, 0xE0437A, 0xFFD6A0, 2, 138, 0.13f);  // juggernaut, troll, tomb skull
++        DOOM (0x1C0B26, 0x6A1E5E, 0xE0437A, 0xFFD6A0, 2, 156, 0.13f);  // juggernaut, troll, tomb skull
+ 
+         final int[] ramp;
+         final int strokes, size;
+@@ -91,6 +90,7 @@ public final class SlashFx {
+         for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) {
+             double px = (x + 0.5) / S * 2 - 1, py = (y + 0.5) / S * 2 - 1;
+             double lx = px * cos + py * sin, ly = -px * sin + py * cos;          // lokal: +x = arah serang
++            if (cos < -0.1) ly = -ly;                                           // hadap kiri: ayunan tetap dari atas ke bawah
+             double r = Math.hypot(lx, ly), a = Math.atan2(ly, lx);
+             double span = 1.75;
+             double u = (a + span) / (span * 2);                                  // 0 = ekor, 1 = ujung ayunan
+@@ -132,7 +132,7 @@ public final class SlashFx {
+ 
+         // serpihan yang terlempar dari ujung ayunan
+         for (int i = 0; i < 9; i++) {
+-            double a = angle - 1.2 + 2.6 * hash(i, 7) * sweep;
++            double a = angle + (cos < -0.1 ? -1 : 1) * (-1.2 + 2.6 * hash(i, 7) * sweep);
+             double r = 0.72 + 0.25 * hash(i, 13) + 0.12 * t;
+             int x = (int) ((Math.cos(a) * r + 1) / 2 * S), y = (int) ((Math.sin(a) * r + 1) / 2 * S);
+             if (hash(i, 19) < fade || x < 1 || y < 1 || x >= S - 2 || y >= S - 2) continue;
+diff --git a/2DGame/src/bahan/TileM.java b/2DGame/src/bahan/TileM.java
+index 7b634db..584769f 100644
+--- a/2DGame/src/bahan/TileM.java
++++ b/2DGame/src/bahan/TileM.java
+@@ -1373,7 +1373,7 @@ public TileM(GamePanel gp) {
+ 			}
+ 			}
+ 			
+-			Gfx.SlashFx.draw(g2, fCamX, fCamY);   // tebasan monster
++			Gfx.SlashFx.draw(g2, fCamX - p.screenX, fCamY - p.screenY);   // tebasan monster (fCam = posisi player, bukan pojok layar)
+ 				if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
+ 			if (gp.knifeThrower != null) gp.knifeThrower.drawKnives(g2);
+ 			if (gp.elf != null) gp.elf.drawEffects(g2);             // efek penyembuhan

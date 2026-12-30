@@ -650,6 +650,7 @@ public class Werewolf extends Entity {
         // frame cakaran: damage masuk SEKALI, cuma kalau player masih dalam jangkauan
         if (attackFrame == STRIKE_FRAME && !strikeDone) {
             strikeDone = true;
+            MonsterSlash.spawn(this, target);
             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 34) {
                 int dmg = isNight() ? (int) Math.round(ATTACK_DAMAGE * NIGHT_DAMAGE) : ATTACK_DAMAGE;
                 MinionTargeting.applyDamage(gp, target, dmg, this);

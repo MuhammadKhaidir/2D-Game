@@ -431,6 +431,7 @@ public class Goblin extends Entity {
         // frame ayunan: damage masuk SEKALI, cuma kalau target masih dalam jangkauan
         if (attackFrame == STRIKE_FRAME && !strikeDone) {
             strikeDone = true;
+            MonsterSlash.spawn(this, target);
             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 24) {
                 MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
             }

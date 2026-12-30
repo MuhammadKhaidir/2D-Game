@@ -1373,7 +1373,8 @@ public TileM(GamePanel gp) {
 			}
 			}
 			
-			if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
+			Gfx.SlashFx.draw(g2, fCamX, fCamY);   // tebasan monster
+				if (gp.swordTaoist != null) gp.swordTaoist.drawSwords(g2);   // pedang terbang di atas semua karakter
 			if (gp.knifeThrower != null) gp.knifeThrower.drawKnives(g2);
 			if (gp.elf != null) gp.elf.drawEffects(g2);             // efek penyembuhan
 			for (Entitas.MarketFolk m : gp.marketFolk) m.drawOverlay(g2);   // balon tawar-menawar + koin

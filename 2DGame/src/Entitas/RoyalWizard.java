@@ -1185,7 +1185,7 @@ public class RoyalWizard extends Entity {
 
         for (Fireball f : balls) {
             if (f.flying) {
-                float fs = (1f + SIZE_BOOST * f.power) * grow(f);
+                float fs = (1f + SIZE_BOOST * f.power) * grow(f) * 0.75f;   // tampilan api diperkecil, hitbox tetap
                 float fx = scrX(f.px), fy = scrY(f.py);
                 float fl = 0.9f + rnd.nextFloat() * 0.25f;
                 glow(g2, fx, fy, 34f * fl * fs, FIRE_O, 0.45f);

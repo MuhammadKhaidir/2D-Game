@@ -223,7 +223,10 @@ public class ZombieJuggernaut extends Entity {
         tick = 0;
         frame++;
         attackFrameStarted(frame);
-        if (isHitFrame(frame)) swing(target, dist);
+        if (isHitFrame(frame)) {
+            MonsterSlash.spawn(this, target);
+            swing(target, dist);
+        }
         if (frame >= attackFrames()) {
             state = State.WALK;
             frame = 0;

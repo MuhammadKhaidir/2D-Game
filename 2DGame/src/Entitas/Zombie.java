@@ -141,6 +141,8 @@ public class Zombie extends Entity {
             if (++tick >= ATTACK_TICKS) {
                 tick = 0;
                 frame++;
+                if (frame == HIT_FRAME && dist <= REACH + 8)
+                    Gfx.SlashFx.spawn(Gfx.SlashFx.Style.ROT, x + solidArea.x + solidArea.width / 2.0, y + solidArea.y + solidArea.height / 2.0, dx, dy);
                 if (frame == HIT_FRAME && target != null && dist <= REACH + 8)
                     Tamed.MinionTargeting.applyDamage(gp, target, attackDamage, this);
                 if (frame == HIT_FRAME && prey != null && dist <= REACH + 8) prey.hurt(attackDamage);
