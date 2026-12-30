@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Composite;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -715,14 +714,6 @@ public class Hellflame extends Entity {
         e.y = ny;
     }
 
-    /** Skala api kepala: mengecil waktu berubah jadi tangan, hilang selama tangan ada, tumbuh lagi waktu tangan menghilang. */
-    private double fireScale() {
-        if (handTick <= 0) return 1;
-        if (handTick <= HAND_END_FORM) return 1 - handTick / (double) HAND_FORM;
-        if (handTick <= HAND_END_PULL) return 0;
-        return Math.min(1, (handTick - HAND_END_PULL) / (double) HAND_FADE);
-    }
-
     public boolean isHandVisible() { return handTick > 0 && isOnScreen(); }
 
     /** Tali digambar di atas Hellflame DAN musuh yang diikat, makanya urutannya sendiri di drawList. */
@@ -783,20 +774,6 @@ public class Hellflame extends Entity {
             loopR = t <= HAND_END_GRAB ? loopR * (1 - (t - HAND_END_REACH) / (double) HAND_GRAB) : 0;
         }
         HellflameRope.draw(g2, ox, oy, cx, cy, loopR, span, turns, full, grow, slack, alpha, p, animTick);
-    }
-
-    /** Api kepala yang ikut mengecil / hilang selama skill tangan api. Pangkalnya tetap di atas kepala. */
-    private void drawHeadFire(Graphics2D g2, BufferedImage fire, int drawX, int drawY, int size) {
-        double s = fireScale();
-        if (s >= 0.999) { Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size); return; }
-        if (s <= 0.02) return;
-        AffineTransform old = g2.getTransform();
-        double ax = drawX + size / 2.0, ay = drawY + size * 0.27;
-        g2.translate(ax, ay);
-        g2.scale(0.5 + 0.5 * s, s);
-        g2.translate(-ax, -ay);
-        Gfx.Fx.sprite(g2, fire, drawX, drawY, size, size);
-        g2.setTransform(old);
     }
 
     private void launchPrison() {
@@ -985,32 +962,20 @@ public class Hellflame extends Entity {
         Composite oldComposite = g2.getComposite();
         if (vis < 0.999) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) vis));
 
-        // api di kepala berkobar tiap 0,09 detik. Diam: napas idle tiap 0,25 detik. Jalan: 6 frame, ganti tiap 7 tick (sama kayak Nyx).
-        long now = System.nanoTime();
-        int flame = (int) ((now / 90_000_000L) % HellflameLook.FIRE_FRAMES);
-        BufferedImage body, fire, trail = null;
-        if (castTick > 0) {                    // merapal: pose state 1 player (angkat tangan)
-            int fr = Math.min(3, (castTick - 1) / FRAME_TICKS);
-            body = look.attack1[facing][fr];
-            fire = look.attack1Fire[facing][fr][flame];
+        // Diam: napas idle tiap 0,25 detik. Jalan: 6 frame, ganti tiap 7 tick (sama kayak Nyx).
+        BufferedImage body;
+        if (castTick > 0) {                    // merapal
+            body = look.attack1[facing][Math.min(3, (castTick - 1) / FRAME_TICKS)];
         } else if (attackTick > 0) {
             boolean second = attackTick > STATE_TICKS;
             int fr = Math.min(3, ((attackTick - 1) % STATE_TICKS) / FRAME_TICKS);
             body = (second ? look.attack4 : look.attack3)[facing][fr];
-            fire = (second ? look.attack4Fire : look.attack3Fire)[facing][fr][flame];
-            trail = (second ? look.trail4 : look.trail3)[facing][fr][flame];   // trail api ayunan (cuma tampilan)
         } else if (moving) {
-            int fr = (animTick / 7) % look.walk[facing].length;
-            body = look.walk[facing][fr];
-            fire = look.walkFire[facing][fr][flame];
+            body = look.walk[facing][(animTick / 7) % look.walk[facing].length];
         } else {
-            int fr = (int) ((now / 250_000_000L) % 2);
-            body = look.idle[facing][fr];
-            fire = look.fire[facing][fr][flame];
+            body = look.idle[facing][(int) ((System.nanoTime() / 250_000_000L) % 2)];
         }
         Gfx.Fx.sprite(g2, body, drawX, drawY, size, size);
-        if (trail != null) Gfx.Fx.sprite(g2, trail, drawX, drawY, size, size);   // di atas badan, di bawah api kepala
-        drawHeadFire(g2, fire, drawX, drawY, size);
         g2.setComposite(oldComposite);
 
         if (life < maxLife) {                          // HP bar cuma kalau lagi luka (sama kayak Nyx / Juggernaut)
@@ -1029,13 +994,7 @@ public class Hellflame extends Entity {
     /** Potret buat layar gacha: badan menghadap depan + api kepala. */
     public static BufferedImage portrait() {
         if (look == null) look = HellflameLook.get();
-        BufferedImage body = look.idle[0][0], fire = look.fire[0][0][0];
-        BufferedImage out = new BufferedImage(body.getWidth(), body.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-        g.drawImage(body, 0, 0, null);
-        g.drawImage(fire, 0, 0, null);
-        g.dispose();
-        return out;
+        return look.idle[0][0];
     }
 
     /** Tiga skill Hellflame yang bisa diarahkan manual: Ashen Prison, Tali Api, Tornado Api. */
