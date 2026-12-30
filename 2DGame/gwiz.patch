@@ -1,0 +1,370 @@
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index a2e1008..655fdef 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -79,8 +79,8 @@ public class RoyalWizard extends Entity {
+     private static final int DEAD_LIE_TICKS = 90;
+     private static final int DEAD_FADE_TICKS = 50;
+     private static final int RESPAWN_TICKS = 40 * 60; // 60 detik setelah mati, muncul lagi di air mancur
+-    private static final int CAST_LOCK = 16;          // lama pose cast (sama kayak Wizard / SkillSpell)
+-    private static final int CAST_RELEASE = 9;        // frame sihir dilepas
++    private static final int CAST_LOCK = 20;          // lama pose cast: 4 frame x 5 tick, sama kayak serang mage pasukan
++    private static final int CAST_RELEASE = 10;       // frame sihir dilepas
+     private static final int CHARGE_TICKS = 30;       // ngumpulin tenaga sebelum nembak
+     private static final int CAST_COOLDOWN = 80;      // jeda antar tembakan
+     private static final float POWER = 0.5f;          // kekuatan tembakan 0..1
+@@ -578,8 +578,8 @@ public class RoyalWizard extends Entity {
+             return;
+         }
+         if (castTimer < CAST_LOCK) {
+-            if (castTimer == CAST_RELEASE - 1 && chargeTicks < CHARGE_TICKS) {
+-                chargeTicks++;                              // pose ditahan, tenaga terkumpul
++            if (castTimer == 0 && chargeTicks < CHARGE_TICKS) {
++                chargeTicks++;                              // frame pertama ditahan, tenaga terkumpul
+                 gather();
+                 if (commandCastAtPoint) faceToward(commandCastX - centerX(), commandCastY - centerY());
+                 else faceToward(cx(aim) - centerX(), cy(aim) - centerY());
+@@ -599,10 +599,9 @@ public class RoyalWizard extends Entity {
+         }
+     }
+ 
+-    /** Frame pukulan player (0-3) buat pose cast; sama kayak Wizard.castPoseFrame(). */
++    /** Frame dorong tangan (0-3), 5 tick per frame kayak mage pasukan. Selama ngecas tertahan di frame 0. */
+     private int castPoseFrame() {
+-        if (castTimer < CAST_RELEASE) return Math.min(2, castTimer * 3 / CAST_RELEASE);
+-        return 3;
++        return Math.min(RoyalWizardLook.CAST_FRAMES - 1, castTimer * RoyalWizardLook.CAST_FRAMES / CAST_LOCK);
+     }
+ 
+     private float chargeT() {
+@@ -619,10 +618,25 @@ public class RoyalWizard extends Entity {
+         }
+     }
+ 
+-    /** Titik tangan di koordinat dunia (tempat bola api muncul). Sama kayak Wizard.handWorld(). */
++    /** Posisi telapak di sprite 64x64, per arah (bawah, atas, kiri, kanan) dan per frame cast. */
++    private static final int[][][] HAND = {
++            { {42, 28}, {41, 36}, {23, 29}, {23, 29} },
++            { {17, 38}, {20, 25}, {43, 33}, {43, 33} },
++            { {46, 33}, {35, 36}, {22, 27}, {22, 27} },
++            { {18, 33}, {29, 36}, {42, 27}, {42, 27} },
++    };
++
++    /** Titik tangan di koordinat dunia (tempat bola api muncul), ikut frame yang lagi tampil. */
+     private float[] handWorld() {
+-        int[] d = faceVec();
+-        return new float[] { centerX() + d[0] * 22f, centerY() + d[1] * 22f - 4f };
++        int[] h = HAND[dir][castPoseFrame()];
++        float scale = gp.tileSize * 2 / (float) RoyalWizardLook.SRC;
++        // sama dengan posisi gambar di drawHero(): drawX = x - ts/2, drawY = y - ts/3
++        return new float[] { x - gp.tileSize / 2 + h[0] * scale, y - gp.tileSize / 3 + h[1] * scale };
++    }
++
++    /** Bola api yang baru dilempar masih kecil, lalu membesar sambil melesat (12 tick pertama). */
++    private static float grow(Fireball f) {
++        return 0.25f + 0.75f * Math.min(1f, f.travelled / (FIRE_SPEED * 12f));
+     }
+ 
+     // ---- skill meteor
+@@ -733,7 +747,7 @@ public class RoyalWizard extends Entity {
+         float fs = 1f + SIZE_BOOST * f.power;
+         for (int i = 0; i < n; i++) {
+             spawnSpark(f.px, f.py, f.dx * 2f + (rnd.nextFloat() - .5f) * 3f, f.dy * 2f + (rnd.nextFloat() - .5f) * 3f,
+-                    2.5f * fs, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
++                    1.5f, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
+         }
+     }
+ 
+@@ -765,7 +779,7 @@ public class RoyalWizard extends Entity {
+         for (int i = 0; i < n; i++)
+             spawnSpark(f.px, f.py, f.dx * 2f + (rnd.nextFloat() - .5f) * 3f,
+                     f.dy * 2f + (rnd.nextFloat() - .5f) * 3f,
+-                    2.5f * fs, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
++                    1.5f, 10 + rnd.nextInt(6), FIRE_Y, FIRE_R, 0.9f);
+     }
+ 
+     /** Bunyi cuma kalau cukup dekat dengan player (biar nggak berisik dari seberang peta). */
+@@ -778,13 +792,13 @@ public class RoyalWizard extends Entity {
+     private void gather() {
+         float t = chargeT();
+         float[] h = handWorld();
+-        int n = 1 + (int) (t * 2.5f);
++        int n = animTicks() % 2 == 0 ? 1 : 0;
+         for (int i = 0; i < n; i++) {
+             double a = rnd.nextDouble() * Math.PI * 2;
+-            float dist = 24f + 26f * t + rnd.nextFloat() * 8f;
++            float dist = 9f + 5f * t + rnd.nextFloat() * 3f;
+             float cxx = (float) Math.cos(a), cyy = (float) Math.sin(a);
+             spawnSpark(h[0] + cxx * dist, h[1] + cyy * dist, -cxx * dist / 9f, -cyy * dist / 9f,
+-                    2f + 2f * t + rnd.nextFloat(), 9, FIRE_Y, FIRE_R, 1f);
++                    1f + t, 9, FIRE_Y, FIRE_R, 1f);
+         }
+     }
+ 
+@@ -863,11 +877,11 @@ public class RoyalWizard extends Entity {
+         for (int i = 0; i < tail; i++) {
+             spawnSpark(f.px - f.dx * 6f * fs, f.py - f.dy * 6f * fs,
+                     -f.dx * 0.8f + (rnd.nextFloat() - .5f) * 1.6f * fs, -f.dy * 0.8f + (rnd.nextFloat() - .5f) * 1.6f * fs - 0.15f,
+-                    (3f + rnd.nextFloat() * 3f) * fs, 12 + rnd.nextInt(8) + (int) (6 * f.power), FIRE_Y, FIRE_R, 0.92f);
++                    (3f + rnd.nextFloat() * 3f) * fs * grow(f), 12 + rnd.nextInt(8) + (int) (6 * f.power), FIRE_Y, FIRE_R, 0.92f);
+         }
+         if (rnd.nextInt(3) == 0) {
+             spawnSpark(f.px - f.dx * 8f * fs, f.py - f.dy * 8f * fs, (rnd.nextFloat() - .5f) * 0.8f, -0.5f - rnd.nextFloat() * 0.5f,
+-                    3f * fs, 20, SMOKE, SMOKE, 0.95f);
++                    3f * fs * grow(f), 20, SMOKE, SMOKE, 0.95f);
+         }
+ 
+         int half = Math.round(11f * fs);
+@@ -1091,7 +1105,7 @@ public class RoyalWizard extends Entity {
+     private BufferedImage currentFrame() {
+         if (state == State.DYING) return look.dead[dir][deadFrame()];
+         if (state == State.CAST) return look.cast[dir][castPoseFrame()];
+-        if (state == State.METEOR) return look.cast[dir][2];
++        if (state == State.METEOR) return look.meteor[dir];
+         if (moving) return look.walk[dir][(animTick / 7) % RoyalWizardLook.WALK_FRAMES];
+         return look.idle[dir];
+     }
+@@ -1166,13 +1180,12 @@ public class RoyalWizard extends Entity {
+         }
+ 
+         if (casting) {
+-            drawHandGlow(g2);
+-            if (castTimer >= CAST_RELEASE - 1 && castTimer < CAST_RELEASE && chargeTicks > 0) drawCharge(g2);
++            if (castTimer < CAST_RELEASE && chargeTicks > 0) drawCharge(g2);
+         }
+ 
+         for (Fireball f : balls) {
+             if (f.flying) {
+-                float fs = 1f + SIZE_BOOST * f.power;
++                float fs = (1f + SIZE_BOOST * f.power) * grow(f);
+                 float fx = scrX(f.px), fy = scrY(f.py);
+                 float fl = 0.9f + rnd.nextFloat() * 0.25f;
+                 glow(g2, fx, fy, 34f * fl * fs, FIRE_O, 0.45f);
+@@ -1185,19 +1198,6 @@ public class RoyalWizard extends Entity {
+         if (oldAA != null) g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, oldAA);
+     }
+ 
+-    /** Bola cahaya di depan tangan: membesar pas ngumpulin tenaga, memudar sesudah dilepas. */
+-    private void drawHandGlow(Graphics2D g2) {
+-        float t = castTimer < CAST_RELEASE
+-                ? castTimer / (float) CAST_RELEASE
+-                : 1f - (castTimer - CAST_RELEASE) / (float) Math.max(1, CAST_LOCK - CAST_RELEASE);
+-        int[] d = faceVec();
+-        float gx = scrX(centerX() + d[0] * 20f);
+-        float gy = scrY(centerY() + d[1] * 20f - 4f);
+-        float flicker = 0.9f + rnd.nextFloat() * 0.2f;
+-        glow(g2, gx, gy, (10f + 22f * t) * flicker, FIRE_O, 0.55f * Math.max(0f, t));
+-        glow(g2, gx, gy, (4f + 8f * t) * flicker, Color.WHITE, 0.9f * Math.max(0f, t));
+-    }
+-
+     /** Bola api yang membesar di tangan selama ngecas. */
+     private void drawCharge(Graphics2D g2) {
+         float t = chargeT();
+@@ -1206,10 +1206,10 @@ public class RoyalWizard extends Entity {
+         float gx = scrX(h[0]), gy = scrY(h[1]);
+         float f = 0.9f + rnd.nextFloat() * 0.25f;
+         float pulse = full ? 1f + 0.18f * (float) Math.sin(chargeTicks * 0.6) : 1f;
+-        float r = (12f + 30f * t * POWER) * f * pulse;
++        float r = (4f + 3f * t) * f * pulse;          // kecil, pas di genggaman
+         glow(g2, gx, gy, r * 1.6f, FIRE_R, 0.30f + 0.25f * t);
+         glow(g2, gx, gy, r, FIRE_O, 0.65f);
+-        Gfx.FireFx.ball(g2, gx, gy, r * 2.4f, false, animTicks(), 1f);
++        Gfx.FireFx.ball(g2, gx, gy, r * 2.6f, false, animTicks(), 1f);
+     }
+ 
+     /** Penghitung frame animasi api (~20 frame per detik). */
+diff --git a/2DGame/src/Entitas/RoyalWizardLook.java b/2DGame/src/Entitas/RoyalWizardLook.java
+index d30ef4f..6c9c0e8 100644
+--- a/2DGame/src/Entitas/RoyalWizardLook.java
++++ b/2DGame/src/Entitas/RoyalWizardLook.java
+@@ -7,12 +7,12 @@ import java.io.InputStream;
+ import javax.imageio.ImageIO;
+ 
+ /**
+- * Tampilan Royal Wizard (penyihir BAIK penjaga istana): jubah biru kerajaan, topi lancip biru berpita putih dengan bintang
+- * emas, janggut dan rambut putih panjang, mata biru muda. Kebalikan dari Wizard api yang ungu-oranye di biome terkutuk.
++ * Tampilan Royal Wizard (penyihir BAIK penjaga istana): jubah biru kerajaan, kepala botak (tanpa topi),
++ * janggut putih panjang, mata biru muda. Kebalikan dari Wizard api yang ungu-oranye di biome terkutuk.
+  *
+  * Sama kayak {@link WizardLook}: nggak ada file gambar baru. Badan dan baju diambil PERSIS dari aset player (pose, ukuran
+- * 64x64, dan animasi jalannya sama), lalu warnanya ditukar lewat kode dan topi + janggut digambar di atas kepala. Posisi
+- * topi / janggut dihitung dari kepala tiap frame, jadi ikut naik-turun pas jalan.
++ * 64x64, dan animasi jalannya sama), lalu warnanya ditukar lewat kode dan janggut digambar di wajah. Posisi
++ * janggut dihitung dari kepala tiap frame, jadi ikut naik-turun pas jalan.
+  *
+  * Arah: 0 = depan (down), 1 = belakang (up), 2 = kiri, 3 = kanan (sama dengan GuardianLook / WizardLook).
+  */
+@@ -29,6 +29,7 @@ final class RoyalWizardLook {
+ 
+     final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
+     final BufferedImage[] idle = new BufferedImage[4];
++    final BufferedImage[] meteor = new BufferedImage[4];     // pose merapal meteor
+     final BufferedImage[][] cast = new BufferedImage[4][CAST_FRAMES];
+     final BufferedImage[][] dead = new BufferedImage[4][DEAD_FRAMES];
+ 
+@@ -46,13 +47,16 @@ final class RoyalWizardLook {
+                         load("/Aset/Cloth" + b + "Walk (" + (i + 1) + ").png"), d);
+             idle[d] = compose(load("/Aset/" + b + "Idle1.png"), load("/Aset/Cloth" + b + "Idle.png"), d);
+ 
+-            // pose cast = frame pukulan player (sama kayak WizardLook); mati = frame mati player (topi / janggut cuma di frame pertama)
++            // cast = frame dorong tangan, sama persis dengan serang mage pasukan (WarLook); mati = frame mati player (janggut cuma di frame pertama)
+             for (int i = 0; i < CAST_FRAMES; i++)
+-                cast[d][i] = compose(load("/Aset/" + b + "Attack (" + (i + 1) + ").png"),
+-                        load("/Aset/BaseCloth" + b + "2 (" + (i + 1) + ").png"), d);
++                cast[d][i] = compose(load("/Aset/" + b + " (" + (i + 1) + ").png"),
++                        load("/Aset/BaseCloth" + b + " (" + (i + 1) + ").png"), d);
++            meteor[d] = compose(load("/Aset/" + b + "Attack (3).png"), load("/Aset/BaseCloth" + b + "2 (3).png"), d);
+             for (int i = 0; i < DEAD_FRAMES; i++)
+                 dead[d][i] = compose(load("/Aset/Char" + b + "Dead (" + (i + 1) + ").png"),
+                         load("/Aset/CharDead" + b + "Cloth (" + (i + 1) + ").png"), d, i == 0);
++            if (d != UP)                    // dua frame rebah: letak muka beda, janggut ditaruh manual (belakang: muka nggak kelihatan)
++                for (int i = 1; i < DEAD_FRAMES; i++) drawFallenBeard(dead[d][i], FALLEN_FACE[d][i - 1], d == RIGHT ? -1 : 1);
+         }
+     }
+ 
+@@ -68,7 +72,7 @@ final class RoyalWizardLook {
+ 
+     // =====================================================================  komposisi
+ 
+-    /** Badan player + baju yang sudah ditukar warnanya + rambut, janggut, dan topi. */
++    /** Badan player (botak) + baju yang sudah ditukar warnanya + janggut. */
+     private static BufferedImage compose(BufferedImage body, BufferedImage cloth, int dir) {
+         return compose(body, cloth, dir, true);
+     }
+@@ -102,7 +106,7 @@ final class RoyalWizardLook {
+     private static final int[] BLUE = { 0x14295C, 0x2349A0, 0x3F76DB, 0x8CBDFF };   // jubah: gelap -> terang
+     private static final int[] TRIM = { 0x4D3B20, 0xC9A74A, 0xF4F0E4 };            // sepatu / sabuk emas / rompi krem
+ 
+-    private static final int WHITE = 0xF3F6FB, GREY = 0xC4CFE0, SHADE = 0x8E9DB8;   // rambut & janggut
++    private static final int WHITE = 0xF3F6FB, GREY = 0xC4CFE0, SHADE = 0x8E9DB8;   // janggut
+     private static final int OUT = 0x0E1A38;
+     private static final int HAT_DARK = 0x1D3A82, HAT_MID = 0x2F5BC0, HAT_LIGHT = 0x6FA0F0;
+     private static final int GOLD = 0xE8B830, GOLD_L = 0xFFE27A;
+@@ -129,7 +133,7 @@ final class RoyalWizardLook {
+         return (a << 24) | to;
+     }
+ 
+-    // =====================================================================  rambut, janggut, topi
++    // =====================================================================  janggut
+ 
+     private static boolean opaque(int[] px, int w, int h, int x, int y) {
+         return x >= 0 && y >= 0 && x < w && y < h && (px[y * w + x] >>> 24) != 0;
+@@ -148,16 +152,7 @@ final class RoyalWizardLook {
+                 if (opaque(body, w, h, x, y)) { top = y; break; }
+         if (top < 0) return;
+ 
+-        long sum = 0;
+-        int n = 0;
+-        for (int y = top; y <= Math.min(h - 1, top + 2); y++)
+-            for (int x = 0; x < w; x++)
+-                if (opaque(body, w, h, x, y)) { sum += x; n++; }
+-        int cx = (int) Math.round(sum / (double) Math.max(1, n));
+-
+-        drawHair(img, body, w, h, dir, top, cx);
+         drawBeard(img, body, w, h, dir, top);
+-        drawHat(img, dir, top, cx);
+     }
+ 
+     /** Ujung kiri / kanan badan di baris y (-1 kalau kosong). */
+@@ -167,32 +162,27 @@ final class RoyalWizardLook {
+         return -1;
+     }
+ 
+-    /**
+-     * Rambut putih panjang: pelipis di depan, seluruh belakang kepala, dan ekornya yang jatuh ke punggung. Kepala player cuma
+-     * 10 baris (top..top+9) dan matanya di baris top+8 / top+9, jadi rambut dan janggut dijaga di luar titik mata.
+-     */
+-    private static void drawHair(BufferedImage img, int[] body, int w, int h, int dir, int top, int cx) {
+-        for (int r = top + 4; r <= top + 9; r++) {
+-            int l = edge(body, w, h, r, false), rt = edge(body, w, h, r, true);
+-            if (l < 0) continue;
+-            for (int x = l; x <= rt; x++) {
+-                if (!opaque(body, w, h, x, r)) continue;
+-                boolean hair;
+-                if (dir == UP) hair = true;                              // belakang kepala: semua rambut
+-                else if (dir == DOWN) hair = x - l < 2 || rt - x < 2;    // depan: cuma pelipis kiri-kanan
+-                else if (dir == RIGHT) hair = x < cx - 1;                // samping: bagian belakang kepala
+-                else hair = x > cx + 1;
+-                if (hair) put(img, x, r, (x + r) % 5 == 0 ? GREY : WHITE);
++    /** Titik tengah antara dua mata (x, y) di frame mati 2 dan 3, per arah. Arah belakang nggak dipakai. */
++    private static final int[][][] FALLEN_FACE = {
++            { {40, 24}, {38, 30} },
++            null,
++            { {42, 27}, {40, 34} },
++            { {19, 27}, {22, 34} },
++    };
++
++    /** Janggut waktu rebah: mulai di mulut, miring ke arah dada. side = +1 miring ke kanan, -1 ke kiri. */
++    private static void drawFallenBeard(BufferedImage img, int[] face, int side) {
++        int[] widths = { 3, 5, 6, 5, 4, 2 };
++        for (int i = 0; i < widths.length; i++) {
++            int r = face[1] + 2 + i, wd = widths[i];
++            int x0 = face[0] + side * (1 + i / 2) - wd / 2;
++            for (int x = x0; x < x0 + wd; x++) {
++                int rgb = WHITE;
++                if (x == x0 + wd - 1 || i == widths.length - 1) rgb = SHADE;
++                else if (x == x0 + wd - 2 || (x + r) % 4 == 0) rgb = GREY;
++                put(img, x, r, rgb);
+             }
+         }
+-        if (dir == DOWN) return;                                         // dari depan, ekornya tertutup badan
+-        int[] tail = { 8, 8, 6, 6, 4, 2 };
+-        int mid = dir == UP ? cx : dir == RIGHT ? cx - 4 : cx + 4;
+-        for (int i = 0; i < tail.length; i++) {
+-            int r = top + 10 + i, x0 = mid - tail[i] / 2;
+-            for (int x = x0; x < x0 + tail[i]; x++)
+-                put(img, x, r, (x == x0 + tail[i] - 1 || i == tail.length - 1) ? SHADE : ((x + r) % 3 == 0 ? GREY : WHITE));
+-        }
+     }
+ 
+     /** Kumis + janggut putih panjang yang jatuh ke dada, mulai tepat di bawah mata. Dari belakang nggak kelihatan. */
+@@ -230,49 +220,4 @@ final class RoyalWizardLook {
+             }
+         }
+     }
+-
+-    /**
+-     * Topi lancip: kerucut biru menekuk ke belakang + pinggiran lebar + pita putih + bintang emas di tengah kerucut.
+-     */
+-    private static void drawHat(BufferedImage img, int dir, int top, int cx) {
+-        int face = dir == RIGHT ? 1 : dir == LEFT ? -1 : 0;     // arah hadap menyamping
+-        int lean = dir == RIGHT ? -1 : 1;                       // ujung topi menekuk ke belakang (depan / belakang: ke kanan layar)
+-        int base = top + 3;                                     // baris atas pinggiran topi (menutup dahi)
+-        final int H = 14;                                       // tinggi kerucut
+-        final double HALF = 5.2;                                // setengah lebar kerucut di dasar
+-
+-        for (int k = 0; k < H; k++) {
+-            int y = base - 1 - k;
+-            double t = k / (double) H;
+-            int half = (int) Math.round(HALF * (1.0 - t));
+-            int off = (int) Math.round(lean * t * t * 6.0) + face;
+-            int c0 = cx + off;
+-            for (int x = c0 - half; x <= c0 + half; x++) {
+-                int rel = x - c0;
+-                int col;
+-                if (x == c0 - half || x == c0 + half) col = OUT;
+-                else if (k == 1 || k == 2) col = rel < 0 ? WHITE : (rel == 0 ? GREY : SHADE);           // pita putih
+-                else if (rel < -half / 3) col = HAT_LIGHT;
+-                else if (rel > half / 3) col = HAT_DARK;
+-                else col = HAT_MID;
+-                // bintang emas kecil (plus 3x3) di tengah kerucut
+-                if (k == 7 && Math.abs(rel) <= 1 && x > c0 - half && x < c0 + half) col = rel == 0 ? GOLD_L : GOLD;
+-                if ((k == 6 || k == 8) && rel == 0 && half > 1) col = GOLD;
+-                put(img, x, y, col);
+-            }
+-            if (half == 0) put(img, c0, y - 1, OUT);
+-            if (k == H - 1) { for (int x = c0 - 1; x <= c0 + 1; x++) put(img, x, y - 1, OUT); }
+-        }
+-
+-        // ── pinggiran lebar ──
+-        final int brim = 8;
+-        int bc = cx + face;
+-        for (int x = bc - brim; x <= bc + brim; x++) {
+-            int rel = x - bc;
+-            boolean edge = Math.abs(rel) == brim;
+-            put(img, x, base, edge ? OUT : (rel < 0 ? HAT_LIGHT : HAT_MID));
+-            put(img, x, base + 1, edge ? OUT : HAT_DARK);
+-        }
+-        for (int x = bc - brim + 1; x <= bc + brim - 1; x++) put(img, x, base + 2, OUT);   // garis bawah pinggiran
+-    }
+ }

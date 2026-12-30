@@ -29,6 +29,7 @@ final class RoyalWizardLook {
 
     final BufferedImage[][] walk = new BufferedImage[4][WALK_FRAMES];
     final BufferedImage[] idle = new BufferedImage[4];
+    final BufferedImage[] meteor = new BufferedImage[4];     // pose merapal meteor
     final BufferedImage[][] cast = new BufferedImage[4][CAST_FRAMES];
     final BufferedImage[][] dead = new BufferedImage[4][DEAD_FRAMES];
 
@@ -46,10 +47,11 @@ final class RoyalWizardLook {
                         load("/Aset/Cloth" + b + "Walk (" + (i + 1) + ").png"), d);
             idle[d] = compose(load("/Aset/" + b + "Idle1.png"), load("/Aset/Cloth" + b + "Idle.png"), d);
 
-            // pose cast = frame pukulan player (sama kayak WizardLook); mati = frame mati player (topi / janggut cuma di frame pertama)
+            // cast = frame dorong tangan, sama persis dengan serang mage pasukan (WarLook); mati = frame mati player (topi / janggut cuma di frame pertama)
             for (int i = 0; i < CAST_FRAMES; i++)
-                cast[d][i] = compose(load("/Aset/" + b + "Attack (" + (i + 1) + ").png"),
-                        load("/Aset/BaseCloth" + b + "2 (" + (i + 1) + ").png"), d);
+                cast[d][i] = compose(load("/Aset/" + b + " (" + (i + 1) + ").png"),
+                        load("/Aset/BaseCloth" + b + " (" + (i + 1) + ").png"), d);
+            meteor[d] = compose(load("/Aset/" + b + "Attack (3).png"), load("/Aset/BaseCloth" + b + "2 (3).png"), d);
             for (int i = 0; i < DEAD_FRAMES; i++)
                 dead[d][i] = compose(load("/Aset/Char" + b + "Dead (" + (i + 1) + ").png"),
                         load("/Aset/CharDead" + b + "Cloth (" + (i + 1) + ").png"), d, i == 0);
