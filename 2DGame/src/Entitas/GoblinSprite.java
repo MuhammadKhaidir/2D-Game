@@ -107,7 +107,7 @@ public final class GoblinSprite {
             // ── attack: serangan player ke-3 (attackType == 3) ──
             for (int i = 0; i < ATTACK_FRAMES; i++) {
                 body = load("/Aset/" + p + " (" + (i + 1) + ").png");
-                attack[d][i] = compose(body, cloth.getFrame(3, i, dir), axe, false, null, dir, i, withoutArc(weaponState3(axe, d, i)),
+                attack[d][i] = compose(body, cloth.getFrame(3, i, dir), axe, false, null, dir, i, weaponState3(axe, d, i),
                                        d, true, feetX, feetY);
             }
 
@@ -117,19 +117,6 @@ public final class GoblinSprite {
                 dead[d][i] = compose(body, cloth.getDeadFrame(i, dir), null, false, null, dir, i, null, d, false, feetX, feetY);
             }
         }
-    }
-
-    /** Buang busur putih polos bawaan frame kapak: sekarang tebasannya digambar Gfx.SlashFx. */
-    private static BufferedImage withoutArc(BufferedImage src) {
-        if (src == null) return null;
-        BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < src.getHeight(); y++)
-            for (int x = 0; x < src.getWidth(); x++) {
-                int p = src.getRGB(x, y);
-                boolean arc = ((p >> 16) & 255) > 236 && ((p >> 8) & 255) > 236 && (p & 255) > 236;
-                out.setRGB(x, y, arc ? 0 : p);
-            }
-        return out;
     }
 
     private static BufferedImage weaponState3(Weapon w, int d, int i) {

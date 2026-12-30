@@ -492,7 +492,6 @@ public class Wolf extends Entity {
         // frame gigitan: damage masuk SEKALI, cuma kalau player masih dalam jangkauan
         if (attackFrame == BITE_FRAME && !biteDone) {
             biteDone = true;
-            MonsterSlash.spawn(this, target);
             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 26) {
                 MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
             }

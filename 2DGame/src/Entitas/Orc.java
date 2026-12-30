@@ -275,7 +275,6 @@ public class Orc extends Entity {
             // ── DAMAGE FRAME ──────────────────────────────
             // Frame ke-5 (index 4): baru kirim damage ke player
             if (attackFrame == DAMAGE_FRAME && !damageDealt) {
-                MonsterSlash.spawn(this, target);
                 if (target != null && distanceTo(target) <= ATTACK_RANGE + 10) {
                     MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
                 }

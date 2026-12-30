@@ -652,7 +652,6 @@ public class SkeletonKing extends Entity {
 
     private void hitTarget() {
         if (currentTarget == null) return;
-        MonsterSlash.spawn(this, currentTarget);
         Rectangle atk = getAttackBox();
         Rectangle tgt = new Rectangle(
             currentTarget.x + currentTarget.solidArea.x,

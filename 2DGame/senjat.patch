@@ -1,0 +1,101 @@
+diff --git a/2DGame/src/Entitas/MonsterSlash.java b/2DGame/src/Entitas/MonsterSlash.java
+index 583a253..52482fb 100644
+--- a/2DGame/src/Entitas/MonsterSlash.java
++++ b/2DGame/src/Entitas/MonsterSlash.java
+@@ -8,18 +8,14 @@ final class MonsterSlash {
+     private MonsterSlash() {}
+ 
+     static void spawn(Entity src, Entity target) {
+-        if (target == null) return;
+-        SlashFx.Style st;
+-        if (src instanceof Troll || src instanceof ZombieJuggernaut || src instanceof TombSkullJuggernaut) st = SlashFx.Style.DOOM;
+-        else if (src instanceof SkeletonKing) st = SlashFx.Style.SOUL;
+-        else if (src instanceof Skeleton) st = SlashFx.Style.BONE;
+-        else if (src instanceof Zombie) st = SlashFx.Style.ROT;
+-        else if (src instanceof Goblin) st = SlashFx.Style.STEEL;
+-        else st = SlashFx.Style.CLAW;                                        // werewolf, wolf
++        // Cuma yang pegang senjata. Pukulan / cakaran tangan kosong gak dikasih tebasan.
++        if (target == null || src instanceof MummyJuggernaut) return;
++        SlashFx.Style st = src instanceof Goblin ? SlashFx.Style.STEEL
++                : src instanceof ZombieJuggernaut || src instanceof TombSkullJuggernaut ? SlashFx.Style.DOOM
++                : SlashFx.Style.BONE;                                        // skeleton
+         // Titik tumpu = badan yang KELIHATAN, bukan hitbox (hitbox kebanyakan ada di kaki).
+         double cx = src.x + 24, cy = src.y + 24;
+-        if (src instanceof SkeletonKing) cy = src.y + 60;
+-        else if (src instanceof ZombieJuggernaut || src instanceof TombSkullJuggernaut) cy = src.y + 14;
++        if (src instanceof ZombieJuggernaut || src instanceof TombSkullJuggernaut) cy = src.y + 14;
+         if (src instanceof SkullJuggernaut || src instanceof TombSkullJuggernaut) {
+             // ayunan dari atas ke tanah: arahkan busur ke titik senjata menghantam (hitPoint, relatif kaki = y + 51)
+             int[][] hit = src instanceof SkullJuggernaut ? ((SkullJuggernaut) src).hitPoint() : SkullJuggernaut.HIT_POINT;
+diff --git a/2DGame/src/Entitas/SkeletonKing.java b/2DGame/src/Entitas/SkeletonKing.java
+index a02a4a0..960098e 100644
+--- a/2DGame/src/Entitas/SkeletonKing.java
++++ b/2DGame/src/Entitas/SkeletonKing.java
+@@ -652,7 +652,6 @@ public class SkeletonKing extends Entity {
+ 
+     private void hitTarget() {
+         if (currentTarget == null) return;
+-        MonsterSlash.spawn(this, currentTarget);
+         Rectangle atk = getAttackBox();
+         Rectangle tgt = new Rectangle(
+             currentTarget.x + currentTarget.solidArea.x,
+diff --git a/2DGame/src/Entitas/Werewolf.java b/2DGame/src/Entitas/Werewolf.java
+index 10c0af8..148705d 100644
+--- a/2DGame/src/Entitas/Werewolf.java
++++ b/2DGame/src/Entitas/Werewolf.java
+@@ -650,7 +650,6 @@ public class Werewolf extends Entity {
+         // frame cakaran: damage masuk SEKALI, cuma kalau player masih dalam jangkauan
+         if (attackFrame == STRIKE_FRAME && !strikeDone) {
+             strikeDone = true;
+-            MonsterSlash.spawn(this, target);
+             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 34) {
+                 int dmg = isNight() ? (int) Math.round(ATTACK_DAMAGE * NIGHT_DAMAGE) : ATTACK_DAMAGE;
+                 MinionTargeting.applyDamage(gp, target, dmg, this);
+diff --git a/2DGame/src/Entitas/Wolf.java b/2DGame/src/Entitas/Wolf.java
+index 50cb967..9a0cd4f 100644
+--- a/2DGame/src/Entitas/Wolf.java
++++ b/2DGame/src/Entitas/Wolf.java
+@@ -492,7 +492,6 @@ public class Wolf extends Entity {
+         // frame gigitan: damage masuk SEKALI, cuma kalau player masih dalam jangkauan
+         if (attackFrame == BITE_FRAME && !biteDone) {
+             biteDone = true;
+-            MonsterSlash.spawn(this, target);
+             if (target != null && MinionTargeting.distance(this, target) <= ATTACK_RANGE + 26) {
+                 MinionTargeting.applyDamage(gp, target, ATTACK_DAMAGE, this);
+             }
+diff --git a/2DGame/src/Entitas/Zombie.java b/2DGame/src/Entitas/Zombie.java
+index 80f609f..4489d3e 100644
+--- a/2DGame/src/Entitas/Zombie.java
++++ b/2DGame/src/Entitas/Zombie.java
+@@ -141,8 +141,6 @@ public class Zombie extends Entity {
+             if (++tick >= ATTACK_TICKS) {
+                 tick = 0;
+                 frame++;
+-                if (frame == HIT_FRAME && dist <= REACH + 8)
+-                    Gfx.SlashFx.spawn(Gfx.SlashFx.Style.ROT, x + solidArea.x + solidArea.width / 2.0, y + solidArea.y + solidArea.height / 2.0, dx, dy);
+                 if (frame == HIT_FRAME && target != null && dist <= REACH + 8)
+                     Tamed.MinionTargeting.applyDamage(gp, target, attackDamage, this);
+                 if (frame == HIT_FRAME && prey != null && dist <= REACH + 8) prey.hurt(attackDamage);
+diff --git a/2DGame/src/Gfx/SlashFx.java b/2DGame/src/Gfx/SlashFx.java
+index b8016d0..5ac1a73 100644
+--- a/2DGame/src/Gfx/SlashFx.java
++++ b/2DGame/src/Gfx/SlashFx.java
+@@ -8,7 +8,7 @@ import java.util.Map;
+ import java.util.concurrent.CopyOnWriteArrayList;
+ 
+ /**
+- * Efek tebasan / cakaran monster: bentuk bulan sabit dari noise fraktal, diberi material PBR versi 2D
++ * Efek tebasan senjata monster: bentuk bulan sabit dari noise fraktal, diberi material PBR versi 2D
+  * (height map -> normal map -> cahaya dari kiri atas + kilap), lalu dikuantisasi biar tetap pixel art.
+  * Tiap jenis monster punya warna dan bentuk sendiri. Frame dibuat sekali per jenis+arah, lalu dipakai ulang.
+  */
+@@ -18,9 +18,6 @@ public final class SlashFx {
+         // tepi gelap, tengah, terang, kilap | jumlah guratan | ukuran (piksel dunia) | kekasaran tepi
+         STEEL(0x39465E, 0x8FA6C4, 0xDCE9F7, 0xFFFFFF, 1, 84, 0.05f),   // goblin
+         BONE (0x4A3B52, 0xA8977F, 0xEFE3C2, 0xBFF6FF, 1, 88, 0.14f),   // skeleton
+-        SOUL (0x102A55, 0x1F78C8, 0x6FE3F5, 0xFFFFFF, 2, 132, 0.12f),  // skeleton king
+-        ROT  (0x1F2A14, 0x4F6B22, 0x9CC23A, 0xE8FF8A, 1, 82, 0.22f),   // zombie, mummy
+-        CLAW (0x3A0E16, 0x9E2230, 0xF0E6E2, 0xFFFFFF, 3, 86, 0.06f),   // werewolf, wolf
+         DOOM (0x1C0B26, 0x6A1E5E, 0xE0437A, 0xFFD6A0, 2, 156, 0.13f);  // juggernaut, troll, tomb skull
+ 
+         final int[] ramp;

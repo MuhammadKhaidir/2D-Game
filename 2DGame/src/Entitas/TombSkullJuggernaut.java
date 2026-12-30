@@ -62,10 +62,7 @@ public class TombSkullJuggernaut extends Skeleton {
             tick = 0;
             frame++;
             if (frame == SkullJuggernaut.SWING_FRAME) gp.playSEAt(this, "AxeSlash.wav");
-            if (frame == SkullJuggernaut.HIT_FRAME) {
-                MonsterSlash.spawn(this, target);
-                hit(target, dist, reach);
-            }
+            if (frame == SkullJuggernaut.HIT_FRAME) hit(target, dist, reach);
             if (frame >= SkullJuggernaut.ATTACK_TICKS.length) {
                 attacking = false;
                 frame = 0;
