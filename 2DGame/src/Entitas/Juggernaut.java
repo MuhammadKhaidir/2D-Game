@@ -149,7 +149,9 @@ public class Juggernaut extends Entity {
     private int facing = 0;                                  // 0 bawah, 1 atas, 2 kiri, 3 kanan
     private boolean moving = false;
     private int runHold = 0;                                 // > 0 = pose lari; ditahan sebentar biar nggak kedip di batas jarak berhenti
-    private double runPhase = 0, runRate = 0;                // posisi di siklus lari (frame) dan laju per tick
+    private double runPhase = 0;                             // posisi di siklus lari (frame), maju sesuai jarak tempuh
+    private int runStride = 1;                               // stride warping: 0 pendek, 1 sedang, 2 panjang
+    private static final double[] RUN_PX = { 7.07, 10.88, 12.51 };   // px tempuh per frame (16 * 0.68 * skala langkah)
     private int animTick = 0;
 
     // ---- keterangan buat halaman PAHLAWAN di backpack
@@ -390,7 +392,7 @@ public class Juggernaut extends Entity {
         if (messageTimer > 0) messageTimer--;
         if (puffTimer > 0) puffTimer--;
         impact.tick();
-        if (runHold > 0) { runHold--; runPhase += runRate; }
+        if (runHold > 0) runHold--;
         if (punchCooldown > 0) punchCooldown--;
         if (commandSlamCooldown > 0) commandSlamCooldown--;
         if (smashCooldown > 0) smashCooldown--;
@@ -1278,7 +1280,8 @@ public class Juggernaut extends Entity {
         if (speed < RUSH_SPEED) runHold = 0;         // keliling dan pulang: jalan
         else if (moving) {                           // ngejar musuh / ngikutin player: lari
             runHold = 8;
-            runRate = Math.max(0.2, Math.min(0.4, speed / 7.0));   // makin ngebut, kaki makin cepat
+            runStride = speed < 2.5 ? 0 : speed < 4.5 ? 1 : 2;     // makin ngebut, langkah makin panjang
+            runPhase += Math.hypot(x - ox, y - oy) / RUN_PX[runStride];   // kaki ikut jarak yang benar-benar ditempuh
         }
         return ok;
     }
@@ -1456,7 +1459,9 @@ public class Juggernaut extends Entity {
                 ? (empty ? look.walkEmpty : look.walk)[facing][(animTick / 9) % JuggernautLook.WALK_FRAMES]
                 : (empty ? look.idleEmpty : look.idleAnim)[facing][(animTick / 12) % JuggernautLook.IDLE_FRAMES];
         if (runHold > 0)
-            img = (empty ? look.runEmpty : look.run)[facing][(int) runPhase % JuggernautLook.RUN_FRAMES];
+            img = (runStride == 0 ? (empty ? look.runShortEmpty : look.runShort)
+                    : runStride == 2 ? (empty ? look.runLongEmpty : look.runLong)
+                    : (empty ? look.runEmpty : look.run))[facing][(int) runPhase % JuggernautLook.RUN_FRAMES];
         BufferedImage[] leap = (empty ? look.jumpEmpty : look.jump)[facing];
         BufferedImage[] swing = (empty ? look.punchEmpty : look.punch)[facing];
         if (jumpTick > 0) {

@@ -285,9 +285,12 @@ def ik(root, target, a, b, pole):
     return mid, root + u * L
 
 
-def arm(pts, side, target):
+def arm(pts, side, target, elbow=None):
     sh = v(24.5 * side, 76, -0.5)
-    el, hand = ik(sh, target, 23, 21, (0.8 * side, -0.15, -0.65))
+    if elbow is None:
+        el, hand = ik(sh, target, 23, 21, (0.8 * side, -0.15, -0.65))
+    else:                                               # siku ditentukan pose (lari): nggak dicari pakai IK
+        el, hand = v(*elbow), v(*target)
     up, fo = nz(el - sh), nz(hand - el)
     capsule(v(16 * side, 77, -1), sh, 9, 9.5, "skin", pts, amp=0.035, seed=11)
     ellipsoid(sh + up * 2, (10.3, 10.3, 10.3), "skin", pts, amp=0.035, seed=12)         # deltoid
@@ -300,7 +303,20 @@ def arm(pts, side, target):
     return hand + fo * 2.5
 
 
-def leg(pts, side, hip, foot):
+def slab(pts, lo, hi, mat):
+    """Balok: sisi-sisinya rata, dipakai buat sol sepatu yang lurus."""
+    for ax in range(3):
+        i, j = [k for k in range(3) if k != ax]
+        gi, gj = np.meshgrid(np.arange(lo[i], hi[i] + 1e-6, STEP), np.arange(lo[j], hi[j] + 1e-6, STEP))
+        for face, sign in ((lo[ax], -1.0), (hi[ax], 1.0)):
+            q = np.zeros((gi.size, 3))
+            q[:, i], q[:, j], q[:, ax] = gi.ravel(), gj.ravel(), face
+            n = np.zeros_like(q)
+            n[:, ax] = sign
+            pts.add(q, n, mat)
+
+
+def leg(pts, side, hip, foot, flat=False):
     root = v(10 * side, hip, 0)
     ankle = v(*foot) + v(0, 7, 0)
     knee, ankle = ik(root, ankle, 19, 19.5, (0.25 * side, 0, 1))
@@ -308,7 +324,12 @@ def leg(pts, side, hip, foot):
     capsule(knee, ankle, 7.2, 5.6, "wool", pts, amp=0.08, seed=22)
     mid = knee + (ankle - knee) * 0.35
     capsule(mid, ankle, 8, 6.6, "strap", pts, seed=23, paint=boot_paint, caps=False)
-    ellipsoid(ankle + v(0, -2.6, 3.4), (7, 5, 9.6), "strap", pts, seed=24)              # sepatu
+    if flat:                                                                            # sepatu bersol rata dan lurus
+        base = ankle[1] - 7.5
+        ellipsoid(ankle + v(0, -2.6, 3.4), (6.6, 5, 8.8), "strap", pts, seed=24, keep=lambda q: q[:, 1] > base + 1.5)
+        slab(pts, ankle + v(-6.6, -7.5, -5.0), ankle + v(6.6, -4.0, 12.5), "strap")
+    else:
+        ellipsoid(ankle + v(0, -2.6, 3.4), (7, 5, 9.6), "strap", pts, seed=24)          # sepatu
     rng = np.random.RandomState(40 + side)
     for k in range(34):                                                                 # bulu di mulut sepatu
         an = rng.rand() * 2 * math.pi
@@ -592,6 +613,9 @@ def planted(tw, ln, hp, hand, u, free, blade=(0.75, 0.66, 0.0)):
                 axe=carry(h, R.T @ nz(u), tuple(R.T @ nz(blade))))
 
 
+STRIDE = {"run_short": 0.65, "run": 1.0, "run_long": 1.15}   # harus cocok dengan RUN_PX di Juggernaut.java
+
+
 def poses(anim):
     out = []
     if anim == "idle":
@@ -607,21 +631,54 @@ def poses(anim):
                             foot_r=(-11, max(0, c) * 8, 14 * s), foot_l=(11, max(0, -c) * 8, -14 * s),
                             hand_l=(31, 41 + 3 * abs(s), 4 + 15 * s), hand_r=r, axe=carry(r, REST_U, REST_B), hand_r_empty=(-31, 41 + 3 * abs(s), 4 - 15 * s),
                             sway=(2.2 * c, -3.5 - abs(s)), skirt=(max(0, -s) * 4, max(0, s) * 4)))
-    elif anim == "run":
-        # kaki kanan (maju/mundur, angkat); kaki kiri = setengah siklus kemudian. Frame 3 & 7 melayang.
-        leg_path = ((19, 0), (5, 0), (-11, 1), (-20, 11), (-16, 22), (-1, 20), (13, 15), (20, 7))
+    elif anim in STRIDE:
+        # Lari dengan stride warping: panjang langkah (k) diskalakan, kaki tumpu mundur dengan laju tetap
+        # (16*k satuan model per frame) supaya cocok dengan jarak tempuh di game. Frame 3 & 7 melayang.
+        k = STRIDE[anim]
+        leg_path = ((20, 0), (4, 0), (-12, 0), (-24, 11), (-16, 23), (0, 20), (16, 14), (22, 6))
+        lift = 0.7 + 0.3 * k                                        # langkah pendek = angkat kaki lebih rendah
+        # Lengan cuma mengayun di bidang depan-belakang (sagital): sudut ditulis di koordinat dunia
+        # (+ = ke depan), lalu putaran + condong badan dibatalkan. Lengan kiri (bebas) lawan arah kaki kiri.
+        # Dua lengan ayunannya SAMA (beda setengah siklus), mulus sinus; siku ikut sedikit telat biar luwes.
+        swing = [58 * math.cos(i / 8 * 2 * math.pi) for i in range(8)]               # sudut bahu: depan = belakang
+        bend = [38 + 28 * math.cos(i / 8 * 2 * math.pi - 0.5) for i in range(8)]     # siku hampir lurus di belakang, menekuk di depan
+        amp = 0.85 + 0.15 * k                                                        # lengan tetap ayun penuh di langkah pendek
+        lean = 0.29
+
+        def reach(side, R, shoulder, elbow, out_up=0.36, out_fo=0.14):     # out_* = renggang dari badan
+            a, b = math.radians(shoulder), math.radians(shoulder + elbow)
+            sh = v(24.5 * side, 76, -0.5)
+            el = sh + R.T @ (nz((out_up * side, -math.cos(a), math.sin(a))) * 23)
+            hand = el + R.T @ (nz((out_fo * side, -math.cos(b), math.sin(b))) * 21)
+            return tuple(el), tuple(hand)
+
+        def grip(R, el, hand):
+            """Gagang ikut pergelangan: sudutnya dihitung dari lengan bawah (sebenarnya, di koordinat dunia).
+            Tangan di belakang = gagang serong turun, tangan lurus ke bawah = mendatar, tangan di depan = tegak ke atas."""
+            fo = nz(v(*hand) - v(*el))
+            fist = v(*hand) + fo * 2.5
+            f = R @ fo
+            th = 0.75 * math.atan2(f[2], -f[1]) + math.radians(90)
+            u = nz((-0.42, -math.cos(th), math.sin(th)))              # sedikit serong keluar, biar nggak nembus badan
+            side_on = nz((0.0, math.sin(th), math.cos(th)))           # bilah ikut berputar bareng gagang
+            blade = nz(side_on + v(-0.55, 0.0, 0.0))
+            return carry(fist - nz(R.T @ u) * 3, R.T @ u, tuple(R.T @ blade))
+
         for i in range(8):
             (zr, yr), (zl, yl) = leg_path[i], leg_path[(i + 4) % 8]
             th = i / 8 * 2 * math.pi
-            s, c = math.cos(th), math.sin(th)                       # s > 0 = kaki kanan di depan
-            # tangan kanan bawa kapak seperti pedang (mata ke depan-atas); tangan kiri mengayun lawan arah kaki
-            r = (-32, 46 + 4 * max(0, -s), 5 - 10 * s)
-            out.append(pose(hip=(-1.0, -3.0, 1.0, 4.5)[i % 4], lean=0.29, twist=0.16 * s,
-                            foot_r=(-11, yr, zr), foot_l=(11, yl, zl), roar=True,
-                            hand_l=(29, 47 + 11 * max(0, s), 6 + 21 * s), hand_r=r,
-                            axe=carry(r, (-0.44, 0.84 - 0.08 * s, 0.32 + 0.14 * s), (0.82, 0.4, -0.4)), straight=True,
-                            hand_r_empty=(-29, 47 + 11 * max(0, -s), 6 - 21 * s),
-                            sway=(2.6 * c, -10 - 2.5 * (i % 4 == 3)), skirt=(max(0, -s) * 6, max(0, s) * 6)))
+            s, c = math.sin(th), math.cos(th)                       # c > 0 = kaki kanan di depan
+            j = (i + 4) % 8                                         # lengan kanan setengah siklus dari kiri
+            tw = -0.18 * c * k                                      # bahu kiri maju barengan lengan kiri
+            R = rot("y", tw) @ rot("x", lean)
+            el_l, hl = reach(1, R, swing[i] * amp, bend[i])
+            el_r, r = reach(-1, R, swing[j] * amp, bend[j])
+            el_e, he = reach(-1, R, swing[j] * amp, bend[j])
+            out.append(pose(hip=(-2.5, -4.5, -1.0, 3.5)[i % 4] * k - max(0.0, k - 1) * 3, lean=lean, twist=tw,
+                            foot_r=(-11, yr * lift, zr * k), foot_l=(11, yl * lift, zl * k), roar=True, flat=True,
+                            hand_l=hl, elbow_l=el_l, hand_r=r, elbow_r=el_r, hand_r_empty=he, elbow_r_empty=el_e,
+                            axe=grip(R, el_r, r),
+                            sway=(2.6 * s, -10 - 2.5 * (i % 4 == 3)), skirt=(max(0, -c) * 6, max(0, c) * 6)))
     elif anim == "jump":
         out.append(pose(hip=-10, lean=0.42, foot_l=(16, 0, 6), foot_r=(-16, 0, -7), hand_l=(27, 45, 22),
                         hand_r=(-27, 55, 10), axe=((-27, 55, 10), (0.0, 0.55, -0.83), (0.8, 0.3, 0.3)), sway=(0, 2)))
@@ -739,21 +796,20 @@ def build(p, armed, d):
     lower, upper, scene = Cloud(), Cloud(), Cloud()
     hip = 42 + p["hip"]
     for side, foot in ((1, p["foot_l"]), (-1, p["foot_r"])):
-        leg(lower, side, hip - 1, foot)
+        leg(lower, side, hip - 1, foot, p.get("flat", False))
     sk = Cloud()
     skirt(sk, *p["skirt"], lunge=p.get("lunge", 0.0))
     lower.merge(sk, t=v(0, p["hip"], 0))
     torso(upper)
     mantle(upper)
     head(upper, p["sway"], p["roar"], p.get("chin", 0.0))
-    hr = arm(upper, -1, p["hand_r"] if armed else p.get("hand_r_empty", p["hand_r"]))
-    arm(upper, 1, p["hand_l"])
+    if armed:
+        hr = arm(upper, -1, p["hand_r"], p.get("elbow_r"))
+    else:
+        hr = arm(upper, -1, p.get("hand_r_empty", p["hand_r"]), p.get("elbow_r_empty"))
+    arm(upper, 1, p["hand_l"], p.get("elbow_l"))
     if armed and p["axe"] is not None and not p.get("noaxe"):
         G, u, b = p["axe"]
-        if p.get("straight") and d >= 2:     # lari menyamping: kapak lurus ke depan, bilah menghadap kamera biar utuh tiap frame
-            back = (rot("y", p["twist"]) @ rot("x", p["lean"])).T      # batalkan putaran badan: kapaknya nggak ikut goyang
-            u, b = back @ nz((0.0, 0.18, 1.0)), back @ v(0, 1, 0)
-            G = v(*p["hand_r"]) + nz(u) * 13
         if p.get("buried") and d == 3:      # dari kanan: bilah menghadap kamera biar nggak tinggal garis tipis
             b = (rot("y", p["twist"]) @ rot("x", p["lean"])).T @ v(0, 1, 0)
         if p.get("edge"):    # mata tajam di depan arah ayunan (kanan -> kiri); miringnya dipilih yang bilahnya paling kelihatan
@@ -909,7 +965,7 @@ def render(cloud, yaw, eyes, trail=None):
 
 
 YAWS = (0.0, math.pi, -math.pi / 2, math.pi / 2)     # depan, belakang, kiri, kanan
-ANIMS = ("idle", "walk", "run", "jump", "attack", "throw", "smash", "taunt", "death")
+ANIMS = ("idle", "walk", "run", "run_short", "run_long", "jump", "attack", "throw", "smash", "taunt", "death")
 
 
 def slash_flash(frame, yaw, level):
@@ -935,6 +991,30 @@ def slash_flash(frame, yaw, level):
     return back
 
 
+# 26 warna sheet Juggernaut yang dipakai game sekarang
+FINAL_PAL = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in (
+    "100f12 180e0e 1f191b 200f09 221412 2d3343 312523 361c10 413735 524646 563013 5e5046 6b372b 73411f 7f6a54 "
+    "7fe8ff 864e18 958d86 99573b ab6a24 ae7a22 c0852d c27a54 d8a738 de9f74 e7cd81").split()])
+
+
+def pixelize(img):
+    """Samakan dengan gaya aset terbaru: piksel 2x2, 26 warna, garis tepi gelap, mata biru."""
+    a = np.array(img).astype(float)
+    h, w = a.shape[0] // 2, a.shape[1] // 2
+    bl = a.reshape(h, 2, w, 2, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, 4, 4)
+    on = bl[..., 3] > 0
+    n = on.sum(2)
+    mean = (bl[..., :3] * on[..., None]).sum(2) / np.maximum(n, 1)[..., None]
+    col = FINAL_PAL[((mean[..., None, :] - FINAL_PAL) ** 2).sum(-1).argmin(-1)]
+    op = n >= 2
+    q = np.pad(op, 1)
+    col[op & ~(q[:-2, 1:-1] & q[2:, 1:-1] & q[1:-1, :-2] & q[1:-1, 2:])] = (0x22, 0x14, 0x12)
+    col[op & ((bl[..., :3] == EYE).all(-1) & on).any(-1)] = EYE
+    out = np.dstack([col, op * 255]).astype(np.uint8)
+    out[~op] = 0
+    return Image.fromarray(out.repeat(2, 0).repeat(2, 1), "RGBA")
+
+
 def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):
     ps = poses(anim)
     if only is not None:
@@ -946,6 +1026,8 @@ def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):
             frame = render(cloud, YAWS[d], eyes, trail)
             if armed and p.get("flash"):
                 frame = slash_flash(frame, YAWS[d], p["flash"])
+            if anim in STRIDE:
+                frame = pixelize(frame)
             out.paste(frame, (i * W, r * H))
     return out
 

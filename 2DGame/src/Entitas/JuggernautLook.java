@@ -37,6 +37,8 @@ final class JuggernautLook {
     final BufferedImage[][] idleAnim = load("idle", IDLE_FRAMES);
     final BufferedImage[][] walk = load("walk", WALK_FRAMES);
     final BufferedImage[][] run = load("run", RUN_FRAMES);
+    final BufferedImage[][] runShort = load("run_short", RUN_FRAMES);
+    final BufferedImage[][] runLong = load("run_long", RUN_FRAMES);
     final BufferedImage[][] jump = load("jump", JUMP_FRAMES);
     final BufferedImage[][] punch = load("attack", PUNCH_FRAMES);
     final BufferedImage[][] throwSwing = load("throw", THROW_SWING_FRAMES);
@@ -48,6 +50,8 @@ final class JuggernautLook {
     final BufferedImage[][] idleEmpty = load("idle_empty", IDLE_FRAMES);
     final BufferedImage[][] walkEmpty = load("walk_empty", WALK_FRAMES);
     final BufferedImage[][] runEmpty = load("run_empty", RUN_FRAMES);
+    final BufferedImage[][] runShortEmpty = load("run_short_empty", RUN_FRAMES);
+    final BufferedImage[][] runLongEmpty = load("run_long_empty", RUN_FRAMES);
     final BufferedImage[][] jumpEmpty = load("jump_empty", JUMP_FRAMES);
     final BufferedImage[][] punchEmpty = load("attack_empty", PUNCH_FRAMES);
     final BufferedImage[] idle = { idleAnim[0][0], idleAnim[1][0], idleAnim[2][0], idleAnim[3][0] };
