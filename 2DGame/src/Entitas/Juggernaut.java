@@ -44,8 +44,8 @@ public class Juggernaut extends Entity {
     private static final int MAX_LIFE = 5000;
     private static final double DAMAGE_TAKEN_MULTIPLIER = 0.70; // reduksi damage masuk 30%
     private static final double DAMAGE_TAKEN_LOW_HP_MULTIPLIER = 0.50; // HP di bawah 50%: damage masuk -50%
-    private static final double DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER = 0.20; // HP di bawah 20%: damage masuk -80%
-    private static final int JUMP_DAMAGE = 1000;             // damage hantaman waktu mendarat
+    private static final double DAMAGE_TAKEN_CRITICAL_HP_MULTIPLIER = 0.30; // HP di bawah 20%: damage masuk -70%
+    private static final int JUMP_DAMAGE = 350;              // damage hantaman waktu mendarat
     private static final double SLAM_TILES = 2.5;            // radius hantaman (tile)
     private static final int PUNCH_DAMAGE = 70;              // damage setiap pukulan biasa
     private static final double PUNCH_TILES = 0.85;          // jangkauan pukul pendek, diukur ke tepi badan musuh
@@ -59,7 +59,7 @@ public class Juggernaut extends Entity {
     private static final float SHAKE_LAND = 13f;             // kekuatan getaran layar waktu mendarat (px)
 
     // ---- Hantaman Bumi (skill 3): kapak diayun satu tangan sampai menancap di tanah
-    private static final int SMASH_DAMAGE = 2000;            // semua musuh dalam radius
+    private static final int SMASH_DAMAGE = 600;             // semua musuh dalam radius
     private static final double SMASH_TILES = 3.5;           // radius dari titik kapak menghantam (tile)
     private static final int SMASH_COOLDOWN = 12 * 40;       // 12 detik
     private static final double SMASH_AI_TILES = 1.8;        // dipakai sendiri kalau musuh sedekat ini (ke tepi badan)
@@ -152,6 +152,11 @@ public class Juggernaut extends Entity {
     private double runPhase = 0;                             // posisi di siklus lari (frame), maju sesuai jarak tempuh
     private int runStride = 1;                               // stride warping: 0 pendek, 1 sedang, 2 panjang
     private static final double[] RUN_PX = { 9.2, 14.1, 16.3 };      // px tempuh per frame (16 * 0.68 * skala langkah * 1.3 biar berat)
+    private static final double CATCH_ON = 3.0, CATCH_OFF = 2.3;     // jarak (tile) mulai / selesai lari ngejar player
+    private static final double WALK_PX = 9.0;                       // px tempuh per frame jalan waktu ikut player
+    private boolean catchingUp = false;
+    private double walkDistance = 0;
+    private double walkPhase = -1;                                   // < 0 = frame jalan ikut animTick (keliling / pulang)
     private int animTick = 0;
 
     // ---- keterangan buat halaman PAHLAWAN di backpack
@@ -483,9 +488,9 @@ public class Juggernaut extends Entity {
                     return;
                 }
                 if (gp.heroRoster.gear(Main.HeroRoster.Hero.JUGGERNAUT).unlocked(2) && punchTick == 0 && smashCooldown == 0 && !axe.isActive()
-                        && edgeDistanceTo(enemy) <= SMASH_AI_TILES * ts) {
-                    startSmash(enemy.x - x, enemy.y - y);
-                    return;
+                        && edgeDistanceTo(enemy) <= SMASH_AI_TILES * ts && !UltCutin.has(this)) {
+                    ultimate(enemy.x - x, enemy.y - y);
+                    if (smashTick > 0) return;               // belum giliran (hero lain lagi ulti): lanjut mukul dulu
                 }
                 if (punchTick == 0 && tryStartThrow(inReach)) return;   // musuh di luar jangkauan / lagi dikepung: lempar kapak
                 if (!inReach) {
@@ -762,6 +767,18 @@ public class Juggernaut extends Entity {
     // =====================================================================  Hantaman Bumi
 
     /** Hadap ke arah sumbu yang paling dominan, lalu mulai ayunan. */
+    /** Skill 3 (Earth Smash) = ultimate: lewat antrean cut-in, smash-nya keluar bareng panjinya. */
+    private void ultimate(int dx, int dy) {
+        JuggernautLook look = JuggernautLook.get();
+        UltCutin.request(this, "JUGGERNAUT", "EARTH SMASH", look.smash[0][2],
+                look.idleAnim[0][0].getSubimage(76, 74, 40, 40), new java.awt.Color(122, 28, 30), () -> {
+            if (!isAlive() || jumpTick > 0 || recoverTimer > 0 || throwTick > 0 || tauntTick > 0 || smashTick > 0
+                    || axe.isActive()) return false;
+            startSmash(dx, dy);
+            return true;
+        });
+    }
+
     private void startSmash(int dx, int dy) {
         if (Math.abs(dy) > Math.abs(dx)) facing = dy < 0 ? 1 : 0;
         else facing = dx < 0 ? 2 : 3;
@@ -942,7 +959,7 @@ public class Juggernaut extends Entity {
         if (axe.isActive()) return false;
         if (index == 0) return commandSlamCooldown <= 0;
         if (index == 1) return axeCooldown <= 0;
-        if (index == 2) return smashCooldown <= 0;
+        if (index == 2) return smashCooldown <= 0 && !UltCutin.has(this);
         return false;
     }
 
@@ -976,7 +993,7 @@ public class Juggernaut extends Entity {
             return true;
         }
         if (index == 2) {
-            startSmash(worldX - bodyCenterX(), worldY - bodyCenterY());
+            ultimate(worldX - bodyCenterX(), worldY - bodyCenterY());
             return true;
         }
         return false;
@@ -1231,13 +1248,22 @@ public class Juggernaut extends Entity {
             bestDist = Double.MAX_VALUE;
             stuckTicks = 0;
             face(gp.player.x - x, gp.player.y - y);
+            catchingUp = false;
+            runHold = 0;
             return;
         }
         if (d > FAR_TILES * ts || (d > 3 * ts && stuck(d))) {
             warpNearPlayer();
             return;
         }
-        walk(gp.player.x - x, gp.player.y - y, Math.max(RUSH_SPEED, gp.player.speed));
+        // Player jalan = ikut jalan, player lari = ikut lari, ketinggalan jauh = lari ngejar.
+        if (d > CATCH_ON * ts) catchingUp = true;
+        else if (d <= CATCH_OFF * ts) catchingUp = false;
+        if (!catchingUp) { bestDist = Double.MAX_VALUE; stuckTicks = 0; }   // jalan seirama: jarak tetap itu wajar, bukan mentok
+        boolean run = catchingUp || gp.player.isSprinting;
+        double pace = Math.max(RUSH_SPEED, gp.player.speed);
+        if (catchingUp) pace = Math.max(pace, gp.player.speed * 1.3);     // harus lebih kencang dari player biar kekejar
+        walk(gp.player.x - x, gp.player.y - y, pace, run);
     }
 
     private void updateReturn() {
@@ -1273,12 +1299,23 @@ public class Juggernaut extends Entity {
 
     /** Satu langkah (memutari halangan kalau perlu). Animasi jalan cuma kalau posisinya benar-benar bergeser. */
     private boolean walk(int tx, int ty, double speed) {
+        return walk(tx, ty, speed, speed >= RUSH_SPEED);
+    }
+
+    private boolean walk(int tx, int ty, double speed, boolean run) {
         int ox = x, oy = y;
         boolean ok = path.step(tx, ty, speed);
         moving = x != ox || y != oy;
         if (moving) face(path.faceDX, path.faceDY);
-        if (speed < RUSH_SPEED) runHold = 0;         // keliling dan pulang: jalan
-        else if (moving) {                           // ngejar musuh / ngikutin player: lari
+        walkPhase = -1;
+        if (!run) {                                  // keliling, pulang, atau nemenin player jalan
+            runHold = 0;
+            if (moving && speed >= RUSH_SPEED) {     // seirama player: kaki ikut jarak tempuh
+                walkDistance += Math.hypot(x - ox, y - oy);
+                walkPhase = walkDistance / WALK_PX;
+            }
+        }
+        else if (moving) {                           // ngejar musuh / player lari / ketinggalan: lari
             runHold = 8;
             runStride = speed < 2.5 ? 0 : speed < 4.5 ? 1 : 2;     // makin ngebut, langkah makin panjang
             runPhase += Math.hypot(x - ox, y - oy) / RUN_PX[runStride];   // kaki ikut jarak yang benar-benar ditempuh
@@ -1456,7 +1493,7 @@ public class Juggernaut extends Entity {
 
         boolean empty = axe.isActive();                      // kapaknya lagi terbang: tangan kosong
         BufferedImage img = moving
-                ? (empty ? look.walkEmpty : look.walk)[facing][(animTick / 9) % JuggernautLook.WALK_FRAMES]
+                ? (empty ? look.walkEmpty : look.walk)[facing][(walkPhase < 0 ? animTick / 9 : (int) walkPhase) % JuggernautLook.WALK_FRAMES]
                 : (empty ? look.idleEmpty : look.idleAnim)[facing][(animTick / 12) % JuggernautLook.IDLE_FRAMES];
         if (runHold > 0)
             img = (runStride == 0 ? (empty ? look.runShortEmpty : look.runShort)

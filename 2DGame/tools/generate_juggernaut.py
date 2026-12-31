@@ -399,7 +399,24 @@ def mantle(pts):
 HEAD_OFF = (0, 1.5, 4.0)
 
 
-def head(out, sway, roar, chin=0.0):
+def flowing(path, flow, k, side):
+    """Rambut lentur: akar diam, makin ke ujung makin terbawa angin; gelombangnya merambat telat dari akar ke ujung."""
+    if not flow:
+        return path
+    th, amp = flow                                  # th = fase siklus langkah, amp = 1 lari, lebih kecil waktu jalan
+    out, n = [], len(path) - 1
+    lock = int(k // 8)                              # helai dikelompokkan jadi gerai; tiap gerai punya ayunan sendiri
+    for i, q in enumerate(path):
+        t = i / n
+        wave = math.sin(2 * th - 4.6 * t + 1.9 * lock)                    # dua pantulan per siklus, ikut naik turun badan
+        swing = math.sin(th - 3.4 * t + 1.3 * lock)
+        out.append(q + amp * v(side * 9 * t * t + 6.5 * swing * t ** 1.3,
+                               13 * t * t + 2.5 * (lock % 3 - 1) * t * t * 2 + 8.5 * wave * t ** 1.4,
+                               -13 * t ** 1.5 - 5 * wave * t))
+    return out
+
+
+def head(out, sway, roar, chin=0.0, flow=None):
     capsule((0, 80, -0.5), (0, 92.5, 5.0), 8.2, 7.2, "skin", out, amp=0.03, seed=50)
     pts = Cloud()
     band = Cloud()
@@ -462,13 +479,13 @@ def head(out, sway, roar, chin=0.0):
         for i, q in enumerate(path):
             w = math.sin(i * 1.9 + k) * 0.9 * (i / 6)
             path[i] = q + v(w, 0, w * 0.5)
-        strand(path, 1.8, 0.7, "hair", pts, tone=rng.rand() * 0.44 - 0.2, seed=61)
+        strand(flowing(path, flow, k, sx), 1.8, 0.7, "hair", pts, tone=rng.rand() * 0.44 - 0.2, seed=61)
     for s in (-1, 1):                                                                   # helai depan di bahu
         for k in range(5):
             base = v(s * (2 + k * 1.1), 106.8 - k * 0.7, 2.0 - k * 1.6)
             mid = v(s * (12.5 + k * 0.6), 99 - k, -2.5 - k * 1.3)
             end = v(s * (13 + k * 1.9) + sway[0] * 0.7, 71 + rng.rand() * 7 - k, 8 - k * 1.6 + sway[1] * 0.7)
-            strand(bez(base, mid, end, 6), 2.1, 0.6, "hair", pts, tone=rng.rand() * 0.4 - 0.12, seed=62)
+            strand(flowing(bez(base, mid, end, 6), flow, k * 3 + s, s * 0.6), 2.1, 0.6, "hair", pts, tone=rng.rand() * 0.4 - 0.12, seed=62)
     pts.merge(band, t=v(0, 0, 0))
     if chin:
         piv, up = v(0, 87, 0), v(0, 3.5 * chin, 1.5 * chin)               # leher memanjang: kepala keluar dari mantel bulu
@@ -630,8 +647,8 @@ def poses(anim):
             out.append(pose(hip=-2.6 * abs(s) + 0.6, lean=0.11, twist=0.13 * s,
                             foot_r=(-11, max(0, c) * 8, 14 * s), foot_l=(11, max(0, -c) * 8, -14 * s),
                             hand_l=(31, 41 + 3 * abs(s), 4 + 15 * s), hand_r=r, axe=carry(r, REST_U, REST_B), hand_r_empty=(-31, 41 + 3 * abs(s), 4 - 15 * s),
-                            sway=(2.2 * c, -3.5 - abs(s)), skirt=(max(0, -s) * 4, max(0, s) * 4)))
-    elif anim in STRIDE:
+                            sway=(2.2 * c, -3.5 - abs(s)), flow=(th, 0.4), skirt=(max(0, -s) * 4, max(0, s) * 4)))
+    elif anim in STRIDE or anim == "walk":
         # Lari dengan stride warping: panjang langkah (k) diskalakan, kaki tumpu mundur dengan laju tetap
         # (16*k satuan model per frame) supaya cocok dengan jarak tempuh di game. Frame 3 & 7 melayang.
         k = STRIDE[anim]
@@ -665,7 +682,7 @@ def poses(anim):
             out.append(pose(hip=(-2.5, -4.5, -1.0, 3.5)[i % 4] * k - max(0.0, k - 1) * 3, lean=lean, twist=tw,
                             foot_r=(-11, yr * lift, zr * k), foot_l=(11, yl * lift, zl * k), roar=True, flat=True,
                             hand_l=hl, elbow_l=el_l, hand_r_empty=he, elbow_r_empty=el_e,   # hand_r & axe = default (sama dengan idle)
-                            sway=(2.6 * s, -10 - 2.5 * (i % 4 == 3)), skirt=(max(0, -c) * 6, max(0, c) * 6)))
+                            sway=(1.0 * s, -8), flow=(th, 1.0), skirt=(max(0, -c) * 6, max(0, c) * 6)))
     elif anim == "jump":
         out.append(pose(hip=-10, lean=0.42, foot_l=(16, 0, 6), foot_r=(-16, 0, -7), hand_l=(27, 45, 22),
                         hand_r=(-27, 55, 10), axe=((-27, 55, 10), (0.0, 0.55, -0.83), (0.8, 0.3, 0.3)), sway=(0, 2)))
@@ -789,7 +806,7 @@ def build(p, armed, d):
     lower.merge(sk, t=v(0, p["hip"], 0))
     torso(upper)
     mantle(upper)
-    head(upper, p["sway"], p["roar"], p.get("chin", 0.0))
+    head(upper, p["sway"], p["roar"], p.get("chin", 0.0), p.get("flow"))
     if armed:
         hr = arm(upper, -1, p["hand_r"], p.get("elbow_r"))
     else:
@@ -1013,7 +1030,7 @@ def sheet(anim, armed, rows=(0, 1, 2, 3), only=None):
             frame = render(cloud, YAWS[d], eyes, trail)
             if armed and p.get("flash"):
                 frame = slash_flash(frame, YAWS[d], p["flash"])
-            if anim in STRIDE:
+            if anim in STRIDE or anim == "walk":
                 frame = pixelize(frame)
             out.paste(frame, (i * W, r * H))
     return out

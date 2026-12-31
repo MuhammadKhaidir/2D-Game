@@ -44,7 +44,7 @@ import Main.GamePanel;
  *  - Juggernaut (Baik): lebih lambat dari ksatria, mukul satu musuh dengan kapak (dua kali per putaran), damage masuk -30%.
  *    Skill dan angkanya sama kayak Juggernaut di dunia (lihat blok ANGKA JAGOAN): LOMPAT HANTAM ke musuh pertama yang
  *    kelihatan (ledakan area ke semua yang kena + layar bergetar), LEMPAR KAPAK (berputar melesat lalu balik, kena musuh di
- *    jalan pergi dan pulang) kalau musuh jauh atau dia dikepung, dan RAGE (HP < 50% damage masuk -50%, HP < 20% -80%).
+ *    jalan pergi dan pulang) kalau musuh jauh atau dia dikepung, dan RAGE (HP < 50% damage masuk -50%, HP < 20% -70%).
  *  - Panglima Merah (Musuh): Guardian merah dengan HP 10000 dan serangan 30 di dunia, tanpa skill (di dunia memang nggak punya).
  *  - Kena pukul = terpental sedikit. HP habis = jatuh dan menghilang pelan-pelan. Pasukan yang habis duluan kalah.
  */
@@ -95,7 +95,7 @@ public final class WarArena {
     private static final int JUG_HP = (int) Math.round(5000 * HP_SCALE);                   // MAX_LIFE 5000
     private static final double JUG_DAMAGE_TAKEN = 0.70;       // reduksi damage masuk 30%
     private static final double RAGE_HALF_TAKEN = 0.50;        // HP < 50%: damage masuk -50%
-    private static final double RAGE_LOW_TAKEN = 0.20;         // HP < 20%: damage masuk -80%
+    private static final double RAGE_LOW_TAKEN = 0.30;         // HP < 20%: damage masuk -70%
     private static final double JUG_SPEED = KNIGHT_SPEED * 1.5 / 2.0;                      // RUSH_SPEED 1.5 vs lari Guardian 2
     private static final double JUG_REACH = 0.85 * TILE + BODY;                            // PUNCH_TILES 0.85
     private static final int JUG_DMG_MIN = (int) Math.round(KNIGHT_DMG_MIN * 35 / GUARDIAN_HIT);   // PUNCH_DAMAGE 35 = 1,4x serangan Guardian
@@ -120,7 +120,7 @@ public final class WarArena {
     private static final int JUMP_CROUCH_TICKS = 20;           // CROUCH_TICKS: ancang-ancang
     private static final double JUMP_HEIGHT = 2.0 * TILE;      // tinggi lompatan
     private static final int RECOVER_TICKS = 26;               // diam jongkok habis mendarat
-    private static final int SLAM_DMG = (int) Math.round(1000 * HP_SCALE);                 // JUMP_DAMAGE 1000, rata ke semua yang kena
+    private static final int SLAM_DMG = (int) Math.round(350 * HP_SCALE);                 // JUMP_DAMAGE 350, rata ke semua yang kena
     private static final double SLAM_RADIUS = 2.5 * TILE + BODY;   // SLAM_TILES 2.5
     private static final int SHAKE_TICKS = 24;                 // layar bergetar waktu mendarat
     private static final float SHAKE_AMP = (float) (13 * TILE / 48);   // SHAKE_LAND 13 px dunia
@@ -128,7 +128,7 @@ public final class WarArena {
 
     // Skill Juggernaut: lempar kapak
     private static final int AXE_COOLDOWN = 160;               // jeda sejak kapak balik ke tangan sampai boleh lempar lagi
-    private static final int AXE_DMG = (int) Math.round(300 * HP_SCALE);                   // JuggernautAxe.DAMAGE 300, tiap sapuan (pergi dan pulang dihitung terpisah)
+    private static final int AXE_DMG = (int) Math.round(120 * HP_SCALE);                   // JuggernautAxe.DAMAGE 120, tiap sapuan (pergi dan pulang dihitung terpisah)
     private static final double AXE_HIT_R = 1.05 * TILE + BODY;    // HIT_TILES 1.05
     private static final double AXE_KNOCK = 1.7 * TILE / 5;    // KNOCK_TILES 1.7 total (geseran terpental = dorongan x 5 karena gesekan 0.8)
     private static final double AXE_OUT_SPEED = 15 * TILE / 48;

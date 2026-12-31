@@ -649,6 +649,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    bahan.Village.registerCollisions(this);     // desa-desa tim baik: collision rumah / pagar dll, pohon lama di dusun peta lama dibuang
 	    bahan.RoyalCastle.registerCollisions(this); // Istana Kerajaan: tembok istana, kios, menara, pagar jembatan // kuil di biome gurun (gambarnya dari chunk, collision-nya di sini)
 	    Entitas.GiantSlash.clear();
+	    Entitas.UltCutin.clear();
 	    elfFolk = Entitas.ElfVillager.spawnAll(this);
 	    marketFolk = Entitas.MarketFolk.spawnAll(this);
 	    townsfolk = Entitas.Townsfolk.spawnAll(this);
@@ -1922,6 +1923,7 @@ public class GamePanel extends JPanel implements Runnable{
 	    houseManager.update();
 	    domainManager.update(); 
 	    heroEscort.update();   // pahlawan yang dipanggil ikut pindah ke / dari rumah & domain
+	    if (!isWorldFrozen()) Entitas.UltCutin.tick();
 	    if (gameState == GameState.OUTSIDE && !isWorldFrozen()) wildSpawns.tick();
 	    Entitas.MonsterLevel.tick(this);
 	    
@@ -2317,6 +2319,7 @@ private void renderGame(Graphics g) {
         if (waterPortal != null) waterPortal.drawFade(g2);      // layar gelap transisi portal
         if (totemUI != null && totemUI.visible) totemUI.draw(g2);
         if (player.skillManager != null) player.skillManager.drawOverlay(g2); // atmosfer SkillV (di bawah UI)
+        Entitas.UltCutin.draw(g2, screenWidth, screenHeight);   // cut-in ultimate hero
 
         if (hotbar != null) hotbar.draw(g2);
         if (buffBar != null) buffBar.draw(g2);
@@ -2391,6 +2394,7 @@ private void renderGame(Graphics g) {
         drawDevWorld(g2);
         if (waterPortal != null) waterPortal.drawFade(g2);   // layar gelap transisi portal
         if (player.skillManager != null) player.skillManager.drawOverlay(g2); // atmosfer SkillV (di bawah UI)
+        Entitas.UltCutin.draw(g2, screenWidth, screenHeight);   // cut-in ultimate hero
 
         // UI saat OUTSIDE
         if (hotbar != null) hotbar.draw(g2);

@@ -35,7 +35,7 @@ import Main.GamePanel;
 final class JuggernautAxe {
 
     // ---- angka gampang diubah di sini
-    static final int DAMAGE = 300;                          // damage tiap sapuan (jalan pergi & pulang dihitung terpisah)
+    static final int DAMAGE = 120;                          // damage tiap sapuan (jalan pergi & pulang dihitung terpisah)
     static final double HIT_TILES = 1.05;                   // radius sapuan kapak, diukur ke tepi badan musuh
     private static final double OUT_SPEED = 15.0;           // px per tick waktu baru dilempar (FPS 40)
     private static final double TURN_SPEED = 3.0;           // makin lambat sampai segini di ujung jangkauan
