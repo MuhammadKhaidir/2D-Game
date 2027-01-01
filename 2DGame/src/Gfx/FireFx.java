@@ -79,11 +79,10 @@ public final class FireFx {
         for (int py = 0; py < R; py++)
             for (int px = 0; px < R; px++) {
                 double x = (px + 0.5) * 2 / R - 1, y = (py + 0.5) * 2 / R - 1;
-                double u = x * cos + y * sin, v = -x * sin + y * cos;          // koordinat menempel di batu
+                double u = x * cos + y * sin, v = -x * sin + y * cos;          
                 double edge = 0.80 + 0.28 * (fbm(u / Math.max(0.3, Math.hypot(u, v)) * 2 + 5, v / Math.max(0.3, Math.hypot(u, v)) * 2 + 5, false) - 0.5);
                 double d = Math.hypot(x, y) / edge;
                 if (d > 1) continue;
-                // normal = bentuk bola + tonjolan dari noise
                 double bx = height(x - e, y, cos, sin) - height(x + e, y, cos, sin);
                 double by = height(x, y - e, cos, sin) - height(x, y + e, cos, sin);
                 double nx = x / edge * 0.8 + bx * 3.2, ny = y / edge * 0.8 + by * 3.2, nz = Math.sqrt(Math.max(0.05, 1 - d * d));
