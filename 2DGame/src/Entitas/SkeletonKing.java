@@ -41,10 +41,14 @@ public class SkeletonKing extends Entity {
     
     private final SoundManager sfx = new SoundManager();
 
- // ── Skill: tiap 3x mukul berhasil, summon Skeleton ──
- private int hitStreak = 0;
- private final int SUMMON_HIT_THRESHOLD = 3;
- private final int SUMMON_COUNT = 2; // jumlah Skeleton yang muncul tiap trigger
+    // ── Serangan: kepalanya sendiri mundur ancang-ancang, lalu menerjang (mirip pedang Sword Taoist, tapi lebih lambat) ──
+    private static final int WINDUP = 30;            // tick membidik
+    private static final double DASH_SPEED = 8, OVERSHOOT = 80, DASH_MAX = 340;
+    private int dashTick;
+    private double dashAngle, dashLeft, moveX, moveY;
+    private static final BufferedImage[] head = new BufferedImage[4];   // down, up, left, right
+    private static final String[] DIRS = { "down", "up", "left", "right" };
+    private int floatTick = 0;
 
     // ══════════════════════════════════════════════════════
     //  SKILL: SKELETON HAND — trigger tiap 10 detik
@@ -144,7 +148,7 @@ public class SkeletonKing extends Entity {
 
     public int attackDamage = 100;
     public int detectionRange = 260;
-    public int attackRange = 65;
+    public int attackRange = 240;   // jarak tembak pedang (~5 tile)
 
     // ── Mode penyerbu kastil (CastleNightRaid) ──
     private boolean castleRaider = false;
@@ -232,6 +236,7 @@ public class SkeletonKing extends Entity {
 
     @Override
     public void update() {
+        floatTick++;
     	 if (state == KingState.SPAWNING) { updateSpawnAnimation(); return; }
         if (state == KingState.DEATH) { updateDeathAnimation(); return; }
 
@@ -264,6 +269,8 @@ public class SkeletonKing extends Entity {
             return;
         }
 
+        if (state == KingState.ATTACK) { updateDash(); return; }
+
         int cx = x + solidArea.x + solidArea.width / 2;
         int cy = y + solidArea.y + solidArea.height / 2;
 
@@ -284,8 +291,8 @@ public class SkeletonKing extends Entity {
             faceTowards(distX, distY);
             if (state != KingState.ATTACK) {
                 state = KingState.ATTACK;
-                attackFrameIndex = 0;
-                attackTimer = 0;
+                dashTick = 0;
+                dashLeft = 0;
                 hasHitThisSwing = false;
             }
         } else if (castleRaider && dist <= attackRange) {
@@ -348,35 +355,8 @@ public class SkeletonKing extends Entity {
             idleFrameIndex = 0; idleAnimTimer = 0;
         }
 
-        if (state == KingState.ATTACK) {
-            attackTimer++;
-            if (attackTimer >= ATTACK_FRAME_DELAY) {
-                attackTimer = 0;
-                attackFrameIndex++;
-                if (attackFrameIndex == 3 && !hasHitThisSwing) { // ~pertengahan animasi 7 frame
-                    hitTarget();
-                    hasHitThisSwing = true;
-                    // raid bisa jalan jauh dari player: suara cuma kalau dekat
-                    if (!castleRaider || gp.isOnScreenWorld(this)) {
-                        sfx.kingAttackSound();
-                    }
-
-                    if (!castleRaider) hitStreak++;
-                    if (hitStreak >= SUMMON_HIT_THRESHOLD) {
-                        hitStreak = 0;
-                        performSummonSkill();
-                    }
-                }
-                if (attackFrameIndex >= 7) {
-                    attackFrameIndex = 0;
-                    state = KingState.IDLE;
-                    attackCooldown = 75;
-                    hasHitThisSwing = false;
-                }
-            }
-        }
     }
-    
+
     /** Dipanggil DomainManager tepat setelah boss di-instantiate & countdown kelar. */
     public void beginSpawnAnimation() {
         state = KingState.SPAWNING;
@@ -559,25 +539,6 @@ public class SkeletonKing extends Entity {
         }
 
         // ── Progress bar skill summon (3 slot, di bawah HP bar) ──
-        int skillBarW = barW, skillBarH = 7;
-        int skillBarX = barX;
-        int skillBarY = barY + barH + 5;
-
-        g2.setColor(new Color(20, 20, 20));
-        g2.fillRect(skillBarX - 2, skillBarY - 2, skillBarW + 4, skillBarH + 4);
-        g2.setColor(new Color(40, 40, 60));
-        g2.fillRect(skillBarX, skillBarY, skillBarW, skillBarH);
-
-        double skillRatio = (double) hitStreak / SUMMON_HIT_THRESHOLD;
-        int skillFill = (int) (skillBarW * skillRatio);
-        g2.setColor(new Color(80, 160, 255));
-        g2.fillRect(skillBarX, skillBarY, skillFill, skillBarH);
-
-        g2.setColor(new Color(0, 0, 0, 150));
-        for (int t = 1; t < SUMMON_HIT_THRESHOLD; t++) {
-            int tickX = skillBarX + (skillBarW * t / SUMMON_HIT_THRESHOLD);
-            g2.drawLine(tickX, skillBarY, tickX, skillBarY + skillBarH);
-        }
     }
 
     /**
@@ -626,15 +587,6 @@ public class SkeletonKing extends Entity {
         return Tamed.MinionTargeting.prioritizeNearbyHero(gp, this, nearest, gp.tileSize * 8.0);
     }
 
-    private void performSummonSkill() {
-        sfx.spawnSkillSound();
-        for (int i = 0; i < SUMMON_COUNT; i++) {
-            int offsetX = (int) (Math.random() * 80 - 40);
-            int offsetY = (int) (Math.random() * 80 - 40);
-            gp.domainManager.spawnSkeletonInRoom(this.x + offsetX, this.y + offsetY);
-        }
-    }
-
     private void faceTowards(int distX, int distY) {
         if (Math.abs(distX) > Math.abs(distY)) direction = distX > 0 ? "right" : "left";
         else direction = distY > 0 ? "down" : "up";
@@ -650,53 +602,68 @@ public class SkeletonKing extends Entity {
         }
     }
 
-    private void hitTarget() {
-        if (currentTarget == null) return;
-        Rectangle atk = getAttackBox();
-        Rectangle tgt = new Rectangle(
-            currentTarget.x + currentTarget.solidArea.x,
-            currentTarget.y + currentTarget.solidArea.y,
-            currentTarget.solidArea.width,
-            currentTarget.solidArea.height
-        );
-        if (atk != null && atk.intersects(tgt)) {
-            if (currentTarget instanceof player) {
-                ((player) currentTarget).takeDamageFrom(attackDamage, this);
-            } else if (currentTarget instanceof GolemMinion) {
-                ((GolemMinion) currentTarget).takeDamage(attackDamage);
-            } else if (currentTarget instanceof RoyalWizard) {
-                ((RoyalWizard) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Guardian) {
-                ((Guardian) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Juggernaut) {
-                ((Juggernaut) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Nyx) {
-                ((Nyx) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Pendekar) {
-                ((Pendekar) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Hellflame) {
-                ((Hellflame) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Entitas.Elf) {
-                ((Entitas.Elf) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Entitas.KnifeThrower) {
-                ((Entitas.KnifeThrower) currentTarget).takeDamageFromMonster(attackDamage, this);
-            } else if (currentTarget instanceof Entitas.SwordTaoist) {
-                ((Entitas.SwordTaoist) currentTarget).takeDamageFromMonster(attackDamage, this);
-            }
+    private void updateDash() {
+        Entity t = currentTarget;
+        if (t == null || t.solidArea == null) { endDash(); return; }
+        double cx = x + solidArea.x + solidArea.width / 2.0, cy = y + solidArea.y + solidArea.height / 2.0;
+        double tx = t.x + t.solidArea.x + t.solidArea.width / 2.0, ty = t.y + t.solidArea.y + t.solidArea.height / 2.0;
+        if (++dashTick <= WINDUP) {                  // bidik terus; begitu melesat arahnya terkunci, jadi bisa dihindari
+            dashAngle = Math.atan2(ty - cy, tx - cx);
+            faceTowards((int) (tx - cx), (int) (ty - cy));
+            dashLeft = Math.min(DASH_MAX, Math.hypot(tx - cx, ty - cy) + OVERSHOOT);
+            moveX = moveY = 0;
+            if (dashTick == WINDUP && (!castleRaider || gp.isOnScreenWorld(this))) sfx.kingAttackSound();
+            return;
         }
+        moveX += Math.cos(dashAngle) * DASH_SPEED;
+        moveY += Math.sin(dashAngle) * DASH_SPEED;
+        int dx = (int) moveX, dy = (int) moveY;
+        moveX -= dx;
+        moveY -= dy;
+        boolean wall = castleRaider
+                ? gp.colision != null && gp.colision.isBlockedByWorld(this, x + dx, y + dy)
+                : gp.domainManager.checkCollision(new Rectangle(x + solidArea.x + dx, y + solidArea.y + dy, solidArea.width, solidArea.height));
+        if (wall) { endDash(); return; }
+        x += dx;
+        y += dy;
+        dashLeft -= DASH_SPEED;
+        if (!hasHitThisSwing && Math.hypot(tx - cx - dx, ty - cy - dy) <= gp.tileSize * 0.8) {
+            hit(t, attackDamage);
+            hasHitThisSwing = true;
+        }
+        if (dashLeft <= 0) endDash();
     }
 
-    private Rectangle getAttackBox() {
-        int cx = x + solidArea.x + solidArea.width / 2;
-        int cy = y + solidArea.y + solidArea.height / 2;
-        int reach = 65, spread = 30; // TODO: sesuaikan sama jangkauan senjata boss
-        switch (direction) {
-            case "up":    return new Rectangle(cx - spread, cy - solidArea.height / 2 - reach, spread * 2, reach);
-            case "down":  return new Rectangle(cx - spread, cy + solidArea.height / 2, spread * 2, reach);
-            case "left":  return new Rectangle(cx - solidArea.width / 2 - reach, cy - spread, reach, spread * 2);
-            case "right": return new Rectangle(cx + solidArea.width / 2, cy - spread, reach, spread * 2);
-        }
-        return null;
+    private void endDash() {
+        state = KingState.IDLE;
+        attackCooldown = 75;
+    }
+
+    private void hit(Entity t, int damage) {
+        if (t.life <= 0 || t.isDead) return;
+            if (t instanceof player) {
+                ((player) t).takeDamageFrom(damage, this);
+            } else if (t instanceof GolemMinion) {
+                ((GolemMinion) t).takeDamage(damage);
+            } else if (t instanceof RoyalWizard) {
+                ((RoyalWizard) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Guardian) {
+                ((Guardian) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Juggernaut) {
+                ((Juggernaut) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Nyx) {
+                ((Nyx) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Pendekar) {
+                ((Pendekar) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Hellflame) {
+                ((Hellflame) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Entitas.Elf) {
+                ((Entitas.Elf) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Entitas.KnifeThrower) {
+                ((Entitas.KnifeThrower) t).takeDamageFromMonster(damage, this);
+            } else if (t instanceof Entitas.SwordTaoist) {
+                ((Entitas.SwordTaoist) t).takeDamageFromMonster(damage, this);
+            }
     }
 
     /**
@@ -778,111 +745,56 @@ public class SkeletonKing extends Entity {
         int sy = screenY0 - drawSize / 2 + gp.tileSize / 3 + gp.tileSize; // TODO: makin gede nilainya, makin turun gambarnya
         if (sx + drawSize < gp.viewMinX() || sx > gp.viewMaxX() || sy + drawSize < gp.viewMinY() || sy > gp.viewMaxY()) return;
 
-        BufferedImage img = null;
-
-        if (state == KingState.DEATH) {
-            switch (direction) {
-                case "left":  img = S_deadLeft[deathFrameIndex];  break;
-                case "right": img = S_deadRight[deathFrameIndex]; break;
-                default:      img = S_deadFront[deathFrameIndex]; break; // "down"/"up" -> gak ada Back, fallback Front
-            }
-        } else if (state == KingState.SPAWNING) {         
-            img = S_deadFront[spawnFrameIndex]; 
-            
-            
-        } else if (state == KingState.HAND_VANISH) { // NEW
-            switch (direction) {
-                case "left":  img = S_deadLeft[vanishFrameIndex];  break;
-                case "right": img = S_deadRight[vanishFrameIndex]; break;
-                default:      img = S_deadFront[vanishFrameIndex]; break;
-            }
-        } else if (state == KingState.HAND_RETURN) { // NEW
-            switch (direction) {
-                case "left":  img = S_deadLeft[returnFrameIndex];  break;
-                case "right": img = S_deadRight[returnFrameIndex]; break;
-                default:      img = S_deadFront[returnFrameIndex]; break;
-            }
-        } else if (state == KingState.ATTACK) {
-            switch (direction) {
-                case "down":  img = S_attackFront[attackFrameIndex]; break;
-                case "up":    img = S_attackBack[attackFrameIndex];  break;
-                case "left":  img = S_attackLeft[attackFrameIndex];  break;
-                case "right": img = S_attackRight[attackFrameIndex]; break;
-            }
-        } else if (state == KingState.WALK) {
-            switch (direction) {
-                case "down":  img = S_walkFront[walkFrameIndex]; break;
-                case "up":    img = S_walkBack[walkFrameIndex];  break;
-                case "left":  img = S_walkLeft[walkFrameIndex];  break;
-                case "right": img = S_walkRight[walkFrameIndex]; break;
-            }
-        } else { // IDLE
-            switch (direction) {
-                case "down":  img = S_idleFront[idleFrameIndex]; break;
-                case "up":    img = S_idleBack[idleFrameIndex];  break;
-                case "left":  img = S_idleLeft[idleFrameIndex];  break;
-                case "right": img = S_idleRight[idleFrameIndex]; break;
-            }
+        if (head[0] == null) {
+            try {
+                for (int i = 0; i < 4; i++)
+                    head[i] = ImageIO.read(SkeletonKing.class.getResourceAsStream("/Aset/SkullKingHead/" + DIRS[i] + ".png"));
+            } catch (Exception e) { return; }
         }
+        float alpha = 1f;
+        if (state == KingState.DEATH) alpha = 1f - deathFrameIndex / 7f;
+        else if (state == KingState.SPAWNING) alpha = 1f - spawnFrameIndex / 7f;
+        else if (state == KingState.HAND_VANISH) alpha = 1f - vanishFrameIndex / 7f;
+        else if (state == KingState.HAND_RETURN) alpha = 1f - returnFrameIndex / 7f;
 
-        // NEW: UI & shadow disembunyiin juga selama transisi HAND_VANISH/HAND_RETURN
-        boolean showUiAndShadow = state != KingState.DEATH && state != KingState.SPAWNING
-                && state != KingState.HAND_VANISH && state != KingState.HAND_RETURN;
+        int cx = screenX0 + gp.tileSize / 2;
+        int bob = (int) Math.round(Math.sin(floatTick * 0.08) * 7);
+        BufferedImage skin = head[Math.max(0, java.util.Arrays.asList(DIRS).indexOf(direction))];
+        int hw = skin.getWidth() * 3, hh = skin.getHeight() * 3;   // ukuran kepala: ganti angka 3 kalau mau lebih besar / kecil
+        int cy = screenY0 + (int) (gp.tileSize * 1.5) + bob - (int) ((1f - alpha) * 40);   // menghilang = naik sambil pudar
 
-        if (showUiAndShadow) {
-            if (Main.GameSettings.showEnemyHealthBars()) drawBossUI(g2, sx, sy, drawSize);
+        Composite old = g2.getComposite();
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f * alpha));
+        g2.setColor(Color.BLACK);
+        Gfx.Fx.oval(g2, cx - 20 + bob, screenY0 + (int) (gp.tileSize * 2.3), 40 - bob * 2, 10);
+        for (int i = 3; i >= 1; i--) {                       // aura ungu
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.10f * alpha));
+            g2.setColor(new Color(130, 60, 220));
+            Gfx.Fx.oval(g2, cx - hw / 2 - i * 5, cy - hh / 2 - i * 5, hw + i * 10, hh + i * 10);
         }
-
-        if (showUiAndShadow) {
-            Composite oldComp = g2.getComposite();
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
-            g2.setColor(Color.BLACK);
-            int shadowW = drawSize / 3, shadowH = shadowW / 3;
-            Gfx.Fx.oval(g2, sx + drawSize / 2 - shadowW / 2, sy + drawSize - shadowH - 55, shadowW, shadowH);
-            g2.setComposite(oldComp);
-        }
-
-        if (img != null) {
-            Gfx.Fx.sprite(g2, img, sx, sy, drawSize, drawSize);
-            if (isHit && state != KingState.DEATH) {
-                Composite oldComp = g2.getComposite();
-                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
-                g2.setColor(Color.RED);
-                g2.fillRect(sx, sy, drawSize, drawSize);
-                g2.setComposite(oldComp);
-            }
-        }
-
-        g2.setColor(Color.RED);
-
-        int hitboxX = screenX0 + solidArea.x;
-        int hitboxY = screenY0 + solidArea.y;
-
-        g2.drawRect(
-            hitboxX,
-            hitboxY,
-            solidArea.width,
-            solidArea.height
-        );
-
-        // Titik tengah hitbox
-        g2.setColor(Color.YELLOW);
-        int centerX = hitboxX + solidArea.width / 2;
-        int centerY = hitboxY + solidArea.height / 2;
-        g2.fillOval(centerX - 2, centerY - 2, 4, 4);
-
-     // Attack Box (saat menyerang)
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, Math.max(0f, alpha)));
+        BufferedImage face = head[Math.max(0, java.util.Arrays.asList(DIRS).indexOf(direction))];
         if (state == KingState.ATTACK) {
-            Rectangle atk = getAttackBox();
-
-            if (atk != null) {
-                int ax = atk.x - gp.player.x + gp.player.screenX;
-                int ay = atk.y - gp.player.y + gp.player.screenY;
-
-                g2.setColor(Color.GREEN);
-                g2.drawRect(ax, ay, atk.width, atk.height);
+            double pull = dashTick <= WINDUP ? 14.0 * dashTick / WINDUP : 0;        // mundur dulu sebelum menerjang
+            cx -= (int) (Math.cos(dashAngle) * pull);
+            cy -= (int) (Math.sin(dashAngle) * pull);
+            if (dashTick > WINDUP) for (int i = 3; i >= 1; i--) {                   // bayangan jejak saat menerjang
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.16f * (4 - i)));
+                Gfx.Fx.sprite(g2, face, cx - hw / 2 - (int) (Math.cos(dashAngle) * i * 20),
+                        cy - hh / 2 - (int) (Math.sin(dashAngle) * i * 20), hw, hh);
             }
-        
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f));
         }
+        Gfx.Fx.sprite(g2, face, cx - hw / 2, cy - hh / 2, hw, hh);
+        if (isHit && state != KingState.DEATH) {
+            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
+            g2.setColor(Color.RED);
+            Gfx.Fx.oval(g2, cx - hw / 3, cy - hh / 3, hw * 2 / 3, hh * 2 / 3);
+        }
+        g2.setComposite(old);
+
+        boolean showUi = state != KingState.DEATH && state != KingState.SPAWNING
+                && state != KingState.HAND_VANISH && state != KingState.HAND_RETURN;
+        if (showUi && Main.GameSettings.showEnemyHealthBars()) drawBossUI(g2, sx, screenY0 + (int) (gp.tileSize * 1.5) - hh / 2 + 4, drawSize);   // bar HP pas di atas kepala
     }
 }

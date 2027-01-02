@@ -27,21 +27,24 @@ public class WildSpawns {
     }
 
     private final GamePanel gp;
-    private final Kind goblins, trolls;
+    private final Kind goblins, trolls, giants;
     private long now;
 
-    public WildSpawns(GamePanel gp, Entity[] goblinPool, Entity[] trollPool) {
+    public WildSpawns(GamePanel gp, Entity[] goblinPool, Entity[] trollPool, Entity[] giantPool) {
         this.gp = gp;
         // ---- kepadatan diatur di sini: petak 40 tile, 80% ada kelompok isi 3-5 goblin
         goblins = new Kind(1, 40, 2, 0.8, 3, 5, 3 * 60 * 40, goblinPool);
         // satu troll per area 60 tile
         trolls = new Kind(2, 60, 1, 1.0, 1, 1, 5 * 60 * 40, trollPool);
+        // Giant Skeleton: 60% area 50 tile ada satu, muncul lagi 4 menit setelah mati
+        giants = new Kind(3, 50, 1, 0.6, 1, 1, 4 * 60 * 40, giantPool);
     }
 
     public void tick() {
         if (now++ % 20 != 0) return;           // cek 2x per detik sudah cukup
         update(goblins);
         update(trolls);
+        update(giants);
     }
 
     private void update(Kind k) {

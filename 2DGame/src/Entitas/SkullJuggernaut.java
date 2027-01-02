@@ -12,6 +12,7 @@ public class SkullJuggernaut extends ZombieJuggernaut {
 
     public SkullJuggernaut(GamePanel gp) {
         super(gp, "skull juggernaut", "SkullJuggernaut");
+        maxLife = life = 2000;   // Giant Skeleton (nerf). Troll & mata merah pakai constructor di bawah, HP-nya tidak berubah
     }
 
     protected SkullJuggernaut(GamePanel gp, String name, String folder) {

@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage;
 public class TombSkullJuggernaut extends Skeleton {
 
     private static final int SIZE = 192, FOOT_X = 96, FOOT_Y = 156;
-    private static final int HP = 5000, DAMAGE = 40;
+    private static final int HP = 2000, DAMAGE = 40;
     private static final int PAUSE = 30, RESPAWN = 30 * 60, CHASE = 420;
 
     private static BufferedImage[][] walk, attack, death, idle;

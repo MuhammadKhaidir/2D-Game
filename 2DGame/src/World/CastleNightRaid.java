@@ -64,6 +64,7 @@ public final class CastleNightRaid {
             return;
         }
 
+        if (waveNumber % 2 == 1 && livingGiants() < 2) spawnGiant();   // Giant datang lagi tiap 2 gelombang
         spawnWave();
         waveNumber++;
         waveTimer = WAVE_INTERVAL;
@@ -100,6 +101,13 @@ public final class CastleNightRaid {
             return true;
         }
         return false;
+    }
+
+    private int livingGiants() {
+        int n = 0;
+        for (Entity e : gp.monsters)
+            if (e != null && e.getClass() == SkullJuggernaut.class && e.life > 0 && ((SkullJuggernaut) e).isCastleRaidRaider()) n++;
+        return n;
     }
 
     private boolean spawnGiant() {

@@ -236,7 +236,7 @@ public class GamePanel extends JPanel implements Runnable{
 
 	public Barang obj[]= new Barang[10];
 	public Entity npc [] = new Entity[10];
-	public Entity monsters [] = new Entity[224 + 96 + 24];   // +96 goblin, +24 troll (WildSpawns)
+	public Entity monsters [] = new Entity[224 + 96 + 24 + 12];   // +12 Giant Skeleton di dunia atas   // +96 goblin, +24 troll (WildSpawns)
 	private Entitas.WildSpawns wildSpawns;
 	
 	//UI Field Death totem aka sung jin woo
@@ -418,7 +418,9 @@ public class GamePanel extends JPanel implements Runnable{
         for (int i = 4; i < 100; i++) goblinPool[i] = monsters[220 + i] = new Entitas.Goblin(this);   // slot 224-319
         trollPool[0] = monsters[223];
         for (int i = 1; i < 25; i++) trollPool[i] = monsters[319 + i] = new Entitas.Troll(this);      // slot 320-343
-        wildSpawns = new Entitas.WildSpawns(this, goblinPool, trollPool);
+        Entity[] giantPool = new Entity[12];                                                          // slot 344-355
+        for (int i = 0; i < 12; i++) giantPool[i] = monsters[344 + i] = new Entitas.WildGiant(this);
+        wildSpawns = new Entitas.WildSpawns(this, goblinPool, trollPool, giantPool);
 
         addMouseListener(new MouseAdapter() {
             @Override
