@@ -1,0 +1,88 @@
+diff --git a/2DGame/src/bahan/CastleGround.java b/2DGame/src/bahan/CastleGround.java
+index ee698bb..208e269 100644
+--- a/2DGame/src/bahan/CastleGround.java
++++ b/2DGame/src/bahan/CastleGround.java
+@@ -28,9 +28,8 @@ public final class CastleGround {
+     // ------------------------------------------------------------------ palet (RGB)
+     private static final int[] COURT_T = {0xD6CDB9, 0xCDC3AE, 0xDCD4C2, 0xE2DACA};
+     private static final int[] MARKET_T = {0xD0C6B0, 0xC6BBA4, 0xD8CFBB, 0xCABFA8};
+-    private static final int[] ROAD_T = {0xA59C8C, 0x968C7B, 0xB3A996, 0x9E9484};
+     private static final int[] CURB_T = {0x8A8376, 0x7D766A, 0x948D80};
+-    private static final int GROUT_COURT = 0x857C69, GROUT_ROAD = 0x4F483E, GROUT_CURB = 0x433F39;
++    private static final int GROUT_COURT = 0x857C69, GROUT_CURB = 0x433F39;
+     private static final int DIRT_B = 0xB08A5A, DIRT_D = 0x8F6A3E, DIRT_L = 0xC9A26C;
+     private static final int MOSS = 0x5E7A3C, GRASS_A = 0x3F8F3A, GRASS_B = 0x56A24A;
+ 
+@@ -73,15 +72,11 @@ public final class CastleGround {
+                 float s = o[0];
+                 float white = WorldGen.rnd(gx, gy, NS3);
+                 float clump = 0.6f * WorldGen.vnoise(gx * 0.07f, gy * 0.07f, NS1) + 0.4f * WorldGen.vnoise(gx * 0.19f + 4f, gy * 0.19f + 1f, NS2);
+-                if (code == SH_ROAD) {             // bahu jalan: tanah + kerikil yang makin jarang ke luar
+-                    float p = (float) Math.pow(1f - s / 1.25f, 1.2) * (0.75f + 0.9f * clump);
+-                    if (white > p) continue;
+-                    colr[py * PW + px] = shoulderColor(gx, gy, white, clump);
+-                } else if (code == GRIT) {          // kerikil tipis di tepi paving
++                if (code == GRIT) {          // kerikil tipis di tepi paving
+                     float p = (1f - s / 0.34f) * (0.5f + 0.8f * clump);
+                     if (white > p) continue;
+                     colr[py * PW + px] = (white < 0.1f) ? 0xA89A7E : (clump > 0.55f ? 0x9C8F73 : 0xB3A68A);
+-                } else {
++                } else if (code != SH_ROAD && code != ROAD) {
+                     float wn = 0.65f * WorldGen.vnoise(gx * 0.032f, gy * 0.032f, NS7 + 3) + 0.35f * WorldGen.vnoise(gx * 0.10f, gy * 0.10f, NS8);
+                     if (code == MARKET || code == COURT) {                       // lempeng aus: kerikil & rumput menyembul
+                         float wear = smooth(0.60f, 0.88f, wn);
+@@ -90,9 +85,25 @@ public final class CastleGround {
+                     } else if (code == DIRT && wn > 0.74f && white < (wn - 0.74f) * 4f) continue;
+                     else if (code == CURB && wn > 0.86f && white < 0.55f) continue;   // bibir batu yang sudah runtuh
+                     // tepi aus: batu di tepi sering hilang, rumput kelihatan
+-                    if ((code == ROAD || code == COURT) && -s < 0.32f && white < 0.34f * (1f - (-s) / 0.32f) + 0.02f) continue;
++                    if (code == COURT && -s < 0.32f && white < 0.34f * (1f - (-s) / 0.32f) + 0.02f) continue;
+                     colr[py * PW + px] = color(code, gx, gy, tx, ty, vor, white, clump, -s);
+                 }
++                if (code == SH_ROAD) {          // bahu jalan: cuma bintik tanah, sisanya rumput asli
++                    if (white > 0.30f * (1f - s / 1.25f)) continue;
++                    colr[py * PW + px] = 0xFF8C7A45;
++                }
++                if (code == ROAD) {             // jalan utama: tanah setapak, rumput merayap dari pinggir
++                    float depth = -s, n = WorldGen.vnoise(gx * 0.06f, gy * 0.06f, NS2), m = WorldGen.vnoise(gx * 0.018f, gy * 0.018f, NS6);
++                    float edge = Math.max(0f, 1f - depth / 1.3f);
++        // tanah setapak: cokelat hangat, rumput merayap dari pinggir
++                    if (white + 0.5f * clump < edge * 1.15f) continue;
++                    int rgb = mixRgb(0x9A7B48, 0xB29460, smooth(0.25f, 0.75f, m));
++                    rgb = mixRgb(rgb, 0x6F8434, edge * 0.65f + 0.25f * smooth(0.62f, 0.85f, n));
++                    if (white < 0.06f) rgb = shadeRgb(rgb, 0.84f); else if (white > 0.965f) rgb = shadeRgb(rgb, 1.16f);
++                    vor.eval(gx + 0.5f, gy + 0.5f, 11f, 0x37);
++                    if ((vor.id & 15) == 0 && vor.gap > 2.4f) rgb = shadeRgb(0xA89F84, vor.ox + vor.oy < 0 ? 1.1f : 0.88f);
++                    colr[py * PW + px] = 0xFF000000 | rgb;
++                }
+                 reg[py * PW + px] = code;
+                 any = true;
+             }
+@@ -111,7 +122,7 @@ public final class CastleGround {
+                     continue;
+                 }
+                 int col = colr[idx];
+-                if (solid(c)) {
++                if (solid(c) && c != ROAD) {
+                     if (c == CURB) {
+                         if (up != CURB) col = shade(col, 1.24f);                    // permukaan atas kena cahaya
+                         if (dn != CURB) col = shade(col, 0.70f);                    // muka depan batu lebih gelap
+@@ -176,10 +187,6 @@ public final class CastleGround {
+                                sdBox(wx, wy, RoyalCastle.ROAD_WEST, RoyalCastle.ROAD_ROW0, AV1, RoyalCastle.ROAD_ROW1, 0.6f));
+         if (sRoad < 0f) { o[0] = sRoad; return ROAD; }
+ 
+-        // bibir batu di kiri-kanan jalan
+-        float sCurb = Math.min(sdBox(wx, wy, AV0 - 1, 132, AV0, 194, 0f), sdBox(wx, wy, AV1, 132, AV1 + 1, 194, 0f));
+-        if (sCurb < 0f) { o[0] = sCurb; return CURB; }
+-
+         // lapangan latihan: arena bundar + bibirnya, lalu tanah berbibir
+         float ra = (float) Math.hypot(wx - RoyalCastle.RING_X, wy - RoyalCastle.RING_Y);
+         if (ra <= RoyalCastle.RING_R) { o[0] = ra - RoyalCastle.RING_R; return ARENA; }
+@@ -234,7 +241,6 @@ public final class CastleGround {
+ 
+     private static int color(byte code, int gx, int gy, float tx, float ty, Vor v, float white, float clump, float depth) {
+         switch (code) {
+-            case ROAD:   return stoneColor(v, gx, gy, 6.5f, 0x21, ROAD_T, GROUT_ROAD, 0.22f, 0.30f, clump, true);
+             case COURT:  return stoneColor(v, gx, gy, 15f, 0x42, COURT_T, GROUT_COURT, 0.10f, 0.22f, clump, false);
+             case MARKET: return stoneColor(v, gx, gy, 14f, 0x63, MARKET_T, GROUT_COURT, 0.12f, 0.22f, clump, false);
+             case CURB:   return stoneColor(v, gx, gy, 8.5f, 0x84, CURB_T, GROUT_CURB, 0.12f, 0.25f, clump, false);
