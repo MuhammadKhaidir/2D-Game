@@ -1414,6 +1414,12 @@ public class GamePanel extends JPanel implements Runnable{
 
 	public void update() {
 		newTick = true;
+		// cut-in ultimate: semua beku dulu, ultinya keluar setelah animasinya tampil
+		if (Entitas.UltCutin.holding() && !mainMenu.active) {
+		    newTick = false;
+		    Entitas.UltCutin.tick();
+		    return;
+		}
 		if (heroSkillCommand != null) heroSkillCommand.update();
 		if (areaBanner != null && !mainMenu.active) areaBanner.update(); // harus sebelum updateMusic(): musik ngikut area
 		updateMusic(); // NEW: cek & ganti BGM sesuai state, jalan tiap frame

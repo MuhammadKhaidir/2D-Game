@@ -1,0 +1,263 @@
+diff --git a/2DGame/src/Gfx/GfxOption.java b/2DGame/src/Gfx/GfxOption.java
+new file mode 100644
+index 0000000..a5744f6
+--- /dev/null
++++ b/2DGame/src/Gfx/GfxOption.java
+@@ -0,0 +1,42 @@
++package Gfx;
++
++import Main.GameSettings;
++
++/** Daftar efek grafik. Efek baru: tambah satu baris di sini, centangnya muncul sendiri di tab GRAPHICS. */
++public enum GfxOption {
++    //    key          label                        berat  preset minimal
++    FOG       ("fog",        "Atmospheric fog",          false, 1),
++    MOODY     ("moody",      "Moody green tone",         false, 1),
++    VIGNETTE  ("vignette",   "Vignette",                 false, 1),
++    SUN_RAYS  ("sunRays",    "Sun rays (dawn / dusk)",   false, 2),
++    BLOOM     ("bloom",      "Bloom",                    true,  3),
++    REFLECTION("reflection", "Water reflections",        true,  3),
++    BLUR      ("blur",       "Depth blur",               true,  3);
++
++    public final String label;
++    public final boolean heavy;
++    private final String key;
++    private final int preset;
++    private Boolean value;   // cache: dibaca tiap frame
++
++    GfxOption(String key, String label, boolean heavy, int preset) {
++        this.key = "gfx." + key;
++        this.label = label;
++        this.heavy = heavy;
++        this.preset = preset;
++    }
++
++    public boolean on(int quality) {
++        if (value == null) value = GameSettings.loadBoolean(key, quality >= preset);
++        return value;
++    }
++
++    public void set(boolean v) {
++        value = v;
++        GameSettings.saveBoolean(key, v);
++    }
++
++    public static void applyPreset(int quality) {
++        for (GfxOption o : values()) o.set(quality >= o.preset);
++    }
++}
+diff --git a/2DGame/src/Gfx/Renderer.java b/2DGame/src/Gfx/Renderer.java
+index 94bb9a0..bee6f3d 100644
+--- a/2DGame/src/Gfx/Renderer.java
++++ b/2DGame/src/Gfx/Renderer.java
+@@ -86,6 +86,18 @@ public final class Renderer {
+ 
+     public static String qualityName(int q) { return NAMES[q]; }
+ 
++    public boolean has(GfxOption o) { return enabled() && o.on(quality); }
++
++    /** Centang / hapus centang satu efek. Dari LOW, mencentang otomatis menyalakan mesin cahaya. */
++    public void toggle(GfxOption o) {
++        boolean next = !has(o);
++        if (!enabled()) {
++            setQuality(MEDIUM);
++            for (GfxOption x : GfxOption.values()) x.set(false);
++        }
++        o.set(next);
++    }
++
+     /** F8: ULTRA -> HIGH -> MEDIUM -> LOW -> ULTRA */
+     public void cycleQuality() {
+         setQuality((quality + NAMES.length - 1) % NAMES.length);
+@@ -99,6 +111,7 @@ public final class Renderer {
+         lastLights.clear();
+         particles.clear();
+         GameSettings.saveGraphics(NAMES[quality]);
++        GfxOption.applyPreset(quality);
+     }
+ 
+     // ================================================================ frame
+@@ -118,7 +131,7 @@ public final class Renderer {
+         if (!enabled()) return screen;
+         screenG = screen;
+         // dunia dirender di resolusi asli game; pembesaran layar (125% / 150%) dikerjakan GPU, jadi tetap ringan
+-        direct = quality != ULTRA;
++        direct = !(has(GfxOption.BLOOM) || has(GfxOption.REFLECTION) || has(GfxOption.BLUR));
+         baseTx.setTransform(screen.getTransform());
+         int ss = direct ? 1 : gp.frameScale;
+         if (scene == null || bw != gp.screenWidth * ss) allocate(gp.screenWidth * ss, gp.screenHeight * ss);
+@@ -284,7 +297,7 @@ public final class Renderer {
+     public void water(Graphics2D g) {
+         if (Fx.active != this) return;
+         takeWorld(g);
+-        if (direct || waterCount == 0) return;   // jalur GPU: air cukup dari WaterAnimator
++        if (direct || waterCount == 0 || !has(GfxOption.REFLECTION)) return;   // jalur GPU: air cukup dari WaterAnimator
+         double k = worldTx.getScaleX();
+         double tx = worldTx.getTranslateX(), ty = worldTx.getTranslateY();
+         Arrays.fill(mask, (byte) 0);
+@@ -587,8 +600,10 @@ public final class Renderer {
+         if (direct) {
+             tint();
+         } else {
+-            downsample();
+-            buildBloom();
++            if (has(GfxOption.BLOOM) || has(GfxOption.BLUR)) {
++                downsample();
++                buildBloom();
++            }
+             buildGrade();
+             composite();
+             screenG.drawImage(scene, 0, 0, gp.screenWidth, gp.screenHeight, null);
+@@ -745,8 +760,9 @@ public final class Renderer {
+         float s = (float) worldTx.getScaleX();
+         float tx = (float) worldTx.getTranslateX(), ty = (float) worldTx.getTranslateY();
+         float cloudAmt = outside ? 0.30f * sky.sun * (1f - wet) + 0.22f * wet : 0f;
+-        float rays = outside && quality >= HIGH ? sky.golden : 0f;
+-        float vig = 0.22f + 0.26f * sky.night;
++        float rays = outside && has(GfxOption.SUN_RAYS) ? sky.golden : 0f;
++        boolean fog = outside && has(GfxOption.FOG), moody = outside && has(GfxOption.MOODY);
++        float vig = has(GfxOption.VIGNETTE) ? 0.22f + 0.26f * sky.night : 0f;
+         float flashR = flash * 0.75f, flashB = flash * 0.95f;
+ 
+         for (int j = 0; j < lh; j++) {
+@@ -782,6 +798,16 @@ public final class Renderer {
+                     haze *= haze * (0.35f + 0.65f * sky.sun);
+                     hr += haze * 14; hg += haze * 22; hb += haze * 34;
+                 }
++                if (fog) {   // kabut: menebal ke atas, bergulung pelan
++                    float roll = 0.75f + 0.25f * (float) Math.sin(wx * 0.006 + wy * 0.009 + time * 0.25);
++                    float d = (0.35f + 0.65f * Math.max(0f, 1f - ny)) * roll * (1f - 0.55f * sky.night);
++                    r *= 1f - 0.16f * d; g *= 1f - 0.12f * d; b *= 1f - 0.14f * d;
++                    hr += d * 24; hg += d * 34; hb += d * 32;
++                }
++                if (moody) {   // mendung kehijauan ala shader Photon
++                    r *= 0.84f; g *= 0.95f; b *= 0.89f;
++                    hg += 5; hb += 3;
++                }
+                 float dx = nx - 0.5f, dy = ny - 0.5f;
+                 float edge = Math.max(0f, (dx * dx + dy * dy) * 2f - 0.12f);
+                 float v = 1f - vig * Math.min(1f, edge * 1.25f);
+@@ -845,10 +871,10 @@ public final class Renderer {
+             bR[k] = dR[k] * f >> 8; bG[k] = dG[k] * f >> 8; bB[k] = dB[k] * f >> 8;
+         }
+         for (int pass = 0; pass < 2; pass++) { blur(bR, 4); blur(bG, 4); blur(bB, 4); }
+-        for (int k = 0; k < aR.length; k++) {
++        if (has(GfxOption.BLOOM)) for (int k = 0; k < aR.length; k++) {
+             aR[k] += bR[k] * 3 >> 2; aG[k] += bG[k] * 3 >> 2; aB[k] += bB[k] * 3 >> 2;
+         }
+-        if (quality == ULTRA) { blur(dR, 1); blur(dG, 1); blur(dB, 1); }
++        if (has(GfxOption.BLUR)) { blur(dR, 1); blur(dG, 1); blur(dB, 1); }
+     }
+ 
+     private void blur(int[] a, int r) {
+@@ -891,7 +917,7 @@ public final class Renderer {
+     private void composite() {
+         final float dry = 294 - 30 * sky.night;
+         final int sat = (int) (dry + (218 - dry) * wet);
+-        final boolean dof = quality == ULTRA;
++        final boolean dof = has(GfxOption.BLUR);
+         final float dofTop = outside ? 0.30f : 0.16f, dofBot = outside ? 0.84f : 0.90f;
+         final int bands = Math.max(1, Math.min(16, Runtime.getRuntime().availableProcessors() * 2));
+         IntStream.range(0, bands).parallel().forEach(band -> {
+diff --git a/2DGame/src/UI/SettingsUI.java b/2DGame/src/UI/SettingsUI.java
+index de3eaf0..e52d2a0 100644
+--- a/2DGame/src/UI/SettingsUI.java
++++ b/2DGame/src/UI/SettingsUI.java
+@@ -18,6 +18,7 @@ import javax.sound.sampled.AudioSystem;
+ import javax.swing.JFileChooser;
+ import javax.swing.filechooser.FileNameExtensionFilter;
+ 
++import Gfx.GfxOption;
+ import Gfx.Renderer;
+ import Main.GamePanel;
+ import Main.GameSettings;
+@@ -35,12 +36,12 @@ public class SettingsUI {
+     private static final int MARGIN = 24, TOP = 62, BOTTOM = 32, SIDE_W = 150, GAP = 14, PAD = 14;
+     private static final int ROW_H = 32, ROW_STEP = 38, SLIDER_H = 54;
+ 
+-    private static final String[] TABS = {"DISPLAY", "AUDIO", "GAMEPLAY", "CONTROLS"};
++    private static final String[] TABS = {"DISPLAY", "GRAPHICS", "AUDIO", "GAMEPLAY", "CONTROLS"};
+     private static final String[] QUALITY_INFO = {
+         "Classic look, no lighting engine. Lightest option.",
+-        "Day / night lighting, shadows, bloom and particles.",
+-        "Medium + water reflections and sun rays.",
+-        "High + depth-of-field blur. Heaviest option."
++        "Day / night light, shadows, fog. Light.",
++        "Medium + sun rays. Still light.",
++        "High + bloom, reflections, blur. Heaviest."
+     };
+ 
+     // ── palet: sama dengan BackpackUI ──
+@@ -78,7 +79,7 @@ public class SettingsUI {
+     private Rectangle closeRect, importRect, removeMusicRect, resetKeysRect;
+     private final Rectangle[] tabRects = new Rectangle[TABS.length];
+     private final Rectangle[] qualityRects = new Rectangle[4];
+-    private final Rectangle[] toggleRects = new Rectangle[8];
++    private final Rectangle[] toggleRects = new Rectangle[Math.max(8, GfxOption.values().length)];
+     private final Rectangle[] keyRects = new Rectangle[16];
+     private final Rectangle[] sliderBars = new Rectangle[3];   // batang slider (dipakai buat hitung nilai)
+     private final Rectangle[] sliderHits = new Rectangle[3];   // area klik slider (sedikit lebih tinggi dari batang)
+@@ -136,6 +137,9 @@ public class SettingsUI {
+             else if (inside(toggleRects[3], e)) Main.setFullscreen(!Main.isFullscreen());
+             else if (inside(sliderHits[0], e)) { draggingSlider = 0; updateSlider(e.getX()); }
+         } else if (tab == 1) {
++            GfxOption[] all = GfxOption.values();
++            for (int i = 0; i < all.length; i++) if (inside(toggleRects[i], e)) gp.gfx.toggle(all[i]);
++        } else if (tab == 2) {
+             for (int i = 0; i < 3; i++) if (inside(sliderHits[i], e)) {
+                 draggingSlider = i;
+                 updateSlider(e.getX());
+@@ -149,12 +153,12 @@ public class SettingsUI {
+                 gp.refreshMusic();
+                 setStatus("Custom music removed.");
+             }
+-        } else if (tab == 2) {
++        } else if (tab == 3) {
+             if (inside(toggleRects[0], e)) setOption("game.damageNumbers", !GameSettings.showDamageNumbers());
+             else if (inside(toggleRects[1], e)) setOption("game.enemyHealthBars", !GameSettings.showEnemyHealthBars());
+             else if (inside(toggleRects[2], e)) setOption("game.minimap", !GameSettings.showMinimap());
+             else if (inside(toggleRects[3], e)) setOption("controls.mouseZoom", !GameSettings.mouseZoom());
+-        } else if (tab == 3) {
++        } else if (tab == 4) {
+             if (inside(resetKeysRect, e)) {
+                 gp.controls.reset();
+                 waitingKey = null;
+@@ -216,7 +220,7 @@ public class SettingsUI {
+         if (code == KeyEvent.VK_LEFT || code == KeyEvent.VK_A) tab = (tab + TABS.length - 1) % TABS.length;
+         else if (code == KeyEvent.VK_RIGHT || code == KeyEvent.VK_D) tab = (tab + 1) % TABS.length;
+         else if (tab == 0 && code >= KeyEvent.VK_1 && code <= KeyEvent.VK_4) gp.gfx.setQuality(code - KeyEvent.VK_1);
+-        else if (tab == 3 && (code == KeyEvent.VK_R)) {
++        else if (tab == 4 && (code == KeyEvent.VK_R)) {
+             gp.controls.reset();
+             setStatus("Controls restored to default.");
+         }
+@@ -350,8 +354,9 @@ public class SettingsUI {
+         g.drawLine(c.x + PAD, c.y + 32, c.x + c.width - PAD, c.y + 32);
+ 
+         if (tab == 0) drawDisplay(g, c);
+-        else if (tab == 1) drawAudio(g, c);
+-        else if (tab == 2) drawGameplay(g, c);
++        else if (tab == 1) drawGraphics(g, c);
++        else if (tab == 2) drawAudio(g, c);
++        else if (tab == 3) drawGameplay(g, c);
+         else drawControls(g, c);
+ 
+         if (statusTicks > 0) {
+@@ -394,6 +399,17 @@ public class SettingsUI {
+                 Math.round((zoom - 0.5f) / 1.5f * 100f), Math.round(zoom * 100f) + "%");
+     }
+ 
++    private void drawGraphics(Graphics2D g, Rectangle c) {
++        int x = c.x + PAD, w = c.width - PAD * 2, y = c.y + 44;
++        GfxOption[] all = GfxOption.values();
++        for (int i = 0; i < all.length; i++) {
++            toggle(g, i, x, y + i * ROW_STEP, w, all[i].label + (all[i].heavy ? "  (heavy)" : ""), gp.gfx.has(all[i]));
++        }
++        g.setFont(F_SMALL);
++        g.setColor(MUTED);
++        g.drawString("Laggy? Turn off the (heavy) ones first.", x, y + all.length * ROW_STEP + 12);
++    }
++
+     private void drawAudio(Graphics2D g, Rectangle c) {
+         int x = c.x + PAD, w = c.width - PAD * 2, y = c.y + 44;
+         slider(g, 0, x, y, w, "Master volume", null, GameSettings.masterVolume(), GameSettings.masterVolume() + "%");

@@ -86,6 +86,18 @@ public final class Renderer {
 
     public static String qualityName(int q) { return NAMES[q]; }
 
+    public boolean has(GfxOption o) { return enabled() && o.on(quality); }
+
+    /** Centang / hapus centang satu efek. Dari LOW, mencentang otomatis menyalakan mesin cahaya. */
+    public void toggle(GfxOption o) {
+        boolean next = !has(o);
+        if (!enabled()) {
+            setQuality(MEDIUM);
+            for (GfxOption x : GfxOption.values()) x.set(false);
+        }
+        o.set(next);
+    }
+
     /** F8: ULTRA -> HIGH -> MEDIUM -> LOW -> ULTRA */
     public void cycleQuality() {
         setQuality((quality + NAMES.length - 1) % NAMES.length);
@@ -99,6 +111,7 @@ public final class Renderer {
         lastLights.clear();
         particles.clear();
         GameSettings.saveGraphics(NAMES[quality]);
+        GfxOption.applyPreset(quality);
     }
 
     // ================================================================ frame
@@ -118,7 +131,7 @@ public final class Renderer {
         if (!enabled()) return screen;
         screenG = screen;
         // dunia dirender di resolusi asli game; pembesaran layar (125% / 150%) dikerjakan GPU, jadi tetap ringan
-        direct = quality != ULTRA;
+        direct = !(has(GfxOption.BLOOM) || has(GfxOption.REFLECTION) || has(GfxOption.BLUR));
         baseTx.setTransform(screen.getTransform());
         int ss = direct ? 1 : gp.frameScale;
         if (scene == null || bw != gp.screenWidth * ss) allocate(gp.screenWidth * ss, gp.screenHeight * ss);
@@ -284,7 +297,7 @@ public final class Renderer {
     public void water(Graphics2D g) {
         if (Fx.active != this) return;
         takeWorld(g);
-        if (direct || waterCount == 0) return;   // jalur GPU: air cukup dari WaterAnimator
+        if (direct || waterCount == 0 || !has(GfxOption.REFLECTION)) return;   // jalur GPU: air cukup dari WaterAnimator
         double k = worldTx.getScaleX();
         double tx = worldTx.getTranslateX(), ty = worldTx.getTranslateY();
         Arrays.fill(mask, (byte) 0);
@@ -587,8 +600,10 @@ public final class Renderer {
         if (direct) {
             tint();
         } else {
-            downsample();
-            buildBloom();
+            if (has(GfxOption.BLOOM) || has(GfxOption.BLUR)) {
+                downsample();
+                buildBloom();
+            }
             buildGrade();
             composite();
             screenG.drawImage(scene, 0, 0, gp.screenWidth, gp.screenHeight, null);
@@ -745,8 +760,9 @@ public final class Renderer {
         float s = (float) worldTx.getScaleX();
         float tx = (float) worldTx.getTranslateX(), ty = (float) worldTx.getTranslateY();
         float cloudAmt = outside ? 0.30f * sky.sun * (1f - wet) + 0.22f * wet : 0f;
-        float rays = outside && quality >= HIGH ? sky.golden : 0f;
-        float vig = 0.22f + 0.26f * sky.night;
+        float rays = outside && has(GfxOption.SUN_RAYS) ? sky.golden : 0f;
+        boolean fog = outside && has(GfxOption.FOG), moody = outside && has(GfxOption.MOODY);
+        float vig = has(GfxOption.VIGNETTE) ? 0.22f + 0.26f * sky.night : 0f;
         float flashR = flash * 0.75f, flashB = flash * 0.95f;
 
         for (int j = 0; j < lh; j++) {
@@ -781,6 +797,16 @@ public final class Renderer {
                     float haze = Math.max(0f, 1f - ny / 0.42f);
                     haze *= haze * (0.35f + 0.65f * sky.sun);
                     hr += haze * 14; hg += haze * 22; hb += haze * 34;
+                }
+                if (fog) {   // kabut: menebal ke atas, bergulung pelan
+                    float roll = 0.75f + 0.25f * (float) Math.sin(wx * 0.006 + wy * 0.009 + time * 0.25);
+                    float d = (0.35f + 0.65f * Math.max(0f, 1f - ny)) * roll * (1f - 0.55f * sky.night);
+                    r *= 1f - 0.16f * d; g *= 1f - 0.12f * d; b *= 1f - 0.14f * d;
+                    hr += d * 24; hg += d * 34; hb += d * 32;
+                }
+                if (moody) {   // mendung kehijauan ala shader Photon
+                    r *= 0.84f; g *= 0.95f; b *= 0.89f;
+                    hg += 5; hb += 3;
                 }
                 float dx = nx - 0.5f, dy = ny - 0.5f;
                 float edge = Math.max(0f, (dx * dx + dy * dy) * 2f - 0.12f);
@@ -845,10 +871,10 @@ public final class Renderer {
             bR[k] = dR[k] * f >> 8; bG[k] = dG[k] * f >> 8; bB[k] = dB[k] * f >> 8;
         }
         for (int pass = 0; pass < 2; pass++) { blur(bR, 4); blur(bG, 4); blur(bB, 4); }
-        for (int k = 0; k < aR.length; k++) {
+        if (has(GfxOption.BLOOM)) for (int k = 0; k < aR.length; k++) {
             aR[k] += bR[k] * 3 >> 2; aG[k] += bG[k] * 3 >> 2; aB[k] += bB[k] * 3 >> 2;
         }
-        if (quality == ULTRA) { blur(dR, 1); blur(dG, 1); blur(dB, 1); }
+        if (has(GfxOption.BLUR)) { blur(dR, 1); blur(dG, 1); blur(dB, 1); }
     }
 
     private void blur(int[] a, int r) {
@@ -891,7 +917,7 @@ public final class Renderer {
     private void composite() {
         final float dry = 294 - 30 * sky.night;
         final int sat = (int) (dry + (218 - dry) * wet);
-        final boolean dof = quality == ULTRA;
+        final boolean dof = has(GfxOption.BLUR);
         final float dofTop = outside ? 0.30f : 0.16f, dofBot = outside ? 0.84f : 0.90f;
         final int bands = Math.max(1, Math.min(16, Runtime.getRuntime().availableProcessors() * 2));
         IntStream.range(0, bands).parallel().forEach(band -> {

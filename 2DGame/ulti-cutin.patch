@@ -1,0 +1,260 @@
+diff --git a/2DGame/src/Entitas/Elf.java b/2DGame/src/Entitas/Elf.java
+index 192ccdd..2145ea0 100644
+--- a/2DGame/src/Entitas/Elf.java
++++ b/2DGame/src/Entitas/Elf.java
+@@ -237,6 +237,14 @@ public class Elf extends Entity {
+     }
+ 
+     private void startBloom(double wx, double wy) {
++        UltCutin.request(this, "ELF", "ELVEN BLOOM", sheet[0][0], null,
++        new java.awt.Color(40, 110, 60), () -> {
++            releaseBloom(wx, wy);
++            return true;
++        });
++    }
++
++    private void releaseBloom(double wx, double wy) {
+         beginCast(wx, wy);
+         bloomX = (int) wx;
+         bloomY = (int) wy;
+diff --git a/2DGame/src/Entitas/Hellflame.java b/2DGame/src/Entitas/Hellflame.java
+index 6149d36..a0d83fc 100644
+--- a/2DGame/src/Entitas/Hellflame.java
++++ b/2DGame/src/Entitas/Hellflame.java
+@@ -557,11 +557,20 @@ public class Hellflame extends Entity {
+     }
+ 
+     private boolean startFireTornado() {
++        if (look == null) look = HellflameLook.get();
++        UltCutin.request(this, "HELLFLAME", "FIRE TORNADO", look.idle[0][0], null,
++        new java.awt.Color(150, 46, 20), () -> {
++            releaseTornado();
++            return true;
++        });
++        return true;
++    }
++
++    private void releaseTornado() {
+         endAttack();
+         tornadoTick = 1;
+         moving = false;
+         caught.clear();
+-        return true;
+     }
+ 
+     public boolean isTornado() { return tornadoTick > 0; }
+diff --git a/2DGame/src/Entitas/KnifeThrower.java b/2DGame/src/Entitas/KnifeThrower.java
+index 6e13191..e79b9ad 100644
+--- a/2DGame/src/Entitas/KnifeThrower.java
++++ b/2DGame/src/Entitas/KnifeThrower.java
+@@ -183,11 +183,22 @@ public class KnifeThrower extends Entity {
+     private void attack() {
+         if (canCommandSkill(1) && findEnemy() != null) startHaste();      // otomatis begitu ada musuh
+         if (throwTick < 0) {
++            if (UltCutin.pending(this)) return;
+             Entity next = boomOrder != null && RoyalWizard.isLive(boomOrder) ? boomOrder : null;
+             boomOrder = null;
+             if (next == null && boomCooldown == 0 && unlocked(0)) next = findEnemy();   // skill didahulukan
+-            boomThrow = next != null;
+-            if (!boomThrow) {
++            boomThrow = false;
++            if (next != null) {
++                Entity foe = next;
++                UltCutin.request(this, "KNIFE THROWER", "EXPLOSIVE DAGGER", sheet[0][0], null,
++                new java.awt.Color(130, 70, 30), () -> {
++                    target = foe;
++                    boomThrow = true;
++                    throwTick = 0;
++                    return true;
++                });
++                return;
++            } else {
+                 if (cooldown > 0) return;
+                 next = findEnemy();
+                 if (next == null) return;
+diff --git a/2DGame/src/Entitas/Nyx.java b/2DGame/src/Entitas/Nyx.java
+index 69ffb88..37e2b81 100644
+--- a/2DGame/src/Entitas/Nyx.java
++++ b/2DGame/src/Entitas/Nyx.java
+@@ -557,13 +557,21 @@ public class Nyx extends Entity {
+     private boolean startFrenzy(Entity firstTarget) {
+         if (!gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(1)) return false;
+         if (!validEnemy(firstTarget) || !(firstTarget instanceof CastMarker || canSee(firstTarget))) return false;
++        UltCutin.request(this, "NYX", "FRENZY", look.idle[0][0], null,
++        new java.awt.Color(88, 40, 120), () -> {
++            releaseFrenzy(firstTarget);
++            return true;
++        });
++        return true;
++    }
++
++    private void releaseFrenzy(Entity firstTarget) {
+         attack.cancel();
+         frenzyCooldown = FRENZY_COOLDOWN;
+         frenzyFirstTarget = firstTarget;
+         frenzyCount = 0;
+         frenzyTick = 0;
+         setSkill(Skill.FRENZY);
+-        return true;
+     }
+ 
+     /** Satu musuh acak dari semua musuh yang kelihatan Nyx sekarang, atau null. */
+diff --git a/2DGame/src/Entitas/RoyalWizard.java b/2DGame/src/Entitas/RoyalWizard.java
+index 8fe61e6..85b976f 100644
+--- a/2DGame/src/Entitas/RoyalWizard.java
++++ b/2DGame/src/Entitas/RoyalWizard.java
+@@ -656,6 +656,14 @@ public class RoyalWizard extends Entity {
+     }
+ 
+     private void startMeteor(Entity t) {
++        UltCutin.request(this, "ELDRIN", "METEOR", look.idle[0], null,
++        new java.awt.Color(52, 60, 140), () -> {
++            releaseMeteor(t);
++            return true;
++        });
++    }
++
++    private void releaseMeteor(Entity t) {
+         resumeState = state;
+         state = State.METEOR;
+         meteorTimer = 0;
+diff --git a/2DGame/src/Entitas/SwordTaoist.java b/2DGame/src/Entitas/SwordTaoist.java
+index 37cf162..11f26a7 100644
+--- a/2DGame/src/Entitas/SwordTaoist.java
++++ b/2DGame/src/Entitas/SwordTaoist.java
+@@ -244,6 +244,14 @@ public class SwordTaoist extends Entity {
+     }
+ 
+     private void castFlurry(Entity target) {
++        UltCutin.request(this, "SWORD TAOIST", "DIVINE SWORD FLURRY", idle[0][0], null,
++        new java.awt.Color(30, 100, 120), () -> {
++            releaseFlurry(target);
++            return true;
++        });
++    }
++
++    private void releaseFlurry(Entity target) {
+         face(target.x - x, target.y - y);
+         flurry.cast(target, gearDir());
+         flurryCooldown = FLURRY_COOLDOWN;
+diff --git a/2DGame/src/Entitas/UltCutin.java b/2DGame/src/Entitas/UltCutin.java
+index dd47f6e..6f98bf1 100644
+--- a/2DGame/src/Entitas/UltCutin.java
++++ b/2DGame/src/Entitas/UltCutin.java
+@@ -21,7 +21,8 @@ import java.util.function.BooleanSupplier;
+  */
+ public final class UltCutin {
+ 
+-    private static final int LIFE = 100, SLIDE = 14, WAIT_MAX = 240;   // tick
++    private static final int LIFE = 100, SLIDE = 14;   // tick
++    private static final int HOLD = 40;   // game beku 1 detik (40 tick) sebelum ultinya keluar
+ 
+     private static final class Entry {
+         final Object owner;
+@@ -29,7 +30,7 @@ public final class UltCutin {
+         final BufferedImage pose, face;
+         final Color cloth;
+         final BooleanSupplier cast;     // true = ultinya benar-benar keluar
+-        int waited;
++        boolean done;   // ultinya sudah dikeluarkan
+ 
+         Entry(Object owner, String hero, String skill, BufferedImage pose, BufferedImage face, Color cloth, BooleanSupplier cast) {
+             this.owner = owner; this.hero = hero; this.skill = skill;
+@@ -58,24 +59,33 @@ public final class UltCutin {
+         return false;
+     }
+ 
++    /** Cut-in masih main dan ultinya belum keluar: game dibekukan. */
++    public static boolean holding() { return now != null && !now.done; }
++
++    /** Hero ini sudah minta ulti tapi ultinya belum keluar. */
++    static boolean pending(Object owner) {
++        if (now != null && now.owner == owner && !now.done) return true;
++        for (Entry e : QUEUE) if (e.owner == owner) return true;
++        return false;
++    }
++
+     public static void clear() {
+         QUEUE.clear();
+         now = null;
+     }
+ 
+     public static void tick() {
+-        if (now != null && ++age >= LIFE) now = null;
++        if (now != null) {
++            if (++age >= HOLD && !now.done) { now.done = true; now.cast.getAsBoolean(); }
++            if (age >= LIFE) now = null;
++        }
+         next();
+     }
+ 
+     private static void next() {
+         if (now != null) return;
+-        Entry e = QUEUE.peek();
+-        if (e == null) return;
+-        if (e.cast.getAsBoolean()) {
+-            now = QUEUE.poll();
+-            age = 0;
+-        } else if (++e.waited > WAIT_MAX) QUEUE.poll();     // keburu mati / sibuk kelamaan: batal
++        now = QUEUE.poll();
++        age = 0;
+     }
+ 
+     private static final Color INK = new Color(14, 6, 10), HOT = new Color(255, 122, 36), GOLD = new Color(255, 214, 110);
+@@ -167,11 +177,13 @@ public final class UltCutin {
+         in.dispose();
+ 
+         // ---- pose hero besar, keluar dari pecahan
+-        int size = e.pose.getWidth() * 2;
+-        int px = (int) (cx - size / 2.0 + (1 - k) * w * 0.2), py = (int) (h * 0.80) - JuggernautLook.FOOT_Y * 2 - age / 12;
++        BufferedImage pose = trim(e.pose);
++        int zoom = Math.max(1, (int) (h * 0.5f / pose.getHeight()));
++        int pw = pose.getWidth() * zoom, ph = pose.getHeight() * zoom;
++        int px = (int) (cx - pw / 2.0 + (1 - k) * w * 0.2), py = (int) (h * 0.80) - ph - age / 12;
+         Composite old = g.getComposite();
+         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) k));
+-        g.drawImage(e.pose, px, py, size, size, null);
++        g.drawImage(pose, px, py, pw, ph, null);
+ 
+         g.setComposite(old);
+ 
+@@ -193,10 +205,21 @@ public final class UltCutin {
+         g.dispose();
+     }
+ 
++    /** Buang pinggiran transparan supaya semua hero tampil sama besar. */
++    private static BufferedImage trim(BufferedImage img) {
++        int x0 = img.getWidth(), y0 = img.getHeight(), x1 = -1, y1 = -1;
++        for (int y = 0; y < img.getHeight(); y++)
++            for (int x = 0; x < img.getWidth(); x++)
++                if ((img.getRGB(x, y) >>> 24) > 20) {
++                    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
++                }
++        return x1 < 0 ? img : img.getSubimage(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
++    }
++
+     private static void text(Graphics2D g, String s, int cx, int y, int size, Color color) {
+         g.setFont(new Font(Font.MONOSPACED, Font.BOLD | Font.ITALIC, size));
+         FontMetrics fm = g.getFontMetrics();
+-        int x = cx - fm.stringWidth(s) / 2;
++        int x = Math.min(cx - fm.stringWidth(s) / 2, buffer.getWidth() - fm.stringWidth(s) - 6);   // nama panjang digeser, nggak kepotong
+         g.setColor(Color.BLACK);
+         g.drawString(s, x + 2, y + 2);
+         g.setColor(color);
+diff --git a/2DGame/src/Main/GamePanel.java b/2DGame/src/Main/GamePanel.java
+index 395bf11..c3f3f0a 100644
+--- a/2DGame/src/Main/GamePanel.java
++++ b/2DGame/src/Main/GamePanel.java
+@@ -1414,6 +1414,12 @@ public class GamePanel extends JPanel implements Runnable{
+ 
+ 	public void update() {
+ 		newTick = true;
++		// cut-in ultimate: semua beku dulu, ultinya keluar setelah animasinya tampil
++		if (Entitas.UltCutin.holding() && !mainMenu.active) {
++		    newTick = false;
++		    Entitas.UltCutin.tick();
++		    return;
++		}
+ 		if (heroSkillCommand != null) heroSkillCommand.update();
+ 		if (areaBanner != null && !mainMenu.active) areaBanner.update(); // harus sebelum updateMusic(): musik ngikut area
+ 		updateMusic(); // NEW: cek & ganti BGM sesuai state, jalan tiap frame

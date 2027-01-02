@@ -18,6 +18,7 @@ import javax.sound.sampled.AudioSystem;
 import javax.swing.JFileChooser;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
+import Gfx.GfxOption;
 import Gfx.Renderer;
 import Main.GamePanel;
 import Main.GameSettings;
@@ -35,12 +36,12 @@ public class SettingsUI {
     private static final int MARGIN = 24, TOP = 62, BOTTOM = 32, SIDE_W = 150, GAP = 14, PAD = 14;
     private static final int ROW_H = 32, ROW_STEP = 38, SLIDER_H = 54;
 
-    private static final String[] TABS = {"DISPLAY", "AUDIO", "GAMEPLAY", "CONTROLS"};
+    private static final String[] TABS = {"DISPLAY", "GRAPHICS", "AUDIO", "GAMEPLAY", "CONTROLS"};
     private static final String[] QUALITY_INFO = {
         "Classic look, no lighting engine. Lightest option.",
-        "Day / night lighting, shadows, bloom and particles.",
-        "Medium + water reflections and sun rays.",
-        "High + depth-of-field blur. Heaviest option."
+        "Day / night light, shadows, fog. Light.",
+        "Medium + sun rays. Still light.",
+        "High + bloom, reflections, blur. Heaviest."
     };
 
     // ── palet: sama dengan BackpackUI ──
@@ -78,7 +79,7 @@ public class SettingsUI {
     private Rectangle closeRect, importRect, removeMusicRect, resetKeysRect;
     private final Rectangle[] tabRects = new Rectangle[TABS.length];
     private final Rectangle[] qualityRects = new Rectangle[4];
-    private final Rectangle[] toggleRects = new Rectangle[8];
+    private final Rectangle[] toggleRects = new Rectangle[Math.max(8, GfxOption.values().length)];
     private final Rectangle[] keyRects = new Rectangle[16];
     private final Rectangle[] sliderBars = new Rectangle[3];   // batang slider (dipakai buat hitung nilai)
     private final Rectangle[] sliderHits = new Rectangle[3];   // area klik slider (sedikit lebih tinggi dari batang)
@@ -136,6 +137,9 @@ public class SettingsUI {
             else if (inside(toggleRects[3], e)) Main.setFullscreen(!Main.isFullscreen());
             else if (inside(sliderHits[0], e)) { draggingSlider = 0; updateSlider(e.getX()); }
         } else if (tab == 1) {
+            GfxOption[] all = GfxOption.values();
+            for (int i = 0; i < all.length; i++) if (inside(toggleRects[i], e)) gp.gfx.toggle(all[i]);
+        } else if (tab == 2) {
             for (int i = 0; i < 3; i++) if (inside(sliderHits[i], e)) {
                 draggingSlider = i;
                 updateSlider(e.getX());
@@ -149,12 +153,12 @@ public class SettingsUI {
                 gp.refreshMusic();
                 setStatus("Custom music removed.");
             }
-        } else if (tab == 2) {
+        } else if (tab == 3) {
             if (inside(toggleRects[0], e)) setOption("game.damageNumbers", !GameSettings.showDamageNumbers());
             else if (inside(toggleRects[1], e)) setOption("game.enemyHealthBars", !GameSettings.showEnemyHealthBars());
             else if (inside(toggleRects[2], e)) setOption("game.minimap", !GameSettings.showMinimap());
             else if (inside(toggleRects[3], e)) setOption("controls.mouseZoom", !GameSettings.mouseZoom());
-        } else if (tab == 3) {
+        } else if (tab == 4) {
             if (inside(resetKeysRect, e)) {
                 gp.controls.reset();
                 waitingKey = null;
@@ -216,7 +220,7 @@ public class SettingsUI {
         if (code == KeyEvent.VK_LEFT || code == KeyEvent.VK_A) tab = (tab + TABS.length - 1) % TABS.length;
         else if (code == KeyEvent.VK_RIGHT || code == KeyEvent.VK_D) tab = (tab + 1) % TABS.length;
         else if (tab == 0 && code >= KeyEvent.VK_1 && code <= KeyEvent.VK_4) gp.gfx.setQuality(code - KeyEvent.VK_1);
-        else if (tab == 3 && (code == KeyEvent.VK_R)) {
+        else if (tab == 4 && (code == KeyEvent.VK_R)) {
             gp.controls.reset();
             setStatus("Controls restored to default.");
         }
@@ -350,8 +354,9 @@ public class SettingsUI {
         g.drawLine(c.x + PAD, c.y + 32, c.x + c.width - PAD, c.y + 32);
 
         if (tab == 0) drawDisplay(g, c);
-        else if (tab == 1) drawAudio(g, c);
-        else if (tab == 2) drawGameplay(g, c);
+        else if (tab == 1) drawGraphics(g, c);
+        else if (tab == 2) drawAudio(g, c);
+        else if (tab == 3) drawGameplay(g, c);
         else drawControls(g, c);
 
         if (statusTicks > 0) {
@@ -392,6 +397,17 @@ public class SettingsUI {
         float zoom = GameSettings.defaultZoom();
         slider(g, 0, x, ry + ROW_STEP * 4 + 6, w, "Default zoom", "50% - 200%",
                 Math.round((zoom - 0.5f) / 1.5f * 100f), Math.round(zoom * 100f) + "%");
+    }
+
+    private void drawGraphics(Graphics2D g, Rectangle c) {
+        int x = c.x + PAD, w = c.width - PAD * 2, y = c.y + 44;
+        GfxOption[] all = GfxOption.values();
+        for (int i = 0; i < all.length; i++) {
+            toggle(g, i, x, y + i * ROW_STEP, w, all[i].label + (all[i].heavy ? "  (heavy)" : ""), gp.gfx.has(all[i]));
+        }
+        g.setFont(F_SMALL);
+        g.setColor(MUTED);
+        g.drawString("Laggy? Turn off the (heavy) ones first.", x, y + all.length * ROW_STEP + 12);
     }
 
     private void drawAudio(Graphics2D g, Rectangle c) {

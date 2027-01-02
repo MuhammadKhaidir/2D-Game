@@ -557,13 +557,21 @@ public class Nyx extends Entity {
     private boolean startFrenzy(Entity firstTarget) {
         if (!gp.heroRoster.gear(Main.HeroRoster.Hero.NYX).unlocked(1)) return false;
         if (!validEnemy(firstTarget) || !(firstTarget instanceof CastMarker || canSee(firstTarget))) return false;
+        UltCutin.request(this, "NYX", "FRENZY", look.idle[0][0], null,
+        new java.awt.Color(88, 40, 120), () -> {
+            releaseFrenzy(firstTarget);
+            return true;
+        });
+        return true;
+    }
+
+    private void releaseFrenzy(Entity firstTarget) {
         attack.cancel();
         frenzyCooldown = FRENZY_COOLDOWN;
         frenzyFirstTarget = firstTarget;
         frenzyCount = 0;
         frenzyTick = 0;
         setSkill(Skill.FRENZY);
-        return true;
     }
 
     /** Satu musuh acak dari semua musuh yang kelihatan Nyx sekarang, atau null. */

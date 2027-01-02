@@ -21,7 +21,8 @@ import java.util.function.BooleanSupplier;
  */
 public final class UltCutin {
 
-    private static final int LIFE = 100, SLIDE = 14, WAIT_MAX = 240;   // tick
+    private static final int LIFE = 100, SLIDE = 14;   // tick
+    private static final int HOLD = 40;   // game beku 1 detik (40 tick) sebelum ultinya keluar
 
     private static final class Entry {
         final Object owner;
@@ -29,7 +30,7 @@ public final class UltCutin {
         final BufferedImage pose, face;
         final Color cloth;
         final BooleanSupplier cast;     // true = ultinya benar-benar keluar
-        int waited;
+        boolean done;   // ultinya sudah dikeluarkan
 
         Entry(Object owner, String hero, String skill, BufferedImage pose, BufferedImage face, Color cloth, BooleanSupplier cast) {
             this.owner = owner; this.hero = hero; this.skill = skill;
@@ -58,24 +59,33 @@ public final class UltCutin {
         return false;
     }
 
+    /** Cut-in masih main dan ultinya belum keluar: game dibekukan. */
+    public static boolean holding() { return now != null && !now.done; }
+
+    /** Hero ini sudah minta ulti tapi ultinya belum keluar. */
+    static boolean pending(Object owner) {
+        if (now != null && now.owner == owner && !now.done) return true;
+        for (Entry e : QUEUE) if (e.owner == owner) return true;
+        return false;
+    }
+
     public static void clear() {
         QUEUE.clear();
         now = null;
     }
 
     public static void tick() {
-        if (now != null && ++age >= LIFE) now = null;
+        if (now != null) {
+            if (++age >= HOLD && !now.done) { now.done = true; now.cast.getAsBoolean(); }
+            if (age >= LIFE) now = null;
+        }
         next();
     }
 
     private static void next() {
         if (now != null) return;
-        Entry e = QUEUE.peek();
-        if (e == null) return;
-        if (e.cast.getAsBoolean()) {
-            now = QUEUE.poll();
-            age = 0;
-        } else if (++e.waited > WAIT_MAX) QUEUE.poll();     // keburu mati / sibuk kelamaan: batal
+        now = QUEUE.poll();
+        age = 0;
     }
 
     private static final Color INK = new Color(14, 6, 10), HOT = new Color(255, 122, 36), GOLD = new Color(255, 214, 110);
@@ -167,11 +177,13 @@ public final class UltCutin {
         in.dispose();
 
         // ---- pose hero besar, keluar dari pecahan
-        int size = e.pose.getWidth() * 2;
-        int px = (int) (cx - size / 2.0 + (1 - k) * w * 0.2), py = (int) (h * 0.80) - JuggernautLook.FOOT_Y * 2 - age / 12;
+        BufferedImage pose = trim(e.pose);
+        int zoom = Math.max(1, (int) (h * 0.5f / pose.getHeight()));
+        int pw = pose.getWidth() * zoom, ph = pose.getHeight() * zoom;
+        int px = (int) (cx - pw / 2.0 + (1 - k) * w * 0.2), py = (int) (h * 0.80) - ph - age / 12;
         Composite old = g.getComposite();
         g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) k));
-        g.drawImage(e.pose, px, py, size, size, null);
+        g.drawImage(pose, px, py, pw, ph, null);
 
         g.setComposite(old);
 
@@ -193,10 +205,21 @@ public final class UltCutin {
         g.dispose();
     }
 
+    /** Buang pinggiran transparan supaya semua hero tampil sama besar. */
+    private static BufferedImage trim(BufferedImage img) {
+        int x0 = img.getWidth(), y0 = img.getHeight(), x1 = -1, y1 = -1;
+        for (int y = 0; y < img.getHeight(); y++)
+            for (int x = 0; x < img.getWidth(); x++)
+                if ((img.getRGB(x, y) >>> 24) > 20) {
+                    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+                }
+        return x1 < 0 ? img : img.getSubimage(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    }
+
     private static void text(Graphics2D g, String s, int cx, int y, int size, Color color) {
         g.setFont(new Font(Font.MONOSPACED, Font.BOLD | Font.ITALIC, size));
         FontMetrics fm = g.getFontMetrics();
-        int x = cx - fm.stringWidth(s) / 2;
+        int x = Math.min(cx - fm.stringWidth(s) / 2, buffer.getWidth() - fm.stringWidth(s) - 6);   // nama panjang digeser, nggak kepotong
         g.setColor(Color.BLACK);
         g.drawString(s, x + 2, y + 2);
         g.setColor(color);

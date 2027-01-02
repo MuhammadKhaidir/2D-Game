@@ -1,0 +1,23 @@
+diff --git a/2DGame/src/Gfx/GfxOption.java b/2DGame/src/Gfx/GfxOption.java
+index a5744f6..b12bc04 100644
+--- a/2DGame/src/Gfx/GfxOption.java
++++ b/2DGame/src/Gfx/GfxOption.java
+@@ -5,8 +5,8 @@ import Main.GameSettings;
+ /** Daftar efek grafik. Efek baru: tambah satu baris di sini, centangnya muncul sendiri di tab GRAPHICS. */
+ public enum GfxOption {
+     //    key          label                        berat  preset minimal
+-    FOG       ("fog",        "Atmospheric fog",          false, 1),
+-    MOODY     ("moody",      "Moody green tone",         false, 1),
++    FOG       ("photonFog",  "Photon: atmospheric fog",  false, 9),
++    MOODY     ("photonTone", "Photon: moody green tone", false, 9),
+     VIGNETTE  ("vignette",   "Vignette",                 false, 1),
+     SUN_RAYS  ("sunRays",    "Sun rays (dawn / dusk)",   false, 2),
+     BLOOM     ("bloom",      "Bloom",                    true,  3),
+@@ -37,6 +37,6 @@ public enum GfxOption {
+     }
+ 
+     public static void applyPreset(int quality) {
+-        for (GfxOption o : values()) o.set(quality >= o.preset);
++        for (GfxOption o : values()) if (o.preset <= 3) o.set(quality >= o.preset);   // 9 = pilihan sendiri, preset tidak mengubahnya
+     }
+ }

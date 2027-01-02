@@ -656,6 +656,14 @@ public class RoyalWizard extends Entity {
     }
 
     private void startMeteor(Entity t) {
+        UltCutin.request(this, "ELDRIN", "METEOR", look.idle[0], null,
+        new java.awt.Color(52, 60, 140), () -> {
+            releaseMeteor(t);
+            return true;
+        });
+    }
+
+    private void releaseMeteor(Entity t) {
         resumeState = state;
         state = State.METEOR;
         meteorTimer = 0;

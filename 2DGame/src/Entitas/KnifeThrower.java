@@ -183,11 +183,22 @@ public class KnifeThrower extends Entity {
     private void attack() {
         if (canCommandSkill(1) && findEnemy() != null) startHaste();      // otomatis begitu ada musuh
         if (throwTick < 0) {
+            if (UltCutin.pending(this)) return;
             Entity next = boomOrder != null && RoyalWizard.isLive(boomOrder) ? boomOrder : null;
             boomOrder = null;
             if (next == null && boomCooldown == 0 && unlocked(0)) next = findEnemy();   // skill didahulukan
-            boomThrow = next != null;
-            if (!boomThrow) {
+            boomThrow = false;
+            if (next != null) {
+                Entity foe = next;
+                UltCutin.request(this, "KNIFE THROWER", "EXPLOSIVE DAGGER", sheet[0][0], null,
+                new java.awt.Color(130, 70, 30), () -> {
+                    target = foe;
+                    boomThrow = true;
+                    throwTick = 0;
+                    return true;
+                });
+                return;
+            } else {
                 if (cooldown > 0) return;
                 next = findEnemy();
                 if (next == null) return;

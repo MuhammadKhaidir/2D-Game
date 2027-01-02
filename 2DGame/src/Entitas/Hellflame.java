@@ -557,11 +557,20 @@ public class Hellflame extends Entity {
     }
 
     private boolean startFireTornado() {
+        if (look == null) look = HellflameLook.get();
+        UltCutin.request(this, "HELLFLAME", "FIRE TORNADO", look.idle[0][0], null,
+        new java.awt.Color(150, 46, 20), () -> {
+            releaseTornado();
+            return true;
+        });
+        return true;
+    }
+
+    private void releaseTornado() {
         endAttack();
         tornadoTick = 1;
         moving = false;
         caught.clear();
-        return true;
     }
 
     public boolean isTornado() { return tornadoTick > 0; }

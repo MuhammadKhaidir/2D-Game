@@ -237,6 +237,14 @@ public class Elf extends Entity {
     }
 
     private void startBloom(double wx, double wy) {
+        UltCutin.request(this, "ELF", "ELVEN BLOOM", sheet[0][0], null,
+        new java.awt.Color(40, 110, 60), () -> {
+            releaseBloom(wx, wy);
+            return true;
+        });
+    }
+
+    private void releaseBloom(double wx, double wy) {
         beginCast(wx, wy);
         bloomX = (int) wx;
         bloomY = (int) wy;

@@ -244,6 +244,14 @@ public class SwordTaoist extends Entity {
     }
 
     private void castFlurry(Entity target) {
+        UltCutin.request(this, "SWORD TAOIST", "DIVINE SWORD FLURRY", idle[0][0], null,
+        new java.awt.Color(30, 100, 120), () -> {
+            releaseFlurry(target);
+            return true;
+        });
+    }
+
+    private void releaseFlurry(Entity target) {
         face(target.x - x, target.y - y);
         flurry.cast(target, gearDir());
         flurryCooldown = FLURRY_COOLDOWN;
