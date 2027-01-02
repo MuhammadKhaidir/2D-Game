@@ -24,10 +24,10 @@ public class TombSkullJuggernaut extends Skeleton {
     public TombSkullJuggernaut(GamePanel gp) {
         super(gp);
         if (walk == null) {
-            walk = ZombieJuggernaut.load("SkullJuggernaut", "walk", 6);
+            walk = ZombieJuggernaut.load("SkullJuggernaut", "walk", SkullJuggernaut.WALK_FRAMES);
             attack = ZombieJuggernaut.load("SkullJuggernaut", "attack", SkullJuggernaut.ATTACK_TICKS.length);
             death = ZombieJuggernaut.load("SkullJuggernaut", "death", 6);
-            idle = ZombieJuggernaut.load("SkullJuggernaut", "idle", 4);
+            idle = ZombieJuggernaut.load("SkullJuggernaut", "idle", SkullJuggernaut.IDLE_FRAMES);
         }
         maxLife = life = HP;
         getExpValue = 300;
@@ -80,16 +80,17 @@ public class TombSkullJuggernaut extends Skeleton {
 
         moving = true;
         face(dx, dy);
-        if (++tick < SkullJuggernaut.WALK_TICKS[frame]) return;
-        accX += dx / dist * SkullJuggernaut.WALK_STEP[frame];
-        accY += dy / dist * SkullJuggernaut.WALK_STEP[frame];
+        accX += dx / dist * SkullJuggernaut.WALK_PACE;
+        accY += dy / dist * SkullJuggernaut.WALK_PACE;
         int stepX = (int) accX, stepY = (int) accY;
         accX -= stepX;
         accY -= stepY;
         if (free(stepX, 0)) x += stepX;
         if (free(0, stepY)) y += stepY;
-        tick = 0;
-        frame = (frame + 1) % 6;
+        if (++tick >= SkullJuggernaut.FRAME_TICKS) {
+            tick = 0;
+            frame = (frame + 1) % SkullJuggernaut.WALK_FRAMES;
+        }
     }
 
     private Entity target() {
@@ -114,9 +115,12 @@ public class TombSkullJuggernaut extends Skeleton {
                 solidArea.width, solidArea.height));
     }
 
+    /** Sama kayak SkullJuggernaut.face: ada jeda ambang biar gak kedip waktu jalan serong. */
     private void face(double dx, double dy) {
-        if (Math.abs(dx) > Math.abs(dy)) direction = dx > 0 ? "right" : "left";
-        else direction = dy > 0 ? "down" : "up";
+        boolean side = "left".equals(direction) || "right".equals(direction);
+        double ax = Math.abs(dx), ay = Math.abs(dy);
+        if (side ? ay > ax * 1.25 : ax <= ay * 1.25) direction = dy > 0 ? "down" : "up";
+        else direction = dx > 0 ? "right" : "left";
     }
 
     private int row() {
@@ -180,7 +184,7 @@ public class TombSkullJuggernaut extends Skeleton {
         int cx = x + ox + ts / 2, foot = footY() + oy;
         BufferedImage img = !alive ? death[row()][Math.min(5, dying / 8)]
                 : attacking ? attack[row()][Math.min(SkullJuggernaut.ATTACK_TICKS.length - 1, frame)]
-                : moving ? walk[row()][frame] : idle[row()][clock / 12 % 4];
+                : moving ? walk[row()][frame] : idle[row()][clock / 6 % SkullJuggernaut.IDLE_FRAMES];
         if (img == null) return;
         float alpha = alive ? 1f : Math.min(1f, (linger - dying) / 40f);
 

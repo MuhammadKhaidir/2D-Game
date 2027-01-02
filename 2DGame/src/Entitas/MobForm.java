@@ -301,7 +301,9 @@ public final class MobForm {
             img = f[Math.min(f.length - 1, p.attackTotalTimer * f.length / 20)];
         } else {
             BufferedImage[] f = p.isMoving ? walk[d] : idle[d];
-            img = f[(clock / (p.isMoving ? 7 : 18)) % f.length];
+            // sheet rapat (Skull Juggernaut): satu putaran jalan tetap selama versi 6 frame
+            img = p.isMoving && f.length > 8 ? f[clock * f.length / 42 % f.length]
+                    : f[(clock / (p.isMoving ? 7 : 18)) % f.length];
         }
         if (img == null) return;
 

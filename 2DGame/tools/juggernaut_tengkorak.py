@@ -180,7 +180,7 @@ def panggul(pts):
     tube(pts, [(0, 40.5, -5.2), (0, 37.0, -3.4)], [1.1, 0.5], seed=96)                         # tulang ekor
 
 
-def arm(pts, side, target):
+def arm(pts, side, target, elbow=None):
     sh = V3(24.5 * side, 76, -0.5)
     el, hand = G.ik(sh, target, 23, 21, (0.8 * side, -0.15, -0.65))
     up, fo = G.nz(el - sh), G.nz(hand - el)
@@ -218,7 +218,7 @@ def arm(pts, side, target):
     return hand + fo * 2.5
 
 
-def leg(pts, side, hip, foot):
+def leg(pts, side, hip, foot, flat=False):
     root = V3(10 * side, hip, 0)
     ankle = V3(*foot) + V3(0, 7, 0)
     knee, ankle = G.ik(root, ankle, 19, 19.5, (0.25 * side, 0, 1))
@@ -272,7 +272,7 @@ NAIK = 1.0
 MATA = [(-4.3, 98.3 + NAIK, 9.2), (4.3, 98.3 + NAIK, 9.2)]
 
 
-def head(out, sway, roar, chin=0.0):
+def head(out, sway, roar, chin=0.0, flow=None):
     for i, y in enumerate((83.6, 86.4, 89.2, 92.0)):                                           # ruas leher
         vertebra(out, y, 2.7, 50 + i)
     pts = G.Cloud()
@@ -553,10 +553,78 @@ def langkah(i):
     return r, l, kw
 
 
+# ------------------------------------------------------------------ frame sisipan biar gerakannya mulus
+TIK = 3                                              # lama tiap frame di game (SkullJuggernaut.FRAME_TICKS)
+LANGKAH_PX = (5.44, 6.8, 6.8, 5.44, 6.8, 6.8)        # jarak maju antar pose kunci; total 38.08 px per 60 tick
+def campur(k, t):
+    """Catmull-Rom antara k[1] dan k[2] untuk angka / tuple / array bersarang; tipe lain ikut k[1]."""
+    p0, a, b, p3 = k
+    if isinstance(a, bool) or a is None or isinstance(a, str):
+        return a
+    if isinstance(a, (int, float, np.ndarray, np.floating, np.integer)):
+        return 0.5 * (2 * a + (b - p0) * t + (2 * p0 - 5 * a + 4 * b - p3) * t * t + (3 * a - p0 - 3 * b + p3) * t ** 3)
+    if not (len(p0) == len(a) == len(b) == len(p3)):
+        return a
+    return tuple(campur(q, t) for q in zip(p0, a, b, p3))
+
+
+def lurus(a, b, t):
+    if isinstance(a, bool) or a is None or isinstance(a, str):
+        return a
+    if isinstance(a, (int, float, np.ndarray, np.floating, np.integer)):
+        return a + (b - a) * t
+    if len(a) != len(b):
+        return a
+    return tuple(lurus(x, y, t) for x, y in zip(a, b))
+
+
+def antara(kunci, i, t, putar, halus=True):
+    """Satu pose di antara kunci[i] dan kunci[i+1]. Kaki selalu linear supaya telapak yang menapak gak meluncur."""
+    n = len(kunci)
+    idx = [(i + d) % n if putar else min(max(i + d, 0), n - 1) for d in (-1, 0, 1, 2)]
+    q = [kunci[j] for j in idx]
+    out = dict(q[1])
+    for key in set(q[1]) | set(q[2]):
+        nol = (0.0, 0.0) if key == "skirt" else 0.0
+        v = [p.get(key, q[1].get(key, nol)) for p in q]
+        if key not in q[1] and not isinstance(q[2][key], (int, float)):
+            continue
+        if key in ("foot_l", "foot_r") or not halus:
+            out[key] = lurus(v[1], v[2], t)
+        else:
+            out[key] = campur(v, t)
+    if out.get("axe") is not None:                   # gagang tetap nempel di tangan
+        _, u, b = out["axe"]
+        u = G.nz(u)
+        out["axe"] = (tuple(V3(*out["hand_r"]) + u * 13), tuple(u), tuple(b))
+    if "edge" in out:
+        (tw, ln, uw), frames = out["edge"]
+        out["edge"] = ((tw, ln, G.nz(uw)), frames)
+    return out
+
+
+def jalan(kunci):
+    """20 frame: lama tiap pose kunci sebanding jarak majunya, jadi kecepatannya rata (gak nyendat)."""
+    waktu = np.cumsum((0,) + LANGKAH_PX) / sum(LANGKAH_PX) * 60
+    out = []
+    for tik in range(0, 60, TIK):
+        k = int(np.searchsorted(waktu, tik, side="right")) - 1
+        out.append(antara(kunci, k, (tik - waktu[k]) / (waktu[k + 1] - waktu[k]), True))
+    return out
+
+
 def poses_tengkorak(asli):
     def diam_jalan(anim):
         if anim == "attack":                  # persis pose skill 3 Juggernaut (Hantaman Bumi), 8 frame
             return asli("smash")
+        if anim == "idle":
+            k = kunci_diam_jalan(anim)
+            return [antara(k, i // 2, (i % 2) / 2, True) for i in range(8)]
+        if anim == "walk":
+            return jalan(kunci_diam_jalan(anim))
+        return asli(anim)
+
+    def kunci_diam_jalan(anim):
         if anim not in ("idle", "walk"):
             return asli(anim)
         out = []
@@ -584,6 +652,7 @@ def pasang(modul):
     G.SCALE, G.STEP = SKALA, 0.3
     G.arm, G.leg, G.skirt, G.torso, G.mantle, G.head = arm, leg, rok, torso, mantle, head
     G.FACE_PTS, G.render = MATA, render
+    G.pixelize = lambda img: img                  # sheet walk tengkorak sudah pixel art sendiri
     G.poses = poses_tengkorak(G.poses)
     G.build = miring(G.build)
 

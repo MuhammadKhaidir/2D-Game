@@ -70,7 +70,7 @@ public class ZombieJuggernaut extends Entity {
 
     protected ZombieJuggernaut(GamePanel gp, String name, String folder) {
         super(gp);
-        walk = load(folder, "walk", WALK_FRAMES);
+        walk = load(folder, "walk", walkFrames());
         attack = load(folder, "attack", attackFrames());
         death = load(folder, "death", deathFrames());
         idle = idleFrames() > 0 ? load(folder, "idle", idleFrames()) : null;
@@ -185,7 +185,7 @@ public class ZombieJuggernaut extends Entity {
                 face(raidPath.faceDX, raidPath.faceDY);
             }
             moving = true;
-            if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
+            if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % walkFrames(); }
             return;
         }
         double mx = dx / dist * pace, my = dy / dist * pace;
@@ -199,16 +199,23 @@ public class ZombieJuggernaut extends Entity {
         if (stepY != 0 && !blocked(x, y + stepY)) { y += stepY; moved = true; }
         if (!moved && (stepX != 0 || stepY != 0)) {       // kejepit tembok: coba geser diagonal
             int sx = Integer.signum((int) Math.round(mx * 100)), sy = Integer.signum((int) Math.round(my * 100));
-            if (Math.abs(dx) >= Math.abs(dy) && !blocked(x, y + sy * 2)) { y += sy * 2; moved = true; }
-            else if (!blocked(x + sx * 2, y)) { x += sx * 2; moved = true; }
+            if (Math.abs(dx) >= Math.abs(dy) && !blocked(x, y + sy * nudge())) { y += sy * nudge(); moved = true; }
+            else if (!blocked(x + sx * nudge(), y)) { x += sx * nudge(); moved = true; }
         }
         boolean still = stepX == 0 && stepY == 0;           // tick tanpa geser 1 px (termasuk jeda kaki) tetap dihitung jalan
         moving = moved || still;
         if (moved || still) {
             if (moved) face(mx, my);
-            if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
+            if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % walkFrames(); }
         }
     }
+
+    /** Geseran samping (px) waktu kejepit. */
+    protected int nudge() { return 2; }
+
+    protected int walkFrames() { return WALK_FRAMES; }
+
+    protected int idleTicks() { return 12; }
 
     /** Lama frame jalan ke-f. */
     protected int walkFrameTicks(int f) { return WALK_TICKS; }
@@ -250,7 +257,7 @@ public class ZombieJuggernaut extends Entity {
         healFxTimer = 50;
     }
 
-    private void face(double dx, double dy) {
+    protected void face(double dx, double dy) {
         if (Math.abs(dx) > Math.abs(dy)) direction = dx > 0 ? "right" : "left";
         else direction = dy > 0 ? "down" : "up";
     }
@@ -316,7 +323,7 @@ public class ZombieJuggernaut extends Entity {
         y += stepY;
         face(dx, dy);
         moving = true;
-        if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % WALK_FRAMES; }
+        if (++tick >= walkFrameTicks(frame)) { tick = 0; frame = (frame + 1) % walkFrames(); }
     }
 
     private void newGoal() {
@@ -413,8 +420,8 @@ public class ZombieJuggernaut extends Entity {
             alpha = Math.min(1f, (deathFrames() * deathTicks() + lieTicks() + fadeOutTicks() - timer) / (float) fadeOutTicks());
         } else {
             img = state == State.ATTACK ? attack[row][Math.min(attackFrames() - 1, frame)]
-                    : idle != null && !moving ? idle[row][clock / 12 % idle[row].length]
-                    : walk[row][frame % WALK_FRAMES];
+                    : idle != null && !moving ? idle[row][clock / idleTicks() % idle[row].length]
+                    : walk[row][frame % walkFrames()];
             alpha = fade / (float) FADE_TICKS;
         }
         if (img == null) return;

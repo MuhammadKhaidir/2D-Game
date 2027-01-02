@@ -11,12 +11,37 @@ import bahan.WorldGen;
 public class SkullJuggernaut extends ZombieJuggernaut {
 
     public SkullJuggernaut(GamePanel gp) {
-        super(gp, "skull juggernaut", "SkullJuggernaut");
+        this(gp, "skull juggernaut", "SkullJuggernaut");
         maxLife = life = 2000;   // Giant Skeleton (nerf). Troll & mata merah pakai constructor di bawah, HP-nya tidak berubah
     }
 
     protected SkullJuggernaut(GamePanel gp, String name, String folder) {
         super(gp, name, folder);
+    }
+
+    /** true = sheet jalan & diam rapat (banyak frame sisipan). Troll masih pakai sheet lamanya. */
+    protected boolean smooth() { return true; }
+
+    // Harus cocok dengan tools/juggernaut_tengkorak.py
+    static final int FRAME_TICKS = 3, WALK_FRAMES = 20, IDLE_FRAMES = 8;
+    static final double WALK_PACE = 38.08 / 60;                                   // px per tick, rata
+
+    @Override
+    protected int walkFrames() { return smooth() ? WALK_FRAMES : super.walkFrames(); }
+
+    @Override
+    protected int idleTicks() { return smooth() ? 6 : super.idleTicks(); }
+
+    @Override
+    protected int nudge() { return smooth() ? 1 : super.nudge(); }
+
+    /** Jalan serong: arah hadap baru ganti kalau sumbu lainnya jelas lebih dominan, biar gak kedip-kedip. */
+    @Override
+    protected void face(double dx, double dy) {
+        boolean side = "left".equals(direction) || "right".equals(direction);
+        double ax = Math.abs(dx), ay = Math.abs(dy);
+        if (side ? ay > ax * 1.25 : ax <= ay * 1.25) direction = dy > 0 ? "down" : "up";
+        else direction = dx > 0 ? "right" : "left";
     }
 
     @Override
@@ -47,16 +72,11 @@ public class SkullJuggernaut extends ZombieJuggernaut {
 
     private final JuggernautImpactFx impact = new JuggernautImpactFx();
 
-    // Jalan berat: frame 0 & 3 = kaki menghantam (ditahan). Badan cuma maju pas frame ganti, sejauh geseran kaki tumpu
-    // di sprite (selisih z di TAPAK x SKALA 0.68), jadi kaki yang menapak gak meluncur. Total 38 px per 60 tick.
-    static final int[] WALK_TICKS = { 14, 9, 7, 14, 9, 7 };
-    static final double[] WALK_STEP = { 5.44, 6.8, 6.8, 5.44, 6.8, 6.8 };   // maju saat keluar dari frame ini
+    @Override
+    protected int walkFrameTicks(int f) { return FRAME_TICKS; }
 
     @Override
-    protected int walkFrameTicks(int f) { return WALK_TICKS[f]; }
-
-    @Override
-    protected double walkPace(int f, int tick) { return tick >= WALK_TICKS[f] - 1 ? WALK_STEP[f] : 0; }
+    protected double walkPace(int f, int tick) { return WALK_PACE; }
 
     @Override
     protected int attackFrames() { return ATTACK_TICKS.length; }
@@ -100,7 +120,7 @@ public class SkullJuggernaut extends ZombieJuggernaut {
     }
 
     @Override
-    protected int idleFrames() { return 4; }
+    protected int idleFrames() { return IDLE_FRAMES; }
 
     @Override
     protected int deathFrames() { return 6; }

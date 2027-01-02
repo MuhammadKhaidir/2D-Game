@@ -17,6 +17,22 @@ public class Troll extends SkullJuggernaut {
     // ujung pentungan di tanah per arah (depan, belakang, kiri, kanan): efek hantaman ikut ayunan lurus
     private static final int[][] TITIK_PUKUL = { { -21, 18 }, { 21, -18 }, { -70, -5 }, { 70, 5 } };
 
+    // sheet troll masih 6 frame jalan & 7 frame attack, langkahnya berat per frame (total 38 px per 60 tick)
+    private static final int[] JALAN_TICKS = { 14, 9, 7, 14, 9, 7 };
+    private static final double[] JALAN_MAJU = { 5.44, 6.8, 6.8, 5.44, 6.8, 6.8 };
+
+    @Override
+    protected boolean smooth() { return false; }
+
+    @Override
+    protected int walkFrameTicks(int f) { return JALAN_TICKS[f]; }
+
+    @Override
+    protected double walkPace(int f, int tick) { return tick >= JALAN_TICKS[f] - 1 ? JALAN_MAJU[f] : 0; }
+
+    @Override
+    protected int idleFrames() { return 4; }
+
     @Override
     protected int[][] hitPoint() { return TITIK_PUKUL; }
 
